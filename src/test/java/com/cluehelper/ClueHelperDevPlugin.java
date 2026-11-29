@@ -432,7 +432,7 @@ public class ClueHelperDevPlugin extends Plugin
 		drawManager.requestNextFrameListener(frame -> frameWriter.execute(() ->
 		{
 			file.toFile().getParentFile().mkdirs();
-			writePng(frame, file.toFile());
+			writeImage(frame, file.toFile(), "jpg");
 			then.run();
 		}));
 	}
@@ -949,10 +949,10 @@ public class ClueHelperDevPlugin extends Plugin
 	{
 		File file = timeline.frameFile(named.getParentFile().getName(), named.getName(), client.getTickCount());
 		file.getParentFile().mkdirs();
-		writePng(frame, file);
+		writeImage(frame, file, "png");
 	}
 
-	private static void writePng(Image frame, File file)
+	private static void writeImage(Image frame, File file, String format)
 	{
 		BufferedImage image = new BufferedImage(frame.getWidth(null), frame.getHeight(null), BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
@@ -960,7 +960,7 @@ public class ClueHelperDevPlugin extends Plugin
 		g.dispose();
 		try
 		{
-			ImageIO.write(image, "png", file);
+			ImageIO.write(image, format, file);
 			log.info("{} step frame {}", TAG, file.getAbsolutePath());
 		}
 		catch (Exception e)

@@ -45,7 +45,7 @@ public final class Campaign
 	private static final String NOTE_FILE = "note.txt";
 	private static final String GUIDE_FILE = "guide-now.txt";
 	private static final String CHECK_FILE = "replay-check.txt";
-	private static final String SCREENSHOT_FILE = "screenshot.png";
+	private static final String SCREENSHOT_FILE = "screenshot.jpg";
 
 	/** Hands the Clue Scroll plugin a step's clue, or takes it away; client thread. */
 	public interface Clues

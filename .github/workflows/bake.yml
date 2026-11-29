@@ -15,6 +15,7 @@ permissions:
 
 concurrency: bake
 
+# Both Tools checkouts take only the live tools: the campaign's bug reports and the archive are most of that repo.
 env:
   TOOLS: Clue-Helper-Tools/tools
   DUMPS: Clue-Helper-Tools/tools/cache/dump
@@ -23,6 +24,7 @@ jobs:
   bake:
     runs-on: ubuntu-latest
     env:
+      # The same list as Clue-Helper-Tools' drift/lib.sh. It stays here too: the re-bake runs without that repo.
       GENERATED: >-
         src/main/resources/com/cluehelper
         src/test/resources/com/cluehelper/transport
@@ -45,6 +47,12 @@ jobs:
           ssh-key: ${{ secrets.TOOLS_DEPLOY_KEY }}
           path: Clue-Helper-Tools
           persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            !/tools/campaign/
+            !/tools/archive/
+          sparse-checkout-cone-mode: false
+          filter: blob:none
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -183,6 +191,12 @@ jobs:
           ssh-key: ${{ secrets.TOOLS_DEPLOY_KEY }}
           path: Clue-Helper-Tools
           persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            !/tools/campaign/
+            !/tools/archive/
+          sparse-checkout-cone-mode: false
+          filter: blob:none
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

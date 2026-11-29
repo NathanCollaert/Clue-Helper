@@ -1,4 +1,4 @@
-# Seeded by tools/catalog/seed.py from Shortest Path 9c83c97 (BSD-2, see NOTICE). Don't edit: fix in tools/catalog/fixes.tsv.
+# Seeded by tools/catalog/seed.py in Clue-Helper-Tools from Shortest Path 9c83c97 (BSD-2, see NOTICE). Don't edit: fix in that repo's tools/catalog/fixes.tsv.
 Category	Display info	Origin	Destination	Code	menuOption menuTarget objectID	Items	Skills	Quests	Varbits	VarPlayers	Wilderness level	Duration	Menu ticks	Consumable	Spends	Book	Members	House	Menu	Planted	Gameval
 diary	Ardougne cloak: Kandarin Monastery		2607 3221 0			13121=1|13122=1|13123=1|13124=1|20760=1			4458=1		20	4	1	F	none	any	Y				item:13121=ARDY_CAPE_EASY item:13122=ARDY_CAPE_MEDIUM item:13123=ARDY_CAPE_HARD item:13124=ARDY_CAPE_ELITE item:20760=SKILLCAPE_MAX_ARDY varbit:4458=ARDOUGNE_DIARY_EASY_COMPLETE
 diary	Ardougne cloak: Ardougne Farm		2665 3374 0			13122=1			4459=1;6069<3		20	4	1	T	daily:6069	any	Y				item:13122=ARDY_CAPE_MEDIUM varbit:4459=ARDOUGNE_DIARY_MEDIUM_COMPLETE varbit:6069=ARDOUGNE_CLOAK_LOWBITS
