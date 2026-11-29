@@ -3,7 +3,7 @@ package com.cluehelper;
 public enum SpellbookChanges
 {
 	OFF("Off"),
-	SWAP_ONLY("Spellbook Swap only"),
+	SWAP_ONLY("Spellbook Swap"),
 	ALL("All");
 
 	final String label;
