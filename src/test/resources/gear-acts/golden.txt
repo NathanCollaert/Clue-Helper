@@ -3198,10 +3198,10 @@
   worn [1377, 11864, 12954] inv [11865, 19639, 19641, 19643, 19645, 19647, 19649, 19722, 21264, 21266, 21888, 21890, 22322, 23073, 23075, 24143, 24186, 24370, 24444, 25177, 25179, 25181, 25183, 25185, 25187, 25189, 25191, 25898, 25900, 25902, 25904, 25906, 25908, 25910, 25912, 25914, 26674, 26675, 26676, 26677, 26678, 26679, 26680, 26681, 26682, 26683, 26684, 27550, 27551, 27552, 27553, 28037, 29816, 29818, 29820, 29822, 33066, 33068, 33070, 33072, 33338, 33340, 33439, 33441, 33443, 33445, 33447, 33449] done
 -- worn
   worn [27553, 28037, 33449] inv [1377, 11864, 11865, 12954, 19639, 19641, 19643, 19645, 19647, 19649, 19722, 21264, 21266, 21888, 21890, 22322, 23073, 23075, 24143, 24186, 24370, 24444, 25177, 25179, 25181, 25183, 25185, 25187, 25189, 25191, 25898, 25900, 25902, 25904, 25906, 25908, 25910, 25912, 25914, 26674, 26675, 26676, 26677, 26678, 26679, 26680, 26681, 26682, 26683, 26684, 27550, 27551, 27552, 29816, 29818, 29820, 29822, 33066, 33068, 33070, 33072, 33338, 33340, 33439, 33441, 33443, 33445, 33447] done
-== emote:bow in front of the cave on brittle isle. beware of double agents! equip a medallion of the deep and a rosewood blowpipe. #7 Equip the items
+== emote:bow in front of the cave on brittle isle. beware of double agents! equip a medallion of the deep and a rosewood blowpipe. #4 Equip the items
 -- recorded
-  worn [13342] inv [6528, 11849, 13068, 13222, 24175]
-   -> Equip: [Medallion of the Deep, Rosewood blowpipe]
+  worn [13342, 32386] inv [555, 557, 563, 565, 952, 13111, 13124, 13140, 13446, 19564, 21389, 22400, 25818, 25932, 30843]
+   -> Equip: [Rosewood blowpipe]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
 -- bare
@@ -3216,10 +3216,10 @@
   worn [31583, 32386] inv [] done
 -- worn
   worn [31583, 32386] inv [] done
-== emote:bow in front of the cave on brittle isle. beware of double agents! equip a medallion of the deep and a rosewood blowpipe. #9 Equip the items
+== emote:bow in front of the cave on brittle isle. beware of double agents! equip a medallion of the deep and a rosewood blowpipe. #6 Equip the items
 -- recorded
-  worn [13342] inv [6528, 11849, 13068, 13222, 24175]
-   -> Equip: [Medallion of the Deep, Rosewood blowpipe]
+  worn [13342, 32386] inv [555, 557, 563, 565, 952, 13111, 13124, 13140, 13446, 19564, 21389, 22400, 25818, 25932, 30843]
+   -> Equip: [Rosewood blowpipe]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
 -- bare
