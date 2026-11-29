@@ -10,7 +10,7 @@ import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.*;
 import net.runelite.client.util.Text;
 import static java.util.stream.Collectors.*;
 import com.cluehelper.guide.StepGuide.Tab;
@@ -22,7 +22,8 @@ import com.cluehelper.guide.StepGuide.Tab;
 @Singleton
 final class TaskActs
 {
-	private static final int[] PRODUCT_SCREENS = {InterfaceID.CraftingGold.UNIVERSE, InterfaceID.Smithing.UNIVERSE};
+	private static final int[] PRODUCT_SCREENS = {InterfaceID.CraftingGold.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
+		InterfaceID.TeletabsCraftIf.UNIVERSE};
 
 	@Inject
 	Client client;
@@ -107,32 +108,31 @@ final class TaskActs
 		return making == null ? null : making.getText();
 	}
 
-	/** An interface option the task picks and its confirm button, outlined while the interface is open. */
+	/** The product the task picks and the button that confirms it, if any, outlined while their interface is open. */
 	List<Widget> choice(SubStep current, Step step)
 	{
 		Widget product = makeOption(products(current, step));
-		if (product != null)
-		{
-			return List.of(product);
-		}
-		StepIndex.Choose choose = current != null && current.isTask() && step != null ? step.getData().getChoose() : null;
-		Widget root = choose == null ? null : client.getWidget(choose.getRoot());
-		if (root == null || root.isHidden())
+		if (product == null)
 		{
 			return List.of();
 		}
-		Widget option = withText(root, choose.getText());
-		List<Widget> widgets = new ArrayList<>();
-		if (option != null)
-		{
-			widgets.add(option.getParent() != null ? option.getParent() : option);
-		}
-		Widget confirm = client.getWidget(choose.getConfirm());
-		if (confirm != null && !confirm.isHidden())
-		{
-			widgets.add(confirm);
-		}
-		return List.copyOf(widgets);
+		StepIndex.Making making = makingNow(step, player.carriedIds());
+		Widget confirm = making == null || making.getConfirm() < 0 ? null : client.getWidget(making.getConfirm());
+		boolean picked = confirm != null && !confirm.isHidden() && isPicked(product, confirm);
+		return picked ? List.of(product, confirm) : List.of(product);
+	}
+
+	/**
+	 * The screen names the picked product under the list by the name on its button ("Barrows: Level 83" at the tablet
+	 * lectern), so its confirm button waits for the right one: it reads the same for any product picked.
+	 */
+	private boolean isPicked(Widget product, Widget confirm)
+	{
+		String name = Widgets.descendants(product).stream().filter(Widgets::hasText).map(text -> Text.removeTags(text.getText()))
+			.findFirst().orElse(null);
+		Widget screen = client.getWidget(WidgetUtil.componentToInterface(confirm.getId()), 0);
+		return name != null && Widgets.descendants(screen).stream().filter(Widgets::hasText)
+			.anyMatch(text -> Text.removeTags(text.getText()).startsWith(name + ":"));
 	}
 
 	/** The making step's product, else what the act makes: the item it is done once held (a black d'hide body). */
@@ -148,7 +148,7 @@ final class TaskActs
 
 	/**
 	 * The product in the "How many do you wish to make?" box (its option, A to R), or in a screen that shows each product
-	 * as its item: the furnace's jewellery, the anvil's smithing.
+	 * as its item: the furnace's jewellery, the anvil's smithing, the lectern's tablets (the item sits in its button).
 	 */
 	private Widget makeOption(Set<Integer> products)
 	{
@@ -161,7 +161,8 @@ final class TaskActs
 			if (Widgets.shown(client, screen))
 			{
 				return Widgets.descendants(client.getWidget(screen)).stream()
-					.filter(shown -> Widgets.visible(shown) && products.contains(shown.getItemId())).findFirst().orElse(null);
+					.filter(shown -> Widgets.visible(shown) && products.contains(shown.getItemId())).findFirst()
+					.map(TaskActs::clicked).orElse(null);
 			}
 		}
 		if (!Widgets.shown(client, InterfaceID.Skillmulti.UNIVERSE))
@@ -180,11 +181,17 @@ final class TaskActs
 		return null;
 	}
 
-	private static Widget withText(Widget parent, String text)
+	/** The widget, or the nearest one around it, that takes the click. */
+	private static Widget clicked(Widget widget)
 	{
-		return Widgets.descendants(parent).stream()
-			.filter(widget -> !widget.isHidden() && widget.getText() != null && Text.removeTags(widget.getText()).equalsIgnoreCase(text))
-			.findFirst().orElse(null);
+		for (Widget at = widget; at != null; at = at.getParent())
+		{
+			if (at.getActions() != null && Arrays.stream(at.getActions()).anyMatch(Objects::nonNull))
+			{
+				return at;
+			}
+		}
+		return widget;
 	}
 
 	/** The name of a step item only the carried huntsman's kit holds, or null. */

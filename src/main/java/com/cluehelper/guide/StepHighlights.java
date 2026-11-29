@@ -347,7 +347,7 @@ final class StepHighlights
 	{
 		Set<Integer> items = player.inventoryIds().stream().filter(way.getUse()::contains).collect(toUnmodifiableSet());
 		shown.usedItem(items.stream().findFirst().orElse(-1));
-		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items, Set.of());
+		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items, usedByLeftClick(items));
 	}
 
 	/** The carried item the step names until one is picked, then the NPC it is used on (Falo the Bard). */
@@ -361,9 +361,12 @@ final class StepHighlights
 			return shown.items(worn).fillItems(worn.stream().filter(leftClicks::removes).collect(toUnmodifiableSet()))
 				.menuTarget(rowTargets.items(worn, REMOVE_OPTION)).tab(Tab.EQUIPMENT).build();
 		}
-		Set<Integer> useOnLeftClick = items.stream().filter(id -> USE_OPTION.equals(leftClicks.item(id)))
-			.collect(toUnmodifiableSet());
-		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items, useOnLeftClick);
+		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items, usedByLeftClick(items));
+	}
+
+	private Set<Integer> usedByLeftClick(Set<Integer> items)
+	{
+		return items.stream().filter(id -> USE_OPTION.equals(leftClicks.item(id))).collect(toUnmodifiableSet());
 	}
 
 	/** {@code items} to use until one is picked, then {@code usedOn}. */

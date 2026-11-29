@@ -36,25 +36,24 @@ public class MenuLines
 	public static final String HOTKEYS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 	private static final int LIST_GROUP = 187;
 	private static final Pattern COLOUR_TAG = Pattern.compile("<col=([0-9a-fA-F]+)>");
-	/** Each right-click menu row's height; the menu's height is its title, its rows and this padding under them. */
-	private static final int MENU_ROW_HEIGHT = 15;
-	private static final int MENU_BOTTOM_PADDING = 3;
 	/** A minigame card's text is its name, a break, then its places. */
 	private static final String LINE_BREAK = "<br>";
 	private static final int NEXUS_GROUP = 17;
 	private static final int BOX_GROUP = 590;
 	/** The Pendant of Ates' and the balloon's maps have one button per place, by the place its catalog line names. */
-	private static final Map<String, Integer> MAP_BUTTONS = Tables.byKey("map buttons", row -> row.id(0));
+	/** A button's widget, or a parent's widget and the button's index among its dynamic children (the mushtree's). */
+	private static final Map<String, int[]> MAP_BUTTONS = Tables.byKey("map buttons", Tables.Row::ids);
 	private static final String MAP_TELEPORT = "Teleport";
 	private static final String MAP_REGION = "Select";
 	private static final String OPEN_OPTION = "Open";
 	private static final int[] BOAT_LISTS = {InterfaceID.SailingBoatSelection.BOATS_CONTAINER_RECENT,
 		InterfaceID.SailingBoatSelection.BOATS_CONTAINER};
 	private static final String BOAT_LOCATION = "location ";
-	private static final String BOAT_TELEPORT = "Teleport To";
-	/** A button's frame is at most this much wider than its text; the boat's row around it is far wider. */
-	private static final int FRAME_WIDTH_RATIO = 2;
-	private static final int SAME_ROW_PIXELS = 4;
+	private static final String BOAT_TELEPORT = "teleport to";
+	/** In both boat lists a boat's Teleport To frame is this many children before its Location line. */
+	private static final int BOAT_BUTTON_BEFORE_LOCATION = 10;
+	/** A boat's name in the list starts with its hotkey ("3 - Almighty Shine"); the recent boat's has none. */
+	private static final Pattern BOAT_KEY = Pattern.compile("^(\\d+) - ");
 	private static final String CLOSE_OPTION = "Close";
 	/** Same cyan as {@code Highlighter.COLOUR}, the colour of every Clue Helper highlight. */
 	private static final int TEXT_COLOUR = 0x40D0FF;
@@ -96,8 +95,6 @@ public class MenuLines
 	final Map<Integer, int[]> nexusLines = new HashMap<>();
 	final Map<Integer, int[]> boxLines = new HashMap<>();
 	final Map<Widget, Integer> originalTextColours = new IdentityHashMap<>();
-	/** The open menu's options the guide marks, coloured or boxed. */
-	final List<MenuEntry> markedOptions = new ArrayList<>();
 
 	/** Call from a handler at priority 2, ahead of better-teleport-menu's at 1. */
 	public void onScriptPreFired(ScriptPreFired event)
@@ -161,11 +158,6 @@ public class MenuLines
 		}
 		listFresh = false;
 		reader.accept(listTitle, List.copyOf(listLabels));
-	}
-
-	public boolean isListOpen(String title)
-	{
-		return !listLines.isEmpty() && MenuLabels.matches(listTitle, title);
 	}
 
 	/** The open list's line named so (also a map button drawn over the list), counted from 0; -1 for none. */
@@ -304,48 +296,6 @@ public class MenuLines
 		return false;
 	}
 
-	/** Call on {@code MenuOpened}, before {@link #colourMenu}: the options marked in the last menu are dropped. */
-	public void forgetMenu()
-	{
-		markedOptions.clear();
-	}
-
-	/** The marked options that Easy Teleports colours, boxed where the open menu draws them. */
-	public List<Rectangle> boxedOptions()
-	{
-		if (!client.isMenuOpen())
-		{
-			return List.of();
-		}
-		Menu top = client.getMenu();
-		List<Menu> menus = new ArrayList<>(List.of(top));
-		Arrays.stream(top.getMenuEntries()).map(MenuEntry::getSubMenu).filter(Objects::nonNull).forEach(menus::add);
-		List<Rectangle> out = new ArrayList<>();
-		for (MenuEntry option : markedOptions)
-		{
-			if (!isColouredByEasyTeleports(option.getOption()))
-			{
-				continue;
-			}
-			menus.stream().map(menu -> rowOf(menu, option)).filter(Objects::nonNull).findFirst().ifPresent(out::add);
-		}
-		return out;
-	}
-
-	/** The rows are drawn last entry first, under the menu's title. */
-	private static Rectangle rowOf(Menu menu, MenuEntry option)
-	{
-		MenuEntry[] entries = menu.getMenuEntries();
-		int index = Arrays.asList(entries).indexOf(option);
-		if (index < 0)
-		{
-			return null;
-		}
-		int title = menu.getMenuHeight() - entries.length * MENU_ROW_HEIGHT - MENU_BOTTOM_PADDING;
-		int row = entries.length - 1 - index;
-		return new Rectangle(menu.getMenuX(), menu.getMenuY() + title + row * MENU_ROW_HEIGHT, menu.getMenuWidth(), MENU_ROW_HEIGHT);
-	}
-
 	/** Call on {@code MenuOpened}. Each alternative target marks its own option, on its own item. */
 	public void colourMenu(MenuTarget target, boolean enabled)
 	{
@@ -387,14 +337,9 @@ public class MenuLines
 		}
 	}
 
-	/** Coloured, unless Easy Teleports colours it: then it is boxed. */
-	private void colour(MenuEntry entry)
+	/** Coloured over any colour Easy Teleports gave it. */
+	private static void colour(MenuEntry entry)
 	{
-		markedOptions.add(entry);
-		if (isColouredByEasyTeleports(entry.getOption()))
-		{
-			return;
-		}
 		entry.setOption(ColorUtil.wrapWithColorTag(Text.removeTags(entry.getOption()), new Color(TEXT_COLOUR)));
 	}
 
@@ -429,40 +374,12 @@ public class MenuLines
 		return found;
 	}
 
-	/** Each mushroom on the mushtree's map is a Travel button named after its place, written with non-breaking spaces. */
-	private boolean mushtree(String destination, Found out)
-	{
-		return addMapButtons(Arrays.asList(dynamicChildren(InterfaceID.FossilMushtrees.UNIVERSE)),
-			button -> button.getName() != null && MenuLabels.matches(button.getName().replace(' ', ' '), destination), out);
-	}
-
-	/** Each place on the glider map is a button with the place's name as its action. */
-	private boolean glider(String destination, Found out)
-	{
-		return addMapButtons(Widgets.descendants(client.getWidget(InterfaceID.Glidermap.UNIVERSE)),
-			button -> namesPlace(button, destination), out);
-	}
-
-	/** @return whether any of the buttons is visible and names the place */
-	private static boolean addMapButtons(List<Widget> buttons, Predicate<Widget> namesPlace, Found out)
-	{
-		boolean found = false;
-		for (Widget button : buttons)
-		{
-			if (Widgets.visible(button) && namesPlace.test(button))
-			{
-				out.addMapButton(button);
-				found = true;
-			}
-		}
-		return found;
-	}
-
 	private boolean placeButton(String destination, Found out)
 	{
-		for (Map.Entry<String, Integer> place : MAP_BUTTONS.entrySet())
+		for (Map.Entry<String, int[]> place : MAP_BUTTONS.entrySet())
 		{
-			Widget button = client.getWidget(place.getValue());
+			int[] at = place.getValue();
+			Widget button = at.length > 1 ? child(at) : client.getWidget(at[0]);
 			if (MenuLabels.matches(place.getKey(), destination) && Widgets.visible(button))
 			{
 				out.addMapButton(button);
@@ -535,10 +452,9 @@ public class MenuLines
 	private void nexus(MenuTarget target, Found out)
 	{
 		int[] at = nexusLines.get(target.getLineId());
-		Widget line = child(at);
-		if (Widgets.visible(line))
+		if (Widgets.visible(child(at)))
 		{
-			out.add(labelOf(line));
+			out.add(labelOf(at));
 			return;
 		}
 		Widget region = null;
@@ -639,22 +555,70 @@ public class MenuLines
 	}
 
 	/**
-	 * Each boat in the Teleport to Boat list is a flat run of widgets: its name, a line naming its dock and a
-	 * Teleport To button level with them. The button nearest the dock's line in height is that boat's.
+	 * The boat at the dock: its Teleport To button boxed, found from its dock's line; that line coloured instead if the
+	 * button is not where it should be.
 	 */
 	private void boat(String dock, Found out)
+	{
+		forEachBoatAt(dock, (widgets, location) ->
+		{
+			Widget button = boatButton(widgets, location);
+			out.add(button != null ? button : widgets.get(location));
+		});
+	}
+
+	/** The open boat list's hotkey for the boat at the dock; null while the list is closed or for the recent boat. */
+	String boatKey(String dock)
+	{
+		List<String> keys = new ArrayList<>();
+		forEachBoatAt(dock, (widgets, location) ->
+		{
+			Widget name = boatName(widgets, location);
+			Matcher key = name == null ? null : BOAT_KEY.matcher(Text.removeTags(name.getText()).trim());
+			if (key != null && key.find())
+			{
+				keys.add(key.group(1));
+			}
+		});
+		return keys.isEmpty() ? null : keys.get(0);
+	}
+
+	/** Each boat at the dock in the open lists, as the list's widgets and the index of the boat's Location line. */
+	private void forEachBoatAt(String dock, BiConsumer<List<Widget>, Integer> boat)
 	{
 		for (int list : BOAT_LISTS)
 		{
 			List<Widget> widgets = Widgets.descendants(client.getWidget(list));
-			for (Widget location : widgets)
+			for (int i = 0; i < widgets.size(); i++)
 			{
+				Widget location = widgets.get(i);
 				if (Widgets.visible(location) && Widgets.hasText(location) && isLocation(location.getText(), dock))
 				{
-					nearestTeleportButtons(widgets, location).forEach(out::add);
+					boat.accept(widgets, i);
 				}
 			}
 		}
+	}
+
+	/** The boat's Teleport To frame, boxed as a button; null if what stands there has text. */
+	private static Widget boatButton(List<Widget> widgets, int location)
+	{
+		Widget frame = location < BOAT_BUTTON_BEFORE_LOCATION ? null : widgets.get(location - BOAT_BUTTON_BEFORE_LOCATION);
+		return frame == null || Widgets.hasTextInside(frame) ? null : frame;
+	}
+
+	/** The boat's name: the last text line before its dock's line other than its Teleport To button's. */
+	private static Widget boatName(List<Widget> widgets, int location)
+	{
+		for (int i = location - 1; i >= 0; i--)
+		{
+			Widget line = widgets.get(i);
+			if (Widgets.hasText(line) && !MenuLabels.normalise(line.getText()).equals(BOAT_TELEPORT))
+			{
+				return line;
+			}
+		}
+		return null;
 	}
 
 	private static boolean isLocation(String text, String dock)
@@ -663,38 +627,10 @@ public class MenuLines
 		return shown.startsWith(BOAT_LOCATION) && shown.endsWith(MenuLabels.normalise(dock));
 	}
 
-	/** The button's text and its frame, when they are separate widgets at the same height. */
-	private static List<Widget> nearestTeleportButtons(List<Widget> widgets, Widget location)
-	{
-		double rowMiddle = location.getBounds().getCenterY();
-		List<Widget> buttons = widgets.stream().filter(Widgets::visible).filter(MenuLines::isBoatTeleportButton)
-			.collect(toList());
-		double nearest = buttons.stream().mapToDouble(button -> Math.abs(button.getBounds().getCenterY() - rowMiddle)).min()
-			.orElse(Double.MAX_VALUE);
-		return buttons.stream().filter(button -> Math.abs(button.getBounds().getCenterY() - rowMiddle) <= nearest + SAME_ROW_PIXELS)
-			.map(button -> buttonFrame(widgets, button)).collect(toList());
-	}
-
-	/** The button's frame around its text, a separate widget with neither action nor text; the text when there is none. */
-	private static Widget buttonFrame(List<Widget> widgets, Widget text)
-	{
-		Rectangle bounds = text.getBounds();
-		return widgets.stream().filter(Widgets::visible).filter(frame -> frame != text && frame.getBounds().contains(bounds)
-				&& frame.getBounds().width <= bounds.width * FRAME_WIDTH_RATIO)
-			.min(Comparator.comparingDouble(frame -> frame.getBounds().getWidth() * frame.getBounds().getHeight())).orElse(text);
-	}
-
-	private static boolean isBoatTeleportButton(Widget widget)
-	{
-		return Widgets.hasAction(widget.getActions(), BOAT_TELEPORT)
-			|| widget.getText() != null && BOAT_TELEPORT.equalsIgnoreCase(Text.removeTags(widget.getText()).trim());
-	}
-
 	private void labelled(MenuTarget target, Found out)
 	{
 		String destination = target.destination();
-		if (destination == null || charter(destination, out) || glider(destination, out) || mushtree(destination, out)
-			|| placeButton(destination, out))
+		if (destination == null || charter(destination, out) || placeButton(destination, out))
 		{
 			return;
 		}
@@ -867,26 +803,14 @@ public class MenuLines
 		}
 	}
 
-	/** A nexus row ({@code ROWS1}) has no text; its label sits at the same height in the {@code TEXT1} layer. */
-	private Widget labelOf(Widget row)
+	/**
+	 * A nexus row has no text: its label is the child at the same index in the text layer just before the row's layer
+	 * ({@code TEXT1} before {@code ROWS1}, and the same for a place's second line).
+	 */
+	private Widget labelOf(int[] row)
 	{
-		if (Widgets.hasText(row))
-		{
-			return row;
-		}
-		Widget text = client.getWidget(InterfaceID.TelenexusTeleport.TEXT1);
-		Widget[] labels = text == null ? null : text.getDynamicChildren();
-		int top = row.getRelativeY();
-		int bottom = top + row.getHeight();
-		for (Widget label : labels == null ? new Widget[0] : labels)
-		{
-			int middle = label == null ? -1 : label.getRelativeY() + label.getHeight() / 2;
-			if (label != null && Widgets.hasText(label) && middle >= top && middle < bottom)
-			{
-				return label;
-			}
-		}
-		return row;
+		Widget label = child(new int[]{row[0] - 1, row[1]});
+		return label != null && Widgets.hasText(label) ? label : child(row);
 	}
 
 	private int[] intTail(int count)

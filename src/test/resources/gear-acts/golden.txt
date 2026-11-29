@@ -1591,9 +1591,9 @@
   worn [3840] inv [3842, 3844, 12608, 12610, 12612, 26488, 26490, 26492, 26494, 26496, 26498] done
 -- worn
   worn [26498] inv [3840, 3842, 3844, 12608, 12610, 12612, 26488, 26490, 26492, 26494, 26496] done
-== emote:12079 #6 Equip the items
+== emote:12079 #5 Equip the items
 -- recorded
-  worn [13342] inv [952]
+  worn [1071, 1359, 2570, 13342] inv [952, 13111, 19564, 25932]
    -> Equip: [Any amulet of glory, Barrows gloves, Dragon med helm]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -1609,9 +1609,9 @@
   worn [1149, 1704, 7462] inv [1706, 1708, 1710, 1712, 11976, 11978] done
 -- worn
   worn [1149, 7462, 11978] inv [1704, 1706, 1708, 1710, 1712, 11976] done
-== emote:12079 #8 Equip the items
+== emote:12079 #7 Equip the items
 -- recorded
-  worn [13342] inv [952]
+  worn [1071, 1359, 2570, 13342] inv [952, 13111, 19564, 25932]
    -> Equip: [Any amulet of glory, Barrows gloves, Dragon med helm]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2063,7 +2063,7 @@
   worn [28933, 28936, 28939] inv [] done
 == map:19782 #3 Equip the Fishbowl helmet and Diving apparatus
 -- recorded
-  worn [13342] inv [952, 995, 1359, 1511, 6317, 19476, 33120]
+  worn [13342] inv [565, 952, 954, 13111, 13124, 13140, 13446, 19564, 21389, 22400, 25818, 25932, 30843]
    -> Equip: [Fishbowl helmet, Diving apparatus]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2502,9 +2502,9 @@
   worn [1163, 1393, 2493] inv [] done
 -- worn
   worn [1163, 1393, 2493] inv [] done
-== emote:10250 #6 Equip the items
+== emote:10250 #5 Equip the items
 -- recorded
-  worn [13342] inv [946, 952, 4446, 13124, 13132, 21149, 21169]
+  worn [13342] inv [952, 13111, 19564, 25932]
    -> Equip: [Mithril platelegs, Ring of life, Rune axe]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2520,9 +2520,9 @@
   worn [1071, 1359, 2570] inv [] done
 -- worn
   worn [1071, 1359, 2570] inv [] done
-== emote:10250 #8 Equip the items
+== emote:10250 #7 Equip the items
 -- recorded
-  worn [13342] inv [946, 952, 4446, 13124, 13132, 21149, 21169]
+  worn [13342] inv [952, 13111, 19564, 25932]
    -> Equip: [Mithril platelegs, Ring of life, Rune axe]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck

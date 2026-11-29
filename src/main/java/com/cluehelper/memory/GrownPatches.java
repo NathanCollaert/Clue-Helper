@@ -73,10 +73,13 @@ public class GrownPatches
 		return grown;
 	}
 
+	/**
+	 * Any of Time Tracking's writes, not only the patches read here: it rewrites each patch of the player's region every
+	 * five minutes, and the model drops a rebuild that changed nothing.
+	 */
 	public boolean isOurs(ConfigChanged event)
 	{
-		return TIME_TRACKING.equals(event.getGroup()) && (REDWOOD_KEY.equals(event.getKey()) || SPIRIT_TREE_PATCHES.containsValue(event.getKey())
-			|| ALLOTMENTS.entrySet().stream().anyMatch(place -> Arrays.stream(place.getValue()).anyMatch(varbit -> allotmentKey(place.getKey(), varbit).equals(event.getKey()))));
+		return TIME_TRACKING.equals(event.getGroup());
 	}
 
 	/** Every varbit of the planting places' allotments: a change to one can free a place. */

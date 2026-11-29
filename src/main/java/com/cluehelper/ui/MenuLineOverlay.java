@@ -32,7 +32,6 @@ public class MenuLineOverlay extends Overlay
 		{
 			return null;
 		}
-		lines.boxedOptions().forEach(option -> highlighter.box(graphics, option));
 		MenuTarget target = guide.getHighlights().getMenuTarget();
 		if (target.isEmpty())
 		{

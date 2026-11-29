@@ -288,7 +288,12 @@ public class ClueHelperPlugin extends Plugin
 	public void onPostMenuSort(PostMenuSort event)
 	{
 		guide.onPostMenuSort();
-		threeStepSwap.onPostMenuSort();
+	}
+
+	@Subscribe
+	public void onMenuEntryAdded(MenuEntryAdded event)
+	{
+		threeStepSwap.onMenuEntryAdded(event);
 	}
 
 	@Subscribe
@@ -307,7 +312,6 @@ public class ClueHelperPlugin extends Plugin
 	@Subscribe(priority = -1)
 	public void onMenuOpened(MenuOpened event)
 	{
-		menuLines.forgetMenu();
 		menuLines.colourMenu(guide.getHighlights().getMenuTarget(), config.highlightMenus());
 		menuLines.colourMenu(guide.getHighlights().getOptionTarget(), config.highlightMenus());
 		for (MenuTarget pathObject : sceneOverlay.pathObjectTargets())

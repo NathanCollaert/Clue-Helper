@@ -2,7 +2,6 @@ package com.cluehelper.ui;
 
 import com.cluehelper.*;
 import com.cluehelper.guide.*;
-import com.cluehelper.hotcold.ProbeTarget;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
@@ -56,9 +55,6 @@ public class SceneOverlay extends Overlay
 	private static final int COVER_STEP_PIXELS = 3;
 	private static final int[] CONVERSATION = {InterfaceID.ChatLeft.UNIVERSE, InterfaceID.ChatRight.UNIVERSE, InterfaceID.Chatmenu.UNIVERSE};
 	private static final String NO_STEP = "";
-	/** A tile polygon's corners run south-west, south-east, north-east, north-west: each side faces this neighbour. */
-	private static final int[] SIDE_DX = {0, 1, 0, -1};
-	private static final int[] SIDE_DY = {-1, 0, 1, 0};
 	private static final Stroke AREA_EDGE = new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[]{8, 8}, 0);
 
 	@Inject
@@ -87,8 +83,6 @@ public class SceneOverlay extends Overlay
 	LeftClicks leftClicks;
 	@Inject
 	ModelSilhouette silhouette;
-	@Inject
-	ProbeTarget probeTarget;
 	@Inject
 	ItemManager itemManager;
 
@@ -280,10 +274,9 @@ public class SceneOverlay extends Overlay
 	 */
 	private void drawItemOn(Graphics2D graphics, List<TileObject> objects, BufferedImage icon)
 	{
-		Set<WorldPoint> tiles = objects.stream().map(TileObject::getWorldLocation).collect(Collectors.toSet());
-		Path2D outline = new Path2D.Float();
-		objects.forEach(piece -> addOuterSides(outline, piece, tiles));
-		if (outline.getCurrentPoint() == null)
+		Area outline = new Area();
+		objects.stream().map(TileObject::getCanvasTilePoly).filter(Objects::nonNull).forEach(tile -> outline.add(new Area(tile)));
+		if (outline.isEmpty())
 		{
 			return;
 		}
@@ -314,26 +307,6 @@ public class SceneOverlay extends Overlay
 		{
 			Rectangle middle = tile.getBounds();
 			graphics.drawImage(icon, (int) middle.getCenterX() - icon.getWidth() / 2, (int) middle.getCenterY() - icon.getHeight() / 2, null);
-		}
-	}
-
-	/** The sides of the piece's tile that no other piece's tile shares; drawn side by side, rather than joined each frame. */
-	private static void addOuterSides(Path2D outline, TileObject piece, Set<WorldPoint> tiles)
-	{
-		Polygon tile = piece.getCanvasTilePoly();
-		if (tile == null || tile.npoints != SIDE_DX.length)
-		{
-			return;
-		}
-		WorldPoint at = piece.getWorldLocation();
-		for (int side = 0; side < SIDE_DX.length; side++)
-		{
-			if (!tiles.contains(at.dx(SIDE_DX[side]).dy(SIDE_DY[side])))
-			{
-				int end = (side + 1) % SIDE_DX.length;
-				outline.moveTo(tile.xpoints[side], tile.ypoints[side]);
-				outline.lineTo(tile.xpoints[end], tile.ypoints[end]);
-			}
 		}
 	}
 
@@ -482,14 +455,9 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	/** The device to feel with on the tile, or the item its act uses there by an option (the master clue to drop); else -1. */
+	/** The item an act uses on the tile by an option (the device to feel with, the master clue to drop); else -1. */
 	private int itemUsedOn(WorldPoint tile)
 	{
-		HotColdTier tier = probeTarget.feltOn(tile);
-		if (tier != null)
-		{
-			return tier.getDeviceItemId();
-		}
 		SubStep act = Stream.of(guide.getCurrent(), guide.getNext())
 			.filter(sub -> sub != null && (sub.getKind() == SubStep.Kind.ACT || sub.getKind() == SubStep.Kind.ENTER) && sub.getActOption() != null
 				&& tile.equals(sub.getWaypoint()))

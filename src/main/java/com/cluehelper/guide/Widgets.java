@@ -74,7 +74,7 @@ public final class Widgets
 	 * Rows scrolled out of view keep {@code hidden = false} and their bounds, and the list's layer is as tall as all its
 	 * rows, so only clipping to every ancestor leaves the visible part.
 	 */
-	static Rectangle clipped(Widget widget)
+	public static Rectangle clipped(Widget widget)
 	{
 		return widget.getBounds().intersection(insideParents(widget));
 	}

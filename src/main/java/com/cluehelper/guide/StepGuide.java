@@ -168,7 +168,6 @@ public class StepGuide
 	{
 		unregister = routes.addListener(this::onPlan);
 		routes.holdWhile(() -> isTravelling() || isTravelJustClicked() || isMidChain());
-		obelisk.start();
 	}
 
 	public void stop()
@@ -178,7 +177,6 @@ public class StepGuide
 			unregister.run();
 			unregister = null;
 		}
-		obelisk.stop();
 		clear();
 	}
 
@@ -967,20 +965,23 @@ public class StepGuide
 	}
 
 	/**
-	 * A destination list's key for a row with no key of its own (a minecart's station) is known only once the list is
-	 * open: the step's text names it from then on.
+	 * A destination list's key for a row with no key of its own (a minecart's station, a boat's number) is known only once
+	 * the list is open: the step's text names it from then on.
 	 */
 	private boolean keyFromOpenList()
 	{
 		SubStep current = getCurrent();
 		CatalogRow row = current == null ? null : current.getRow();
-		int line = row == null || row.getKey() != null || row.getPick() == null ? -1 : menuLines.listIndex(row.getPick());
-		if (line < 0 || line >= MenuLines.HOTKEYS.length())
-		{
-			return false;
-		}
-		String key = String.valueOf(MenuLines.HOTKEYS.charAt(line));
-		return !current.getText().contains(MenuLines.keyText(key)) && replaceCurrent(current.toBuilder().text(LegSteps.travelLine(row, key)).build());
+		String key = row == null || row.getKey() != null || row.getPick() == null ? null
+			: row.getLine() == MenuLine.BOAT ? menuLines.boatKey(highlights.getMenuTarget().getLineName()) : listKey(row);
+		return key != null && !current.getText().contains(MenuLines.keyText(key))
+			&& replaceCurrent(current.toBuilder().text(LegSteps.travelLine(row, key)).build());
+	}
+
+	private String listKey(CatalogRow row)
+	{
+		int line = menuLines.listIndex(row.getPick());
+		return line < 0 || line >= MenuLines.HOTKEYS.length() ? null : String.valueOf(MenuLines.HOTKEYS.charAt(line));
 	}
 
 	/** The current step's obelisk is lit: what is left is the wait on its platform. */
@@ -1008,7 +1009,6 @@ public class StepGuide
 		{
 			travelClickTick = client.getTickCount();
 		}
-		obelisk.onMenuOptionClicked(event);
 		SubStep current = getCurrent();
 		// The object is often clicked from afar, during the walk to it: the click counts whatever the sub-step.
 		if (isTaskObject(event.getId()))
@@ -1115,6 +1115,8 @@ public class StepGuide
 		refreshCurrent();
 		showMaking();
 		updateHighlights();
+		// After the highlights: a boat's key is read for the dock they name
+		keyFromOpenList();
 		refreshObjects();
 		notifyListeners();
 	}

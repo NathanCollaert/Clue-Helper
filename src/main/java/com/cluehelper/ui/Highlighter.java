@@ -33,8 +33,6 @@ public class Highlighter
 	static final Color COLOUR = new Color(64, 208, 255);
 	static final Color FILL = new Color(64, 208, 255, 40);
 	static final Color ONE_CLICK_FILL = new Color(64, 208, 255, 90);
-	/** Where to stand: pale ice, close to the cyan of the line that leads there but apart from it. */
-	private static final Color TARGET = new Color(170, 235, 255, 230);
 	private static final int RIPPLE_ALPHA = 140;
 	private static final int RIPPLES = 2;
 	private static final long RIPPLE_MILLIS = 3200;
@@ -287,7 +285,7 @@ public class Highlighter
 	public void ground(Graphics2D graphics, Shape outline)
 	{
 		graphics.setStroke(STROKE);
-		graphics.setColor(TARGET);
+		graphics.setColor(COLOUR);
 		graphics.draw(outline);
 	}
 
@@ -302,7 +300,7 @@ public class Highlighter
 		spread.scale(scale, scale);
 		spread.translate(-bounds.getCenterX(), -bounds.getCenterY());
 		graphics.setStroke(RIPPLE_STROKE);
-		graphics.setColor(ColorUtil.colorWithAlpha(TARGET, (int) (RIPPLE_ALPHA * (1 - phase))));
+		graphics.setColor(ColorUtil.colorWithAlpha(COLOUR, (int) (RIPPLE_ALPHA * (1 - phase))));
 		graphics.draw(spread.createTransformedShape(tile));
 	}
 }

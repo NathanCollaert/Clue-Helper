@@ -52,7 +52,9 @@ public class WidgetHighlightOverlay extends Overlay
 		{
 			outlineSpell(graphics, guide.getHighlights());
 		}
-		guide.getHighlightChoice().forEach(widget -> highlighter.box(graphics, widget.getBounds()));
+		// A product scrolled out of its list has no place on screen yet
+		guide.getHighlightChoice().stream().map(Widgets::clipped).filter(shown -> !shown.isEmpty())
+			.forEach(shown -> highlighter.box(graphics, shown));
 		if (config.highlightMenus())
 		{
 			outlineEntry(graphics, guide.getHighlights().getScroll(), guide.getHighlights().isScrollLeftClick());

@@ -89,8 +89,6 @@ public final class StepIndex
 		Cast cast;
 		/** The spellbook the task is done on, or null for any. */
 		String book;
-		/** The option the task picks in an interface, or null. */
-		Choose choose;
 		/** Quest steps: never guided. */
 		boolean hidden;
 		/** The skill levels the task itself needs; boosts count. */
@@ -265,15 +263,6 @@ public final class StepIndex
 		int level;
 	}
 
-	/** An interface's option, found by its text since its slot varies, and the button that confirms it. */
-	@Getter
-	public static final class Choose
-	{
-		int root;
-		String text;
-		int confirm;
-	}
-
 	/** A spell cast on an item: its spellbook buttons in click order (a group, then the spell), and the items. */
 	@Getter
 	public static final class Cast
@@ -286,10 +275,13 @@ public final class StepIndex
 	@Getter
 	public static final class Making
 	{
+		/** Null when nothing is done before the product is picked (the tablet lectern). */
 		String text;
 		List<List<Integer>> items = List.of();
-		/** The product to pick in the "How many do you wish to make?" box; -1 when the step has none. */
+		/** The product to pick in the "How many do you wish to make?" box or a product screen; -1 when the step has none. */
 		int make = -1;
+		/** The button that confirms the product, outlined with it; -1 when picking it makes it. */
+		int confirm = -1;
 	}
 
 	/** Core's item {@code instead}, or one of each group of {@code all}. */

@@ -17,6 +17,8 @@ final class Acts
 	static final String USE_OPTION = "Use";
 	/** A step the data lacks: core shows what to do. */
 	private static final SubStep DO_THE_STEP = SubStep.of(Kind.ACT, "Do the clue step").build();
+	/** The strange device's option: a marker's act with items is a hot/cold feel, a dig has none. */
+	private static final String FEEL_OPTION = "Feel";
 
 	private Acts()
 	{
@@ -50,7 +52,7 @@ final class Acts
 			return SubStep.of(Kind.ACT, step.getWaypointAct())
 				.waypoint(step.getTargets().get(0))
 				.fights(fought != null).again(fought == null ? null : fought.getAgain())
-				.actItems(step.getActItems()).build();
+				.actItems(step.getActItems()).actOption(step.getActItems().isEmpty() ? null : FEEL_OPTION).build();
 		}
 		SubStep main = step.getData().getMainAct();
 		return main == null ? DO_THE_STEP : named(step, main);

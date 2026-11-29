@@ -29,14 +29,6 @@ public class ProbeTarget
 
 	volatile Target target;
 
-	/** The tier whose strange device is felt with on this tile, the chosen spot to walk to; null for any other tile. */
-	public HotColdTier feltOn(WorldPoint tile)
-	{
-		Target chosen = target;
-		boolean feel = chosen != null && chosen.getAct() != null && !chosen.isDig();
-		return feel && tile.equals(chosen.getTile()) ? chosen.getTier() : null;
-	}
-
 	public void set(Target chosen)
 	{
 		target = chosen;
