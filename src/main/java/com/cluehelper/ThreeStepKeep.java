@@ -3,7 +3,7 @@ package com.cluehelper;
 public enum ThreeStepKeep
 {
 	QUICKEST_NOW("Quickest now"),
-	QUICKEST_MAXED("Quickest with all teleports");
+	QUICKEST_MAXED("All teleports");
 
 	final String label;
 
