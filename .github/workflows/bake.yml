@@ -64,26 +64,20 @@ jobs:
         with:
           path: ${{ env.DUMPS }}
           key: cache-dump-${{ steps.game-cache.outputs.id }}
-      - id: regenerate
+      - id: fetch
         if: steps.game-cache.outcome == 'success'
         continue-on-error: true
-        run: |
-          bash $TOOLS/drift/fetch_inputs.sh
-          bash $TOOLS/drift/regenerate.sh
+        run: bash $TOOLS/drift/fetch_inputs.sh
       # Saved here and not at the end of the job, which ends red whenever something needs a hand; the wiki job reads it.
       - if: steps.saved-dump.outputs.cache-hit != 'true' && hashFiles('Clue-Helper-Tools/tools/cache/dump/*/npcs.json') != ''
         uses: actions/cache/save@v6
         with:
           path: ${{ env.DUMPS }}
           key: cache-dump-${{ steps.game-cache.outputs.id }}
-      - name: Throw away a regeneration that did not finish
-        if: steps.regenerate.outcome != 'success'
-        run: |
-          git checkout -- $GENERATED
-          git clean -fdq -- $GENERATED
-      # On its own: a clue the cache gained needs a hand in the matcher, and must not hold back a new teleport.
+      # Before the walk data, which reads the steps' ways in. On its own: a clue the cache gained needs a hand in the
+      # matcher, and must not hold back a new teleport.
       - id: steps
-        if: steps.regenerate.outcome == 'success'
+        if: steps.fetch.outcome == 'success'
         continue-on-error: true
         run: bash $TOOLS/drift/regenerate_steps.sh
       - name: Throw away step data that did not finish
@@ -91,6 +85,15 @@ jobs:
         run: |
           git checkout -- $STEP_DATA
           git clean -fdq -- $STEP_DATA
+      - id: regenerate
+        if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        run: bash $TOOLS/drift/regenerate.sh
+      - name: Throw away a regeneration that did not finish
+        if: steps.regenerate.outcome != 'success'
+        run: |
+          git checkout -- $GENERATED
+          git clean -fdq -- $GENERATED
 
       - run: ./gradlew bakeData
       - id: diff
@@ -154,7 +157,7 @@ jobs:
           if [ "$TOOLS_CHECKOUT" != success ]; then
             echo "::error::Clue-Helper-Tools could not be checked out (the TOOLS_DEPLOY_KEY secret): only the re-bake ran"
           elif [ "$REGENERATION" != success ]; then
-            echo "::error::The regeneration failed and was thrown away; only the re-bake ran. Fix it in Clue-Helper-Tools (see the Regenerate step's log)"
+            echo "::error::The regeneration failed and was thrown away; only the re-bake ran. Fix it in Clue-Helper-Tools (see the fetch and regenerate steps' logs)"
           fi
           if [ "$TESTS" = failure ]; then
             echo "::error::The regenerated data fails the tests: read the test-results artifact and replay the changed campaign steps before merging the bake pull request"

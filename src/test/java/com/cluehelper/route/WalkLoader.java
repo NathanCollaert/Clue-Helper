@@ -73,12 +73,13 @@ public final class WalkLoader
 		return loader.requirements(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS);
 	}
 
-	/** What the gates' cells hold that can't be read. */
-	public static List<String> gateErrors() throws IOException
+	/** What the gates' and the banks' requirement cells hold that can't be read. */
+	public static List<String> requirementErrors() throws IOException
 	{
 		RequirementParser parser = new RequirementParser();
-		return cellsByKey(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS).stream()
-			.flatMap(cells -> parser.errors(cells).stream()).collect(Collectors.toList());
+		List<Map<String, String>> cells = new ArrayList<>(cellsByKey(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS));
+		cells.addAll(cellsByKey(rows("banks.tsv"), FIRST_BANK_COLUMN, BANK_COLUMNS));
+		return cells.stream().flatMap(row -> parser.errors(row).stream()).collect(Collectors.toList());
 	}
 
 	private Baked bake() throws IOException

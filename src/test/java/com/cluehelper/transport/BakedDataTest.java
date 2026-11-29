@@ -37,13 +37,14 @@ public class BakedDataTest
 	}
 
 	/**
-	 * A gate the parser can't read would bake without the part it couldn't read; catalog rows have {@code CatalogSchemaTest}.
-	 * A quest points need below the maximum lands here too: the plugin judges only every quest point.
+	 * A gate or bank the parser can't read would bake without the part it couldn't read; catalog rows have
+	 * {@code CatalogSchemaTest}. A quest points need below the maximum lands here too: the plugin judges only every quest
+	 * point.
 	 */
 	@Test
-	public void walkGatesParseWithoutErrors() throws IOException
+	public void walkRequirementsParseWithoutErrors() throws IOException
 	{
-		assertEquals(List.of(), WalkLoader.gateErrors());
+		assertEquals(List.of(), WalkLoader.requirementErrors());
 	}
 
 	@Test
