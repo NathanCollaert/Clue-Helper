@@ -65,5 +65,5 @@ spell	Fenkenstrain's Castle Teleport		3548 3529 0			EARTH_RUNE=1&LAW_RUNE=1&SOUL
 spell	West Ardougne Teleport		2500 3290 0			LAW_RUNE=2&SOUL_RUNE=2	61 Magic	Biohazard			20	4	0	F	runes	Arceuus	Y				
 spell	Harmony Island Teleport		3797 2866 0			LAW_RUNE=1&NATURE_RUNE=1&SOUL_RUNE=1	65 Magic	The Great Brain Robbery			20	4	0	F	runes	Arceuus	Y				
 spell	Cemetery Teleport		2980 3763 0			BLOOD_RUNE=1&LAW_RUNE=1&SOUL_RUNE=1	71 Magic				20	4	0	F	runes	Arceuus	Y				
-spell	Barrows Teleport		3564 3315 0			BLOOD_RUNE=1&LAW_RUNE=2&SOUL_RUNE=2	83 Magic				20	4	0	F	runes	Arceuus	Y				
+spell	Barrows Teleport		3564 3315 0			BLOOD_RUNE=1&LAW_RUNE=2&SOUL_RUNE=2	83 Magic	Priest in Peril			20	4	0	F	runes	Arceuus	Y				
 spell	Ape Atoll Teleport		2771 9102 0			BLOOD_RUNE=2&LAW_RUNE=2&SOUL_RUNE=2	90 Magic	Monkey Madness I			20	4	0	F	runes	Arceuus	Y				

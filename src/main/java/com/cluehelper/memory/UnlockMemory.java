@@ -32,10 +32,7 @@ public class UnlockMemory
 {
 	/** Named when it held only the balloons' stored logs. */
 	static final String UNLOCKS_KEY = "balloonStoredLogs";
-	static final String XERICS_HONOUR_KEY = "xericsHonour";
-	static final String DRAGONTOOTH_KEY = "dragontoothFreeTrips";
 	private static final String XERICS_HONOUR = "XERICS_HONOUR";
-	private static final String DRAGONTOOTH = "DRAGONTOOTH";
 	private static final String FROM_BALLOON = "balloon";
 	private static final String TABLET_USED = "As the talisman and tablet are held together, a surge of power connects the two.";
 	/** The real Honour landing (1254 3563) is 3 tiles north of the catalog's; a little more allows for a spread. */
@@ -49,8 +46,6 @@ public class UnlockMemory
 	@Inject
 	Client client;
 	MemorySlot<Learned> learned;
-	MemorySlot<Seen> legacyXericsHonour;
-	MemorySlot<Seen> legacyDragontooth;
 	WorldPoint lastTile;
 	Map<Integer, Integer> lastFares = Map.of();
 	/**
@@ -64,43 +59,11 @@ public class UnlockMemory
 	void init(MemoryStore memory)
 	{
 		learned = memory.slot(UNLOCKS_KEY, Learned.class, Learned::new);
-		legacyXericsHonour = memory.slot(XERICS_HONOUR_KEY, Seen.class, Seen::new);
-		legacyDragontooth = memory.slot(DRAGONTOOTH_KEY, Seen.class, Seen::new);
-	}
-
-	/** Before version 1 every flight paid with a carried log was taken for one paid from storage, so those are forgotten. */
-	private Set<String> migratedUnlocks()
-	{
-		Learned saved = learned.get();
-		if (saved.version < Learned.VERSION)
-		{
-			saved = learnedAs(saved.unlocks.stream().filter(unlock -> LANDING_UNLOCKS.stream()
-				.noneMatch(landing -> landing.fromBalloon && landing.name.equals(unlock))).collect(Collectors.toSet()));
-		}
-		return saved.unlocks;
-	}
-
-	private Learned learnedAs(Set<String> unlocks)
-	{
-		Learned next = new Learned();
-		next.unlocks = unlocks;
-		next.version = Learned.VERSION;
-		learned.set(next);
-		return next;
 	}
 
 	public Set<String> unlocks()
 	{
-		Set<String> unlocks = new HashSet<>(migratedUnlocks());
-		if (legacyXericsHonour.get().learnedAt > 0)
-		{
-			unlocks.add(XERICS_HONOUR);
-		}
-		if (legacyDragontooth.get().learnedAt > 0)
-		{
-			unlocks.add(DRAGONTOOTH);
-		}
-		return unlocks;
+		return Set.copyOf(learned.get().unlocks);
 	}
 
 	/** Call before the player model's GameTick handler, so its snapshot has fresh unlocks. */
@@ -169,10 +132,12 @@ public class UnlockMemory
 
 	private void setLearned(String unlock, boolean known)
 	{
-		Set<String> unlocks = new HashSet<>(migratedUnlocks());
+		Set<String> unlocks = new HashSet<>(learned.get().unlocks);
 		if (known ? unlocks.add(unlock) : unlocks.remove(unlock))
 		{
-			learnedAs(unlocks);
+			Learned next = new Learned();
+			next.unlocks = unlocks;
+			learned.set(next);
 		}
 	}
 
@@ -205,15 +170,6 @@ public class UnlockMemory
 
 	static final class Learned
 	{
-		static final int VERSION = 1;
-
 		Set<String> unlocks = new HashSet<>();
-		int version;
-	}
-
-	/** Xeric's Honour's and Dragontooth's own keys before {@link #UNLOCKS_KEY} held every unlock. */
-	static final class Seen
-	{
-		long learnedAt;
 	}
 }

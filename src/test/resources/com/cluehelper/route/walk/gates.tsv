@@ -11,229 +11,232 @@ id	Skills	Quests	Varbits	VarPlayers	Items
 9				139>49	1349=1|1351=1|1353=1|1355=1|1357=1|1359=1|1361=1|6739=1|13241=1|20011=1|23279=1|23673=1&975=1|6313=1|6315=1|6317=1
 10				212<14	
 11				267>0	
-12				4566=1	
-13				517>1	
-14				65=10	
-15				65>0	
-16				65>2	
-17			10996=0		
-18			10996=0	394>0;395=124	
-19			10996=0	394>0;395=4	
-20			11479>11		
-21			11479>3		
-22			11479>9		
-23			12276>39		
-24			12341=1		
-25			13841>10		
-26			13841>37		
-27			13841>41		
-28			13841>45		
-29			13841>47		
-30			13841>75		
-31			14862>11		
-32			14862>19		
-33			14862>5		
-34			15125>17;15125<22		
-35			15125>27		
-36			15125>37		
-37			15125>39		
-38			15125>9		
-39			15126>14		
-40			15126>30		
-41			15126>4		
-42			15128=16;15191=2;15192=0;15193=1;15194=1		
-43			15128=24;15191=2;15192=0;15193=1;15194=1		
-44			15128>29;15128<36;15191=2;15192=0;15193=1;15194=1		
-45			15128>37		
-46			15128>41		
-47			15128>7		
-48			15258=1;15259=1;15260=1		
-49			16632>9		
-50			16663>28		
-51			1869=5		
-52			19537=1		
-53			1990>39		
-54			2573=320		
-55			260>19		
-56			3311=340		
-57			3328=1;3329=1		
-58			3545>0		
-59			3598=1		
-60			3637>152		
-61			3741=1		
-62			3759>1		
-63			4469=1		
-64			4494=1;4534=1		
-65			487>10		
-66			496=1		
-67			5087=1		
-68			5088=1		
-69			538=1		
-70			5421=1		
-71			5628=1		
-72			5629>0		
-73			6027>6		
-74			6076=1		
-75			6109=1;6110=1;6111=1		
-76			6528>199		
-77			6528>74		
-78			8397=1		
-79			8398=1		
-80			9653>759		
-81			9653>759;10820=0		
-82			9819>27		
-83			9819>27;9858=0		
-84			9819>27;9859=0		
-85			9819>27;9860=0		
-86			9819>6		
-87			9819>9		
-88		Another Slice of H.A.M.			
-89		Below Ice Mountain			
-90		Beneath Cursed Sands			
-91		Children of the Sun			
-92		Creature of Fenkenstrain			
-93		Death on the Isle			
-94		Death to the Dorgeshuun			
-95		Desert Treasure I			
-96		Dragon Slayer II			
-97		Enter the Abyss			
-98		Garden of Tranquillity			
-99		In Aid of the Myreque			
-100		Legends' Quest			
-101		Lost City			
-102		Monkey Madness II			
-103		Mourning's End Part II			
-104		Olaf's Quest			
-105		Perilous Moons			
-106		Recipe for Disaster - Pirate Pete			
-107		Regicide			
-108		Shadow of the Storm			
-109		Shadows of Custodia			
-110		Sins of the Father			
-111		Song of the Elves			
-112		Swan Song			
-113		The Blood Moon Rises			
-114		The Final Dawn			
-115		The Final Dawn	16694=1		
-116		The Heart of Darkness			
-117		The Lost Tribe			
-118		Troll Stronghold			
-119		Underground Pass			
-120		Watchtower			
-121		Waterfall Quest	4516=1		
-122		While Guthix Sleeps			
-123	1 Agility				
-124	1 Agility	Mourning's End Part II			
-125	10 Agility				
-126	13 Agility				
-127	13 Agility		532>3		
-128	14 Agility		4462=1		
-129	15 Agility				
-130	15 Agility		6076=1		
-131	16 Agility				
-132	17 Agility				
-133	18 Agility				
-134	20 Agility				
-135	21 Agility				
-136	23 Agility;24 Ranged;28 Strength		5810=1		
-137	23 Agility;28 Strength;24 Ranged	Observatory Quest			
-138	23 Thieving				
-139	24 Agility				
-140	25 Agility				
-141	25 Agility		1990>39		
-142	26 Agility				
-143	28 Agility				
-144	29 Agility				
-145	30 Agility				
-146	30 Agility			176=10	
-147	31 Agility				
-148	31 Prayer				
-149	32 Agility				
-150	32 Cooking				
-151	33 Agility				
-152	35 Agility				
-153	35 Agility	Garden of Tranquillity			
-154	36 Agility				
-155	37 Agility			150=160	
-156	38 Agility				
-157	4 Agility				
-158	40 Agility				
-159	41 Agility				
-160	42 Agility				
-161	43 Agility				
-162	44 Agility				
-163	45 Agility				
-164	45 Farming				
-165	46 Agility				
-166	47 Agility				
-167	47 Agility			328=15	
-168	48 Agility				
-169	49 Agility				
-170	5 Agility				
-171	50 Agility				
-172	50 Agility			139>0	
-173	50 Agility			139>6	
-174	50 Firemaking				
-175	50 Thieving				
-176	51 Agility				
-177	52 Agility				
-178	54 Agility				
-179	55 Agility				
-180	56 Agility				
-181	56 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&WATER_RUNE=30
-182	57 Agility				
-183	58 Agility				
-184	58 Thieving				
-185	59 Agility				
-186	59 Agility	Shadows of Custodia			
-187	60 Agility				
-188	60 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&EARTH_RUNE=30
-189	60 Mining				
-190	60 Woodcutting				
-191	61 Agility				
-192	61 Thieving				
-193	62 Agility				
-194	63 Agility				
-195	63 Agility		10449=1		
-196	63 Agility		10450=1		
-197	63 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&FIRE_RUNE=30
-198	64 Agility				
-199	64 Agility	Shadows of Custodia			
-200	65 Agility				
-201	66 Agility				
-202	66 Magic				
-203	66 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&AIR_RUNE=30
-204	67 Agility				
-205	67 Agility		4464=1		
-206	68 Agility				
-207	68 Fishing				
-208	69 Agility				
-209	69 Agility		4441=2;5023=2		
-210	70 Agility				
-211	70 Hitpoints				
-212	71 Agility				
-213	71 Agility	Watchtower			
-214	72 Agility				
-215	73 Agility				
-216	74 Agility				
-217	76 Agility			328=15	
-218	77 Agility				
-219	78 Agility				
-220	79 Agility				
-221	79 Agility			139>49	
-222	80 Agility				
-223	81 Agility				
-224	81 Thieving				
-225	82 Agility				
-226	82 Agility	Cabin Fever			
-227	83 Agility				
-228	84 Agility				
-229	85 Agility				
-230	86 Agility				
-231	86 Agility		7255=138		
-232	87 Agility				
-233	91 Agility	Legends' Quest			24790=1|VARBIT_11799=1
-234	92 Slayer		10996=0	394>0;395=124	
-235	92 Slayer		10996=0	394>0;395=4	
-236	93 Agility;78 Mining	Darkness of Hallowvale			
-237	96 Agility	Legends' Quest			
+12				307>0	
+13				4566=1	
+14				517>1	
+15				65=10	
+16				65>0	
+17				65>2	
+18			10996=0		
+19			10996=0	394>0;395=124	
+20			10996=0	394>0;395=4	
+21			11479>11		
+22			11479>3		
+23			11479>9		
+24			12276>39		
+25			12341=1		
+26			13841>10		
+27			13841>37		
+28			13841>41		
+29			13841>45		
+30			13841>47		
+31			13841>75		
+32			14862>11		
+33			14862>19		
+34			14862>5		
+35			15125>17;15125<22		
+36			15125>27		
+37			15125>37		
+38			15125>39		
+39			15125>9		
+40			15126>14		
+41			15126>30		
+42			15126>4		
+43			15128=16;15191=2;15192=0;15193=1;15194=1		
+44			15128=24;15191=2;15192=0;15193=1;15194=1		
+45			15128>29;15128<36;15191=2;15192=0;15193=1;15194=1		
+46			15128>37		
+47			15128>41		
+48			15128>7		
+49			15258=1;15259=1;15260=1		
+50			16632>9		
+51			16663>28		
+52			1869=5		
+53			19537=1		
+54			1990>39		
+55			2573=320		
+56			260>19		
+57			3311=340		
+58			3328=1;3329=1		
+59			3545>0		
+60			3598=1		
+61			3637>152		
+62			3741=1		
+63			3759>1		
+64			4469=1		
+65			4494=1;4534=1		
+66			487>10		
+67			496=1		
+68			5087=1		
+69			5088=1		
+70			538=1		
+71			5421=1		
+72			5628=1		
+73			5629>0		
+74			6027>6		
+75			6076=1		
+76			6109=1;6110=1;6111=1		
+77			6528>199		
+78			6528>74		
+79			8397=1		
+80			8398=1		
+81			9653>759		
+82			9653>759;10820=0		
+83			9819>27		
+84			9819>27;9858=0		
+85			9819>27;9859=0		
+86			9819>27;9860=0		
+87			9819>6		
+88			9819>9		
+89		Another Slice of H.A.M.			
+90		Below Ice Mountain			
+91		Beneath Cursed Sands			
+92		Children of the Sun			
+93		Creature of Fenkenstrain			
+94		Death on the Isle			
+95		Death to the Dorgeshuun			
+96		Desert Treasure I			
+97		Dragon Slayer II			
+98		Enter the Abyss			
+99		Garden of Tranquillity			
+100		In Aid of the Myreque			
+101		In Search of the Myreque			
+102		Legends' Quest			
+103		Lost City			
+104		Monkey Madness II			
+105		Mourning's End Part II			
+106		Olaf's Quest			
+107		Perilous Moons			
+108		Priest in Peril			
+109		Recipe for Disaster - Pirate Pete			
+110		Regicide			
+111		Shadow of the Storm			
+112		Shadows of Custodia			
+113		Sins of the Father			
+114		Song of the Elves			
+115		Swan Song			
+116		The Blood Moon Rises			
+117		The Final Dawn			
+118		The Final Dawn	16694=1		
+119		The Heart of Darkness			
+120		The Lost Tribe			
+121		Troll Stronghold			
+122		Underground Pass			
+123		Watchtower			
+124		Waterfall Quest	4516=1		
+125		While Guthix Sleeps			
+126	1 Agility				
+127	1 Agility	Mourning's End Part II			
+128	10 Agility				
+129	13 Agility				
+130	13 Agility		532>3		
+131	14 Agility		4462=1		
+132	15 Agility				
+133	15 Agility		6076=1		
+134	16 Agility				
+135	17 Agility				
+136	18 Agility				
+137	20 Agility				
+138	21 Agility				
+139	23 Agility;24 Ranged;28 Strength		5810=1		
+140	23 Agility;28 Strength;24 Ranged	Observatory Quest			
+141	23 Thieving				
+142	24 Agility				
+143	25 Agility				
+144	25 Agility		1990>39		
+145	26 Agility				
+146	28 Agility				
+147	29 Agility				
+148	30 Agility				
+149	30 Agility			176=10	
+150	31 Agility				
+151	31 Prayer				
+152	32 Agility				
+153	32 Cooking				
+154	33 Agility				
+155	35 Agility				
+156	35 Agility	Garden of Tranquillity			
+157	36 Agility				
+158	37 Agility			150=160	
+159	38 Agility				
+160	4 Agility				
+161	40 Agility				
+162	41 Agility				
+163	42 Agility				
+164	43 Agility				
+165	44 Agility				
+166	45 Agility				
+167	45 Farming				
+168	46 Agility				
+169	47 Agility				
+170	47 Agility			328=15	
+171	48 Agility				
+172	49 Agility				
+173	5 Agility				
+174	50 Agility				
+175	50 Agility			139>0	
+176	50 Agility			139>6	
+177	50 Firemaking				
+178	50 Thieving				
+179	51 Agility				
+180	52 Agility				
+181	54 Agility				
+182	55 Agility				
+183	56 Agility				
+184	56 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&WATER_RUNE=30
+185	57 Agility				
+186	58 Agility				
+187	58 Thieving				
+188	59 Agility				
+189	59 Agility	Shadows of Custodia			
+190	60 Agility				
+191	60 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&EARTH_RUNE=30
+192	60 Mining				
+193	60 Woodcutting				
+194	61 Agility				
+195	61 Thieving				
+196	62 Agility				
+197	63 Agility				
+198	63 Agility		10449=1		
+199	63 Agility		10450=1		
+200	63 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&FIRE_RUNE=30
+201	64 Agility				
+202	64 Agility	Shadows of Custodia			
+203	65 Agility				
+204	66 Agility				
+205	66 Magic				
+206	66 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&AIR_RUNE=30
+207	67 Agility				
+208	67 Agility		4464=1		
+209	68 Agility				
+210	68 Fishing				
+211	69 Agility				
+212	69 Agility		4441=2;5023=2		
+213	70 Agility				
+214	70 Hitpoints				
+215	71 Agility				
+216	71 Agility	Watchtower			
+217	72 Agility				
+218	73 Agility				
+219	74 Agility				
+220	76 Agility			328=15	
+221	77 Agility				
+222	78 Agility				
+223	79 Agility				
+224	79 Agility			139>49	
+225	80 Agility				
+226	81 Agility				
+227	81 Thieving				
+228	82 Agility				
+229	82 Agility	Cabin Fever			
+230	83 Agility				
+231	84 Agility				
+232	85 Agility				
+233	86 Agility				
+234	86 Agility		7255=138		
+235	87 Agility				
+236	91 Agility	Legends' Quest			24790=1|VARBIT_11799=1
+237	92 Slayer		10996=0	394>0;395=124	
+238	92 Slayer		10996=0	394>0;395=4	
+239	93 Agility;78 Mining	Darkness of Hallowvale			
+240	96 Agility	Legends' Quest			

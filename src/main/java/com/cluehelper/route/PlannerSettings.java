@@ -1,7 +1,6 @@
 package com.cluehelper.route;
 
 import com.cluehelper.*;
-import com.cluehelper.player.AccountType;
 import lombok.*;
 
 /** Copied on the client thread. */
@@ -20,15 +19,12 @@ public class PlannerSettings
 	@Builder.Default
 	SaveConsumables saveConsumables = SaveConsumables.FLAT_FEE;
 
-	public static PlannerSettings from(ClueHelperConfig config, AccountType accountType)
+	public static PlannerSettings from(ClueHelperConfig config)
 	{
-		boolean stop = config.stopWildernessClues();
-		boolean avoid = stop || config.avoidWilderness() == AvoidWilderness.ALWAYS
-			|| config.avoidWilderness() == AvoidWilderness.HARDCORE_ONLY && accountType.isHardcore();
 		return PlannerSettings.builder()
 			.spellbookChanges(config.spellbookChanges())
-			.avoidWilderness(avoid)
-			.stopWildernessClues(stop)
+			.avoidWilderness(config.avoidWilderness() != AvoidWilderness.NEVER)
+			.stopWildernessClues(config.avoidWilderness() == AvoidWilderness.ALWAYS)
 			.bankEdge(config.useBank())
 			.scrollBookOutOfWilderness(config.scrollBookOutOfWilderness())
 			.saveConsumables(config.saveConsumables())

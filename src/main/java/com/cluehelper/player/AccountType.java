@@ -22,11 +22,6 @@ public enum AccountType
 		return this != ULTIMATE_IRONMAN;
 	}
 
-	public boolean isHardcore()
-	{
-		return this == HARDCORE_IRONMAN || this == HARDCORE_GROUP_IRONMAN;
-	}
-
 	/** Shares a group storage. */
 	public boolean isGroup()
 	{

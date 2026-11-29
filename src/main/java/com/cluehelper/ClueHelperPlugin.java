@@ -32,10 +32,10 @@ import net.runelite.client.ui.overlay.*;
 @PluginDependency(BankTagsPlugin.class)
 public class ClueHelperPlugin extends Plugin
 {
-	private static final Set<String> HOT_COLD_KEYS = Set.of("avoidWilderness", "stopWildernessClues");
-	/** The on/off setting the Overlay dropdown replaced. */
-	private static final String OLD_SHOW_BOX_KEY = "showBox";
-	private static final String GUIDE_BOX_KEY = "guideBox";
+	private static final String AVOID_WILDERNESS_KEY = "avoidWilderness";
+	/** The on/off setting merged into Avoid Wilderness's Always. */
+	private static final String OLD_STOP_WILDERNESS_KEY = "stopWildernessClues";
+	private static final String OLD_HARDCORE_ONLY = "HARDCORE_ONLY";
 
 	@Inject
 	ClueLink clueLink;
@@ -163,7 +163,7 @@ public class ClueHelperPlugin extends Plugin
 	protected void startUp()
 	{
 		backgroundThread.start();
-		carryOverHiddenBox();
+		carryOverWildernessSettings();
 		guideOverlay.show(GuideBox.EMPTY);
 		clueLink.start();
 		playerModel.start();
@@ -410,7 +410,7 @@ public class ClueHelperPlugin extends Plugin
 		}
 		clientThread.invokeLater(box::refresh);
 		clientThread.invokeLater(this::mergeCoreBox);
-		if (HOT_COLD_KEYS.contains(event.getKey()))
+		if (AVOID_WILDERNESS_KEY.equals(event.getKey()))
 		{
 			clientThread.invokeLater(() ->
 			{
@@ -429,19 +429,18 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onProfileChanged();
 	}
 
-	/** A player who turned the old "Show the box" off keeps no box. */
-	private void carryOverHiddenBox()
+	/** Stop Wilderness clues on becomes Always; Hardcore only becomes Avoid. */
+	private void carryOverWildernessSettings()
 	{
-		String oldShowBox = configManager.getConfiguration(ClueHelperConfig.GROUP, OLD_SHOW_BOX_KEY);
-		if (oldShowBox == null)
+		if (Boolean.TRUE.toString().equals(configManager.getConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY)))
 		{
-			return;
+			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.ALWAYS);
 		}
-		if (Boolean.FALSE.toString().equals(oldShowBox))
+		else if (OLD_HARDCORE_ONLY.equals(configManager.getConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY)))
 		{
-			configManager.setConfiguration(ClueHelperConfig.GROUP, GUIDE_BOX_KEY, GuideBoxStyle.NONE);
+			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.AVOID);
 		}
-		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_SHOW_BOX_KEY);
+		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY);
 	}
 
 	/** Reads core's state when it runs, so a call queued before shutDown finds core inactive and changes nothing. */

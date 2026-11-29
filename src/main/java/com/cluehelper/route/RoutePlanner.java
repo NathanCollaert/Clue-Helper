@@ -256,7 +256,7 @@ public class RoutePlanner
 		AvailabilitySet carried = availability.getCarried();
 		RequiredItems required = stepNeeds.of(step);
 		Trigger trigger = new Trigger(step, snapshot.getVersion(), carried.getSnapshotVersion(), carried.getValidUntilMinute(),
-			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), PlannerSettings.from(config, snapshot.getAccountType()),
+			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), PlannerSettings.from(config),
 			Set.copyOf(refusedChanges), bankMemory.getVersion(), bankMemory.isBankOpen(), required, isForeignHouse());
 		boolean wasAhead = ahead;
 		ahead = shown == null;
@@ -344,7 +344,7 @@ public class RoutePlanner
 			.table(walk.getTable())
 			.noTeleport(walk.getNoTeleport().now(client::getVarbitValue))
 			.start(start)
-			.settings(PlannerSettings.from(config, snapshot.getAccountType()))
+			.settings(PlannerSettings.from(config))
 			.revertTicksLeft(revertTicksLeft())
 			.refusedChanges(Set.copyOf(refusedChanges))
 			.foreignHouseStart(isForeignHouse())

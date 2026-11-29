@@ -15,48 +15,22 @@ public interface ClueHelperConfig extends Config
 	String routesSection = "routes";
 
 	@ConfigSection(
-		name = "Spellbook changes",
-		description = "Routes that change your spellbook on the way",
-		position = 1
-	)
-	String spellbookSection = "spellbook";
-
-	@ConfigSection(
 		name = "Guidance",
 		description = "What the plugin shows and draws for the current sub-step",
-		position = 2
+		position = 1
 	)
 	String guidanceSection = "guidance";
-
-	@ConfigSection(
-		name = "Master clues",
-		description = "Juggling a quick three-step",
-		position = 3
-	)
-	String masterSection = "master";
 
 	@ConfigItem(
 		keyName = "avoidWilderness",
 		name = "Avoid Wilderness",
-		description = "Leave out Wilderness routes for steps outside it",
+		description = "Avoid enters only for Wilderness clues; Always warns instead of guiding there",
 		section = routesSection,
 		position = 0
 	)
 	default AvoidWilderness avoidWilderness()
 	{
 		return AvoidWilderness.NEVER;
-	}
-
-	@ConfigItem(
-		keyName = "stopWildernessClues",
-		name = "Stop Wilderness clues",
-		description = "Show a red warning instead of guiding into the Wilderness",
-		section = routesSection,
-		position = 1
-	)
-	default boolean stopWildernessClues()
-	{
-		return false;
 	}
 
 	@ConfigItem(
@@ -99,12 +73,36 @@ public interface ClueHelperConfig extends Config
 		keyName = "spellbookChanges",
 		name = "Spellbook changes",
 		description = "Spellbook Swap only never leaves you on another book",
-		section = spellbookSection,
-		position = 0
+		section = routesSection,
+		position = 5
 	)
 	default SpellbookChanges spellbookChanges()
 	{
 		return SpellbookChanges.ALL;
+	}
+
+	@ConfigItem(
+		keyName = "threeStepSwaps",
+		name = "Three-step swaps",
+		description = "Keep the quickest three-step and guide combining its pieces onto slower ones",
+		section = routesSection,
+		position = 6
+	)
+	default boolean threeStepSwaps()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "threeStepKeep",
+		name = "Three-step to keep",
+		description = "Score three-steps by your teleports now, or as a maxed account would",
+		section = routesSection,
+		position = 7
+	)
+	default ThreeStepKeep threeStepKeep()
+	{
+		return ThreeStepKeep.QUICKEST_NOW;
 	}
 
 	@ConfigItem(
@@ -189,29 +187,5 @@ public interface ClueHelperConfig extends Config
 	default boolean showNextStep()
 	{
 		return true;
-	}
-
-	@ConfigItem(
-		keyName = "threeStepSwaps",
-		name = "Three-step swaps",
-		description = "Keep the quickest three-step and guide combining its pieces onto slower ones",
-		section = masterSection,
-		position = 0
-	)
-	default boolean threeStepSwaps()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "threeStepKeep",
-		name = "Three-step to keep",
-		description = "Score three-steps by your teleports now, or as a maxed account would",
-		section = masterSection,
-		position = 1
-	)
-	default ThreeStepKeep threeStepKeep()
-	{
-		return ThreeStepKeep.QUICKEST_NOW;
 	}
 }
