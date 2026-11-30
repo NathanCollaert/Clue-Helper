@@ -73,6 +73,7 @@ public class HotColdService
 	volatile HotColdPlan plan;
 	volatile Set<String> coreSpots = Set.of();
 	volatile boolean coreReset;
+	volatile WorldPoint coreSoleSpot;
 
 	/** What {@link #plan} was planned from. */
 	@Getter
@@ -246,10 +247,22 @@ public class HotColdService
 		{
 			coreSpots = Set.of();
 			coreReset = true;
+			coreSoleSpot = null;
 			return;
 		}
-		coreSpots = new HashSet<>(solver.getPossibleLocations()).stream().map(HotColdLocation::name).collect(Collectors.toUnmodifiableSet());
+		Set<HotColdLocation> left = new HashSet<>(solver.getPossibleLocations());
+		coreSpots = left.stream().map(HotColdLocation::name).collect(Collectors.toUnmodifiableSet());
+		coreSoleSpot = left.size() == 1 ? left.iterator().next().getWorldPoint() : null;
 		coreReset = solver.getLastWorldPoint() == null;
+	}
+
+	/**
+	 * Whether the Clue Scroll plugin draws its spade on the tile. It draws one on each spot it holds but stops at the first
+	 * outside the scene, so only a sole spot is sure to be marked.
+	 */
+	public boolean coreMarksSpade(WorldPoint tile)
+	{
+		return tile.equals(coreSoleSpot);
 	}
 
 	private void submit(Step step)

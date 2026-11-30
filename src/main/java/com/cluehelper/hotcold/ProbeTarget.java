@@ -5,6 +5,7 @@ import java.util.*;
 import javax.inject.Singleton;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 
 /**
  * The hot/cold planner's chosen tile, which the route planner and the guide travel to instead of core's spots. Kept
@@ -70,7 +71,7 @@ public class ProbeTarget
 			.targets(List.of(chosen.getTile()))
 			.requirements(step.getRequirements().plus(tier.getDevice()))
 			.waypointAct(chosen.getAct())
-			.actItems(chosen.isDig() ? Set.of() : Set.of(tier.getDeviceItemId()))
+			.actItems(Set.of(chosen.isDig() ? ItemID.SPADE : tier.getDeviceItemId()))
 			.actAnywhere(chosen.isHere())
 			.build();
 	}
