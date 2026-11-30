@@ -66,10 +66,10 @@ test {
 
 tasks.register('fastTest', Test) {
 	group = 'verification'
-	description = 'Every test but the four slowest (the campaign and its variants, the gear acts, the hot/cold simulation), while working: gradlew fastTest'
+	description = 'Every test but the five slowest (the campaign and its variants, the gear acts, the guide walk, the hot/cold simulation), while working: gradlew fastTest'
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath
-	exclude '**/CampaignGoldensTest*', '**/CampaignVariantsTest*', '**/GearActsGoldenTest*', '**/HotColdSimulationTest*'
+	exclude '**/CampaignGoldensTest*', '**/CampaignVariantsTest*', '**/GearActsGoldenTest*', '**/StepGuideWalkTest*', '**/HotColdSimulationTest*'
 }
 
 tasks.register('fullTest', Test) {

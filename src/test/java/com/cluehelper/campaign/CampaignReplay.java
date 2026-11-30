@@ -40,6 +40,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -117,19 +118,33 @@ public final class CampaignReplay
 	/** Every finished step whose replayed guide has a sub-step {@code kept}, with the step and needs it was written for. */
 	public static List<Guide> guides(Predicate<SubStep> kept) throws IOException
 	{
+		List<Guide> guides = new ArrayList<>();
+		eachGuide(guide ->
+		{
+			if (guide.subSteps.stream().anyMatch(kept))
+			{
+				guides.add(guide.withInput(null).withLister(null));
+			}
+		});
+		return guides;
+	}
+
+	/** Every item name the recordings were given, by id. */
+	public static Map<Integer, String> itemNames() throws IOException
+	{
+		return Goldens.openForTest().itemNames();
+	}
+
+	/** Every finished step's replayed guide in turn, whole: one at a time, as each start's walk is large. */
+	public static void eachGuide(Consumer<Guide> visitor) throws IOException
+	{
 		CampaignReplay replay = load();
 		Goldens goldens = Goldens.openForTest();
-		List<Guide> guides = new ArrayList<>();
 		for (Path file : goldens.files())
 		{
 			CampaignRecording recording = goldens.read(file);
-			Guide guide = replay.guide(recording, file.getParent(), Variant.asRecorded(recording));
-			if (guide.subSteps.stream().anyMatch(kept))
-			{
-				guides.add(guide.withInput(null));
-			}
+			visitor.accept(replay.guide(recording, file.getParent(), Variant.asRecorded(recording)));
 		}
-		return guides;
 	}
 
 	@Value
@@ -141,11 +156,14 @@ public final class CampaignReplay
 		PlayerSnapshot player;
 		/** The item names the client gave while the step was recorded, by id. */
 		Map<Integer, String> names;
-		/** What the plan was planned from; null in {@link #guides}, which keep many and its start's walk is large. */
+		/** What the plan was planned from; null in {@link #guides}, which keeps many and its start's walk is large. */
 		@With
 		PlanInput input;
 		Plan plan;
 		List<SubStep> subSteps;
+		/** Lists the sub-steps of a route for the step, reading the recording's tape; null in {@link #guides}. */
+		@With
+		SubSteps lister;
 	}
 
 	/**
@@ -211,7 +229,7 @@ public final class CampaignReplay
 			variant.getSettings()::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports,
 			(leg, tiles) -> table.exitBetween(leg.getFrom(), leg.getTo(), tiles));
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
-		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide);
+		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide, subSteps);
 	}
 
 	private static Map<Integer, String> recordedNames(CampaignRecording recording)

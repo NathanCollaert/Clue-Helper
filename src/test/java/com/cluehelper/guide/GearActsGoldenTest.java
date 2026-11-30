@@ -1,6 +1,7 @@
 package com.cluehelper.guide;
 
 import com.cluehelper.Golden;
+import com.cluehelper.StrictFake;
 import com.cluehelper.campaign.CampaignReplay;
 import com.cluehelper.memory.FakeProfileConfig;
 import com.cluehelper.player.PlayerModel;
@@ -12,7 +13,6 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -156,7 +156,7 @@ public class GearActsGoldenTest
 	}
 
 	/** Core's requirement types keep their ids private, so they are read by field. */
-	private static Set<Integer> ids(Object requirement)
+	static Set<Integer> ids(Object requirement)
 	{
 		Set<Integer> ids = new TreeSet<>();
 		Integer start = null;
@@ -385,39 +385,17 @@ public class GearActsGoldenTest
 
 		private Client client(Loadout loadout)
 		{
-			return (Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class}, (proxy, method, args) ->
-			{
-				switch (method.getName())
-				{
-					case "getItemDefinition":
-						return definition((Integer) args[0]);
-					case "getItemContainer":
-						Item[] worn = loadout.bySlot();
-						return Proxy.newProxyInstance(ItemContainer.class.getClassLoader(), new Class<?>[]{ItemContainer.class},
-							(container, read, none) -> worn);
-					default:
-						throw new UnsupportedOperationException("the gear golden's client has no " + method);
-				}
-			});
+			return StrictFake.of(Client.class, Map.of(
+				"getItemDefinition", args -> definition((Integer) args[0]),
+				"getItemContainer", args -> StrictFake.of(ItemContainer.class, Map.of("getItems", none -> loadout.bySlot()))));
 		}
 
 		private ItemComposition definition(int id)
 		{
-			return (ItemComposition) Proxy.newProxyInstance(ItemComposition.class.getClassLoader(), new Class<?>[]{ItemComposition.class},
-				(proxy, method, args) ->
-				{
-					switch (method.getName())
-					{
-						case "getName":
-							return item(id)[1];
-						case "getInventoryActions":
-							return actions(id);
-						case "getId":
-							return id;
-						default:
-							throw new UnsupportedOperationException("the gear golden's items have no " + method);
-					}
-				});
+			return StrictFake.of(ItemComposition.class, Map.of(
+				"getName", args -> item(id)[1],
+				"getInventoryActions", args -> actions(id),
+				"getId", args -> id));
 		}
 	}
 }
