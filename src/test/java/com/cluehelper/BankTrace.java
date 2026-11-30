@@ -1,7 +1,7 @@
 package com.cluehelper;
 
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.memory.BankMemory;
 import java.io.File;
 import java.util.Objects;

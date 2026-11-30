@@ -1,7 +1,6 @@
 package com.cluehelper.player;
 
 import com.cluehelper.Tables;
-import com.cluehelper.guide.FairyDials;
 import com.cluehelper.memory.*;
 import com.google.gson.Gson;
 import java.util.*;
@@ -433,7 +432,7 @@ public class PlayerModel
 	/** The code the rings' Last-destination goes to, or null before the player's first ring teleport. */
 	private String lastFairyRing()
 	{
-		return client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) == 0 ? null : FairyDials.code(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC));
+		return client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) == 0 ? null : FairyCode.of(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC));
 	}
 
 	private Map<Integer, Integer> contents(int containerId)

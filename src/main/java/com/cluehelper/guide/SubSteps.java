@@ -17,8 +17,8 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.game.*;
 import net.runelite.client.plugins.cluescrolls.clues.item.*;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Kind;
+import com.cluehelper.step.SubStep.Tab;
 
 @Singleton
 @RequiredArgsConstructor

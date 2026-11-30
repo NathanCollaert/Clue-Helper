@@ -1,6 +1,5 @@
 package com.cluehelper.campaign;
 
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.guide.SubSteps;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.memory.StashMemory;
@@ -11,14 +10,15 @@ import com.cluehelper.route.LoadedScene;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RequiredItems;
+import com.cluehelper.route.StageTarget;
 import com.cluehelper.route.StepNeeds;
 import com.cluehelper.route.UsableItems;
 import com.cluehelper.route.WalkCosts;
 import com.cluehelper.step.CoreClues;
-import com.cluehelper.step.StageTarget;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;
 import com.cluehelper.step.StepResolver;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import com.cluehelper.transport.ItemClause;
 import com.cluehelper.transport.Requirements;

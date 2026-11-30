@@ -3,7 +3,6 @@ package com.cluehelper.guide;
 import com.cluehelper.Tables;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.player.*;
-import com.cluehelper.route.Exit;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
@@ -13,7 +12,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Tab;
 
 /**
  * What the overlays mark for a sub-step: its items, tab, spell, menu target, and the one-click fill of the items,

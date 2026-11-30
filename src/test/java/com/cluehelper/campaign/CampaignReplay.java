@@ -1,7 +1,7 @@
 package com.cluehelper.campaign;
 
 import com.cluehelper.PlanReplay;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.guide.SubSteps;
 import com.cluehelper.memory.StashMemory;
 import com.cluehelper.player.Loadouts;
@@ -23,7 +23,7 @@ import com.cluehelper.route.StepNeeds;
 import com.cluehelper.route.WalkGates;
 import com.cluehelper.route.WalkTable;
 import com.cluehelper.step.CoreClues;
-import com.cluehelper.step.StageTarget;
+import com.cluehelper.route.StageTarget;
 import com.cluehelper.step.Stages;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;

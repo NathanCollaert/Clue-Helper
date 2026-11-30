@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.Function;
 import net.runelite.api.coords.WorldPoint;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /** The sub-step for each kind of route leg: what it says, where it leads and where it lands. */
 final class LegSteps

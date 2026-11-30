@@ -135,6 +135,82 @@ public class ConventionsTest
 		assertEquals("the client in a planner class:\n" + String.join("\n", hits), 0, hits.size());
 	}
 
+	/**
+	 * The layering, the only place it is written down. From the bottom: the root package's shared data and config
+	 * ({@code Tables}, {@code BundledData}, the config enums), which every package may import; the data ({@code step},
+	 * {@code transport}); the player state ({@code player}, {@code memory}, {@code poh}, one layer that reads itself,
+	 * whose value types the data also holds); planning ({@code route}, then {@code hotcold}); guidance ({@code guide});
+	 * drawing ({@code ui}); and the plugin in the root package, which wires everything. {@code link} reads core's clue
+	 * and is read by planning; its three-step swap plans with {@code route}. A new edge is a design change: move the
+	 * type instead, or add the edge here on purpose.
+	 */
+	private static final Map<String, Set<String>> ALLOWED_IMPORTS = Map.ofEntries(
+		Map.entry("step", Set.of("player", "transport")),
+		Map.entry("transport", Set.of("player", "memory")),
+		Map.entry("player", Set.of("memory")),
+		Map.entry("memory", Set.of("player", "step", "transport")),
+		Map.entry("poh", Set.of("memory", "player", "route", "transport")),
+		Map.entry("link", Set.of("memory", "player", "route", "step", "transport")),
+		Map.entry("route", Set.of("link", "memory", "player", "poh", "step", "transport")),
+		Map.entry("hotcold", Set.of("link", "memory", "player", "route", "step", "transport")),
+		Map.entry("guide", Set.of("memory", "player", "poh", "route", "step", "transport")),
+		Map.entry("ui", Set.of("guide", "hotcold", "link", "memory", "player", "poh", "route", "step", "transport")));
+	private static final Pattern PLUGIN_IMPORT = Pattern.compile("^import (?:static )?com\\.cluehelper\\.(?:([a-z]\\w*)\\.)?", Pattern.MULTILINE);
+
+	@Test
+	public void packagesImportOnlyTheLayersBelowThem() throws IOException
+	{
+		Path root = MAIN_SOURCES.resolve("com/cluehelper");
+		List<String> hits = new ArrayList<>();
+		for (Path file : javaFiles(root))
+		{
+			Path dir = root.relativize(file).getParent();
+			if (dir == null)
+			{
+				continue;
+			}
+			String from = dir.toString();
+			Matcher imported = PLUGIN_IMPORT.matcher(Files.readString(file));
+			while (imported.find())
+			{
+				String to = imported.group(1);
+				if (to != null && !to.equals(from) && !ALLOWED_IMPORTS.getOrDefault(from, Set.of()).contains(to))
+				{
+					hits.add(root.relativize(file) + " imports " + to);
+				}
+			}
+		}
+		assertEquals("imports against the layering:\n" + String.join("\n", hits), 0, hits.size());
+	}
+
+	private static final Pattern ENUM_CONSTANT = Pattern.compile("^\\t\\t([A-Z_]+),?$", Pattern.MULTILINE);
+	private static final Pattern CASE_LABEL = Pattern.compile("\\bcase ([A-Z_]+):");
+
+	/** Java 11 doesn't check a switch for missing cases: a new kind would only throw at run time, on the tick it is current. */
+	@Test
+	public void everySubStepKindHasACompletionCase() throws IOException
+	{
+		String subStep = Files.readString(MAIN_SOURCES.resolve("com/cluehelper/step/SubStep.java"));
+		int kinds = subStep.indexOf("public enum Kind");
+		Set<String> declared = matches(ENUM_CONSTANT, subStep.substring(kinds, bodyEnd(subStep, subStep.indexOf('{', kinds) + 1)));
+		String guide = Files.readString(MAIN_SOURCES.resolve("com/cluehelper/guide/StepGuide.java"));
+		int isComplete = guide.indexOf("boolean isComplete(SubStep");
+		Set<String> handled = matches(CASE_LABEL, guide.substring(isComplete, bodyEnd(guide, guide.indexOf('{', isComplete) + 1)));
+		assertTrue("no kinds read from SubStep.Kind", declared.size() > 1);
+		assertEquals("SubStep kinds StepGuide.isComplete has no case for", declared, handled);
+	}
+
+	private static Set<String> matches(Pattern pattern, String text)
+	{
+		Set<String> found = new TreeSet<>();
+		Matcher m = pattern.matcher(text);
+		while (m.find())
+		{
+			found.add(m.group(1));
+		}
+		return found;
+	}
+
 	@Test
 	public void configHasEveryKey() throws IOException
 	{

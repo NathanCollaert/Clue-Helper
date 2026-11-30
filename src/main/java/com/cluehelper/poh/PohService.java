@@ -1,7 +1,6 @@
 package com.cluehelper.poh;
 
 import com.cluehelper.*;
-import com.cluehelper.guide.SceneObjects;
 import com.cluehelper.memory.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
@@ -292,7 +291,7 @@ public class PohService
 				for (int y = 0; y < tiles[z][x].length; y++)
 				{
 					Tile tile = tiles[z][x][y];
-					for (TileObject object : tile == null ? List.<TileObject>of() : SceneObjects.objectsOn(tile))
+					for (TileObject object : tile == null ? List.<TileObject>of() : LoadedScene.objectsOn(tile))
 					{
 						if (pieces.contains(object.getId()))
 						{

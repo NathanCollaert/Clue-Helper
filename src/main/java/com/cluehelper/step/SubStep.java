@@ -1,7 +1,6 @@
-package com.cluehelper.guide;
+package com.cluehelper.step;
 
 import com.cluehelper.player.Book;
-import com.cluehelper.route.Exit;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
@@ -37,6 +36,11 @@ public class SubStep
 		ITEM_HELD,
 		/** The music tab's now playing is {@code track}. */
 		TRACK_PLAYING
+	}
+
+	public enum Tab
+	{
+		NONE, INVENTORY, EQUIPMENT, MAGIC, EMOTES, MUSIC
 	}
 
 	public enum Kind
@@ -143,7 +147,7 @@ public class SubStep
 	String carriedWhenDone;
 	/** The side tab the act is done in: Emotes for an emote, Music for a track. */
 	@Builder.Default
-	StepGuide.Tab tab = StepGuide.Tab.NONE;
+	Tab tab = Tab.NONE;
 
 	public static SubStepBuilder of(Kind kind, String text)
 	{

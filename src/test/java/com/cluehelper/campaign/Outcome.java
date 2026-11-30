@@ -1,10 +1,9 @@
 package com.cluehelper.campaign;
 
-import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RouteText;
+import com.cluehelper.step.SubStep;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -123,7 +122,7 @@ public class Outcome
 		addIds(parts, "npcs", step.getNpcIds());
 		addIds(parts, "npc names", step.getNpcNames());
 		addText(parts, "option", step.getOption());
-		addText(parts, "tab", step.getTab() == StepGuide.Tab.NONE ? null : step.getTab().name());
+		addText(parts, "tab", step.getTab() == SubStep.Tab.NONE ? null : step.getTab().name());
 		addText(parts, "to", tile(step.getWaypoint()));
 		addText(parts, "goal", step.getGoal() == null ? null : tile(step.getGoal()) + " r" + step.getRadius());
 		addIds(parts, "act items", step.getActItems());

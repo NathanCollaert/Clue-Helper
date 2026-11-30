@@ -1,10 +1,10 @@
 package com.cluehelper;
 
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.player.PositionRules;
 import com.cluehelper.route.Leg;
 import com.cluehelper.route.Route;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import com.cluehelper.transport.Category;
 import com.cluehelper.transport.SpellbookChange;

@@ -2,6 +2,7 @@ package com.cluehelper.guide;
 
 import com.cluehelper.Tables;
 import com.cluehelper.player.*;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.*;
 import java.util.*;
 import javax.inject.*;

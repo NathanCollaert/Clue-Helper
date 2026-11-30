@@ -1,7 +1,6 @@
 package com.cluehelper.link;
 
 import com.cluehelper.*;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.memory.*;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
@@ -64,7 +63,7 @@ public class ThreeStepSwap
 	@Inject
 	ThreeStepScorer scorer;
 	@Inject
-	RoutePlanner routes;
+	BundledData bundledData;
 	MemorySlot<Clues> remembered;
 	/** Whether a master clue was in the inventory at the last tick, and how many pieces. */
 	boolean held;
@@ -258,7 +257,7 @@ public class ThreeStepSwap
 	/** Null for a clue held. A clue is dropped beside one on the floor, so each lies apart and is picked up on its own. */
 	private Step at(Clue clue, SubStep act)
 	{
-		WalkData walk = routes.getWalk();
+		WalkData walk = bundledData.getWalk().getNow(null);
 		if (clue.place == Place.FLOOR)
 		{
 			WorldPoint tile = act == DROP && clue.beside != null ? clue.beside : clue.tile;
@@ -323,7 +322,7 @@ public class ThreeStepSwap
 			return here == null ? coreStep : step(List.of(here), COMBINE);
 		}
 		BankMemory.Seen bank = bankMemory.getBank();
-		WalkData walk = routes.getWalk();
+		WalkData walk = bundledData.getWalk().getNow(null);
 		boolean banked = bank != null && PIECES.stream().anyMatch(bank.items::containsKey);
 		return banked && walk != null ? step(walk.getTable().bankTiles(), WITHDRAW_PIECES) : coreStep;
 	}

@@ -1,8 +1,9 @@
 package com.cluehelper.route;
 
+import java.util.*;
 import lombok.*;
 import net.runelite.api.*;
-import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.coords.*;
 
 /** The loaded scene's collision flags as captured, and the closed doors on it a walk may open at a cost. */
 @Value
@@ -162,5 +163,34 @@ public class LoadedScene
 	private static boolean free(int[][] f, int x, int y, int sides)
 	{
 		return x >= 0 && y >= 0 && x < f.length && y < f[x].length && (f[x][y] & (FULL | sides)) == 0;
+	}
+
+	/** The loaded scene's tile at a world point; null outside it. */
+	public static Tile tile(WorldView view, WorldPoint at)
+	{
+		LocalPoint local = view == null ? null : LocalPoint.fromWorld(view, at);
+		return local == null ? null : view.getScene().getTiles()[at.getPlane()][local.getSceneX()][local.getSceneY()];
+	}
+
+	/** The tile's game objects, then its wall, ground and decorative object: a large object is on each tile it covers. */
+	public static List<TileObject> objectsOn(Tile tile)
+	{
+		List<TileObject> objects = new ArrayList<>(0);
+		for (GameObject object : tile.getGameObjects())
+		{
+			addPresent(objects, object);
+		}
+		addPresent(objects, tile.getWallObject());
+		addPresent(objects, tile.getGroundObject());
+		addPresent(objects, tile.getDecorativeObject());
+		return objects;
+	}
+
+	private static void addPresent(List<TileObject> objects, TileObject object)
+	{
+		if (object != null)
+		{
+			objects.add(object);
+		}
 	}
 }

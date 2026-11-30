@@ -42,6 +42,20 @@ public class GuideBoxPresenter
 	ClueHelperConfig config;
 	@Inject
 	GuideOverlay overlay;
+	boolean shownWorking;
+	List<Object> shownLines = List.of();
+
+	/** Call each tick: the box again once the planner starts or stops working, or a line from outside the plan changes. */
+	public void refreshIfChanged()
+	{
+		List<Object> lines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes(), guide.getPrayerWarning());
+		if (planner.isWorking() != shownWorking || !lines.equals(shownLines))
+		{
+			shownWorking = planner.isWorking();
+			shownLines = lines;
+			refresh();
+		}
+	}
 
 	public void refresh()
 	{

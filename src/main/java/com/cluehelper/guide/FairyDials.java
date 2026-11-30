@@ -7,14 +7,12 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.util.Text;
+import static com.cluehelper.player.FairyCode.*;
 
 @Singleton
 public class FairyDials
 {
-	private static final int COUNT = 3;
-	private static final int LETTERS_PER_DIAL = 4;
 	private static final int LOG_COMPONENTS_PER_CODE = 2;
-	private static final String LETTERS = "ABCDIJKLPQRS";
 	private static final int[] VARBITS = {VarbitID.FAIRYRING_1, VarbitID.FAIRYRING_2, VarbitID.FAIRYRING_3};
 
 	@Inject
@@ -48,21 +46,6 @@ public class FairyDials
 			}
 		}
 		return letters;
-	}
-
-	/**
-	 * The code a ring's last-destination varbit names: two bits per dial, the left dial highest, each counted as the
-	 * dial's own varbit is.
-	 */
-	public static String code(int lastLocation)
-	{
-		StringBuilder code = new StringBuilder();
-		for (int dial = 0; dial < COUNT; dial++)
-		{
-			int varbit = lastLocation >> 2 * (COUNT - 1 - dial) & LETTERS_PER_DIAL - 1;
-			code.append(LETTERS.charAt(dial * LETTERS_PER_DIAL + (LETTERS_PER_DIAL - varbit) % LETTERS_PER_DIAL));
-		}
-		return code.toString();
 	}
 
 	/**

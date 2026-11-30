@@ -1,8 +1,8 @@
 package com.cluehelper;
 
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.link.ClueLink;
+import com.cluehelper.step.SubStep;
 import com.google.gson.Gson;
 import java.io.File;
 import java.util.ArrayList;

@@ -1,9 +1,9 @@
 package com.cluehelper;
 
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.route.Leg;
 import com.cluehelper.route.Route;
+import com.cluehelper.step.SubStep;
 import com.google.gson.Gson;
 import java.io.File;
 import java.util.Comparator;

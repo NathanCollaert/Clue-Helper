@@ -11,7 +11,7 @@ import com.cluehelper.guide.ActWatcher;
 import com.cluehelper.guide.LeftClicks;
 import com.cluehelper.guide.MenuLines;
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.link.StepChange;

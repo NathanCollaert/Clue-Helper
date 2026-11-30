@@ -15,13 +15,12 @@ import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
-import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.util.Text;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /**
  * Client thread only. While a teleport or book change is under way, a new route waits: the cast spends runes or starts
@@ -30,23 +29,10 @@ import com.cluehelper.guide.SubStep.Kind;
 @Singleton
 public class StepGuide
 {
-	public enum Tab
-	{
-		NONE, INVENTORY, EQUIPMENT, MAGIC, EMOTES, MUSIC
-	}
-
 	static final String KEEP_GOING = "Keep going: ";
 	/** An object's own location and the tile a click on it names can differ by its size. */
 	private static final int TASK_OBJECT_TILES = 2;
 
-	private static final String CAPE_LIMIT_TEXT = "five times per day";
-	private static final int NO_ANIMATION = -1;
-	/** A teleport's animation can end a tick or two before the player lands. */
-	private static final int LANDING_TICKS = 3;
-	/** A teleport animates on its click's tick or within two: any other animation (a block while being hit) isn't travel. */
-	private static final int TRAVEL_START_TICKS = 2;
-	/** The Grouping teleport starts its animation 3-6 ticks after the click. */
-	private static final int MINIGAME_TRAVEL_START_TICKS = 7;
 	private static final int OBJECT_REFRESH_TICKS = 5;
 	/** A bank node sits on the walkable tile in front of its booth, chest or banker. */
 	private static final int BANK_TILES = 3;
@@ -67,10 +53,7 @@ public class StepGuide
 	private static final int ARRIVED_WALK_TILES = 40;
 	/** Part way in, the line leads on to where the way ends when that is this close on this floor (the cavern, not the pyramid's top). */
 	private static final int PART_WAY_LINE_TILES = 60;
-	private static final String ATTACK = "Attack";
-	/** The fixed, resizable classic and resizable modern layouts, whose stones open the side panel tabs. */
-	private static final Set<Integer> TOPLEVELS = Set.of(InterfaceID.TOPLEVEL, InterfaceID.TOPLEVEL_OSRS_STRETCH,
-		InterfaceID.TOPLEVEL_PRE_EOC);
+	static final String ATTACK = "Attack";
 
 	@Inject
 	Client client;
@@ -82,8 +65,6 @@ public class StepGuide
 	BankMemory bankMemory;
 	@Inject
 	WayInMemory wayInMemory;
-	@Inject
-	UnlockMemory unlocks;
 	@Inject
 	MenuLines menuLines;
 	@Inject
@@ -110,10 +91,10 @@ public class StepGuide
 	LeftClicks leftClicks;
 	@Inject
 	DepositReminder deposit;
-	final ChangeRefusal changeRefusal = new ChangeRefusal();
-	final TeleportRefusal teleportRefusal = new TeleportRefusal();
 	@Inject
 	ObeliskDestination obelisk;
+	@Inject
+	TravelWatcher travel;
 
 	Runnable unregister;
 	@Getter
@@ -125,16 +106,6 @@ public class StepGuide
 	@Getter
 	List<SubStep> steps = List.of();
 	int index;
-	boolean jumpedThisSubStep;
-	int teleportAnimatedTick = ActWatcher.NEVER;
-	int travelClickTick = ActWatcher.NEVER;
-	/** The travel sub-step's own animation is playing: one that started right after a click during it. */
-	boolean travelStarted;
-	/**
-	 * The fairy ring sub-step's code took the player away: the leaving animation played during it. The last ring's
-	 * arrival animation is still playing when the next code is dialled, so any animation won't do.
-	 */
-	boolean ringVanished;
 	WorldPoint lastTile;
 	/** Where the player stood before the last teleport. */
 	WorldPoint jumpedFrom;
@@ -168,7 +139,7 @@ public class StepGuide
 	public void start()
 	{
 		unregister = routes.addListener(this::onPlan);
-		routes.holdWhile(() -> isTravelling() || isTravelJustClicked() || isMidChain());
+		routes.holdWhile(() -> travel.isUnderway(getCurrent()) || isMidChain());
 	}
 
 	public void stop()
@@ -386,7 +357,7 @@ public class StepGuide
 		{
 			return;
 		}
-		if (isTravelling() || isTravelJustClicked())
+		if (travel.isUnderway(getCurrent()))
 		{
 			waiting = new Waiting(committed, player.getPosition().getTile());
 			return;
@@ -473,7 +444,6 @@ public class StepGuide
 		boolean jumped = PositionRules.teleported(lastTile, tile);
 		WorldPoint from = lastTile;
 		lastTile = tile;
-		jumpedThisSubStep |= jumped;
 		if (jumped)
 		{
 			jumpedFrom = from;
@@ -481,17 +451,12 @@ public class StepGuide
 			// A new scene (out of a cave) is searched at once, not on the slow refresh
 			scene = SceneHighlights.NONE;
 		}
-		travelStarted = isTravelStep() && isAnimating() && (travelStarted || isTravelJustClicked());
-		if (travelStarted && getCurrent().isTravel())
-		{
-			teleportAnimatedTick = client.getTickCount();
-		}
-		ringVanished |= isRingStep() && isVanishing();
+		travel.onGameTick(getCurrent(), jumped);
 		obelisk.onGameTick(getCurrent());
 		// Before the early returns below: a follow on every tick near the step would starve them (a deposit never seen)
 		actWatcher.onGameTick(routeStep);
 		deposit.onGameTick(tile);
-		if (waiting != null && !isTravelling() && !isTravelJustClicked())
+		if (waiting != null && !travel.isUnderway(getCurrent()))
 		{
 			Waiting next = waiting;
 			boolean stale = PositionRules.teleported(next.getFrom(), tile);
@@ -513,14 +478,20 @@ public class StepGuide
 		changed |= refreshBox();
 		changed |= obelisk.takeChanged();
 		changed |= keyFromOpenList();
-		changed |= partWayIn(tile);
+		changed |= rewriteCurrent(tile);
+		travel.checkRefusals(getCurrent());
+		show(changed);
+	}
+
+	/** The current sub-step's rewrites, made in this order on every tick and on every new list. */
+	private boolean rewriteCurrent(WorldPoint tile)
+	{
+		boolean changed = partWayIn(tile);
 		changed |= dropToPickUp();
 		changed |= pickUpForAct(tile);
 		changed |= refreshCurrent();
 		changed |= showMaking();
-		checkRefusal();
-		checkTeleportRefusal();
-		show(changed);
+		return changed;
 	}
 
 	/** The bank sub-step ends the frame the bank opens, not a tick later, so the withdraw guidance shows with the bank. */
@@ -1014,11 +985,8 @@ public class StepGuide
 
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		if (isTravelStep() && mayStartTravel(event) && !opensItsList(event) && !isOtherObject(event))
-		{
-			travelClickTick = client.getTickCount();
-		}
 		SubStep current = getCurrent();
+		travel.onMenuOptionClicked(event, current, highlights.getMenuTarget());
 		// The object is often clicked from afar, during the walk to it: the click counts whatever the sub-step.
 		if (isObjectClick(event) && isTaskObject(event.getId()))
 		{
@@ -1031,72 +999,19 @@ public class StepGuide
 			taskStartedKey = routeStep.getKey();
 			taskStartedAt = player.getPosition().getTile();
 		}
-		if (current == null || current.getKind() != Kind.TELEPORT || current.getRow() == null)
-		{
-			return;
-		}
-		MenuTarget menuTarget = highlights.getMenuTarget();
-		boolean onItem = (menuTarget.getItemIds().contains(event.getItemId())
-			|| menuTarget.getItemNames().contains(MenuLabels.normalise(event.getMenuTarget())))
-			&& menuLines.isTeleportClick(menuTarget, Text.removeTags(event.getMenuOption()));
-		boolean onObject = isObjectClick(event) && menuTarget.getObjectIds().contains(event.getId());
-		boolean onMapButton = menuLines.isMapButton(menuTarget, event.getWidget());
-		if ((onItem || onObject || onMapButton) && !current.getRow().isOpensMenu())
-		{
-			teleportRefusal.clicked(client.getTickCount(), player.getPosition().getTile());
-		}
 	}
 
-	/** Game and MESBOX lines that may mean the game refused the current teleport or book change. */
+	/** Lines that end an act, show a way in shut, or may mean the game refused the current teleport or book change. */
 	public void onChatMessage(ChatMessage message)
 	{
+		actWatcher.onChatMessage(message);
 		SubStep current = getCurrent();
 		boolean gameLine = message.getType() == ChatMessageType.GAMEMESSAGE || message.getType() == ChatMessageType.MESBOX;
 		if (gameLine)
 		{
 			wayInMemory.onGameLine(wayInOf(routeStep), message.getMessage());
 		}
-		if (gameLine && current != null && current.getKind() == Kind.TELEPORT && current.getRow() != null)
-		{
-			teleportRefusal.onGameLine(current.getRow().getName(), client.getTickCount());
-		}
-		if (message.getType() != ChatMessageType.MESBOX || current == null || current.getChange() == null)
-		{
-			return;
-		}
-		String text = Text.removeTags(message.getMessage());
-		if (text.contains(CAPE_LIMIT_TEXT))
-		{
-			routes.onCapeChangesRefused();
-			return;
-		}
-		changeRefusal.suspect(current.getChange().getName(), current.getBook(), client.getTickCount());
-	}
-
-	private void checkTeleportRefusal()
-	{
-		Player local = client.getLocalPlayer();
-		SubStep current = getCurrent();
-		String currentRow = current == null || current.getRow() == null ? null : current.getRow().getName();
-		boolean standingStill = local != null && local.getAnimation() == NO_ANIMATION;
-		String refused = teleportRefusal.refused(client.getTickCount(), currentRow, player.getPosition().getTile(), standingStill);
-		if (refused != null)
-		{
-			routes.onRowRefused(refused);
-			if (current != null && current.getRow() != null)
-			{
-				unlocks.onTeleportRefused(current.getRow());
-			}
-		}
-	}
-
-	private void checkRefusal()
-	{
-		String refused = changeRefusal.refused(client.getTickCount(), client.getVarbitValue(VarbitID.SPELLBOOK));
-		if (refused != null)
-		{
-			routes.onRowRefused(refused);
-		}
+		travel.onChatMessage(message, current);
 	}
 
 	private void follow(Route committed)
@@ -1112,14 +1027,10 @@ public class StepGuide
 		actsListed = atStep;
 		steps = withRememberedWayIn(deposit.before(base, tile), step);
 		index = 0;
-		resetTravel();
+		travel.reset();
 		advance(tile);
 		// A plan comes each tick while walking: the rewrites a tick makes are made again before anything is shown
-		partWayIn(tile);
-		dropToPickUp();
-		pickUpForAct(tile);
-		refreshCurrent();
-		showMaking();
+		rewriteCurrent(tile);
 		refreshOnActTile(tile);
 		updateHighlights();
 		// After the highlights: a boat's key is read for the dock they name
@@ -1141,7 +1052,7 @@ public class StepGuide
 		routeStep = step;
 	}
 
-	private static boolean isObjectClick(MenuOptionClicked event)
+	static boolean isObjectClick(MenuOptionClicked event)
 	{
 		return LeftClicks.OBJECT_OPTIONS.contains(event.getMenuAction()) || event.getMenuAction() == MenuAction.WIDGET_TARGET_ON_GAME_OBJECT;
 	}
@@ -1240,7 +1151,7 @@ public class StepGuide
 		WorldPoint at = player.getPosition() == null ? null : player.getPosition().getTile();
 		Step clueStep = routes.travelStep();
 		boolean sameStep = clueStep != null && routeStep != null && clueStep.getKey().equals(routeStep.getKey());
-		return chainLanding != null && sameStep && isRingStep() && at != null && at.distanceTo2D(chainLanding) <= CHAIN_RING_TILES;
+		return chainLanding != null && sameStep && TravelWatcher.isRingStep(getCurrent()) && at != null && at.distanceTo2D(chainLanding) <= CHAIN_RING_TILES;
 	}
 
 	private boolean advance(WorldPoint tile)
@@ -1252,7 +1163,7 @@ public class StepGuide
 			noteBoxUsed(steps.get(index));
 			noteItemsSpent(steps.get(index));
 			index++;
-			resetTravel();
+			travel.reset();
 			moved = true;
 		}
 		SubStep current = listedAt(index);
@@ -1383,7 +1294,7 @@ public class StepGuide
 		chainLanding = null;
 		steps = List.of();
 		index = 0;
-		resetTravel();
+		travel.clear();
 		lastTile = null;
 		actsListed = false;
 		waiting = null;
@@ -1392,98 +1303,15 @@ public class StepGuide
 		pickUpTiles = List.of();
 		pickUpArea = null;
 		deposit.clear();
-		changeRefusal.clear();
-		teleportRefusal.clear();
 		obelisk.clear();
 		highlights = Highlights.NONE;
 		scene = SceneHighlights.NONE;
 	}
 
-	/** A new sub-step starts with no click, animation or jump seen during it. */
-	private void resetTravel()
-	{
-		jumpedThisSubStep = false;
-		teleportAnimatedTick = ActWatcher.NEVER;
-		travelClickTick = ActWatcher.NEVER;
-		travelStarted = false;
-		ringVanished = false;
-	}
-
 	/** A teleport or book change is under way, until the player lands: its item, spell and tab are already used. */
 	public boolean isTravelling()
 	{
-		boolean landing = !jumpedThisSubStep && teleportAnimatedTick != ActWatcher.NEVER
-			&& client.getTickCount() - teleportAnimatedTick <= LANDING_TICKS;
-		return isTravelAnimating() || landing;
-	}
-
-	/**
-	 * A click during the travel sub-step, in the ticks before its animation would show. The click already spends the
-	 * teleport (a scroll leaves the book), so a plan searched right after it is one without that teleport: held back
-	 * like a plan that comes during the animation, or the guide would point at another way out until the landing.
-	 */
-	private boolean isTravelJustClicked()
-	{
-		return travelClickTick != ActWatcher.NEVER && client.getTickCount() - travelClickTick <= travelStartTicks();
-	}
-
-	private boolean isTravelAnimating()
-	{
-		return travelStarted && isAnimating();
-	}
-
-	/**
-	 * A walk, an attack or a side panel tab never teleports: the hit or block animation that follows one while fighting
-	 * isn't travel, and taking it for travel hides the step's highlights.
-	 */
-	private static boolean mayStartTravel(MenuOptionClicked event)
-	{
-		boolean tabStone = event.getMenuAction() == MenuAction.CC_OP
-			&& TOPLEVELS.contains(WidgetUtil.componentToInterface(event.getParam1()));
-		return event.getMenuAction() != MenuAction.WALK && !tabStone
-			&& !ATTACK.equalsIgnoreCase(Text.removeTags(event.getMenuOption()));
-	}
-
-	/**
-	 * A click on the teleport's own item that only opens its list (the scroll book's Open): the hit or block animation that
-	 * follows one while fighting isn't travel either, and would hide the book's outlined scroll.
-	 */
-	private boolean opensItsList(MenuOptionClicked event)
-	{
-		MenuTarget target = highlights.getMenuTarget();
-		boolean onItem = target.getItemIds().contains(event.getItemId());
-		return onItem && !menuLines.isTeleportClick(target, Text.removeTags(event.getMenuOption()));
-	}
-
-	/**
-	 * A click on a scene object that isn't the teleport's own: drinking from a house's pool next to its jewellery box
-	 * animates like the box's teleport would.
-	 */
-	private boolean isOtherObject(MenuOptionClicked event)
-	{
-		MenuTarget target = highlights.getMenuTarget();
-		return event.getMenuAction().name().startsWith("GAME_OBJECT")
-			&& Stream.concat(Stream.of(target), target.getAlternatives().stream())
-				.noneMatch(teleport -> sceneObjects.isFormOf(event.getId(), teleport.getObjectIds()));
-	}
-
-	private int travelStartTicks()
-	{
-		SubStep current = getCurrent();
-		boolean minigame = current != null && current.getRow() != null && current.getRow().getCategory() == Category.MINIGAME;
-		return minigame ? MINIGAME_TRAVEL_START_TICKS : TRAVEL_START_TICKS;
-	}
-
-	private boolean isTravelStep()
-	{
-		SubStep current = getCurrent();
-		return current != null && (current.isTravel() || current.getChange() != null);
-	}
-
-	private boolean isAnimating()
-	{
-		Player local = client.getLocalPlayer();
-		return local != null && local.getAnimation() != NO_ANIMATION;
+		return travel.isTravelling();
 	}
 
 	/**
@@ -1550,10 +1378,10 @@ public class StepGuide
 			case FAIRY_RING:
 				// A chained code's earlier rings land where no row says, or nowhere (DJQ): any landing, or the player
 				// back after vanishing, ends them.
-				return step.getGoal() == null ? jumpedThisSubStep || ringVanished && !isVanishing() : hasLanded(step, tile);
+				return step.getGoal() == null ? travel.hasLeftByRing() : travel.hasLanded(step, tile);
 			case TELEPORT:
 			case EXIT:
-				return hasLanded(step, tile);
+				return travel.hasLanded(step, tile);
 			case ENTER:
 				return step.getWayIn().isInside(tile);
 			case SPELLBOOK_SWAP:
@@ -1570,24 +1398,6 @@ public class StepGuide
 			default:
 				throw new IllegalArgumentException("unhandled sub-step kind " + step.getKind());
 		}
-	}
-
-	private boolean isRingStep()
-	{
-		SubStep current = getCurrent();
-		return current != null && current.getKind() == Kind.FAIRY_RING;
-	}
-
-	private boolean isVanishing()
-	{
-		Player local = client.getLocalPlayer();
-		return local != null && local.getAnimation() == AnimationID.HUMAN_FAIRY_VANISH;
-	}
-
-	/** Any floor: Shortest Path puts some landings on the wrong one. */
-	private boolean hasLanded(SubStep step, WorldPoint tile)
-	{
-		return jumpedThisSubStep && tile != null && tile.distanceTo2D(step.getGoal()) <= step.getRadius();
 	}
 
 	private boolean isActDone(SubStep act)
@@ -1715,41 +1525,6 @@ public class StepGuide
 		SubStep again;
 	}
 
-	/** Client thread only. A refused book change leaves the book as it was; two ticks later shows whether it changed. */
-	private static final class ChangeRefusal
-	{
-		private static final int CHECK_TICKS = 2;
-
-		String candidate;
-		Book book;
-		int checkTick;
-
-		/** A MESBOX line during the change: the change is suspect until its check tick. */
-		void suspect(String change, Book book, int tick)
-		{
-			candidate = change;
-			this.book = book;
-			checkTick = tick + CHECK_TICKS;
-		}
-
-		/** The change the game refused, once its check tick has come and the book is not the one it changes to; null otherwise. */
-		String refused(int tick, int spellbookVarbit)
-		{
-			if (candidate == null || tick < checkTick)
-			{
-				return null;
-			}
-			String refused = spellbookVarbit != book.ordinal() ? candidate : null;
-			candidate = null;
-			return refused;
-		}
-
-		void clear()
-		{
-			candidate = null;
-		}
-	}
-
 	/** The objects and NPCs found in the loaded scene for the current sub-step, searched again every few ticks. */
 	@Value
 	@Builder(toBuilder = true)
@@ -1783,58 +1558,6 @@ public class StepGuide
 		boolean isEmpty()
 		{
 			return objects.isEmpty() && npcs.isEmpty();
-		}
-	}
-
-	/** Client thread only. A game message right after a teleport click, with no animation, means the game refused it. */
-	static final class TeleportRefusal
-	{
-		/** A teleport animates on its click's tick or within two: three ticks without one means it was refused. */
-		private static final int CHECK_TICKS = 3;
-
-		int clickTick = ActWatcher.NEVER;
-		WorldPoint clickTile;
-		String row;
-		int checkTick = ActWatcher.NEVER;
-
-		void clicked(int tick, WorldPoint tile)
-		{
-			clickTick = tick;
-			clickTile = tile;
-		}
-
-		/** A game line within a tick of the click: the row is suspect until its check tick. */
-		void onGameLine(String rowName, int tick)
-		{
-			if (clickTick != ActWatcher.NEVER && tick - clickTick <= 1)
-			{
-				row = rowName;
-				checkTick = tick + CHECK_TICKS;
-			}
-		}
-
-		/**
-		 * The row the game refused, once its check tick has come while the step is still its teleport and the player stands
-		 * by the click's tile without animating; null otherwise.
-		 */
-		String refused(int tick, String currentRow, WorldPoint tile, boolean standingStill)
-		{
-			if (row == null || tick < checkTick)
-			{
-				return null;
-			}
-			boolean sameStep = row.equals(currentRow);
-			boolean stayed = tile != null && clickTile != null && !PositionRules.teleported(clickTile, tile);
-			String refused = sameStep && stayed && standingStill ? row : null;
-			row = null;
-			clickTick = ActWatcher.NEVER;
-			return refused;
-		}
-
-		void clear()
-		{
-			row = null;
-			clickTick = ActWatcher.NEVER;
 		}
 	}
 }

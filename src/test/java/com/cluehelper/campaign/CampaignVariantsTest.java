@@ -5,10 +5,10 @@ import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.Golden;
 import com.cluehelper.SpellbookChanges;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.player.Loadouts;
 import com.cluehelper.player.PlayerSnapshot;
 import com.cluehelper.route.*;
+import com.cluehelper.step.SubStep;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;

@@ -86,9 +86,6 @@ public class ClueHelperPlugin extends Plugin
 	StepGuide guide;
 
 	@Inject
-	ActWatcher actWatcher;
-
-	@Inject
 	HotColdService hotCold;
 
 	@Inject
@@ -148,8 +145,6 @@ public class ClueHelperPlugin extends Plugin
 
 
 	final List<Runnable> unregister = new ArrayList<>();
-	boolean shownWorking;
-	List<Object> shownBoxLines = List.of();
 
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
@@ -244,13 +239,7 @@ public class ClueHelperPlugin extends Plugin
 		guide.onGameTick();
 		withdrawTab.refresh();
 		fairyLogFilter.refresh();
-		List<Object> boxLines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes(), guide.getPrayerWarning());
-		if (planner.isWorking() != shownWorking || !boxLines.equals(shownBoxLines))
-		{
-			shownWorking = planner.isWorking();
-			shownBoxLines = boxLines;
-			box.refresh();
-		}
+		box.refreshIfChanged();
 	}
 
 	@Subscribe
@@ -397,7 +386,6 @@ public class ClueHelperPlugin extends Plugin
 	public void onChatMessage(ChatMessage event)
 	{
 		hotCold.onChatMessage(event);
-		actWatcher.onChatMessage(event);
 		guide.onChatMessage(event);
 		stashMemory.onChatMessage(event);
 		unlocks.onChatMessage(event);

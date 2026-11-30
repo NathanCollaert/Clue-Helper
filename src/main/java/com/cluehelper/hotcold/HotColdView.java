@@ -1,6 +1,6 @@
 package com.cluehelper.hotcold;
 
-import com.cluehelper.step.HotColdTier;
+import com.cluehelper.step.*;
 import java.util.*;
 import lombok.Value;
 

@@ -1,7 +1,5 @@
 package com.cluehelper.step;
 
-import com.cluehelper.guide.SubStep;
-import com.cluehelper.hotcold.Spot;
 import com.cluehelper.BundledData;
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;

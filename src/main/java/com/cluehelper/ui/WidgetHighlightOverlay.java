@@ -12,7 +12,7 @@ import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.*;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Tab;
 
 public class WidgetHighlightOverlay extends Overlay
 {

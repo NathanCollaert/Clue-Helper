@@ -6,7 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.AppenderBase;
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.Route;

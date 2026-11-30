@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.Category;
 import java.util.*;
 import javax.inject.*;

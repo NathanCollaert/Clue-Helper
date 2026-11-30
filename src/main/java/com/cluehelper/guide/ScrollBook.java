@@ -2,11 +2,12 @@ package com.cluehelper.guide;
 
 import com.cluehelper.Tables;
 import com.cluehelper.route.BookScrolls;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import java.util.*;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /** The master scroll book: its interface's widget per scroll, and the bank stops that keep it out of the Wilderness. */
 public final class ScrollBook

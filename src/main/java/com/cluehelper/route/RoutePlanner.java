@@ -1,7 +1,6 @@
 package com.cluehelper.route;
 
 import com.cluehelper.*;
-import com.cluehelper.hotcold.ProbeTarget;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.player.*;
@@ -191,7 +190,8 @@ public class RoutePlanner
 
 	/**
 	 * The step to travel to now: the clue's step, with a hot/cold probe as its target and the stages already done dropped;
-	 * null while core shows no clue.
+	 * null while core shows no clue. These rewrites change only what is travelled to; a three-step swap changes the
+	 * current step itself, in {@link ClueLink}, for every reader.
 	 */
 	public Step travelStep()
 	{

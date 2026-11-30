@@ -2,6 +2,7 @@ package com.cluehelper.ui;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.*;
+import com.cluehelper.step.SubStep;
 import java.awt.Graphics2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;

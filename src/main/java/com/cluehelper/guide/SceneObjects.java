@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.route.LoadedScene;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.*;
@@ -132,7 +133,7 @@ public final class SceneObjects
 			{
 				for (Tile tile : row)
 				{
-					for (TileObject object : tile == null ? List.<TileObject>of() : objectsOn(tile))
+					for (TileObject object : tile == null ? List.<TileObject>of() : LoadedScene.objectsOn(tile))
 					{
 						if (!found.contains(object) && isFormOf(object.getId(), ids))
 						{
@@ -148,37 +149,8 @@ public final class SceneObjects
 	/** The objects on one tile of the loaded scene; none outside it. */
 	List<TileObject> on(WorldPoint at)
 	{
-		Tile tile = tile(client.getTopLevelWorldView(), at);
-		return tile == null ? List.of() : objectsOn(tile);
-	}
-
-	/** The loaded scene's tile at a world point; null outside it. */
-	public static Tile tile(WorldView view, WorldPoint at)
-	{
-		LocalPoint local = view == null ? null : LocalPoint.fromWorld(view, at);
-		return local == null ? null : view.getScene().getTiles()[at.getPlane()][local.getSceneX()][local.getSceneY()];
-	}
-
-	/** The tile's game objects, then its wall, ground and decorative object: a large object is on each tile it covers. */
-	public static List<TileObject> objectsOn(Tile tile)
-	{
-		List<TileObject> objects = new ArrayList<>(0);
-		for (GameObject object : tile.getGameObjects())
-		{
-			addPresent(objects, object);
-		}
-		addPresent(objects, tile.getWallObject());
-		addPresent(objects, tile.getGroundObject());
-		addPresent(objects, tile.getDecorativeObject());
-		return objects;
-	}
-
-	private static void addPresent(List<TileObject> objects, TileObject object)
-	{
-		if (object != null)
-		{
-			objects.add(object);
-		}
+		Tile tile = LoadedScene.tile(client.getTopLevelWorldView(), at);
+		return tile == null ? List.of() : LoadedScene.objectsOn(tile);
 	}
 
 	/**

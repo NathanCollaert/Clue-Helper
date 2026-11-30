@@ -1,5 +1,6 @@
 package com.cluehelper.route;
 
+import com.cluehelper.transport.Exit;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 

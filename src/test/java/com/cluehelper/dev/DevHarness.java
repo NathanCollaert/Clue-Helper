@@ -2,13 +2,13 @@ package com.cluehelper.dev;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.HotColdTrace;
-import com.cluehelper.guide.FairyDials;
 import com.cluehelper.guide.StepGuide;
 import com.cluehelper.hotcold.FeelLogs;
 import com.cluehelper.hotcold.HotColdPlan;
 import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.hotcold.Reading;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.player.FairyCode;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.link.StepChange;
 import com.cluehelper.memory.MemorySlot;
@@ -212,7 +212,7 @@ public class DevHarness
 			"QP " + client.getVarpValue(VarPlayerID.QP) + ", QP_MAX " + client.getVarbitValue(VarbitID.QP_MAX)
 				+ ", quest table sum " + questTablePoints(),
 			"FAIRYRING_LASTLOC " + client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC) + ", _SET "
-				+ client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) + " = " + FairyDials.code(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC))
+				+ client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) + " = " + FairyCode.of(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC))
 				+ ", learned " + configManager.getRSProfileConfiguration(ClueHelperConfig.GROUP, "fairyRing"),
 			"SECRET_GHOST_RANDOMISER " + ghost + " = " + (ghost >= 1 && ghost <= VIGGORA_PLACES.length ? VIGGORA_PLACES[ghost - 1] : "unplaced")
 				+ ", learned " + configManager.getRSProfileConfiguration(ClueHelperConfig.GROUP, "npcPlaces")};

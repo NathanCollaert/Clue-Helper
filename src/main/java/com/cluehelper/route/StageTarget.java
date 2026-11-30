@@ -1,6 +1,7 @@
-package com.cluehelper.step;
+package com.cluehelper.route;
 
 import com.cluehelper.player.*;
+import com.cluehelper.step.*;
 import com.cluehelper.transport.AvailabilityService;
 import java.util.*;
 import javax.inject.*;

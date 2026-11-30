@@ -13,7 +13,7 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.util.Text;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Tab;
 
 /**
  * A skill challenge's task act: the items it is done with, the making step reached, the spell cast on an item and the

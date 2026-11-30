@@ -1,7 +1,7 @@
 package com.cluehelper.hotcold;
 
 import com.cluehelper.route.*;
-import com.cluehelper.step.HotColdTier;
+import com.cluehelper.step.*;
 import java.util.*;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;

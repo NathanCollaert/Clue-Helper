@@ -6,7 +6,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /**
  * What to do once at the step: the sub-steps after the travel. The step data holds them baked, by type (the test source
@@ -171,7 +171,7 @@ final class Acts
 	private static SubStep equip(List<ItemRequirement> items)
 	{
 		return SubStep.of(Kind.ACT, "Equip the items").worn(items).unwearableCarried(true)
-			.done(SubStep.Done.WORN).tab(StepGuide.Tab.INVENTORY).build();
+			.done(SubStep.Done.WORN).tab(SubStep.Tab.INVENTORY).build();
 	}
 
 	/** Charlie's item is listed by name, as the withdraw and equip steps list theirs. */

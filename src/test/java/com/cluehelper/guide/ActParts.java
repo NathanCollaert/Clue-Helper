@@ -6,14 +6,14 @@ import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.clues.EmoteClue;
 import net.runelite.client.plugins.cluescrolls.clues.emote.Emote;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Tab;
 import java.util.*;
 import java.util.regex.*;
 import java.util.stream.Stream;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.WorldPoint;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /**
  * The acts {@code StepLoader} bakes into each entry of {@code steps.json}, built as {@link Acts} built them at play before
@@ -281,7 +281,7 @@ public final class ActParts
 		List<String> stepEmotes = EMOTES.getOrDefault(step.getKey(), List.of());
 		String emotes = stepEmotes.isEmpty() ? "the emote" : String.join(", then ", stepEmotes);
 		acts.add(SubStep.of(Kind.ACT, "Perform " + emotes)
-			.done(SubStep.Done.URI_HERE).fights(fights(source)).again("Perform " + emotes + " again").tab(StepGuide.Tab.EMOTES).build());
+			.done(SubStep.Done.URI_HERE).fights(fights(source)).again("Perform " + emotes + " again").tab(SubStep.Tab.EMOTES).build());
 		acts.add(SubStep.of(Kind.ACT, "Talk to Uri")
 			.option(TALK_OPTION).npcIds(URI_IDS).build());
 		return List.copyOf(acts);
@@ -324,7 +324,7 @@ public final class ActParts
 	private static SubStep equip(List<ItemRequirement> items)
 	{
 		return SubStep.of(Kind.ACT, "Equip the items").worn(items).unwearableCarried(true)
-			.done(SubStep.Done.WORN).tab(StepGuide.Tab.INVENTORY).build();
+			.done(SubStep.Done.WORN).tab(SubStep.Tab.INVENTORY).build();
 	}
 
 	/** The track goes on first, on the way there; Cecilia ends the step only while it plays. */
@@ -338,7 +338,7 @@ public final class ActParts
 	/** Played in the music tab; done once it is the track playing. */
 	private static SubStep playTrack(String track)
 	{
-		return SubStep.of(Kind.ACT, "Play " + track).track(track).done(SubStep.Done.TRACK_PLAYING).tab(StepGuide.Tab.MUSIC).build();
+		return SubStep.of(Kind.ACT, "Play " + track).track(track).done(SubStep.Done.TRACK_PLAYING).tab(SubStep.Tab.MUSIC).build();
 	}
 
 	private static SubStep.SubStepBuilder useOnFalo(List<String> handInItems)

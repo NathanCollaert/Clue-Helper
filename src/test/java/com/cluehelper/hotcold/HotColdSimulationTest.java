@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.route.WalkTable;
+import com.cluehelper.step.Spot;
 import com.cluehelper.step.StepIndex;
 import com.google.gson.Gson;
 import java.io.IOException;

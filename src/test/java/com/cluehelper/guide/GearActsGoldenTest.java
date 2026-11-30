@@ -9,6 +9,7 @@ import com.cluehelper.player.PlayerSnapshot;
 import com.cluehelper.route.GearRequirement;
 import com.cluehelper.route.StepNeeds;
 import com.cluehelper.step.Step;
+import com.cluehelper.step.SubStep;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;

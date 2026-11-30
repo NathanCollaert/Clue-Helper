@@ -69,7 +69,7 @@ final class GearActs
 			.distinct().collect(toList());
 		if (!off.isEmpty())
 		{
-			return act.toBuilder().text(TAKE_OFF_TEXT).items(names(off)).actItems(Set.copyOf(off)).tab(StepGuide.Tab.EQUIPMENT).build();
+			return act.toBuilder().text(TAKE_OFF_TEXT).items(names(off)).actItems(Set.copyOf(off)).tab(SubStep.Tab.EQUIPMENT).build();
 		}
 		List<ItemRequirement> unmet = unmet(act, step).stream().filter(requirement -> !EmptySlots.metByEmptySlots(requirement))
 			.collect(toList());

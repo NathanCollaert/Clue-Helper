@@ -104,7 +104,7 @@ public final class Stages
 	}
 
 	/** The step with only these stages left; once only its own final stage is, the step keeps its own places alone. */
-	static Step withStagesLeft(Step step, List<Stage> left)
+	public static Step withStagesLeft(Step step, List<Stage> left)
 	{
 		boolean onlyFinal = left.size() == 1 && left.get(0).getKind() == Stage.Kind.FINAL;
 		return step.toBuilder().stages(onlyFinal ? List.of() : List.copyOf(left)).targets(tiles(left))

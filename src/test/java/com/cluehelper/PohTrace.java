@@ -7,7 +7,7 @@ import ch.qos.logback.core.AppenderBase;
 import com.cluehelper.guide.MenuLines;
 import com.cluehelper.guide.MenuTarget;
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.poh.PohService;
 import java.awt.Rectangle;
 import java.io.File;

@@ -343,7 +343,7 @@ public class SceneOverlay extends Overlay
 			}
 			if (isActWithoutPlace(current))
 			{
-				WorldPoint act = actTarget(view, current, current.getTab() == StepGuide.Tab.EMOTES ? SubSteps.ARRIVE_TILES : 1);
+				WorldPoint act = actTarget(view, current, current.getTab() == SubStep.Tab.EMOTES ? SubSteps.ARRIVE_TILES : 1);
 				return act == null ? null : path(view, WalkGoal.tile(act), false);
 			}
 		}
@@ -439,7 +439,7 @@ public class SceneOverlay extends Overlay
 	 */
 	private void drawPickUp(Graphics2D graphics, WorldView view, WorldPoint at)
 	{
-		Tile tile = SceneObjects.tile(view, at);
+		Tile tile = LoadedScene.tile(view, at);
 		ItemLayer items = tile == null ? null : tile.getItemLayer();
 		if (items != null)
 		{

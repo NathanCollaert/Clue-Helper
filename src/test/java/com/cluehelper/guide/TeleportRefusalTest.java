@@ -15,7 +15,7 @@ public class TeleportRefusalTest
 	private static final int CLICK_TICK = 10;
 	private static final WorldPoint CLICKED = new WorldPoint(3200, 3200, 0);
 
-	private final StepGuide.TeleportRefusal refusal = new StepGuide.TeleportRefusal();
+	private final TravelWatcher.TeleportRefusal refusal = new TravelWatcher.TeleportRefusal();
 
 	@Test
 	public void refusedOnlyWhenTheLineFollowsTheClickAndThePlayerStays()
@@ -34,7 +34,7 @@ public class TeleportRefusalTest
 		List<String> failures = new ArrayList<>();
 		for (Object[] c : cases)
 		{
-			StepGuide.TeleportRefusal machine = new StepGuide.TeleportRefusal();
+			TravelWatcher.TeleportRefusal machine = new TravelWatcher.TeleportRefusal();
 			machine.clicked(CLICK_TICK, CLICKED);
 			int lineTick = CLICK_TICK + (int) c[1];
 			machine.onGameLine(ROW, lineTick);
