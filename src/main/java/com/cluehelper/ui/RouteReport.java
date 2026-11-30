@@ -1,31 +1,34 @@
 package com.cluehelper.ui;
 
 import com.cluehelper.ClueHelperConfig;
-import com.cluehelper.link.ClueLink;
-import com.cluehelper.player.PlayerSnapshot;
+import com.cluehelper.ClueHelperPlugin;
+import com.cluehelper.guide.StepGuide;
+import com.cluehelper.guide.SubStep;
 import com.cluehelper.route.*;
-import com.cluehelper.step.Step;
-import com.cluehelper.transport.*;
 import com.google.gson.Gson;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
+import java.time.*;
 import java.util.*;
+import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 import javax.inject.*;
-import net.runelite.api.ChatMessageType;
+import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.RuneLiteProperties;
 import net.runelite.client.chat.*;
 import net.runelite.client.config.*;
+import net.runelite.client.externalplugins.ExternalPluginManager;
+import net.runelite.client.externalplugins.PluginHubManifest;
 import net.runelite.client.util.LinkBrowser;
+import net.runelite.client.util.Text;
 import static java.util.stream.Collectors.*;
 
 /**
- * Everything about the current step and its routes, copied to the clipboard for a GitHub issue: a readable summary,
- * then the plan's whole input, compressed, which the developer tools plan again offline.
+ * Everything about the current step, its routes and the guide, copied to the clipboard for a GitHub issue: a readable
+ * summary, then the plan's whole input, compressed, which the developer tools plan again offline.
  */
 @Singleton
 public class RouteReport
@@ -33,17 +36,15 @@ public class RouteReport
 	public static final String REPLAY_START = "--- replay data ---";
 	public static final String REPLAY_END = "--- end of replay data ---";
 	private static final String NEW_ISSUE = "https://github.com/NathanCollaert/Clue-Helper/issues/new?template=route-report.yml";
-	private static final int NEARBY_TILES = 64;
-	private static final int MOST_NEARBY = 40;
-	private static final String HAVE = "have";
-	private static final String IN_THE_BANK = "in the bank";
+	/** Outside the Plugin Hub (the dev client), the plugin has no hub version. */
+	private static final String NOT_FROM_THE_HUB = "dev";
 
 	@Inject
-	ClueLink clueLink;
+	Client client;
 	@Inject
 	RoutePlanner routes;
 	@Inject
-	AvailabilityService availability;
+	StepGuide guide;
 	@Inject
 	ConfigManager configManager;
 	@Inject
@@ -85,54 +86,19 @@ public class RouteReport
 	private String write()
 	{
 		StringBuilder out = new StringBuilder();
-		out.append("Clue Helper route report, RuneLite ").append(RuneLiteProperties.getVersion())
-			.append(", ").append(Instant.now()).append('\n');
-		Step step = travelStep();
-		writeStep(out, step);
-		writePlayer(out);
+		out.append("Clue Helper ").append(pluginVersion()).append(" route report, RuneLite ").append(RuneLiteProperties.getVersion())
+			.append(", ").append(LocalDate.now(ZoneOffset.UTC)).append('\n');
 		writeSettings(out);
 		writeRoutes(out, routes.getPlan());
-		if (step != null)
-		{
-			writeNearbyTeleports(out, step);
-		}
-		writeReplay(out, step);
+		writeGuide(out);
+		writeReplay(out);
 		return out.toString();
 	}
 
-	private Step travelStep()
+	private static String pluginVersion()
 	{
-		PlanInput input = lastInput;
-		return input != null && input.getStep() != null ? input.getStep() : clueLink.getCurrentStep();
-	}
-
-	private static void writeStep(StringBuilder out, Step step)
-	{
-		out.append("\nStep\n");
-		if (step == null)
-		{
-			out.append("  none\n");
-			return;
-		}
-		line(out, step.getTier() + " " + step.getType(), step.getText());
-		line(out, "key", step.getKey());
-		line(out, "targets", tiles(step.getTargets()));
-	}
-
-	private void writePlayer(StringBuilder out)
-	{
-		PlanInput input = lastInput;
-		out.append("\nPlayer\n");
-		if (input == null)
-		{
-			out.append("  no plan yet\n");
-			return;
-		}
-		PlayerSnapshot player = input.getPlayer();
-		line(out, "at", tile(input.getStart().getTile()) + " (" + input.getStart().getKind() + ")");
-		line(out, "account", player.getAccountType() + (player.isMembersWorld() ? ", members world" : ", free-to-play world"));
-		line(out, "spellbook", player.getSpellbook() == null ? "unknown" : player.getSpellbook().getBook());
-		line(out, "bank counted", input.getBanked() == null ? "no" : "yes");
+		PluginHubManifest.DisplayData hub = ExternalPluginManager.getDisplayData(ClueHelperPlugin.class);
+		return hub == null ? NOT_FROM_THE_HUB : hub.getVersion();
 	}
 
 	private void writeSettings(StringBuilder out)
@@ -168,56 +134,45 @@ public class RouteReport
 		}
 	}
 
-	/** Each teleport landing near the step, and whether the plugin thinks the player has it, or why not. */
-	private void writeNearbyTeleports(StringBuilder out, Step step)
+	/** What the guide shows now, for a report about a wrong highlight or path rather than a slow route. */
+	private void writeGuide(StringBuilder out)
 	{
-		out.append("\nTeleports landing within ").append(NEARBY_TILES).append(" tiles of the step\n");
-		Map<CatalogRow, RowAvailability> banked = new HashMap<>();
-		availability.getBanked().getRows().forEach(row -> banked.put(row.getRow(), row));
-		Map<String, String> statusByTeleport = new LinkedHashMap<>();
-		availability.getCarried().getRows().stream()
-			.filter(row -> row.getRow().getDestination() != null)
-			.filter(row -> distance(row.getRow().getDestination(), step.getTargets()) <= NEARBY_TILES)
-			.sorted(Comparator.comparingInt(row -> distance(row.getRow().getDestination(), step.getTargets())))
-			.forEach(row -> statusByTeleport.merge(row.getRow().getName() + " (" + row.getRow().getCategory() + ")",
-				status(row, banked.get(row.getRow())), RouteReport::better));
-		statusByTeleport.entrySet().stream().limit(MOST_NEARBY)
-			.forEach(teleport -> line(out, teleport.getKey(), teleport.getValue()));
+		out.append("\nGuide\n");
+		Player player = client.getLocalPlayer();
+		line(out, "player at", player == null ? "unknown" : tile(player.getWorldLocation()));
+		subStep(out, "now", guide.getCurrent());
+		subStep(out, "next", guide.getNext());
+		line(out, "outlined", shown(guide.getHighlightObjects(), guide.getHighlightNpcs()));
+		line(out, "filled", shown(guide.getFillObjects(), guide.getFillNpcs()));
 	}
 
-	private static String status(RowAvailability carried, RowAvailability banked)
+	private static void subStep(StringBuilder out, String label, SubStep sub)
 	{
-		if (carried.isAvailable())
+		if (sub == null)
 		{
-			return HAVE;
+			return;
 		}
-		if (banked != null && banked.isAvailable())
-		{
-			return IN_THE_BANK;
-		}
-		return "missing: " + String.join("; ", carried.getWhyNot());
+		line(out, label, sub.getKind() + " " + Text.removeTags(sub.getText())
+			+ (sub.getGoal() == null ? "" : ", to " + tile(sub.getGoal()))
+			+ (sub.getOption() == null ? "" : ", option " + sub.getOption())
+			+ (sub.getObjectIds().isEmpty() ? "" : ", objects " + sub.getObjectIds())
+			+ (sub.getNpcIds().isEmpty() ? "" : ", NPCs " + sub.getNpcIds()));
 	}
 
-	/** A teleport with several rows (one per unlock state, say) is as good as its best row; else its first reason stands. */
-	private static String better(String first, String second)
+	private static String shown(List<TileObject> objects, List<NPC> npcs)
 	{
-		if (first.equals(HAVE) || second.equals(HAVE))
-		{
-			return HAVE;
-		}
-		return second.equals(IN_THE_BANK) ? IN_THE_BANK : first;
+		String shown = Stream.concat(
+			objects.stream().map(object -> "object " + object.getId() + " at " + tile(object.getWorldLocation())),
+			npcs.stream().map(npc -> "NPC " + npc.getId() + " at " + tile(npc.getWorldLocation())))
+			.collect(joining("; "));
+		return shown.isEmpty() ? "nothing" : shown;
 	}
 
-	private static int distance(WorldPoint to, List<WorldPoint> targets)
-	{
-		return targets.stream().mapToInt(target -> target.distanceTo2D(to)).min().orElse(Integer.MAX_VALUE);
-	}
-
-	private void writeReplay(StringBuilder out, Step step)
+	private void writeReplay(StringBuilder out)
 	{
 		Plan plan = lastPlan;
 		PlanInput input = lastInput;
-		if (plan == null || input == null || step == null)
+		if (plan == null || input == null || input.getStep() == null)
 		{
 			return;
 		}
@@ -242,11 +197,6 @@ public class RouteReport
 	private static void line(StringBuilder out, String label, Object value)
 	{
 		out.append("  ").append(label).append(": ").append(value).append('\n');
-	}
-
-	private static String tiles(List<WorldPoint> tiles)
-	{
-		return tiles.stream().map(RouteReport::tile).collect(joining(", "));
 	}
 
 	private static String tile(WorldPoint tile)

@@ -424,6 +424,7 @@ public class ClueHelperPlugin extends Plugin
 		{
 			return;
 		}
+		availability.onConfigChanged();
 		clientThread.invokeLater(box::refresh);
 		clientThread.invokeLater(this::mergeCoreBox);
 		if (AVOID_WILDERNESS_KEY.equals(event.getKey()))

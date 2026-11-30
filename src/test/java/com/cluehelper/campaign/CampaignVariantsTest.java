@@ -184,19 +184,21 @@ public class CampaignVariantsTest
 		counts[2] += best.isBanked() ? 1 : 0;
 		RouteCheck.assertSound(guide.getInput(), guide.getPlan());
 		boolean bankSubSteps = guide.getSubSteps().stream().anyMatch(sub -> sub.getKind() == SubStep.Kind.BANK || sub.getKind() == SubStep.Kind.WITHDRAW);
-		assertEquals("bank sub-steps on a route that banks: " + Outcome.guideLines(guide.getSubSteps()), best.isBanked(), bankSubSteps);
+		boolean nothingAtTheOpenBank = best.isOpenBankStart() && best.getWithdraw().isEmpty() && !best.isDepositFirst();
+		assertEquals("bank sub-steps on a route that banks: " + Outcome.guideLines(guide.getSubSteps()), best.isBanked() && !nothingAtTheOpenBank,
+			bankSubSteps);
 	}
 
-	/** The loadout standing where the recording's player stood, with its own bank when it has one. */
+	/** The loadout standing where the recording's player stood, with its own bank and STASH units, and a spade. */
 	private static CampaignReplay.Variant asLoadout(String name, CampaignReplay.Variant recorded, Map<Integer, String> names)
 	{
 		Loadouts.Loadout loadout = Loadouts.load(name);
 		PlayerSnapshot at = recorded.getPlayer();
-		UnaryOperator<PlayerSnapshot> placed = player -> Loadouts.ready(player).toBuilder().position(at.getPosition())
+		UnaryOperator<PlayerSnapshot> placed = player -> Loadouts.ready(Loadouts.withSpade(player)).toBuilder().position(at.getPosition())
 			.wildernessLevel(at.getWildernessLevel()).build();
 		PlayerSnapshot banked = loadout.getBankedSnapshot() == null ? null : placed.apply(loadout.getBankedSnapshot());
 		return recorded.toBuilder().player(placed.apply(loadout.getCarried())).banked(banked).names(names)
-			.settings(recorded.getSettings().toBuilder().bankEdge(banked != null).build()).build();
+			.filledStashTiers(loadout.getFilledStashTiers()).settings(recorded.getSettings().toBuilder().bankEdge(banked != null).build()).build();
 	}
 
 	private List<String> censusLines()

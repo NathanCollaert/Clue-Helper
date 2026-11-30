@@ -7,11 +7,13 @@ body:
       value: |
         Thanks for reporting! If you came here from **Report route** in game, the report is already on your clipboard: paste it in the last box.
         Not there? Stand at the step (or where you started), right-click the **Clue Helper** box and pick **Report route**.
+
+        **What the report holds:** the plugin and RuneLite versions, your Clue Helper settings, the routes it showed, what the guide showed and where you stood, and replay data. The replay data is what the plugin planned from: the step, your items (counts above 10,000 shown as 10,000), your bank cut down to items a route could use, your levels rounded down to the nearest one a teleport or step needs, your quests, diaries and unlocks, and your house. It never holds your name, your account or chat. Anyone can read the issue, the replay data too. Once the bug is fixed, the replay data may be kept, without your name, in Clue Helper's public test recordings so the bug can't come back.
   - type: textarea
     id: expected
     attributes:
-      label: What would have been faster?
-      description: The teleport or way you would take, and roughly how long it takes. Mention anything the plugin might not know, like an unlock or charges.
+      label: What would have been faster, or what went wrong?
+      description: The teleport or way you would take, and roughly how long it takes. Or what the guide showed wrongly. Mention anything the plugin might not know, like an unlock or charges.
       placeholder: "I have a Xeric's talisman with charges; Xeric's Heart lands right next to the step."
     validations:
       required: true

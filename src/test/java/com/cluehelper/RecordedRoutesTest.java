@@ -14,6 +14,7 @@ import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.Planner;
 import com.cluehelper.route.PlannerSettings;
 import com.cluehelper.route.RequiredItems;
+import com.cluehelper.route.RouteCheck;
 import com.cluehelper.route.RouteText;
 import com.cluehelper.route.WalkCosts;
 import com.cluehelper.route.WalkGates;
@@ -29,7 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,7 +43,8 @@ import org.junit.Test;
 /**
  * Plans recorded in the client, planned again: the inputs a hand-built case would miss. Each recording or pasted route
  * report in Clue-Helper-Recordings' {@code plans} folder is a case, its name saying what it pins, with its signed-off
- * route in {@code plans/expected.txt}: adding a case is adding its file and its line.
+ * route in {@code plans/expected.txt}: adding a case is adding its file and its line. Each route must also be sound,
+ * and the same when planned twice.
  */
 public class RecordedRoutesTest
 {
@@ -54,6 +55,13 @@ public class RecordedRoutesTest
 	@Test
 	public void recordedPlansReplayTheirSignedOffRoute() throws IOException
 	{
+		Golden.assertMatches("recorded plans' routes", Files.readAllLines(EXPECTED, StandardCharsets.UTF_8), routes(), ACTUAL,
+			"once the new route is the right one, copy " + ACTUAL + " over " + EXPECTED);
+	}
+
+	/** Each case's file name and its route, which must be sound and the same when planned twice. */
+	private static List<String> routes() throws IOException
+	{
 		List<String> routes = new ArrayList<>();
 		PlanReplay replay = new PlanReplay();
 		try (Stream<Path> files = Files.list(PLANS))
@@ -62,11 +70,14 @@ public class RecordedRoutesTest
 			{
 				PlanRecording recording = new Gson().fromJson(PlanReplay.recordingJson(file.toFile()), PlanRecording.class);
 				PlanInput input = replay.input(recording, PlanReplay.sceneBeside(file.toFile()));
-				routes.add(file.getFileName() + "\t" + RouteText.describe(input, Planner.plan(input).getBest()));
+				Plan plan = Planner.plan(input);
+				RouteCheck.assertSound(input, plan);
+				String route = RouteText.describe(input, plan.getBest());
+				assertEquals(file.getFileName() + " planned twice", route, RouteText.describe(input, Planner.plan(input).getBest()));
+				routes.add(file.getFileName() + "\t" + route);
 			}
 		}
-		Golden.assertMatches("recorded plans' routes", Files.readAllLines(EXPECTED, StandardCharsets.UTF_8), routes, ACTUAL,
-			"once the new route is the right one, copy " + ACTUAL + " over " + EXPECTED);
+		return routes;
 	}
 
 	private static boolean isCase(Path file)
@@ -94,21 +105,21 @@ public class RecordedRoutesTest
 		Catalog catalog = Catalog.read(RuneLiteAPI.GSON);
 		AvailabilityEngine engine = new AvailabilityEngine(Loadouts.runeModel(), id -> "item " + id);
 		RequiredItems spade = RequiredItems.builder()
-			.needs(List.of(new RequiredItems.Need("spade", ItemRequirements.item(ItemID.SPADE), false, true))).build();
+			.needs(List.of(new RequiredItems.Need("spade", ItemRequirements.item(ItemID.SPADE), false))).build();
 		List<String> failures = new ArrayList<>();
 		for (String[] c : cases)
 		{
 			Loadouts.Loadout loadout = Loadouts.load(c[0]);
 			String[] xyz = c[2].split(" ");
 			WorldPoint tile = new WorldPoint(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
-			PlayerSnapshot player = withSpade(loadout.getCarried());
+			PlayerSnapshot player = Loadouts.withSpade(loadout.getCarried());
 			boolean[] rowOpen = new WalkGates(table, player, engine, now).rowOpen();
 			PlanInput live = PlanInput.builder().step(steps.get(c[1])).player(player).banked(loadout.getBankedSnapshot())
 				.required(spade).engine(engine).nowMinutes(now).catalog(catalog).table(table).noTeleport(NoTeleportAreas.load())
 				.start(PlanStart.teleportOnly(tile, WalkCosts.from(Ground.world(map, null, table, row -> rowOpen[row]), tile)))
 				.settings(PlannerSettings.builder().build()).build();
 			Plan plan = Planner.plan(live);
-			String json = RuneLiteAPI.GSON.toJson(PlanRecording.of(plan, live));
+			String json = RuneLiteAPI.GSON.toJson(PlanRecording.forReport(plan, live));
 			PlanInput replayedInput = replay.input(new Gson().fromJson(json, PlanRecording.class), null);
 			String replayed = RouteText.describe(replayedInput, Planner.plan(replayedInput).getBest());
 			String planned = RouteText.describe(live, plan.getBest());
@@ -118,12 +129,5 @@ public class RecordedRoutesTest
 			}
 		}
 		assertEquals("", String.join("\n", failures));
-	}
-
-	private static PlayerSnapshot withSpade(PlayerSnapshot player)
-	{
-		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
-		inventory.put(ItemID.SPADE, 1);
-		return player.toBuilder().inventory(inventory).build();
 	}
 }

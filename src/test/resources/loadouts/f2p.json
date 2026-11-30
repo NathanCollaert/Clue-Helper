@@ -16,6 +16,7 @@
   "carried": [],
   "banked": [],
   "poh": "none",
+  "stash": ["beginner"],
   "types": ["TELEPORTATION_SPELL_HOME"],
   "avoidWilderness": false,
   "tiers": ["beginner"]

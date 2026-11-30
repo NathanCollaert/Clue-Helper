@@ -57,7 +57,7 @@ public final class Planner
 			return plan.requirementNotes(shortLevels).build();
 		}
 		if (ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
-			|| ctx.required.getMissing().stream().anyMatch(RequiredItems.Need::isBlocksRoute))
+			|| !ctx.required.getMissing().isEmpty())
 		{
 			return plan.requirementNotes(requirementNotes(ctx)).build();
 		}

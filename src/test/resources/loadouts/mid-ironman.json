@@ -26,6 +26,7 @@
     "Ectophial", "Xeric's talisman"
   ],
   "poh": "none",
+  "stash": "*",
   "types": [
     "FAIRY_RING", "SPIRIT_TREE", "GNOME_GLIDER", "BOAT", "SHIP", "CHARTER_SHIP", "MINECART", "MAGIC_CARPET",
     "MAGIC_MUSHTREE", "TELEPORTATION_LEVER", "TELEPORTATION_PORTAL", "WILDERNESS_OBELISK",

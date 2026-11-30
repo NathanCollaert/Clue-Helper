@@ -28,6 +28,9 @@ public final class Loadouts
 	private static final int HOME_TELEPORT_TIMER_VARP = 892;
 	private static final int MINIGAME_TELEPORT_TIMER_VARP = 888;
 	public static final List<String> NAMES = List.of("maxed-main", "mid-ironman", "hcim", "gim", "uim", "fresh", "f2p");
+	/** The Construction level each clue tier's STASH units take to build. */
+	private static final Map<String, Integer> STASH_CONSTRUCTION =
+		Map.of("beginner", 12, "easy", 27, "medium", 42, "hard", 55, "elite", 77, "master", 88);
 
 	private static final Map<String, Integer> ITEMS = Map.ofEntries(
 		Map.entry("Amulet of glory", ItemID.AMULET_OF_GLORY_4),
@@ -92,6 +95,8 @@ public final class Loadouts
 		PlayerSnapshot carried;
 		List<Integer> banked;
 		PlayerSnapshot bankedSnapshot;
+		/** The clue tiers whose STASH units are built and filled. */
+		Set<String> filledStashTiers;
 		JsonObject fixture;
 	}
 
@@ -102,6 +107,14 @@ public final class Loadouts
 		varps.put(HOME_TELEPORT_TIMER_VARP, 0);
 		varps.put(MINIGAME_TELEPORT_TIMER_VARP, 0);
 		return player.toBuilder().varps(varps).build();
+	}
+
+	/** The player with a spade in the inventory, as anyone doing clues carries one: without it every dig step is blocked. */
+	public static PlayerSnapshot withSpade(PlayerSnapshot player)
+	{
+		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
+		inventory.put(ItemID.SPADE, 1);
+		return player.toBuilder().inventory(inventory).build();
 	}
 
 	public static Loadout load(String name)
@@ -162,7 +175,21 @@ public final class Loadouts
 				SpellbookState.CAPE_CHANGES_PER_DAY, varsPass || values.getOrDefault(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED, 0) == 1,
 				quests.get(Quest.DESERT_TREASURE_I) == QuestState.FINISHED, quests.get(Quest.LUNAR_DIPLOMACY) == QuestState.FINISHED))
 			.build();
-		return new Loadout(name, snapshot, List.copyOf(banked), bankedSnapshot(snapshot, bankedFamilies), f);
+		return new Loadout(name, snapshot, List.copyOf(banked), bankedSnapshot(snapshot, bankedFamilies),
+			filledStashTiers(f, levels.getOrDefault(Skill.CONSTRUCTION, 1)), f);
+	}
+
+	/** The fixture's STASH tiers ({@code "*"} for all) that its Construction level can build. */
+	private static Set<String> filledStashTiers(JsonObject f, int construction)
+	{
+		Set<String> tiers = new HashSet<>();
+		if (f.get("stash").isJsonPrimitive() && "*".equals(f.get("stash").getAsString()))
+		{
+			tiers.addAll(STASH_CONSTRUCTION.keySet());
+		}
+		array(f, "stash").forEach(tier -> tiers.add(tier.getAsString()));
+		tiers.removeIf(tier -> STASH_CONSTRUCTION.get(tier) > construction);
+		return Set.copyOf(tiers);
 	}
 
 	private static PlayerSnapshot bankedSnapshot(PlayerSnapshot carried, List<String> families)

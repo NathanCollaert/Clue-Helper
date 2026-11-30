@@ -83,11 +83,19 @@ public final class PlanReplay
 		}
 		Arrays.sort(files);
 		PlanReplay replay = new PlanReplay();
+		ReportSummary summary = new ReportSummary();
 		Gson gson = new Gson();
 		for (File file : files)
 		{
 			PlanRecording recording = gson.fromJson(recordingJson(file), PlanRecording.class);
-			report(file.getName(), recording, replay.input(recording, sceneBeside(file)));
+			PlanInput input = replay.input(recording, sceneBeside(file));
+			report(file.getName(), recording, input);
+			if (file.getName().endsWith(REPORT))
+			{
+				System.out.println("  " + Files.readAllLines(file.toPath(), StandardCharsets.UTF_8).stream()
+					.filter(line -> line.contains("route report")).findFirst().orElse("no report header").trim());
+				summary.lines(input, System.getProperty("faster")).forEach(System.out::println);
+			}
 		}
 	}
 
@@ -101,6 +109,11 @@ public final class PlanReplay
 	/** What the recording was planned from, with its scene file or null for none. */
 	PlanInput input(PlanRecording recording, File scene) throws IOException
 	{
+		if (recording.getFormat() > PlanRecording.FORMAT)
+		{
+			throw new IOException("replay data of format " + recording.getFormat() + ": this code reads up to format " + PlanRecording.FORMAT
+				+ ", so replay it on a newer checkout");
+		}
 		return PlanInput.builder()
 			.step(step(recording))
 			.player(recording.getPlayer())
@@ -193,7 +206,7 @@ public final class PlanReplay
 	private static RequiredItems required(PlanRecording recording)
 	{
 		List<RequiredItems.Need> needs = recording.getNeeds().stream()
-			.map(need -> new RequiredItems.Need(need.getName(), requirement(need), need.isStepItem(), need.isBlocksRoute()))
+			.map(need -> new RequiredItems.Need(need.getName(), requirement(need), need.isStepItem()))
 			.collect(Collectors.toList());
 		return RequiredItems.builder().needs(needs).stash(StashMemory.State.valueOf(recording.getStash())).build();
 	}
