@@ -2,6 +2,7 @@ package com.cluehelper.ui;
 
 import com.cluehelper.*;
 import com.cluehelper.guide.*;
+import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
@@ -85,6 +86,8 @@ public class SceneOverlay extends Overlay
 	ModelSilhouette silhouette;
 	@Inject
 	ItemManager itemManager;
+	@Inject
+	HotColdService hotCold;
 
 	int crossingFrom = NOT_CROSSING;
 	int enteringFrom = NOT_CROSSING;
@@ -377,12 +380,11 @@ public class SceneOverlay extends Overlay
 		return object == null ? path(view, WalkGoal.tile(waypoint), markTile) : pathTo(view, targets.planWalk(), object, markTile);
 	}
 
-	/** Core marks a hot/cold clue's dig spots itself; a feel's tile is ours to mark. */
+	/** A hot/cold dig tile core already marks with its spade; any other dig or feel tile is ours to mark. */
 	private boolean coreMarksDigSpot(WorldPoint tile)
 	{
 		Step travel = routes.travelStep();
-		return travel != null && ClueTypes.HOT_COLD.equals(travel.getType()) && travel.getWaypointAct() != null
-			&& travel.getActItems().isEmpty() && travel.getTargets().contains(tile);
+		return travel != null && ClueTypes.HOT_COLD.equals(travel.getType()) && hotCold.coreMarksSpade(tile);
 	}
 
 	private Goal path(WorldView view, WalkGoal walk, boolean markTile)
@@ -465,10 +467,13 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	/** The item an act uses on the tile by an option (the device to feel with, the master clue to drop); else -1. */
+	/**
+	 * The item an act uses on the tile by an option (the device to feel with, the spade to dig with, the master clue to
+	 * drop); else -1. Shown from the walk on, so the act listed after the walk counts too.
+	 */
 	private int itemUsedOn(WorldPoint tile)
 	{
-		SubStep act = Stream.of(guide.getCurrent(), guide.getNext())
+		SubStep act = Stream.of(guide.getCurrent(), guide.getListedNext(), guide.getNext())
 			.filter(sub -> sub != null && (sub.getKind() == SubStep.Kind.ACT || sub.getKind() == SubStep.Kind.ENTER) && sub.getActOption() != null
 				&& tile.equals(sub.getWaypoint()))
 			.findFirst().orElse(null);

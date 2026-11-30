@@ -54,7 +54,6 @@ public class StepGuide
 	private static final int EXIT_OBJECT_TILES = 3;
 	/** How far from its boarding tile a ride's NPC may stand. */
 	private static final int RIDE_NPC_TILES = 8;
-	private static final String DIG_OPTION = "Dig";
 	/** A chained fairy code's next ring is the one it lands at: a player this far off has left the chain. */
 	private static final int CHAIN_RING_TILES = 10;
 	/**
@@ -197,6 +196,12 @@ public class StepGuide
 			return fight.getView();
 		}
 		return boxView != null ? boxView : listedAt(index);
+	}
+
+	/** The sub-step listed after the current one, even an act {@link #getNext} skips for reading as the walk does. */
+	public SubStep getListedNext()
+	{
+		return listedAt(index + 1);
 	}
 
 	/** During a fight, the act to do again. Past a bank stop, what follows its task, which the stop shows already. */
@@ -826,7 +831,7 @@ public class StepGuide
 	private static SubStep toRememberedPlace(SubStep sub, StepIndex.WayIn way, WorldPoint at)
 	{
 		SubStep.SubStepBuilder led = sub.toBuilder().text(way.getRememberedAct()).waypoint(at).goal(sub.getGoal() == null ? null : at);
-		return (sub.getKind() == Kind.ENTER ? led.actItems(Set.of(ItemID.SPADE)).actOption(DIG_OPTION) : led).build();
+		return (sub.getKind() == Kind.ENTER ? led.actItems(Set.of(ItemID.SPADE)).actOption(Acts.DIG_OPTION) : led).build();
 	}
 
 	/** Not known yet where the way leads in: its objects are each tried (a sarcophagus searched in each crypt). */

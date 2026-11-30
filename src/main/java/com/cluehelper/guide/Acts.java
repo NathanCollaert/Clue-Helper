@@ -3,6 +3,7 @@ package com.cluehelper.guide;
 import com.cluehelper.step.*;
 import java.util.*;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import static java.util.stream.Collectors.*;
 import com.cluehelper.guide.SubStep.Kind;
@@ -17,7 +18,8 @@ final class Acts
 	static final String USE_OPTION = "Use";
 	/** A step the data lacks: core shows what to do. */
 	private static final SubStep DO_THE_STEP = SubStep.of(Kind.ACT, "Do the clue step").build();
-	/** The strange device's option: a marker's act with items is a hot/cold feel, a dig has none. */
+	static final String DIG_OPTION = "Dig";
+	/** The strange device's option: a hot/cold marker's act with the device is a feel, with the spade a dig. */
 	private static final String FEEL_OPTION = "Feel";
 
 	private Acts()
@@ -52,10 +54,19 @@ final class Acts
 			return SubStep.of(Kind.ACT, step.getWaypointAct())
 				.waypoint(step.getTargets().get(0))
 				.fights(fought != null).again(fought == null ? null : fought.getAgain())
-				.actItems(step.getActItems()).actOption(step.getActItems().isEmpty() ? null : FEEL_OPTION).build();
+				.actItems(step.getActItems()).actOption(markerOption(step.getActItems())).build();
 		}
 		SubStep main = step.getData().getMainAct();
 		return main == null ? DO_THE_STEP : named(step, main);
+	}
+
+	private static String markerOption(Set<Integer> actItems)
+	{
+		if (actItems.isEmpty())
+		{
+			return null;
+		}
+		return actItems.contains(ItemID.SPADE) ? DIG_OPTION : FEEL_OPTION;
 	}
 
 	private static List<SubStep> actsOf(Step step, boolean takeFromStash, List<String> handInItems)
