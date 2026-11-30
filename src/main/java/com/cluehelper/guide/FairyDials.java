@@ -1,9 +1,12 @@
 package com.cluehelper.guide;
 
+import java.util.Arrays;
 import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.util.Text;
 
 @Singleton
 public class FairyDials
@@ -69,6 +72,23 @@ public class FairyDials
 	static int logRow(MenuTarget target, String letters)
 	{
 		return target.getLineName() != null ? InterfaceID.FairyringsLog.HIDEOUT : logRow(letters);
+	}
+
+	/**
+	 * The row the travel log shows for a fairy code target. A favourite code's own row is hidden: the favourites at the
+	 * top of the list show it, named by its code. Null while the log is closed.
+	 */
+	Widget shownLogRow(MenuTarget target, String letters)
+	{
+		Widget row = client.getWidget(logRow(target, letters));
+		Widget favourites = client.getWidget(InterfaceID.FairyringsLog.FAVES);
+		Widget[] shown = favourites == null ? null : favourites.getStaticChildren();
+		if (row == null || !row.isSelfHidden() || shown == null)
+		{
+			return row;
+		}
+		return Arrays.stream(shown).filter(favourite -> letters.equals(letters(Text.removeTags(favourite.getName())))).findFirst()
+			.orElse(row);
 	}
 
 	/** The travel log row of a code: every code in alphabetical order from AIP, each followed by its favourite star. */

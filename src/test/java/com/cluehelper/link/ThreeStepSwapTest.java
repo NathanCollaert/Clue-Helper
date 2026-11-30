@@ -31,5 +31,7 @@ public class ThreeStepSwapTest
 		assertSame(droppedLater, ThreeStepSwap.pickedUp(Stream.of(droppedFirst, droppedLater, elsewhere), TILE, 6008));
 		assertSame(droppedFirst, ThreeStepSwap.pickedUp(Stream.of(droppedFirst, droppedLater, elsewhere), TILE, 5998));
 		assertNull("a master clue that is neither of ours", ThreeStepSwap.pickedUp(Stream.of(droppedFirst, droppedLater), TILE, 3000));
+		assertSame("alone on its tile, however far its time left drifted", elsewhere,
+			ThreeStepSwap.pickedUp(Stream.of(droppedFirst, elsewhere), TILE.dx(1), 3000));
 	}
 }

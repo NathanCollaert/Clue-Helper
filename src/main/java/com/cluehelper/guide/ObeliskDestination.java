@@ -30,6 +30,7 @@ final class ObeliskDestination
 	private static final int LANDING_TICKS = 4;
 	/** An obelisk row's origin is its platform's south-west tile; the pillars stand a tile out from the platform's corners. */
 	private static final int PILLAR_TILES = 4;
+	private static final Set<Integer> LIT_PILLAR = Set.of(ObjectID.WILDERNESS_PORTAL_STONE_GLOWING);
 
 	@Inject
 	Client client;
@@ -109,8 +110,17 @@ final class ObeliskDestination
 
 	private boolean isLitAround(WorldPoint platform)
 	{
-		return platform != null && sceneObjects.find(Set.of(ObjectID.WILDERNESS_PORTAL_STONE_GLOWING)).stream()
-			.anyMatch(pillar -> pillar.getWorldLocation().distanceTo2D(platform) <= PILLAR_TILES);
+		for (int dx = -PILLAR_TILES; platform != null && dx <= PILLAR_TILES; dx++)
+		{
+			for (int dy = -PILLAR_TILES; dy <= PILLAR_TILES; dy++)
+			{
+				if (sceneObjects.on(platform.dx(dx).dy(dy)).stream().anyMatch(pillar -> sceneObjects.isFormOf(pillar.getId(), LIT_PILLAR)))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** The destination stays: the game keeps it. */

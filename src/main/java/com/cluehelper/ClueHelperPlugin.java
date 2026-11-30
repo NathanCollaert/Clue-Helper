@@ -380,6 +380,7 @@ public class ClueHelperPlugin extends Plugin
 		guide.onGameStateChanged(event);
 		threeStepSwap.onGameStateChanged(event);
 		sceneDoors.onGameStateChanged(event);
+		sceneOverlay.onGameStateChanged(event);
 		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
 			memory.saveHeld();

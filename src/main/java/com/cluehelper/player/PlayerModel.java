@@ -24,6 +24,11 @@ import net.runelite.api.gameval.VarbitID;
 public class PlayerModel
 {
 	private static final PlayerSnapshot EMPTY = PlayerSnapshot.builder().build();
+	/**
+	 * Health and prayer points below the level come back on their own, and no requirement reads them: only a boost goes
+	 * into the snapshot, so a hit or a prayer drain plans nothing again.
+	 */
+	private static final Set<Skill> SPENT_LEVELS = EnumSet.of(Skill.HITPOINTS, Skill.PRAYER);
 	private static final Set<Integer> RUNE_POUCHES = Tables.idSet("rune pouches");
 	private static final int[] POUCH_TYPES = Tables.rows("rune pouch slots").stream().mapToInt(row -> row.id(0)).toArray();
 	private static final int[] POUCH_QUANTITIES = Tables.rows("rune pouch slots").stream().mapToInt(row -> row.id(1)).toArray();
@@ -385,8 +390,10 @@ public class PlayerModel
 		Map<Skill, Integer> real = new EnumMap<>(Skill.class);
 		for (Skill skill : Skill.values())
 		{
-			boosted.put(skill, client.getBoostedSkillLevel(skill));
-			real.put(skill, client.getRealSkillLevel(skill));
+			int level = client.getRealSkillLevel(skill);
+			int current = client.getBoostedSkillLevel(skill);
+			boosted.put(skill, SPENT_LEVELS.contains(skill) ? Math.max(current, level) : current);
+			real.put(skill, level);
 		}
 		Set<Integer> held = new HashSet<>(inventory.keySet());
 		held.addAll(worn.keySet());

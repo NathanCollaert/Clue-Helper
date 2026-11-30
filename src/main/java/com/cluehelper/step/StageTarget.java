@@ -24,6 +24,10 @@ public class StageTarget
 	/** The same step object while the stages left don't change. */
 	public Step travelStep(Step step)
 	{
+		if (step == null || step.getStages().isEmpty())
+		{
+			return step;
+		}
 		PlayerSnapshot snapshot = player.getSnapshot();
 		Step out = travelStep(step, snapshot == null ? new Item[0] : owned(snapshot, availability.getBankedSnapshot()));
 		if (out == step)

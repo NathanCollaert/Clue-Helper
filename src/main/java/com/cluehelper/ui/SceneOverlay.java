@@ -15,13 +15,13 @@ import java.awt.Stroke;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.*;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
-import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.*;
@@ -664,20 +664,9 @@ public class SceneOverlay extends Overlay
 		return new WorldArea(area.getSouthWest(), area.getSizeX(), area.getSizeY()).distanceTo(at) <= 1;
 	}
 
-	/**
-	 * Null when the object's model can't be read this frame (see Highlighter#object): the line then stops beside it, as
-	 * it would be drawn over the model otherwise.
-	 */
 	private LineEnd endIn(WorldView view, TileObject object)
 	{
-		try
-		{
-			return new LineEnd(object.getLocalLocation(), silhouette.of(object), LineTargets.objectGoal(view, object));
-		}
-		catch (NullPointerException e)
-		{
-			return null;
-		}
+		return new LineEnd(object.getLocalLocation(), () -> silhouette.of(object), LineTargets.objectGoal(view, object));
 	}
 
 	private LineEnd endIn(NPC npc)
@@ -685,7 +674,7 @@ public class SceneOverlay extends Overlay
 		NPCComposition composition = npc.getTransformedComposition();
 		int size = composition == null ? 1 : composition.getSize();
 		return npc.getModel() == null ? null
-			: new LineEnd(npc.getLocalLocation(), silhouette.of(npc), WalkGoal.area(shownTile(npc, size), size, size));
+			: new LineEnd(npc.getLocalLocation(), () -> silhouette.of(npc), WalkGoal.area(shownTile(npc, size), size, size));
 	}
 
 	/**
@@ -722,7 +711,11 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	/** From the line's last tile on to the middle of what it ends in, where that tile is beside it. */
+	/**
+	 * From the line's last tile on to the middle of what it ends in, where that tile is beside it. Not while the model
+	 * can't be read this frame (see Highlighter#object): the line then stops beside it, as it would be drawn over the
+	 * model otherwise.
+	 */
 	private void drawInto(Graphics2D graphics, WorldView view, WorldPoint last, LineEnd end)
 	{
 		LocalPoint lastLocal = onFloor(view, last);
@@ -732,9 +725,18 @@ public class SceneOverlay extends Overlay
 		}
 		Point from = Perspective.localToCanvas(client, lastLocal, view.getPlane());
 		Point to = Perspective.localToCanvas(client, end.getMiddle(), view.getPlane());
+		Shape model;
+		try
+		{
+			model = end.getModel().get();
+		}
+		catch (NullPointerException e)
+		{
+			return;
+		}
 		if (from != null && to != null)
 		{
-			drawTo(graphics, from, end.getModel() == null ? to : untilCovered(from, to, end.getModel()));
+			drawTo(graphics, from, model == null ? to : untilCovered(from, to, model));
 		}
 	}
 
@@ -751,14 +753,7 @@ public class SceneOverlay extends Overlay
 			return null;
 		}
 		TileObject standing = objectStandingOn(view, middle);
-		try
-		{
-			return new LineEnd(middle, standing == null ? null : silhouette.of(standing), goal);
-		}
-		catch (NullPointerException e)
-		{
-			return null;
-		}
+		return new LineEnd(middle, () -> standing == null ? null : silhouette.of(standing), goal);
 	}
 
 	private static TileObject objectStandingOn(WorldView view, LocalPoint middle)
@@ -858,6 +853,17 @@ public class SceneOverlay extends Overlay
 		return local == null ? null : local.getWorldLocation();
 	}
 
+	/** Client thread. A new map drops the old one's path objects, and the line is found again in the new scene. */
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOADING)
+		{
+			pathObjects = Map.of();
+			usedFirst = null;
+			lineTick = -1;
+		}
+	}
+
 	/**
 	 * Client thread. Taking a gate, cart or shortcut the line leads through: the player stands inside it or is carried
 	 * across, where a walk starts from a tile it can't leave, so the line moves on with them but isn't searched again
@@ -939,6 +945,10 @@ public class SceneOverlay extends Overlay
 	/** Client thread. The items used on objects the line leads through: a strange old lockpick on a Barrows door. */
 	public Set<Integer> pathItems()
 	{
+		if (pathObjects.isEmpty())
+		{
+			return Set.of();
+		}
 		return pathObjects.keySet().stream().map(object -> doors.lockpickFor(object.getId())).filter(itemId -> itemId != -1)
 			.collect(Collectors.toUnmodifiableSet());
 	}
@@ -1087,12 +1097,15 @@ public class SceneOverlay extends Overlay
 		boolean markTile;
 	}
 
-	/** The object or NPC the line ends in: it runs on from the tile beside it to its middle, hidden under its model. */
+	/**
+	 * The object or NPC the line ends in: it runs on from the tile beside it to its middle, hidden under its model. The
+	 * model is traced only once the line reaches it.
+	 */
 	@Value
 	private static class LineEnd
 	{
 		LocalPoint middle;
-		Shape model;
+		Supplier<Shape> model;
 		WalkGoal footprint;
 	}
 }

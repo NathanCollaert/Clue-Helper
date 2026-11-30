@@ -185,6 +185,7 @@ public class ClueHelperDevPlugin extends Plugin
 	/** PNG encoding takes seconds of CPU a minute: off RuneLite's shared executor, which other plugins' tasks wait on. */
 	private ExecutorService frameWriter;
 	private OverlayFrameTime frameTime;
+	private PerfWatch perfWatch;
 
 	@Override
 	protected void startUp()
@@ -264,6 +265,15 @@ public class ClueHelperDevPlugin extends Plugin
 		overlayManager.add(frameTime);
 		unregister.add(() -> overlayManager.remove(frameTime));
 		this.frameTime = frameTime;
+		Map<Class<?>, Object> perfServices = new HashMap<>();
+		for (Class<?> type : List.of(PlayerModel.class, AvailabilityService.class, RoutePlanner.class, com.cluehelper.guide.SceneObjects.class,
+			com.cluehelper.route.SceneDoors.class, com.cluehelper.route.StepNeeds.class, PohService.class, StepGuide.class, MenuLines.class))
+		{
+			perfServices.put(type, service(type));
+		}
+		perfWatch = new PerfWatch(client, perfServices);
+		eventBus.register(perfWatch);
+		unregister.add(() -> eventBus.unregister(perfWatch));
 		HotColdTrace hotColdTrace = new HotColdTrace(client, service(HotColdService.class), name ->
 			requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, new File(HotColdTrace.FRAMES, name + "-game.png")))));
 		unregister.add(hotColdTrace::stop);
@@ -922,6 +932,10 @@ public class ClueHelperDevPlugin extends Plugin
 		if (event.getCommand().equalsIgnoreCase(OverlayFrameTime.COMMAND))
 		{
 			clientThread.invokeLater(frameTime::start);
+		}
+		if (event.getCommand().equalsIgnoreCase(PerfWatch.COMMAND))
+		{
+			clientThread.invokeLater(perfWatch::start);
 		}
 		if (event.getCommand().equalsIgnoreCase(BURST_COMMAND))
 		{

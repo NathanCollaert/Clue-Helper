@@ -9,6 +9,8 @@ final class WalkSearch
 	static final int UNREACHED = Integer.MAX_VALUE;
 	static final int NONE = -1;
 	private static final int BUCKETS = 1024;
+	/** A walk from a tile reaches tens of thousands of tiles at most: the table starts small and doubles as it fills. */
+	private static final int FIRST_SLOTS = 1 << 12;
 	private static final int[] NO_ROWS = {};
 
 	/** Told of each tile as its cost settles: the cost after which the search may stop, or {@link #UNREACHED}. */
@@ -22,13 +24,14 @@ final class WalkSearch
 	final boolean exitsEnd;
 	final boolean stepsOnly;
 	final int tileLimit;
-	final int slotMask;
-	final int slotShift;
-	final int[] keys;
-	final int[] costs;
-	final int[] parents;
-	final int[] vias;
-	final boolean[] used;
+	int slotMask;
+	int slotShift;
+	int[] keys;
+	int[] costs;
+	int[] parents;
+	int[] vias;
+	boolean[] used;
+	int stored;
 	final IntList exitLandings = new IntList();
 	int reached;
 	int settledBelow;
@@ -59,7 +62,11 @@ final class WalkSearch
 		this.exitsEnd = exitsEnd;
 		this.stepsOnly = stepsOnly;
 		this.tileLimit = tileLimit;
-		int slots = Integer.highestOneBit(tileLimit) << 2;
+		allocate(Math.min(FIRST_SLOTS, Integer.highestOneBit(tileLimit) << 2));
+	}
+
+	private void allocate(int slots)
+	{
 		slotMask = slots - 1;
 		slotShift = Integer.SIZE - Integer.numberOfTrailingZeros(slots);
 		keys = new int[slots];
@@ -72,19 +79,15 @@ final class WalkSearch
 	void run(int start, Stop stop)
 	{
 		IntList[] buckets = new IntList[BUCKETS];
-		for (int i = 0; i < BUCKETS; i++)
-		{
-			buckets[i] = new IntList();
-		}
 		improve(start, 0, NONE, NONE);
-		buckets[0].add(start);
+		add(buckets, 0, start);
 		int pending = 1;
 		int stopAfter = UNREACHED;
 		int cost = 0;
 		for (; pending > 0 && cost <= stopAfter && reached < tileLimit; cost++)
 		{
 			IntList bucket = buckets[cost % BUCKETS];
-			for (int i = 0; i < bucket.size; i++)
+			for (int i = 0; bucket != null && i < bucket.size; i++)
 			{
 				int tile = bucket.data[i];
 				pending--;
@@ -105,7 +108,10 @@ final class WalkSearch
 				}
 				pending += expand(buckets, tile, cost);
 			}
-			bucket.size = 0;
+			if (bucket != null)
+			{
+				bucket.size = 0;
+			}
 		}
 		settledBelow = cost;
 	}
@@ -204,8 +210,18 @@ final class WalkSearch
 		{
 			return 0;
 		}
-		buckets[cost % BUCKETS].add(tile);
+		add(buckets, cost, tile);
 		return 1;
+	}
+
+	private static void add(IntList[] buckets, int cost, int tile)
+	{
+		int bucket = cost % BUCKETS;
+		if (buckets[bucket] == null)
+		{
+			buckets[bucket] = new IntList();
+		}
+		buckets[bucket].add(tile);
 	}
 
 	private int costOf(int tile)
@@ -221,12 +237,40 @@ final class WalkSearch
 		{
 			return false;
 		}
+		stored += used[h] ? 0 : 1;
+		put(h, tile, cost, from, via);
+		if (stored * 2 > used.length)
+		{
+			grow();
+		}
+		return true;
+	}
+
+	private void put(int h, int tile, int cost, int from, int via)
+	{
 		used[h] = true;
 		keys[h] = tile;
 		costs[h] = cost;
 		parents[h] = from;
 		vias[h] = via;
-		return true;
+	}
+
+	/** Twice the slots once half are used, so a lookup stays a probe or two. */
+	private void grow()
+	{
+		int[] oldKeys = keys;
+		int[] oldCosts = costs;
+		int[] oldParents = parents;
+		int[] oldVias = vias;
+		boolean[] oldUsed = used;
+		allocate(used.length * 2);
+		for (int i = 0; i < oldUsed.length; i++)
+		{
+			if (oldUsed[i])
+			{
+				put(slot(oldKeys[i]), oldKeys[i], oldCosts[i], oldParents[i], oldVias[i]);
+			}
+		}
 	}
 
 	private int slot(int tile)

@@ -380,7 +380,7 @@ public class MenuLines
 		{
 			int[] at = place.getValue();
 			Widget button = at.length > 1 ? child(at) : client.getWidget(at[0]);
-			if (MenuLabels.matches(place.getKey(), destination) && Widgets.visible(button))
+			if (Widgets.visible(button) && MenuLabels.matches(place.getKey(), destination))
 			{
 				out.addMapButton(button);
 				return true;
@@ -484,7 +484,7 @@ public class MenuLines
 		{
 			return;
 		}
-		Widget row = client.getWidget(FairyDials.logRow(target, letters));
+		Widget row = fairyDials.shownLogRow(target, letters);
 		out.add(row);
 		if (row != null)
 		{

@@ -125,8 +125,24 @@ public final class SceneObjects
 		{
 			return List.of();
 		}
-		return Arrays.stream(view.getScene().getTiles()).flatMap(SceneObjects::loaded).flatMap(tile -> objectsOn(tile).stream())
-			.filter(object -> isFormOf(object.getId(), ids)).distinct().collect(toList());
+		List<TileObject> found = new ArrayList<>();
+		for (Tile[][] plane : view.getScene().getTiles())
+		{
+			for (Tile[] row : plane)
+			{
+				for (Tile tile : row)
+				{
+					for (TileObject object : tile == null ? List.<TileObject>of() : objectsOn(tile))
+					{
+						if (!found.contains(object) && isFormOf(object.getId(), ids))
+						{
+							found.add(object);
+						}
+					}
+				}
+			}
+		}
+		return found;
 	}
 
 	/** The objects on one tile of the loaded scene; none outside it. */
@@ -146,8 +162,23 @@ public final class SceneObjects
 	/** The tile's game objects, then its wall, ground and decorative object: a large object is on each tile it covers. */
 	public static List<TileObject> objectsOn(Tile tile)
 	{
-		Stream<TileObject> others = Stream.of(tile.getWallObject(), tile.getGroundObject(), tile.getDecorativeObject());
-		return Stream.concat(Arrays.stream(tile.getGameObjects()), others).filter(Objects::nonNull).collect(toList());
+		List<TileObject> objects = new ArrayList<>(0);
+		for (GameObject object : tile.getGameObjects())
+		{
+			addPresent(objects, object);
+		}
+		addPresent(objects, tile.getWallObject());
+		addPresent(objects, tile.getGroundObject());
+		addPresent(objects, tile.getDecorativeObject());
+		return objects;
+	}
+
+	private static void addPresent(List<TileObject> objects, TileObject object)
+	{
+		if (object != null)
+		{
+			objects.add(object);
+		}
 	}
 
 	/**

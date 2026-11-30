@@ -33,6 +33,10 @@ final class LineTargets
 	 */
 	TileObject object(WorldView view)
 	{
+		if (guide.getHighlightObjects().isEmpty())
+		{
+			return null;
+		}
 		WalkCosts here = walk(view);
 		Player local = client.getLocalPlayer();
 		WorldPoint at = local == null ? null : local.getWorldLocation();

@@ -71,14 +71,17 @@ public class WithdrawTab
 		}
 	}
 
-	/** Bank Tags reopens its remembered tab as the bank initialises, over ours, so ours opens again straight after. */
+	/**
+	 * Bank Tags reopens its remembered tab as the bank initialises, over ours, so ours opens again once the init is over:
+	 * opening a tab runs a script, which can't run inside another.
+	 */
 	public void onScriptPostFired(ScriptPostFired event)
 	{
 		if (event.getScriptId() == ScriptID.BANKMAIN_INIT)
 		{
 			bankOpen = true;
 			forgetItems();
-			refresh();
+			clientThread.invokeLater(this::refresh);
 		}
 	}
 
