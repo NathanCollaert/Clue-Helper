@@ -5,6 +5,7 @@ import com.cluehelper.player.PlayerModel;
 import java.util.*;
 import java.util.stream.IntStream;
 import javax.inject.*;
+import lombok.Getter;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import static java.util.stream.Collectors.*;
@@ -30,8 +31,16 @@ public class AbyssObstacles
 	SceneObjects sceneObjects;
 	@Inject
 	PlayerModel player;
-	/** Kept while it stays in sight and passable, so the pick doesn't flip to another as the player runs past. */
+	@Inject
+	LeftClicks leftClicks;
+	/**
+	 * Kept while it stays in sight and passable, so the pick doesn't flip to another as the player runs past, and while
+	 * the player goes through it.
+	 */
 	TileObject chosen;
+	/** The chosen obstacle's option; kept while the player goes through it and its form shows none. */
+	@Getter
+	String option;
 
 	public static boolean isObstacle(int objectId)
 	{
@@ -48,14 +57,21 @@ public class AbyssObstacles
 			return null;
 		}
 		Set<Integer> carried = player.carriedIds();
-		if (chosen != null && obstacles.contains(chosen) && canPass(chosen, carried))
+		if (chosen != null && obstacles.contains(chosen) && (canPass(chosen, carried) || isInUse(chosen)))
 		{
 			return chosen;
 		}
 		WorldPoint from = local.getWorldLocation();
-		chosen = obstacles.stream().filter(obstacle -> canPass(obstacle, carried))
+		chosen = obstacles.stream().filter(obstacle -> canPass(obstacle, carried) && !isInUse(obstacle))
 			.min(Comparator.comparingInt(obstacle -> obstacle.getWorldLocation().distanceTo2D(from))).orElse(null);
+		option = chosen == null ? null : leftClicks.object(chosen);
 		return chosen;
+	}
+
+	/** Once the player starts through it (the eyes distracted, the rock mined), it shows a form with no option. */
+	private boolean isInUse(TileObject obstacle)
+	{
+		return leftClicks.object(obstacle) == null;
 	}
 
 	private boolean canPass(TileObject obstacle, Set<Integer> carried)

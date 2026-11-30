@@ -99,7 +99,11 @@ public class SceneOverlay extends Overlay
 	/** Client thread, after this overlay's render in the same frame. The tiles the line shows now; empty when none does. */
 	@Getter(AccessLevel.PACKAGE)
 	List<WorldPoint> shownLine = List.of();
+	/** A line was laid this frame, though it may be held back (beside an Abyss obstacle, the line waits until through). */
+	boolean lineLaid;
 	Map<TileObject, String> pathObjects = Map.of();
+	/** The object the line leads to first and runs into, as into a shortcut; null when it leads on to the goal. */
+	TileObject usedFirst;
 	int lineTick = -1;
 	/** The step the open conversation began on; null with no conversation open. */
 	String conversationStepKey;
@@ -119,7 +123,7 @@ public class SceneOverlay extends Overlay
 	{
 		WorldView view = client.getTopLevelWorldView();
 		drawGuideLine(graphics, view);
-		if (shownLine.isEmpty())
+		if (!lineLaid)
 		{
 			// Menus and the inventory read these between frames: with no line, none is along it
 			pathObjects = Map.of();
@@ -142,6 +146,7 @@ public class SceneOverlay extends Overlay
 	private void drawGuideLine(Graphics2D graphics, WorldView view)
 	{
 		shownLine = List.of();
+		lineLaid = false;
 		noteConversationStep();
 		if (!config.pathLine() || isTalkingOnThisStep())
 		{
@@ -704,12 +709,16 @@ public class SceneOverlay extends Overlay
 			drawnWalk = walk;
 			lineTick = client.getTickCount();
 			followAhead(view);
-			line = toUseFirst(view, here, walkLine.getAhead());
+			List<WorldPoint> ahead = walkLine.getAhead();
+			TileObject first = firstToUse();
+			line = toUseFirst(view, here, ahead, first);
+			usedFirst = line == ahead ? null : first;
 		}
 		drawLine(graphics, view, line);
-		if (end != null && !line.isEmpty())
+		LineEnd into = usedFirst == null ? end : endIn(view, usedFirst);
+		if (into != null && !line.isEmpty())
 		{
-			drawInto(graphics, view, line.get(line.size() - 1), end);
+			drawInto(graphics, view, line.get(line.size() - 1), into);
 		}
 	}
 
@@ -803,11 +812,8 @@ public class SceneOverlay extends Overlay
 	 * obstacle there is no line until the player is through: the walk data's way on starts from its own spot, across
 	 * the ring wall.
 	 */
-	private List<WorldPoint> toUseFirst(WorldView view, WalkCosts here, List<WorldPoint> ahead)
+	private List<WorldPoint> toUseFirst(WorldView view, WalkCosts here, List<WorldPoint> ahead, TileObject first)
 	{
-		TileObject first = Stream.concat(guide.getHighlightObjects().stream(), pathObjects.keySet().stream())
-			.filter(object -> PathObjects.isUsedFirst(object.getId()) || AbyssObstacles.isObstacle(object.getId()))
-			.findFirst().orElse(null);
 		WorldPoint at = playerTile();
 		if (first == null || at == null)
 		{
@@ -825,6 +831,13 @@ public class SceneOverlay extends Overlay
 		}
 		// The walk data's own spot may be across the ring from the obstacle picked: the line still points at the outlined one
 		return AbyssObstacles.isObstacle(first.getId()) ? List.of(at, first.getWorldLocation()) : ahead;
+	}
+
+	private TileObject firstToUse()
+	{
+		return Stream.concat(guide.getHighlightObjects().stream(), pathObjects.keySet().stream())
+			.filter(object -> PathObjects.isUsedFirst(object.getId()) || AbyssObstacles.isObstacle(object.getId()))
+			.findFirst().orElse(null);
 	}
 
 	/**
@@ -848,7 +861,9 @@ public class SceneOverlay extends Overlay
 	/**
 	 * Client thread. Taking a gate, cart or shortcut the line leads through: the player stands inside it or is carried
 	 * across, where a walk starts from a tile it can't leave, so the line moves on with them but isn't searched again
-	 * until they are through. Through it, they may have gone back the way they came: the line picks its walk again.
+	 * until they are through. Through it, they may have gone back the way they came: the line picks its walk again. An
+	 * Abyss obstacle is no such crossing: a crossing draws the walk data's own way through the ring, not the obstacle
+	 * picked, and the line already waits beside the obstacle until the player is through.
 	 */
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
@@ -857,7 +872,7 @@ public class SceneOverlay extends Overlay
 		boolean wayIn = isWayInClicked(event);
 		TileObject clicked = Stream.concat(pathObjects.keySet().stream(), wayIn ? guide.getHighlightObjects().stream() : Stream.empty())
 			.filter(object -> object.getId() == event.getId()).findFirst().orElse(null);
-		if (clicked == null || view == null || !wayIn && opensInPlace(view, clicked))
+		if (clicked == null || view == null || AbyssObstacles.isObstacle(clicked.getId()) || !wayIn && opensInPlace(view, clicked))
 		{
 			return;
 		}
@@ -881,8 +896,8 @@ public class SceneOverlay extends Overlay
 	}
 
 	/**
-	 * Clicked from afar, the object is run to first, the line still leading there (an Abyss obstacle's own spot, a
-	 * shortcut across the room); the crossing starts on arriving beside it. Given up after a while.
+	 * Clicked from afar, the object is run to first, the line still leading there (a shortcut across the
+	 * room); the crossing starts on arriving beside it. Given up after a while.
 	 */
 	private void startCrossingOnArrival(WorldView view)
 	{
@@ -983,6 +998,7 @@ public class SceneOverlay extends Overlay
 		pathObjects.forEach((object, option) -> highlighter.object(graphics, object, leftClicks.isLeftClick(object, option)));
 		pathObjects.keySet().forEach(object -> drawItemUsedOn(graphics, object));
 		shownLine = ahead;
+		lineLaid = true;
 		graphics.setColor(Highlighter.COLOUR);
 		graphics.setStroke(PATH_STROKE);
 		WalkTable table = walkTable(view);

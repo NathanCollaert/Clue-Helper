@@ -37,8 +37,6 @@ final class PathObjects
 	@Inject
 	AbyssObstacles abyss;
 	@Inject
-	LeftClicks leftClicks;
-	@Inject
 	SceneDoors doors;
 
 	/** Client thread only. Each object with the menu option that takes the path through it. */
@@ -130,10 +128,9 @@ final class PathObjects
 	private void addAbyssObstacle(Map<TileObject, String> objects)
 	{
 		TileObject obstacle = abyss.choose();
-		String option = obstacle == null ? null : leftClicks.object(obstacle);
-		if (option != null)
+		if (obstacle != null)
 		{
-			objects.putIfAbsent(obstacle, option);
+			objects.putIfAbsent(obstacle, abyss.getOption());
 		}
 	}
 
