@@ -72,7 +72,7 @@ public interface ClueHelperConfig extends Config
 	@ConfigItem(
 		keyName = "spellbookChanges",
 		name = "Spellbook changes",
-		description = "Spellbook Swap only never leaves you on another book",
+		description = "Which spellbook changes routes may use: none, Spellbook Swap only, or all",
 		section = routesSection,
 		position = 5
 	)
@@ -168,7 +168,7 @@ public interface ClueHelperConfig extends Config
 	@ConfigItem(
 		keyName = "guideBox",
 		name = "Overlay",
-		description = "How the box sits with the Clue Scroll plugin's",
+		description = "Show no box, a separate box, one combined with Clue Scroll's, or only this one",
 		section = guidanceSection,
 		position = 5
 	)

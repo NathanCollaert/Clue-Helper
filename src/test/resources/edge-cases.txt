@@ -88,6 +88,12 @@ scroll book kept out of the Wilderness: carried, to the Lava Maze
 scroll book kept out of the Wilderness: banked, to the Lava Maze
   best      94t (rank 100): Crafting cape: Teleport → walk 4 → bank → Master scroll book: Revenant cave teleport: Northern entrance → walk 66 {charge:21389=1} withdraw [21389] deposit first
   note      Wilderness target
+scroll book and a burning amulet carried by a UIM (or a bank never seen), to the Lava Maze's lake
+  best      137t (rank 139): Burning amulet: Lava Maze → walk 132 {charge:21166=1}
+  note      Wilderness target
+scroll book carried with Use the bank off, to the Lava Maze
+  best      72t (rank 78): Master scroll book: Revenant cave teleport: Northern entrance → walk 66 {charge:21389=1}
+  note      Wilderness target
 at the open Grand Exchange bank: mid-ironman, to Varrock bank crates, spade required
   best      34t (rank 35): (at the open bank) Varrock Teleport → walk 28 {item:556=3, item:554=1, item:563=1} withdraw [952]
 house: Burthorpe castle steps (Eohric), no games necklace, a fully built house

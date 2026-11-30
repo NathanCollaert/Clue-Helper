@@ -180,7 +180,7 @@ public class ClueLink
 		{
 			return Stages.adjusted(atPlacedNpc(resolver.resolve(clue, core)), this::owns, playerTile());
 		}
-		catch (RuntimeException e)
+		catch (RuntimeException | LinkageError e)
 		{
 			if (loggedFailures.add(clue.getClass().getName()))
 			{

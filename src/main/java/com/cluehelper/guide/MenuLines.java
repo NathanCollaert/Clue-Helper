@@ -34,12 +34,9 @@ public class MenuLines
 	private static final int NEXUS_LINE = 2675;
 	private static final int BOX_LINE = 1688;
 	public static final String HOTKEYS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	private static final int LIST_GROUP = 187;
 	private static final Pattern COLOUR_TAG = Pattern.compile("<col=([0-9a-fA-F]+)>");
 	/** A minigame card's text is its name, a break, then its places. */
 	private static final String LINE_BREAK = "<br>";
-	private static final int NEXUS_GROUP = 17;
-	private static final int BOX_GROUP = 590;
 	/** The Pendant of Ates' and the balloon's maps have one button per place, by the place its catalog line names. */
 	/** A button's widget, or a parent's widget and the button's index among its dynamic children (the mushtree's). */
 	private static final Map<String, int[]> MAP_BUTTONS = Tables.byKey("map buttons", Tables.Row::ids);
@@ -170,15 +167,15 @@ public class MenuLines
 	public void onWidgetClosed(WidgetClosed event)
 	{
 		originalTextColours.keySet().removeIf(line -> line.getId() >>> 16 == event.getGroupId());
-		if (event.getGroupId() == LIST_GROUP)
+		if (event.getGroupId() == InterfaceID.MENU)
 		{
 			listLines.clear();
 		}
-		else if (event.getGroupId() == NEXUS_GROUP)
+		else if (event.getGroupId() == InterfaceID.TELENEXUS_TELEPORT)
 		{
 			nexusLines.clear();
 		}
-		else if (event.getGroupId() == BOX_GROUP)
+		else if (event.getGroupId() == InterfaceID.POH_JEWELLERY_BOX)
 		{
 			boxLines.clear();
 		}

@@ -152,7 +152,7 @@ public class CampaignVariantsTest
 			assertTrue("a spellbook change with Spellbook Swap only", variant != SettingsVariant.SWAP_ONLY || !kinds.contains(Leg.Kind.SPELLBOOK_CHANGE));
 			assertTrue("banked with the bank off", variant != SettingsVariant.NO_BANK || !now.isBanked());
 		}
-		if (was == null || variant == SettingsVariant.NO_BANK && !base.getInput().getRequired().getNeeds().isEmpty())
+		if (was == null || variant == SettingsVariant.NO_BANK && bankBindsTheRoute(base.getInput()))
 		{
 			return;
 		}
@@ -162,6 +162,13 @@ public class CampaignVariantsTest
 			+ " (" + rankNow + ")";
 		assertTrue("more options, slower: " + ranks, !variant.givesMoreOptions(base.getInput().getSettings()) || rankNow <= rankWas);
 		assertTrue("fewer options, faster: " + ranks, variant.givesMoreOptions(base.getInput().getSettings()) || rankNow >= rankWas);
+	}
+
+	/** With the bank off, what it imposed goes too: items fetched from it, and a carried scroll book kept out of the Wilderness. */
+	private static boolean bankBindsTheRoute(PlanInput input)
+	{
+		boolean keepsBookOut = BookScrolls.staysOut(input.getSettings(), input.getBanked()) && input.getPlayer().carried(BookScrolls.BOOK) > 0;
+		return !input.getRequired().getNeeds().isEmpty() || keepsBookOut;
 	}
 
 	private void checkLoadout(String loadout, CampaignReplay.Guide guide)

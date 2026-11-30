@@ -63,7 +63,7 @@ Something else wrong? [Open an issue](https://github.com/NathanCollaert/Clue-Hel
 | Bank the scroll book | Bank the master scroll book before a teleport into the Wilderness | On |
 | Use the bank | Count banked teleports and items, and GIM group storage | On |
 | Save consumables | Weigh what a teleport uses up against its speed | Flat fee |
-| Spellbook changes | Which spellbook changes routes may use | All |
+| Spellbook changes | Which spellbook changes routes may use: none, Spellbook Swap only, or all | All |
 | Three-step swaps | Keep your quickest master three-step and guide combining its pieces onto slower ones | On |
 | Three-step to keep | Score three-steps by the teleports you have now, or as a maxed account would | Quickest now |
 | Highlight items / spells / menu lines | What gets highlighted for the current action | On |

@@ -343,6 +343,15 @@ public class EdgeCaseRoutesTest
 		lines.add(line("scroll book kept out of the Wilderness: banked, to the Lava Maze",
 			checked(input(bookBanked, lavaMaze, PlanStart.teleportOnly(ANYWHERE), bookOut)
 				.banked(bookBanked.toBuilder().bank(merged(bookBanked.getBank(), BookScrolls.BOOK)).build()).build())));
+		PlayerSnapshot uim = alsoCarrying(Loadouts.ready(Loadouts.load("uim").getCarried()), BookScrolls.BOOK);
+		PlayerSnapshot uimWithBurning = alsoCarrying(uim, ItemID.BURNING_AMULET_5).toBuilder()
+			.charges(Map.of(ItemID.BURNING_AMULET_5, new Charge(5))).build();
+		lines.add(line("scroll book and a burning amulet carried by a UIM (or a bank never seen), to the Lava Maze's lake",
+			keepsTheBook(checked(input(uimWithBurning, step("cryptic:guthix left his mark in a fiery lake, dig at the tip of it."),
+				PlanStart.teleportOnly(ANYWHERE), bookOut).build()))));
+		lines.add(line("scroll book carried with Use the bank off, to the Lava Maze",
+			keepsTheBook(checked(input(maxed, lavaMaze, PlanStart.teleportOnly(ANYWHERE), bookOut.toBuilder().bankEdge(false).build())
+				.build()))));
 
 		int geBank = table.node(new WorldPoint(3162, 3489, 0));
 		lines.add(line("at the open Grand Exchange bank: mid-ironman, to Varrock bank crates, spade required",
@@ -525,6 +534,17 @@ public class EdgeCaseRoutesTest
 		return player.toBuilder().inventory(inventory).build();
 	}
 
+	/** Without a bank that counts, "Bank the scroll book" plans no bank stop and keeps every Wilderness teleport. */
+	private static Planned keepsTheBook(Planned planned)
+	{
+		Route best = planned.getPlan().getBest();
+		assertTrue("a route: " + planned.getPlan().getNote(), best != null);
+		assertTrue("no bank stop: " + best.describe(), best.getLegs().stream().noneMatch(leg -> leg.getKind() == Leg.Kind.BANK));
+		assertTrue("teleports into the Wilderness: " + best.describe(),
+			best.getLegs().stream().anyMatch(leg -> leg.getRow() != null && BookScrolls.intoWilderness(leg.getRow())));
+		return planned;
+	}
+
 	private static PlayerSnapshot withoutAll(PlayerSnapshot player, Set<Integer> itemIds)
 	{
 		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
@@ -613,7 +633,9 @@ public class EdgeCaseRoutesTest
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().spellbookChanges(SpellbookChanges.OFF).build()).build());
 		}
-		if (input.getSettings().isBankEdge() && input.getBanked() != null && input.getRequired().getNeeds().isEmpty())
+		boolean bankKeepsBookOut = BookScrolls.staysOut(input.getSettings(), input.getBanked())
+			&& input.getPlayer().carried(BookScrolls.BOOK) > 0;
+		if (input.getSettings().isBankEdge() && input.getBanked() != null && input.getRequired().getNeeds().isEmpty() && !bankKeepsBookOut)
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().bankEdge(false).build()).build());
 		}

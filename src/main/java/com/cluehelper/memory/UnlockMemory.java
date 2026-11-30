@@ -33,6 +33,7 @@ public class UnlockMemory
 	/** Named when it held only the balloons' stored logs. */
 	static final String UNLOCKS_KEY = "balloonStoredLogs";
 	private static final String XERICS_HONOUR = "XERICS_HONOUR";
+	private static final String DRAGONTOOTH = "DRAGONTOOTH";
 	private static final String FROM_BALLOON = "balloon";
 	private static final String TABLET_USED = "As the talisman and tablet are held together, a surge of power connects the two.";
 	/** The real Honour landing (1254 3563) is 3 tiles north of the catalog's; a little more allows for a spread. */
@@ -46,6 +47,7 @@ public class UnlockMemory
 	@Inject
 	Client client;
 	MemorySlot<Learned> learned;
+	MemoryStore memory;
 	WorldPoint lastTile;
 	Map<Integer, Integer> lastFares = Map.of();
 	/**
@@ -58,12 +60,33 @@ public class UnlockMemory
 	@Inject
 	void init(MemoryStore memory)
 	{
+		this.memory = memory;
 		learned = memory.slot(UNLOCKS_KEY, Learned.class, Learned::new);
 	}
 
 	public Set<String> unlocks()
 	{
-		return Set.copyOf(learned.get().unlocks);
+		return Set.copyOf(current());
+	}
+
+	/** Releases before 1.7.0 kept Xeric's Honour and Dragontooth under keys of their own: merged in once, and saved. */
+	private Set<String> current()
+	{
+		Learned saved = learned.get();
+		if (saved.version >= Learned.VERSION)
+		{
+			return saved.unlocks;
+		}
+		Set<String> unlocks = new HashSet<>(saved.unlocks);
+		Map.of("xericsHonour", XERICS_HONOUR, "dragontoothFreeTrips", DRAGONTOOTH).forEach((key, unlock) ->
+		{
+			if (memory.slot(key, OldUnlock.class, OldUnlock::new).get().learnedAt > 0)
+			{
+				unlocks.add(unlock);
+			}
+		});
+		save(unlocks);
+		return unlocks;
 	}
 
 	/** Call before the player model's GameTick handler, so its snapshot has fresh unlocks. */
@@ -132,13 +155,19 @@ public class UnlockMemory
 
 	private void setLearned(String unlock, boolean known)
 	{
-		Set<String> unlocks = new HashSet<>(learned.get().unlocks);
+		Set<String> unlocks = new HashSet<>(current());
 		if (known ? unlocks.add(unlock) : unlocks.remove(unlock))
 		{
-			Learned next = new Learned();
-			next.unlocks = unlocks;
-			learned.set(next);
+			save(unlocks);
 		}
+	}
+
+	private void save(Set<String> unlocks)
+	{
+		Learned next = new Learned();
+		next.unlocks = unlocks;
+		next.version = Learned.VERSION;
+		learned.set(next);
 	}
 
 	private Map<Integer, Integer> carriedFares()
@@ -170,6 +199,15 @@ public class UnlockMemory
 
 	static final class Learned
 	{
+		/** 1 since 1.9.0; 2 once the old keys are merged in. */
+		static final int VERSION = 2;
+
 		Set<String> unlocks = new HashSet<>();
+		int version;
+	}
+
+	static final class OldUnlock
+	{
+		long learnedAt;
 	}
 }

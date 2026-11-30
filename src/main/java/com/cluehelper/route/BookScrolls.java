@@ -1,6 +1,6 @@
 package com.cluehelper.route;
 
-import com.cluehelper.player.PositionRules;
+import com.cluehelper.player.*;
 import com.cluehelper.transport.CatalogRow;
 import net.runelite.api.gameval.ItemID;
 
@@ -18,6 +18,12 @@ public final class BookScrolls
 
 	private BookScrolls()
 	{
+	}
+
+	/** Only a route that can stop at the bank keeps the book out: one where the bank counts, seen and in use. */
+	public static boolean staysOut(PlannerSettings settings, PlayerSnapshot banked)
+	{
+		return settings.isScrollBookOutOfWilderness() && settings.isBankEdge() && banked != null;
 	}
 
 	public static boolean isTakenOutAtBank(CatalogRow row, boolean bookStaysOut)

@@ -312,7 +312,7 @@ public class ClueHelperPlugin extends Plugin
 		threeStepSwap.onItemDespawned(event);
 	}
 
-	/** Runs after other plugins build the menu; only marks our option, never adds, removes or reorders entries. */
+	/** Runs after other plugins build the menu, and only recolours the guide's options in it. */
 	@Subscribe(priority = -1)
 	public void onMenuOpened(MenuOpened event)
 	{

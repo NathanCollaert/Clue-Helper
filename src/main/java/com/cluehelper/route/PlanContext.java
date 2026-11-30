@@ -62,6 +62,7 @@ final class PlanContext
 	/** Every target of the step, or of one of its stages, is in the Wilderness: avoiding it would leave no way there. */
 	final boolean onlyInWilderness;
 	final boolean avoidsWilderness;
+	final boolean bookStaysOut;
 	/** The master scroll book is carried and stays out of the Wilderness, where the target is: a bank stop comes first. */
 	private final boolean depositsBookFirst;
 	final int bankStopHalfTicks;
@@ -96,7 +97,8 @@ final class PlanContext
 		onlyInWilderness = allInWilderness(in.getStep().getTargets())
 			|| in.getStep().getStages().stream().anyMatch(stage -> allInWilderness(stage.getTiles()));
 		avoidsWilderness = in.getSettings().isAvoidWilderness() && !onlyInWilderness && !startsInWilderness(in.getStart());
-		depositsBookFirst = in.getSettings().isScrollBookOutOfWilderness() && targetInWilderness
+		bookStaysOut = BookScrolls.staysOut(in.getSettings(), in.getBanked());
+		depositsBookFirst = bookStaysOut && targetInWilderness
 			&& in.getPlayer().carried(BookScrolls.BOOK) > 0 && !startsInWilderness(in.getStart());
 		options[NOT_BANKED] = new TransportOptions(this, in.getPlayer(), NOT_BANKED);
 		if (in.getSettings().isBankEdge() && in.getBanked() != null)
@@ -234,16 +236,14 @@ final class PlanContext
 
 	boolean arrivesWithoutBank()
 	{
-		boolean depositsBook = depositsBookFirst && options[BANKED] != null;
-		return !depositsBook && !required.isFromBank();
+		return !depositsBookFirst && !required.isFromBank();
 	}
 
 	/** Arriving at this target: the book is deposited first only where the target is in the Wilderness. */
 	boolean arrivesWithoutBank(int node)
 	{
 		WorldPoint at = tile(node);
-		boolean depositsBook = depositsBookFirst && options[BANKED] != null
-			&& (at == null || isWilderness(at));
+		boolean depositsBook = depositsBookFirst && (at == null || isWilderness(at));
 		return !depositsBook && !required.isFromBank();
 	}
 

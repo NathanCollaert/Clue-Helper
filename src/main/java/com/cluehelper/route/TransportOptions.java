@@ -102,9 +102,8 @@ final class TransportOptions
 	 */
 	private int scrollBookHalfTicks(CatalogRow row, boolean carriesBook, int bankState)
 	{
-		boolean bookStaysOut = ctx.in.getSettings().isScrollBookOutOfWilderness();
-		boolean takenOut = BookScrolls.isTakenOutAtBank(row, bookStaysOut);
-		boolean bankedFirst = !takenOut && bookStaysOut && carriesBook && BookScrolls.intoWilderness(row);
+		boolean takenOut = BookScrolls.isTakenOutAtBank(row, ctx.bookStaysOut);
+		boolean bankedFirst = !takenOut && ctx.bookStaysOut && carriesBook && BookScrolls.intoWilderness(row);
 		if ((takenOut || bankedFirst) && bankState != PlanContext.BANKED)
 		{
 			return AFTER_BANK_ONLY;

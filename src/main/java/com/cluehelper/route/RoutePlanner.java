@@ -125,7 +125,7 @@ public class RoutePlanner
 	/** The guide takes such a scroll out at the bank as the plan does. */
 	public boolean keepsScrollBookOutOfWilderness()
 	{
-		return config.scrollBookOutOfWilderness();
+		return BookScrolls.staysOut(PlannerSettings.from(config), availability.getBankedSnapshot());
 	}
 
 	public void start()
