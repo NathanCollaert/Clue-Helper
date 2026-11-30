@@ -3,6 +3,7 @@ package com.cluehelper.step;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import com.cluehelper.Siblings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -29,7 +30,7 @@ import org.junit.Test;
  */
 public class StepDataCacheTest
 {
-	private static final Path DUMPS = Path.of("Clue-Helper-Tools/tools/cache/dump");
+	private static final Path DUMPS = Siblings.TOOLS.resolve("tools/cache/dump");
 	private static final String DATED = "\\d{4}-\\d{2}-\\d{2}";
 	private static final Path SKILL_STEPS = Path.of("src/test/resources/com/cluehelper/step/steps/skill.json");
 	private static final Path ROW_OBJECTS = Path.of("src/test/resources/com/cluehelper/route/walk/row-objects.tsv");

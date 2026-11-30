@@ -34,8 +34,35 @@ tasks.withType(JavaCompile) {
 	options.encoding = 'UTF-8'
 }
 
+// Clue-Helper-Tools and Clue-Helper-Recordings sit beside the main checkout; a session worktree finds them through git.
+def git(File folder, String command) {
+	return ("git -C ${folder} " + command).execute().text.trim()
+}
+def siblings = file(git(projectDir, 'rev-parse --path-format=absolute --git-common-dir')).parentFile.parentFile
+def recordings = new File(siblings, 'Clue-Helper-Recordings')
+def recordingsPin = file('recordings.pin')
+
+tasks.withType(JavaForkOptions).configureEach {
+	systemProperty 'cluehelper.siblings', siblings
+}
+
 test {
 	maxHeapSize = '256m'
+	doFirst {
+		def checkedOut = recordings.isDirectory() ? git(recordings, 'rev-parse HEAD') : ''
+		def pinned = recordingsPin.exists() ? recordingsPin.text.trim() : ''
+		if (checkedOut && checkedOut != pinned) {
+			logger.warn("Clue-Helper-Recordings is at ${checkedOut.take(7)}, not at the pin ${pinned.take(7)}: gradlew pinRecordings once it is pushed")
+		}
+	}
+}
+
+tasks.register('pinRecordings') {
+	group = 'tools'
+	description = 'Pin the campaign to the commit Clue-Helper-Recordings has checked out, for CI to replay: gradlew pinRecordings'
+	doLast {
+		recordingsPin.text = git(recordings, 'rev-parse HEAD') + '\n'
+	}
 }
 
 tasks.register('dev', JavaExec) {
@@ -56,7 +83,7 @@ tasks.register('coreClues', JavaExec) {
 	description = "Export core's clue data from the client jar to Clue-Helper-Tools/tools/cache/out/core-clues.json"
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.step.CoreClueExport'
-	args 'Clue-Helper-Tools/tools/cache/out/core-clues.json'
+	args new File(siblings, 'Clue-Helper-Tools/tools/cache/out/core-clues.json')
 }
 
 tasks.register('planReplay', JavaExec) {
@@ -92,7 +119,7 @@ tasks.register('acceptTickChanges', JavaExec) {
 
 tasks.register('campaignReplay', JavaExec) {
 	group = 'tools'
-	description = 'Replay one campaign recording beside what was recorded: gradlew campaignReplay -Pfile=<recording .json.gz>'
+	description = 'Replay one campaign recording beside what was recorded: gradlew campaignReplay -Pfile=<recording .json>'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.campaign.ReplayRecording'
 	args project.findProperty('file') ?: ''

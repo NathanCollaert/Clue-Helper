@@ -37,11 +37,12 @@ public final class AcceptTickChanges
 		boolean wording = options.contains(WORDING);
 		boolean targets = options.contains(TARGETS);
 		CampaignReplay replay = CampaignReplay.load();
+		Goldens goldens = Goldens.open();
 		int accepted = 0;
 		for (String line : Files.readAllLines(CampaignFiles.CHANGED, StandardCharsets.UTF_8))
 		{
 			String[] parts = line.split("\t");
-			if (parts.length == 3 && (wording || targets || parts[0].equals("ticks")) && accept(replay, Paths.get(parts[2]), wording, targets))
+			if (parts.length == 3 && (wording || targets || parts[0].equals("ticks")) && accept(replay, goldens, Paths.get(parts[2]), wording, targets))
 			{
 				accepted++;
 			}
@@ -49,30 +50,29 @@ public final class AcceptTickChanges
 		System.out.println(accepted + " changes accepted" + (wording ? ", wording too" : "") + (targets ? ", targets too" : ""));
 		if (targets)
 		{
-			System.out.println(fillTargets(replay) + " recordings given their targets");
+			System.out.println(fillTargets(replay, goldens) + " recordings given their targets");
 		}
 	}
 
-	private static int fillTargets(CampaignReplay replay) throws IOException
+	private static int fillTargets(CampaignReplay replay, Goldens goldens) throws IOException
 	{
 		int filled = 0;
-		for (Path file : CampaignFiles.goldenFiles())
+		for (Path file : goldens.files())
 		{
-			CampaignRecording recording = CampaignFiles.read(file);
+			CampaignRecording recording = goldens.read(file);
 			Outcome now = replay.replay(recording, file.getParent());
 			if (recording.expected.lacksTargetsOf(now))
 			{
-				recording.expected = now;
-				CampaignFiles.write(file, recording);
+				goldens.accept(recording, now);
 				filled++;
 			}
 		}
 		return filled;
 	}
 
-	private static boolean accept(CampaignReplay replay, Path file, boolean wording, boolean targets) throws IOException
+	private static boolean accept(CampaignReplay replay, Goldens goldens, Path file, boolean wording, boolean targets) throws IOException
 	{
-		CampaignRecording recording = CampaignFiles.read(file);
+		CampaignRecording recording = goldens.read(file);
 		Outcome now = replay.replay(recording, file.getParent());
 		Outcome.Change change = recording.expected.changeTo(now);
 		boolean reworded = wording && change == Outcome.Change.ROUTE && recording.expected.isSameRouteAs(now);
@@ -83,8 +83,7 @@ public final class AcceptTickChanges
 			return false;
 		}
 		System.out.println(recording.key + "\n  was " + bestLine(recording.expected) + "\n  now " + bestLine(now));
-		recording.expected = now;
-		CampaignFiles.write(file, recording);
+		goldens.accept(recording, now);
 		return true;
 	}
 

@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -367,13 +366,8 @@ public final class Campaign
 				say("Not saved: the replay differs (" + change + "), see the log");
 				return;
 			}
+			Goldens.open().add(recording, STAGING);
 			Path golden = CampaignFiles.goldenFile(recording.tier, recording.key);
-			Files.createDirectories(golden.getParent());
-			Files.move(STAGING.resolve(golden.getFileName()), golden, StandardCopyOption.REPLACE_EXISTING);
-			if (recording.sceneFile != null)
-			{
-				Files.move(STAGING.resolve(recording.sceneFile), golden.resolveSibling(recording.sceneFile), StandardCopyOption.REPLACE_EXISTING);
-			}
 			log.info("{} {} finished: {}", TAG, recording.key, golden);
 			clientThread.invokeLater(() ->
 			{

@@ -109,10 +109,11 @@ public final class CampaignReplay
 	public static List<Guide> guides(Predicate<SubStep> kept) throws IOException
 	{
 		CampaignReplay replay = load();
+		Goldens goldens = Goldens.openForTest();
 		List<Guide> guides = new ArrayList<>();
-		for (Path file : CampaignFiles.goldenFiles())
+		for (Path file : goldens.files())
 		{
-			Guide guide = replay.guide(CampaignFiles.read(file), file.getParent());
+			Guide guide = replay.guide(goldens.read(file), file.getParent());
 			if (guide.subSteps.stream().anyMatch(kept))
 			{
 				guides.add(guide);

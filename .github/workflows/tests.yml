@@ -4,11 +4,26 @@ on:
   push:
   pull_request:
 
+# The plugin, and the campaign's recordings at the commit it pins, side by side as on a developer's machine.
+defaults:
+  run:
+    working-directory: Clue-Helper
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: Clue-Helper
+      - id: pin
+        run: echo "commit=$(cat recordings.pin)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/Clue-Helper-Recordings
+          ref: ${{ steps.pin.outputs.commit }}
+          path: Clue-Helper-Recordings
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -20,5 +35,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: campaign-changes
-          path: build/campaign/changed.html
+          path: Clue-Helper/build/campaign/changed.html
           if-no-files-found: ignore

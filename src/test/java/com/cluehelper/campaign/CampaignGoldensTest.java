@@ -1,7 +1,6 @@
 package com.cluehelper.campaign;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,14 +18,13 @@ public class CampaignGoldensTest
 	@Test
 	public void finishedStepsReplayTheirSignedOffOutcome() throws IOException
 	{
-		assertTrue(CampaignFiles.GOLDENS + " is missing: the campaign's recordings must be there, even before the first",
-			Files.isDirectory(CampaignFiles.GOLDENS));
-		List<Path> files = CampaignFiles.goldenFiles();
+		Goldens goldens = Goldens.openForTest();
+		List<Path> files = goldens.files();
 		List<ChangeReport.Changed> changed = new ArrayList<>();
 		CampaignReplay replay = files.isEmpty() ? null : CampaignReplay.load();
 		for (Path file : files)
 		{
-			CampaignRecording recording = CampaignFiles.read(file);
+			CampaignRecording recording = goldens.read(file);
 			Outcome now = replay.replay(recording, file.getParent());
 			Outcome.Change change = recording.expected.changeTo(now);
 			if (change != Outcome.Change.NONE)

@@ -49,7 +49,7 @@ final class CrossingTrace
 	static final String TAG = "[CH-CROSS]";
 	static final File LOG = new File(TimingLog.DIR, "crossings.jsonl");
 	static final File SUMMARY = new File(TimingLog.DIR, "crossings.tsv");
-	private static final File WALK_ROWS = new File("Clue-Helper-Tools/tools/walk/out/w0_rows.tsv");
+	private static final File WALK_ROWS = Siblings.TOOLS.resolve("tools/walk/out/w0_rows.tsv").toFile();
 	/** The options SceneDoors passes a closed door with. */
 	private static final Set<String> DOOR_OPTIONS = Set.of("Open", "Slash", "Squeeze-through", "Walk-through");
 	private static final Set<MenuAction> OBJECT_OPTIONS = Set.of(MenuAction.GAME_OBJECT_FIRST_OPTION,

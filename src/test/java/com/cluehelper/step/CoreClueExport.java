@@ -1,5 +1,6 @@
 package com.cluehelper.step;
 
+import com.cluehelper.Siblings;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -38,7 +39,7 @@ public class CoreClueExport
 
 	public static void main(String[] args) throws Exception
 	{
-		Path out = Paths.get(args.length > 0 ? args[0] : "Clue-Helper-Tools/tools/cache/out/core-clues.json");
+		Path out = args.length > 0 ? Paths.get(args[0]) : Siblings.TOOLS.resolve("tools/cache/out/core-clues.json");
 		fakePlugin = CoreClues.plugin();
 
 		JsonObject root = new JsonObject();

@@ -22,7 +22,7 @@ import java.util.stream.Stream;
 import org.junit.Test;
 
 /**
- * Checks source and class files without loading any plugin class: what a hub reviewer would flag,
+ * Checks source, class and test resource files without loading any plugin class: what a hub reviewer would flag,
  * and nested config enums, which crash the config panel.
  */
 public class ConventionsTest
@@ -153,6 +153,35 @@ public class ConventionsTest
 				.collect(Collectors.toList());
 			assertEquals(List.of(), nested);
 		}
+	}
+
+	private static final Path TEST_RESOURCES = Paths.get("src/test/resources");
+	/** Larger test data, and recordings above all, goes to Clue-Helper-Recordings, so a plugin update does not carry it. */
+	private static final long MAX_TEST_RESOURCE_BYTES = 1_000_000;
+	private static final Pattern BINARY = Pattern.compile("\\.(gz|bin|zip|png|jpe?g)$");
+	/** The binary test files that may stay: bake inputs, a hot/cold decision log and the route tests' scenes. */
+	private static final Pattern BINARY_ALLOWED = Pattern.compile("com/cluehelper/route/walk/\\w+\\.bin|hotcold/decisions\\.jsonl\\.gz|scenes/[\\w.]+");
+
+	@Test
+	public void testResourcesStaySmallAndReadable() throws IOException
+	{
+		List<String> offenders = new ArrayList<>();
+		try (Stream<Path> files = Files.walk(TEST_RESOURCES))
+		{
+			for (Path file : files.filter(Files::isRegularFile).sorted().collect(Collectors.toList()))
+			{
+				String name = TEST_RESOURCES.relativize(file).toString().replace('\\', '/');
+				if (Files.size(file) > MAX_TEST_RESOURCE_BYTES)
+				{
+					offenders.add(name + " is over " + MAX_TEST_RESOURCE_BYTES + " bytes");
+				}
+				if (BINARY.matcher(name).find() && !BINARY_ALLOWED.matcher(name).matches())
+				{
+					offenders.add(name + " is binary");
+				}
+			}
+		}
+		assertEquals("move recorded or large test data to Clue-Helper-Recordings", List.of(), offenders);
 	}
 
 	private static String configSource() throws IOException

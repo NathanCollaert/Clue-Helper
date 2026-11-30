@@ -15,10 +15,17 @@ permissions:
 
 concurrency: bake
 
-# Both Tools checkouts take only the live tools: the campaign's bug reports and the archive are most of that repo.
+# The plugin, Clue-Helper-Tools and the campaign's recordings sit side by side, as on a developer's machine; the steps
+# run in the plugin. Both Tools checkouts take only the live tools: the campaign's bug reports and the archive are most
+# of that repo.
 env:
-  TOOLS: Clue-Helper-Tools/tools
+  TOOLS: ../Clue-Helper-Tools/tools
+  # Read by the cache actions, which take paths from the workspace.
   DUMPS: Clue-Helper-Tools/tools/cache/dump
+
+defaults:
+  run:
+    working-directory: Clue-Helper
 
 jobs:
   bake:
@@ -38,6 +45,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: dev
+          path: Clue-Helper
+      - id: pin
+        run: echo "commit=$(cat recordings.pin)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/Clue-Helper-Recordings
+          ref: ${{ steps.pin.outputs.commit }}
+          path: Clue-Helper-Recordings
+          persist-credentials: false
       - id: tools
         continue-on-error: true
         uses: actions/checkout@v7
@@ -145,8 +161,8 @@ jobs:
         with:
           name: test-results
           path: |
-            build/campaign/changed.html
-            build/reports/tests/test
+            Clue-Helper/build/campaign/changed.html
+            Clue-Helper/build/reports/tests/test
           if-no-files-found: ignore
 
       - name: Report what needs a hand
@@ -184,6 +200,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: dev
+          path: Clue-Helper
       - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/Clue-Helper-Tools
