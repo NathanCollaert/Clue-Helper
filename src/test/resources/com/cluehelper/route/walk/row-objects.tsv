@@ -83,7 +83,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 1309 3574 0	1305 9973 0	Enter	Lizardman lair	30380	
 1309 3575 0	1305 9973 0	Enter	Lizardman lair	30380	
 1309 9420 2	1307 9420 1	Climb	Rope	56714	
-1309 9420 2	1307 9420 1	Climb	Rope	56714	
 1309 9786 0	1308 9782 0	Cross	Stepping stone	57277	
 1309 10096 0	1307 10096 0	Pass	Mystical barrier	34644	
 1309 10097 0	1307 10097 0	Pass	Mystical barrier	34644	
@@ -562,7 +561,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 1639 10046 0	1461 9879 0	Climb-up	Vine	42350	
 1639 10048 0	1461 9879 0	Climb-up	Vine	42350	
 1640 10047 0	1461 9879 0	Climb-up	Vine	42350	
-1642 3222 0	1631 9632 0	Use	Lift Platform	54524	
 1642 3222 0	1631 9632 0	Use	Lift Platform	54524	
 1643 3449 0	1646 9848 0	Enter	Cave	31690	
 1643 3450 0	1646 9848 0	Enter	Cave	31690	
@@ -5058,7 +5056,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3205 9378 0	3310 2961 0	Climb-up	Rope	6439	
 3205 9380 0	3310 2961 0	Climb-up	Rope	6439	
 3206 2395 0	3212 2395 0	Cross	Stepping stone	57936	
-3206 2395 0	3212 2395 0	Cross	Stepping stone	57936	
 3206 3208 0	3205 3209 1	Climb-up	Staircase	56230	
 3206 3208 1	3205 3209 2	Climb-up	Staircase	16672	
 3206 3208 1	3206 3208 0	Climb-down	Staircase	16672	
@@ -5100,7 +5097,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3211 3243 1	3211 3243 0	Climb-down	Ladder	16679	
 3211 3520 0	3211 3523 0	Cross	Wilderness Ditch	23271	
 3211 3523 0	3211 3520 0	Cross	Wilderness Ditch	23271	
-3212 2395 0	3206 2395 0	Cross	Stepping stone	57936	
 3212 2395 0	3206 2395 0	Cross	Stepping stone	57936	
 3212 3138 0	3214 3130 0	Jump-to	Stepping stone	16513	
 3212 3138 0	3214 3131 0	Jump-to	Stepping stone	16513	
@@ -5328,8 +5324,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3234 9323 0	3234 9325 0	Open	Doorway	6553	
 3234 9325 0	3234 9323 0	Open	Doorway	6553	
 3235 2386 0	3235 2390 0	Climb	Rocks	57932	
-3235 2386 0	3235 2390 0	Climb	Rocks	57932	
-3235 2390 0	3235 2386 0	Climb	Rocks	57931	
 3235 2390 0	3235 2386 0	Climb	Rocks	57931	
 3235 3520 0	3235 3523 0	Cross	Wilderness Ditch	23271	
 3235 3523 0	3235 3520 0	Cross	Wilderness Ditch	23271	
@@ -5452,7 +5446,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3253 3520 0	3253 3523 0	Cross	Wilderness Ditch	23271	
 3253 3523 0	3253 3520 0	Cross	Wilderness Ditch	23271	
 3254 2398 0	3260 2398 0	Climb	Rocks	57933	
-3254 2398 0	3260 2398 0	Climb	Rocks	57933	
 3254 3442 1	3254 3446 2	Climb-up	Staircase	11797	
 3254 3446 2	3254 3442 1	Climb-down	Staircase	11799	
 3254 3520 0	3254 3523 0	Cross	Wilderness Ditch	23271	
@@ -5492,7 +5485,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3259 3520 0	3259 3523 0	Cross	Wilderness Ditch	23271	
 3259 3523 0	3259 3520 0	Cross	Wilderness Ditch	23271	
 3259 3663 0	3385 10052 0	Walk-down	Stairs	40388	
-3260 2398 0	3254 2398 0	Climb	Rocks	57934	
 3260 2398 0	3254 2398 0	Climb	Rocks	57934	
 3260 3520 0	3260 3523 0	Cross	Wilderness Ditch	23271	
 3260 3523 0	3260 3520 0	Cross	Wilderness Ditch	23271	
@@ -5558,8 +5550,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3271 3523 0	3271 3520 0	Cross	Wilderness Ditch	23271	
 3271 6051 0	3302 12454 0	Enter	Cave entrance	36556	
 3272 2327 0	3272 2333 0	Climb	Rocks	57930	
-3272 2327 0	3272 2333 0	Climb	Rocks	57930	
-3272 2333 0	3272 2327 0	Climb	Rocks	57929	
 3272 2333 0	3272 2327 0	Climb	Rocks	57929	
 3272 3182 3	3272 3172 3	Cross	Tightrope	14398	
 3272 3520 0	3272 3523 0	Cross	Wilderness Ditch	23271	

@@ -70,28 +70,28 @@ public final class WalkLoader
 	public static List<Requirements> gates() throws IOException
 	{
 		WalkLoader loader = new WalkLoader();
-		return loader.requirements(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS);
+		return loader.requirements(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS);
 	}
 
 	/** What the gates' and the banks' requirement cells hold that can't be read. */
 	public static List<String> requirementErrors() throws IOException
 	{
 		RequirementParser parser = new RequirementParser();
-		List<Map<String, String>> cells = new ArrayList<>(cellsByKey(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS));
-		cells.addAll(cellsByKey(rows("banks.tsv"), FIRST_BANK_COLUMN, BANK_COLUMNS));
+		List<Map<String, String>> cells = new ArrayList<>(cellsByKey(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS));
+		cells.addAll(cellsByKey(rows(Table.BANKS), FIRST_BANK_COLUMN, BANK_COLUMNS));
 		return cells.stream().flatMap(row -> parser.errors(row).stream()).collect(Collectors.toList());
 	}
 
 	private Baked bake() throws IOException
 	{
-		readNodes(rows("nodes.tsv"));
+		readNodes(rows(Table.NODES));
 		readTable(new Varints(Files.readAllBytes(SOURCES.resolve("table.bin"))));
 		readRows(new Varints(Files.readAllBytes(SOURCES.resolve("rows.bin"))));
 		indexReverse();
-		List<Requirements> gates = requirements(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS);
-		Map<Long, Exit> exits = exits(rows("exits.tsv"));
-		Map<Long, List<Exit>> rowObjects = rowObjects(rows("row-objects.tsv"));
-		Map<Integer, List<Bank>> banks = banks(rows("banks.tsv"));
+		List<Requirements> gates = requirements(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS);
+		Map<Long, Exit> exits = exits(rows(Table.EXITS));
+		Map<Long, List<Exit>> rowObjects = rowObjects(rows(Table.ROW_OBJECTS));
+		Map<Integer, List<Bank>> banks = banks(rows(Table.BANKS));
 		List<Requirements> watchedRequirements = new ArrayList<>(gates);
 		banks.values().forEach(atNode -> atNode.forEach(bank -> watchedRequirements.add(bank.getRequirements())));
 
@@ -401,11 +401,11 @@ public final class WalkLoader
 	}
 
 	/** The tab-separated rows after the header; blank and # lines left out. */
-	private static List<String[]> rows(String table) throws IOException
+	private static List<String[]> rows(Table table) throws IOException
 	{
 		List<String[]> rows = new ArrayList<>();
 		boolean header = true;
-		for (String line : Files.readAllLines(SOURCES.resolve(table), StandardCharsets.UTF_8))
+		for (String line : Files.readAllLines(SOURCES.resolve(table.file), StandardCharsets.UTF_8))
 		{
 			if (line.isEmpty() || line.startsWith("#"))
 			{
@@ -413,12 +413,44 @@ public final class WalkLoader
 			}
 			if (header)
 			{
+				table.checkHeader(line);
 				header = false;
 				continue;
 			}
 			rows.add(line.split("\t", -1));
 		}
 		return rows;
+	}
+
+	/** The generated tables, each with the header its generator writes: the loader reads their cells by position. */
+	private enum Table
+	{
+		GATES("gates.tsv", "id", RequirementParser.SKILLS, RequirementParser.QUESTS, RequirementParser.VARBITS,
+			RequirementParser.VARPS, RequirementParser.ITEMS),
+		BANKS("banks.tsv", "Tile", "Name", RequirementParser.MEMBERS, RequirementParser.SKILLS, RequirementParser.QUESTS,
+			RequirementParser.VARBITS, RequirementParser.VARPS, RequirementParser.ITEMS, "GroupStorage"),
+		EXITS("exits.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat"),
+		ROW_OBJECTS("row-objects.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat"),
+		NODES("nodes.tsv", "id", "x", "y", "z", "placedX", "placedY", "placedZ", "kinds");
+
+		private final String file;
+		private final List<String> columns;
+
+		Table(String file, String... columns)
+		{
+			this.file = file;
+			this.columns = List.of(columns);
+		}
+
+		private void checkHeader(String line)
+		{
+			List<String> found = List.of(line.split("\t", -1));
+			if (!found.equals(columns))
+			{
+				throw new IllegalStateException(file + " has the columns " + found + ", WalkLoader reads " + columns
+					+ ": the walk generator and the loader disagree");
+			}
+		}
 	}
 
 	private static final class Varints

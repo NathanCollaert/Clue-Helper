@@ -326,9 +326,9 @@ public final class CatalogLoader
 						continue;
 					}
 					Map<String, String> cells = new HashMap<>();
-					for (int i = 0; i < header.length && i < values.length; i++)
+					for (int i = 0; i < header.length; i++)
 					{
-						cells.put(header[i], values[i].trim());
+						cells.put(header[i], i < values.length ? values[i].trim() : "");
 					}
 					lines.add(new Line(number, Collections.unmodifiableMap(cells)));
 				}
@@ -342,7 +342,19 @@ public final class CatalogLoader
 			int number;
 			Map<String, String> cells;
 
+			/** A column the table lacks fails: a renamed column would otherwise read as empty in every row. */
 			String get(String column)
+			{
+				String cell = cells.get(column);
+				if (cell == null)
+				{
+					throw new IllegalArgumentException("no column " + column + " in the table's header " + cells.keySet());
+				}
+				return cell;
+			}
+
+			/** For code shared by the teleport and spellbook tables: a column only the other table has reads as empty. */
+			String optional(String column)
 			{
 				return cells.getOrDefault(column, "");
 			}

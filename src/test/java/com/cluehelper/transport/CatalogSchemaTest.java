@@ -167,14 +167,14 @@ public class CatalogSchemaTest
 		List<String> refs = new ArrayList<>();
 		collect(ITEM_ID, line.get(RequirementParser.ITEMS), "item:", refs);
 		collect(VAR_ID, line.get(RequirementParser.VARBITS), "varbit:", refs);
-		collect(VAR_ID, line.get(RequirementParser.VARPS), "varp:", refs);
-		String menu = line.get("menuOption menuTarget objectID");
+		collect(VAR_ID, line.optional(RequirementParser.VARPS), "varp:", refs);
+		String menu = line.optional("menuOption menuTarget objectID");
 		if (!menu.isEmpty())
 		{
-			String kind = line.get(CatalogLoader.MENU).startsWith("npc ") ? "npc:" : "object:";
+			String kind = line.optional(CatalogLoader.MENU).startsWith("npc ") ? "npc:" : "object:";
 			refs.add(kind + menu.substring(menu.lastIndexOf(' ') + 1));
 		}
-		String house = line.get(RequirementParser.HOUSE);
+		String house = line.optional(RequirementParser.HOUSE);
 		if (house.startsWith("object:"))
 		{
 			for (String id : house.substring("object:".length()).split("\\|"))
@@ -182,7 +182,7 @@ public class CatalogSchemaTest
 				refs.add("object:" + id);
 			}
 		}
-		Matcher where = WHERE_ID.matcher(line.get(CatalogLoader.WHERE));
+		Matcher where = WHERE_ID.matcher(line.optional(CatalogLoader.WHERE));
 		while (where.find())
 		{
 			refs.add(where.group(1) + ":" + where.group(2));

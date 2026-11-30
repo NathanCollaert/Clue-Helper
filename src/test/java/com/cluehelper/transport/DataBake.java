@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.*;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import java.util.zip.GZIPOutputStream;
 import net.runelite.http.api.RuneLiteAPI;
 
@@ -40,7 +40,7 @@ public final class DataBake
 
 	public static void main(String[] args) throws IOException
 	{
-		Files.writeString(CATALOG, GSON.toJson(CatalogLoader.load()) + "\n", StandardCharsets.UTF_8);
+		Files.writeString(CATALOG, recordPerLine(GSON.toJsonTree(CatalogLoader.load())), StandardCharsets.UTF_8);
 		WalkLoader.Baked walk = WalkLoader.load();
 		Files.writeString(WalkLoader.JSON, walkJson(walk), StandardCharsets.UTF_8);
 		try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(WalkLoader.COLUMNS)))
@@ -55,12 +55,43 @@ public final class DataBake
 
 	static String walkJson(WalkLoader.Baked walk)
 	{
-		return GSON.toJson(walk.getJson()) + "\n";
+		return recordPerLine(GSON.toJsonTree(walk.getJson()));
 	}
 
 	static String stepsJson() throws IOException
 	{
-		return StepLoader.json(StepLoader.load());
+		return recordPerLine(StepLoader.tree(StepLoader.load()));
+	}
+
+	/**
+	 * Each item of a top-level list or map on a line of its own, so a bake pull request shows which records changed.
+	 * Gson reads it exactly as the same JSON on one line.
+	 */
+	static String recordPerLine(JsonElement json)
+	{
+		Stream<String> members = json.getAsJsonObject().entrySet().stream()
+			.map(member -> GSON.toJson(member.getKey()) + ":" + itemPerLine(member.getValue()));
+		return lines(members, "{", "}") + "\n";
+	}
+
+	private static String itemPerLine(JsonElement value)
+	{
+		if (value.isJsonArray())
+		{
+			return lines(StreamSupport.stream(value.getAsJsonArray().spliterator(), false).map(GSON::toJson), "[", "]");
+		}
+		if (value.isJsonObject())
+		{
+			return lines(value.getAsJsonObject().entrySet().stream()
+				.map(entry -> GSON.toJson(entry.getKey()) + ":" + GSON.toJson(entry.getValue())), "{", "}");
+		}
+		return GSON.toJson(value);
+	}
+
+	private static String lines(Stream<String> items, String open, String close)
+	{
+		List<String> all = items.collect(Collectors.toList());
+		return all.isEmpty() ? open + close : all.stream().collect(Collectors.joining(",\n", open + "\n", "\n" + close));
 	}
 
 	/** The tables file with every gameval cell's value written after its name, and the allotment table from core. */

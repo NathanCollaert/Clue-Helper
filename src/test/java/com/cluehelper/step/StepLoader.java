@@ -213,9 +213,9 @@ public final class StepLoader
 	}
 
 	/** The JSON {@link StepIndex#read} takes. */
-	public static String json(StepIndex index)
+	public static JsonElement tree(StepIndex index)
 	{
-		return GSON.toJson(index) + "\n";
+		return GSON.toJsonTree(index);
 	}
 
 	private static JsonObject entryOf(JsonObject index, String key)
