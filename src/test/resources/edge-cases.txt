@@ -74,7 +74,7 @@ required spade: glory(1) carried, a spade in the bank, to Draynor (dig)
 required spade: carried, to Draynor (dig)
   best      22t (rank 23): Amulet of glory: Draynor Village → walk 17 {charge:1712=1}
 required spade: nowhere, at a tool leprechaun
-  best      22t (rank 23): Amulet of glory: Draynor Village → walk 17 {charge:1712=1}
+  best      none
   needs     Required but not found:
   needs     - Spade
   needs     Your spade is with a tool leprechaun

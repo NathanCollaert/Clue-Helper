@@ -75,6 +75,7 @@
     "Xeric's talisman"
   ],
   "poh": "none",
+  "stash": "*",
   "types": [
     "FAIRY_RING",
     "SPIRIT_TREE",

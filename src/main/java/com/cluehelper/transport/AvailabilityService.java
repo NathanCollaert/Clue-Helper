@@ -64,6 +64,12 @@ public class AvailabilityService
 		stale = true;
 	}
 
+	/** Any thread: a setting changed (Use the bank), so the next tick judges again before the planner reads it. */
+	public void onConfigChanged()
+	{
+		stale = true;
+	}
+
 	/** Call after {@link PlayerModel#onGameTick()} on the same tick. */
 	public void onGameTick()
 	{

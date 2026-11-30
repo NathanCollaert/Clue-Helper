@@ -15,6 +15,7 @@
   "carried": [],
   "banked": [],
   "poh": "none",
+  "stash": [],
   "types": ["BOAT", "SHIP", "TELEPORTATION_LEVER", "TELEPORTATION_PORTAL", "WILDERNESS_OBELISK", "TELEPORTATION_SPELL_HOME", "TELEPORTATION_MINIGAME"],
   "avoidWilderness": false,
   "tiers": "*"

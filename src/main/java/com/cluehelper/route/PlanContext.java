@@ -185,8 +185,7 @@ final class PlanContext
 			ItemRequirement[] groups = use.getAll().stream()
 				.map(ids -> StepNeeds.anyOf(use.getName(), ids))
 				.toArray(ItemRequirement[]::new);
-			here.add(new RequiredItems.Need(use.getName(), ItemRequirements.all(use.getName(), groups), need.isStepItem(),
-				need.isBlocksRoute()));
+			here.add(new RequiredItems.Need(use.getName(), ItemRequirements.all(use.getName(), groups), need.isStepItem()));
 		}
 		return here;
 	}

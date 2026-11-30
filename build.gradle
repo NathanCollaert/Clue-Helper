@@ -111,10 +111,11 @@ tasks.register('coreClues', JavaExec) {
 
 tasks.register('planReplay', JavaExec) {
 	group = 'tools'
-	description = 'Plan the slow-plan recordings of the dev client again and print their times: gradlew planReplay [-Pplans=<folder>]'
+	description = 'Plan the slow-plan recordings and pasted route reports again, print their times and each report\'s step, player and nearby teleports: gradlew planReplay [-Pplans=<folder>] [-Pfaster="<the player\'s faster way>"]'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.PlanReplay'
 	args project.findProperty('plans') ?: 'build/plans'
+	systemProperty 'faster', project.findProperty('faster') ?: ''
 }
 
 tasks.register('spellbookTimings', JavaExec) {

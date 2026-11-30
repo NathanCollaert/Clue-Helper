@@ -46,11 +46,14 @@ Think you have a faster way than the one Clue Helper picked, or it guided you wr
 3. A GitHub issue form opens and the report is already on your clipboard: paste it (Ctrl+V) and say which way you'd
    have taken.
 
-The report holds the step, where you stand, your settings, every route Clue Helper considered with its time, the
-teleports landing near the step with whether it thinks you have them (and if not, why), and a compressed copy of
-what the route was planned from, so the exact plan can be replayed and fixed. That copy includes your skill levels,
-quests, what you carry and wear, and only those banked items a route could use: teleports, runes, tools for shortcuts
-and the step's own items. It never includes the rest of your bank, your username or your login.
+The report holds the plugin's version, your settings, the routes Clue Helper showed with their times, what the guide
+showed and where you stood, and a compressed copy of what the route was planned from, so the exact plan can be
+replayed and fixed. That copy includes the step, your quests, diaries and house, what you carry and wear, and only
+those banked items a route could use: teleports, runes, tools for shortcuts and the step's own items. Counts above
+10,000 are written as 10,000, and each skill level is rounded down to the nearest level a teleport, shortcut or step
+needs, so the report can't be matched to you on the hiscores. It never includes the rest of your bank, your username
+or your login. Once the bug is fixed, the report may be kept, without your name, as a public test case so the bug
+can't come back.
 
 Something else wrong? [Open an issue](https://github.com/NathanCollaert/Clue-Helper/issues/new?template=issue.yml).
 

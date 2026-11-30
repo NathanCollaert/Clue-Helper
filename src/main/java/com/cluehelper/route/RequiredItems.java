@@ -35,8 +35,6 @@ public class RequiredItems
 		String name;
 		ItemRequirement requirement;
 		boolean stepItem;
-		/** The step can't be done without it (an emote's items, Charlie's item), so there is no route while it is missing. */
-		boolean blocksRoute;
 	}
 
 	@Value

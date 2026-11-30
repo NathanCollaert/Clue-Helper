@@ -40,6 +40,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -180,6 +181,8 @@ public final class CampaignReplay
 		PlannerSettings settings;
 		/** Every item name the recordings know; null for a strict replay of the recording as it was. */
 		Map<Integer, String> names;
+		/** Another account's built and filled STASH tiers, which replace the recorded units' states; null to keep those. */
+		Set<String> filledStashTiers;
 
 		static Variant asRecorded(CampaignRecording recording)
 		{
@@ -389,6 +392,10 @@ public final class CampaignReplay
 
 	private static StashMemory.State stashState(CampaignRecording recording, int objectId, Variant variant)
 	{
+		if (variant.getFilledStashTiers() != null)
+		{
+			return variant.getFilledStashTiers().contains(recording.tier) ? StashMemory.State.FILLED : StashMemory.State.NOT_BUILT;
+		}
 		String state = recording.stashStates.get(objectId);
 		if (state == null && variant.isLenient())
 		{

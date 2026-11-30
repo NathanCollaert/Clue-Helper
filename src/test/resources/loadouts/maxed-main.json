@@ -24,6 +24,7 @@
   ],
   "banked": "*",
   "poh": "full",
+  "stash": "*",
   "plantedTrees": ["Port Sarim", "Etceteria", "Brimhaven", "Hosidius", "Farming Guild"],
   "types": "*",
   "avoidWilderness": false,

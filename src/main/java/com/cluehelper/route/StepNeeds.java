@@ -67,23 +67,23 @@ public class StepNeeds
 		List<RequiredItems.Need> needs = new ArrayList<>();
 		if (requirements.getSpade() == SpadeNeed.SPADE)
 		{
-			needs.add(new RequiredItems.Need("spade", SPADE, false, false));
+			needs.add(new RequiredItems.Need("spade", SPADE, false));
 		}
 		if ((requirements.needsLight() || step.getData().isLight()) && !firePitLit(requirements))
 		{
-			needs.add(new RequiredItems.Need("light source", LIGHT, false, false));
+			needs.add(new RequiredItems.Need("light source", LIGHT, false));
 		}
 		for (ItemRequirement item : requirements.getItems())
 		{
 			boolean optional = isOptional(item.getCollectiveName(client), step.getData());
 			if (!EmptySlots.metByEmptySlots(item) && !optional)
 			{
-				needs.add(new RequiredItems.Need(item.getCollectiveName(client), withAlternatives(item, step), true, true));
+				needs.add(new RequiredItems.Need(item.getCollectiveName(client), withAlternatives(item, step), true));
 			}
 		}
 		for (ItemRequirement item : requirements.getOwnItems())
 		{
-			needs.add(new RequiredItems.Need(item.getCollectiveName(client), item, false, true));
+			needs.add(new RequiredItems.Need(item.getCollectiveName(client), item, false));
 		}
 		boolean gettingLeft = isGettingLeft(step);
 		for (StepIndex.Requires way : taskDone(step) ? List.<StepIndex.Requires>of() : step.getData().requiresFor(finishedQuests))
@@ -96,20 +96,19 @@ public class StepNeeds
 			ItemRequirement item = way.isBroughtIfOwned() ? firstOwned(way) : wayInItems.computeIfAbsent(way, w -> anyOf(w.getName(), w.getIds()));
 			if (!fetchedOnTheWay && !usedUpGoingIn(way, step) && item != null)
 			{
-				// Worn gear keeps the player alive or gets them in (a mirror shield, a sled): no route without it
-				needs.add(new RequiredItems.Need(way.getName(), item, false, way.isWear()));
+				needs.add(new RequiredItems.Need(way.getName(), item, false));
 			}
 		}
 		ItemRequirement key = ownedKey(step);
 		if (key != null)
 		{
-			needs.add(new RequiredItems.Need(key.getCollectiveName(client), key, false, false));
+			needs.add(new RequiredItems.Need(key.getCollectiveName(client), key, false));
 		}
 		Set<Integer> owned = step.getData().getGear().isEmpty() ? Set.of() : ownedItemIds.get();
 		for (StepIndex.Gear gear : step.getData().getGear())
 		{
 			GearRequirement worn = new GearRequirement(gear.getName(), gear.getAtLeast(), gearPieces.apply(gear.getBonus(), owned));
-			needs.add(new RequiredItems.Need(gear.getName(), worn, false, false));
+			needs.add(new RequiredItems.Need(gear.getName(), worn, false));
 		}
 		return RequiredItems.builder()
 			.needs(List.copyOf(needs))

@@ -8,7 +8,7 @@ import lombok.Value;
 @Value
 public class Catalog
 {
-	public static final Catalog EMPTY = new Catalog(List.of(), List.of(), Set.of(), Map.of(), Set.of(), Set.of(), Set.of(), Map.of());
+	public static final Catalog EMPTY = new Catalog(List.of(), List.of(), Set.of(), Map.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of());
 	/** Baked by the test source set's DataBake from the tables Clue-Helper-Tools/tools/catalog/seed.py writes. */
 	private static final String FILE = "catalog.json";
 
@@ -25,6 +25,8 @@ public class Catalog
 	Set<Integer> housePieces;
 	/** By item, how often a row's item branches name it: the versatility tie-break between routes. */
 	Map<Integer, Integer> rowsPerItem;
+	/** By skill or aggregate, every level a row, a spellbook change, a walk gate or a step tests, in order. */
+	Map<String, List<Integer>> levelSteps;
 
 	public static Catalog read(Gson gson)
 	{

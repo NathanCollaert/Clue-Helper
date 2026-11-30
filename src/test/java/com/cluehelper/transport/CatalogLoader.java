@@ -2,11 +2,14 @@ package com.cluehelper.transport;
 
 import com.cluehelper.player.*;
 import com.cluehelper.route.WalkLoader;
+import com.cluehelper.step.StepIndex;
+import com.cluehelper.step.StepLoader;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.regex.*;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
@@ -79,12 +82,41 @@ public final class CatalogLoader
 			req.getItems().stream().filter(clause -> clause.getWaivedBy() != null)
 				.forEach(clause -> varbits.add(clause.getWaivedBy().getId()));
 		}
-		Set<Integer> named = itemIds(teleports.stream().map(CatalogRow::getRequirements).collect(Collectors.toList()));
-		named.addAll(itemIds(gates()));
+		List<Requirements> rowRequirements = teleports.stream().map(CatalogRow::getRequirements).collect(Collectors.toList());
+		List<Requirements> changeRequirements = changes.stream().map(SpellbookChange::getRequirements).collect(Collectors.toList());
+		List<Requirements> gates = gates();
+		Set<Integer> named = itemIds(rowRequirements);
+		named.addAll(itemIds(gates));
 		Set<Integer> items = new TreeSet<>(named);
-		items.addAll(itemIds(changes.stream().map(SpellbookChange::getRequirements).collect(Collectors.toList())));
+		items.addAll(itemIds(changeRequirements));
 		return new Catalog(RowParts.withSingleLandings(teleports), List.copyOf(changes), items, itemNames(named), varbits, varps,
-			housePieces(teleports, changes), rowsPerItem(teleports));
+			housePieces(teleports, changes), rowsPerItem(teleports), levelSteps(rowRequirements, changeRequirements, gates));
+	}
+
+	/** Every level tested anywhere, so a route report can snap the player's levels down to them without changing a plan. */
+	private static Map<String, List<Integer>> levelSteps(List<Requirements> rows, List<Requirements> changes, List<Requirements> gates)
+	{
+		Map<String, Set<Integer>> steps = new TreeMap<>();
+		Stream.of(rows, changes, gates).flatMap(List::stream).flatMap(req -> req.getLevels().stream()).forEach(need ->
+			steps.computeIfAbsent(need.getSkill() != null ? need.getSkill().name() : need.getAggregate().name(), name -> new TreeSet<>())
+				.add(need.getLevel()));
+		stepLevels().forEach(level -> steps.computeIfAbsent(level.getSkill().name(), name -> new TreeSet<>()).add(level.getLevel()));
+		Map<String, List<Integer>> sorted = new TreeMap<>();
+		steps.forEach((name, levels) -> sorted.put(name, List.copyOf(levels)));
+		return sorted;
+	}
+
+	private static Stream<StepIndex.Level> stepLevels()
+	{
+		try
+		{
+			return StepLoader.load().getSteps().values().stream()
+				.flatMap(entry -> Stream.concat(entry.getLevels().stream(), entry.getOptionalFrom().values().stream().flatMap(List::stream)));
+		}
+		catch (IOException e)
+		{
+			throw new IllegalStateException("can't read the step data's levels", e);
+		}
 	}
 
 	private static Map<Integer, Integer> rowsPerItem(List<CatalogRow> teleports)
