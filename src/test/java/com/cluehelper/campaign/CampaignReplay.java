@@ -11,6 +11,7 @@ import com.cluehelper.route.GearPicker;
 import com.cluehelper.route.NoTeleportAreas;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.PlanInput;
+import com.cluehelper.route.PlannerSettings;
 import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.Planner;
 import com.cluehelper.route.Ground;
@@ -43,8 +44,11 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import lombok.Builder;
 import lombok.Value;
+import lombok.With;
 import net.runelite.api.Client;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.client.plugins.cluescrolls.clues.SkillChallengeClue;
@@ -56,6 +60,11 @@ import net.runelite.http.api.RuneLiteAPI;
  */
 public final class CampaignReplay
 {
+	private static final String ITEM_DEFINITION = "getItemDefinition";
+	/** The client reads a lenient replay answers from its snapshot: an item's name, a varbit, a varp, a real level. */
+	private static final Pattern SNAPSHOT_READ =
+		Pattern.compile("(getItemDefinition|getVarbitValue|getVarpValue|getRealSkillLevel)\\((\\w+)\\)(\\.getName\\(\\))?");
+
 	private final WalkTable table;
 	private final WorldMap map;
 	private final Catalog catalog;
@@ -82,8 +91,8 @@ public final class CampaignReplay
 	}
 
 	/**
-	 * A replay that throws (a read that isn't on the tape, core lost the clue) comes back as an outcome saying so: it
-	 * differs from every signed-off one, so the step is played again.
+	 * A replay that throws (a read that isn't on the tape, core lost the clue) comes back as an outcome saying so, which
+	 * the golden test reports apart from route changes.
 	 *
 	 * @param folder where the recording's scene file is
 	 */
@@ -95,14 +104,14 @@ public final class CampaignReplay
 		}
 		catch (RuntimeException e)
 		{
-			return new Outcome(List.of("replay failed: " + e), List.of(), List.of());
+			return Outcome.failed(e);
 		}
 	}
 
 	private Outcome plan(CampaignRecording recording, Path folder) throws IOException
 	{
-		Guide guide = guide(recording, folder);
-		return Outcome.of(guide.plan, guide.subSteps);
+		Guide guide = guide(recording, folder, Variant.asRecorded(recording));
+		return Outcome.of(guide.input, guide.plan, guide.subSteps);
 	}
 
 	/** Every finished step whose replayed guide has a sub-step {@code kept}, with the step and needs it was written for. */
@@ -113,10 +122,11 @@ public final class CampaignReplay
 		List<Guide> guides = new ArrayList<>();
 		for (Path file : goldens.files())
 		{
-			Guide guide = replay.guide(goldens.read(file), file.getParent());
+			CampaignRecording recording = goldens.read(file);
+			Guide guide = replay.guide(recording, file.getParent(), Variant.asRecorded(recording));
 			if (guide.subSteps.stream().anyMatch(kept))
 			{
-				guides.add(guide);
+				guides.add(guide.withInput(null));
 			}
 		}
 		return guides;
@@ -131,26 +141,57 @@ public final class CampaignReplay
 		PlayerSnapshot player;
 		/** The item names the client gave while the step was recorded, by id. */
 		Map<Integer, String> names;
+		/** What the plan was planned from; null in {@link #guides}, which keep many and its start's walk is large. */
+		@With
+		PlanInput input;
 		Plan plan;
 		List<SubStep> subSteps;
 	}
 
-	private Guide guide(CampaignRecording recording, Path folder) throws IOException
+	/**
+	 * Whom a replay plans for: the recording's own account, bank and settings, or another over the same step and tape.
+	 * Another one owns what the tape never named, so it replays leniently: a read the tape lacks is answered from its
+	 * snapshot and the names table, and a STASH unit, gear bonus or banked kit that was not recorded gets a default.
+	 */
+	@Value
+	@Builder(toBuilder = true)
+	static class Variant
 	{
-		ClientTape tape = ClientTape.replaying(recording.client);
-		Client client = tape.client();
-		PlayerSnapshot player = recording.player;
-		Step travel = StageTarget.travelStep(asLive(resolve(recording, client), player, recording.banked),
-			StageTarget.owned(player, recording.banked));
-		StepNeeds needs = new StepNeeds(client, id -> stashState(recording, id), (bonus, owned) -> gearPieces(recording, bonus.name(), owned),
-			() -> StepNeeds.ownedItemIds(player, recording.banked), player::finished,
-			() -> new WorldPoint(recording.startTile[0], recording.startTile[1], recording.startTile[2]));
-		AvailabilityEngine engine = new AvailabilityEngine(runes, id -> recordedName(recording, id));
-		PlanStart start = start(recording, folder, engine);
+		PlayerSnapshot player;
+		PlayerSnapshot banked;
+		PlannerSettings settings;
+		/** Every item name the recordings know; null for a strict replay of the recording as it was. */
+		Map<Integer, String> names;
+
+		static Variant asRecorded(CampaignRecording recording)
+		{
+			return builder().player(recording.player).banked(recording.banked).settings(PlanReplay.recorded(recording.settings)).build();
+		}
+
+		boolean isLenient()
+		{
+			return names != null;
+		}
+	}
+
+	/** The guide a recording's step gets for {@code variant}, which fails on a read the tape lacks only when strict. */
+	Guide guide(CampaignRecording recording, Path folder, Variant variant) throws IOException
+	{
+		PlayerSnapshot player = variant.getPlayer();
+		PlayerSnapshot banked = variant.getBanked();
+		Client client = (variant.isLenient() ? ClientTape.replaying(recording.client, key -> fromSnapshot(key, player, variant.getNames()))
+			: ClientTape.replaying(recording.client)).client();
+		Step travel = StageTarget.travelStep(asLive(resolve(recording, client), player, banked), StageTarget.owned(player, banked));
+		StepNeeds needs = new StepNeeds(client, id -> stashState(recording, id, variant),
+			(bonus, owned) -> gearPieces(recording, bonus.name(), owned, variant), () -> StepNeeds.ownedItemIds(player, banked),
+			player::finished, () -> new WorldPoint(recording.startTile[0], recording.startTile[1], recording.startTile[2]));
+		AvailabilityEngine engine = new AvailabilityEngine(runes,
+			id -> variant.isLenient() ? variant.getNames().getOrDefault(id, "item " + id) : recordedName(recording, id));
+		PlanStart start = start(recording, folder, engine, player);
 		PlanInput input = PlanInput.builder()
 			.step(travel)
 			.player(player)
-			.banked(recording.banked)
+			.banked(banked)
 			.pinPending(recording.pinPending)
 			.atOpenBank(recording.atOpenBank)
 			.required(needs.of(travel))
@@ -160,17 +201,17 @@ public final class CampaignReplay
 			.table(table)
 			.noTeleport(noTeleport)
 			.start(start)
-			.settings(PlanReplay.recorded(recording.settings))
+			.settings(variant.getSettings())
 			.revertTicksLeft(recording.revertTicksLeft)
 			.refusedChanges(recording.refusedChanges)
 			.foreignHouseStart(recording.foreignHouseStart)
 			.build();
 		Plan plan = Planner.plan(input);
-		SubSteps subSteps = new SubSteps(client, () -> player, id -> onlyInBankedKit(recording, id), needs, () -> start,
-			recording.settings::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports,
+		SubSteps subSteps = new SubSteps(client, () -> player, id -> onlyInBankedKit(recording, id, variant), needs, () -> start,
+			variant.getSettings()::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports,
 			(leg, tiles) -> table.exitBetween(leg.getFrom(), leg.getTo(), tiles));
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
-		return new Guide(recording.key, travel, needs, player, recordedNames(recording), plan, guide);
+		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide);
 	}
 
 	private static Map<Integer, String> recordedNames(CampaignRecording recording)
@@ -263,10 +304,10 @@ public final class CampaignReplay
 		return sourcesByKey.get(key);
 	}
 
-	private PlanStart start(CampaignRecording recording, Path folder, AvailabilityEngine engine) throws IOException
+	private PlanStart start(CampaignRecording recording, Path folder, AvailabilityEngine engine, PlayerSnapshot player) throws IOException
 	{
 		WorldPoint tile = new WorldPoint(recording.startTile[0], recording.startTile[1], recording.startTile[2]);
-		boolean[] rowOpen = new WalkGates(table, recording.player, engine, recording.nowMinutes).rowOpen();
+		boolean[] rowOpen = new WalkGates(table, player, engine, recording.nowMinutes).rowOpen();
 		LoadedScene scene = recording.sceneFile == null ? null : scene(folder.resolve(recording.sceneFile));
 		WalkCosts walk = WalkCosts.from(Ground.world(map, scene, table, row -> rowOpen[row]), tile);
 		switch (PlanStart.Kind.valueOf(recording.startKind))
@@ -307,9 +348,34 @@ public final class CampaignReplay
 		}
 	}
 
-	private static StashMemory.State stashState(CampaignRecording recording, int objectId)
+	/** The tape form of what a lenient replay's snapshot says for a read the tape lacks, or null when it can't say. */
+	private static Object fromSnapshot(String key, PlayerSnapshot player, Map<Integer, String> names)
+	{
+		Matcher read = SNAPSHOT_READ.matcher(key);
+		if (!read.matches() || read.group(1).equals(ITEM_DEFINITION) != (read.group(3) != null))
+		{
+			return null;
+		}
+		switch (read.group(1))
+		{
+			case ITEM_DEFINITION:
+				return names.getOrDefault(Integer.parseInt(read.group(2)), "item " + read.group(2));
+			case "getVarbitValue":
+				return player.getVarbits().getOrDefault(Integer.parseInt(read.group(2)), 0);
+			case "getVarpValue":
+				return player.getVarps().getOrDefault(Integer.parseInt(read.group(2)), 0);
+			default:
+				return player.getRealLevels().getOrDefault(Skill.valueOf(read.group(2)), 1);
+		}
+	}
+
+	private static StashMemory.State stashState(CampaignRecording recording, int objectId, Variant variant)
 	{
 		String state = recording.stashStates.get(objectId);
+		if (state == null && variant.isLenient())
+		{
+			return StashMemory.State.NOT_BUILT;
+		}
 		if (state == null)
 		{
 			throw new IllegalStateException("STASH unit " + objectId + " was not recorded");
@@ -317,9 +383,14 @@ public final class CampaignReplay
 		return StashMemory.State.valueOf(state);
 	}
 
-	private static Map<Integer, GearPicker.Piece> gearPieces(CampaignRecording recording, String bonus, Collection<Integer> owned)
+	private static Map<Integer, GearPicker.Piece> gearPieces(CampaignRecording recording, String bonus, Collection<Integer> owned,
+		Variant variant)
 	{
 		Map<Integer, GearPicker.Piece> pieces = recording.gearPieces.get(bonus);
+		if (pieces == null && variant.isLenient())
+		{
+			return Map.of();
+		}
 		if (pieces == null)
 		{
 			throw new IllegalStateException("gear bonus " + bonus + " was not recorded");
@@ -328,9 +399,13 @@ public final class CampaignReplay
 			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 	}
 
-	private static boolean onlyInBankedKit(CampaignRecording recording, int itemId)
+	private static boolean onlyInBankedKit(CampaignRecording recording, int itemId, Variant variant)
 	{
 		Boolean only = recording.onlyInBankedKit.get(itemId);
+		if (only == null && variant.isLenient())
+		{
+			return false;
+		}
 		if (only == null)
 		{
 			throw new IllegalStateException("whether item " + itemId + " is only in the banked kit was not recorded");

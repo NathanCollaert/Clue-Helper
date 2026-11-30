@@ -490,7 +490,7 @@ public final class Campaign
 			for (String line : Files.readAllLines(CampaignFiles.CHANGED, StandardCharsets.UTF_8))
 			{
 				String[] parts = line.split("\t");
-				if (parts.length == 3 && parts[0].equals("route") && progress.status(parts[1]) == CampaignProgress.Status.FINISHED)
+				if (parts.length >= 3 && !parts[0].equals(ChangeReport.kind(Outcome.Change.TICKS)) && progress.status(parts[1]) == CampaignProgress.Status.FINISHED)
 				{
 					progress.statuses.put(parts[1], CampaignProgress.Status.RETEST);
 					log.info("{} {} changed: retest", TAG, parts[1]);

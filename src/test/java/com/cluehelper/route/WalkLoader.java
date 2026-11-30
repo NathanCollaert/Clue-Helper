@@ -53,8 +53,13 @@ public final class WalkLoader
 	public static class Baked
 	{
 		Map<String, Object> json;
+		Map<String, int[]> columnsByField;
+
 		/** Uncompressed: each column its length, then its values, as big-endian ints. */
-		byte[] columns;
+		public byte[] getColumns() throws IOException
+		{
+			return columns(columnsByField.values());
+		}
 	}
 
 	private WalkLoader()
@@ -110,11 +115,31 @@ public final class WalkLoader
 		Map<VarCheck.Kind, Set<Integer>> watched = watchedVars(watchedRequirements);
 		json.put("watchedVarbits", watched.get(VarCheck.Kind.VARBIT));
 		json.put("watchedVarps", watched.get(VarCheck.Kind.VARP));
-		return new Baked(json, columns(entryStart, entryTo, entryFull, entryGateSet, entryOpen, entryAlternative,
-			entryAlternativeGateSet, reverseStart, reverseEntry, entryFrom, rowOrigin, rowDest, rowCost, rowGate));
+		return new Baked(json, columnsByField());
 	}
 
-	private static byte[] columns(int[]... columns) throws IOException
+	/** In the order {@link WalkTable#load} reads them, by the name of the table's field each one fills. */
+	private Map<String, int[]> columnsByField()
+	{
+		Map<String, int[]> columns = new LinkedHashMap<>();
+		columns.put("entryStart", entryStart);
+		columns.put("entryTo", entryTo);
+		columns.put("entryFull", entryFull);
+		columns.put("entryGateSet", entryGateSet);
+		columns.put("entryOpen", entryOpen);
+		columns.put("entryAlternative", entryAlternative);
+		columns.put("entryAlternativeGateSet", entryAlternativeGateSet);
+		columns.put("reverseStart", reverseStart);
+		columns.put("reverseEntry", reverseEntry);
+		columns.put("entryFrom", entryFrom);
+		columns.put("rowOrigin", rowOrigin);
+		columns.put("rowDest", rowDest);
+		columns.put("rowCost", rowCost);
+		columns.put("rowGate", rowGate);
+		return columns;
+	}
+
+	private static byte[] columns(Collection<int[]> columns) throws IOException
 	{
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes))

@@ -129,6 +129,8 @@ jobs:
       - id: test
         if: steps.diff.outputs.changed == 'true'
         continue-on-error: true
+        env:
+          CLUE_HELPER_CACHE_DUMP: ${{ steps.fetch.outcome == 'success' && 'fetched' || '' }}
         run: ./gradlew test
       # Forced: the branch is cut from today's dev, so yesterday's unmerged change is replaced, not stacked on.
       - name: Open or refresh the pull request into dev

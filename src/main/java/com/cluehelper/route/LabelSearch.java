@@ -206,26 +206,19 @@ final class LabelSearch
 		}
 		int[] withdrawn = from.b == PlanContext.BANKED ? sortedUnion(staged, ctx.requiredWithdraw) : staged;
 		int area = areaHalfTicks + withdrawHalfTicks(from, withdrawn);
-		Book end = endBook(k);
-		int strand = ctx.strandHalfTicks(end, from.node, from.b, capeUses(from.spent));
+		int strand = ctx.strandHalfTicks(endBook(k), from.node, from.b, capeUses(from.spent));
 		if (probes)
 		{
 			Label current = probeBest.get(from.node);
 			if (current == null || current.rank > from.rank + area + strand)
 			{
-				Label goal = label(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, null, null, from.spent, withdrawn);
-				goal.endBook = end;
-				probeBest.put(from.node, goal);
+				probeBest.put(from.node, label(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, null, null, from.spent, withdrawn));
 			}
 			return;
 		}
 		if (!(requireTransport && from.t == 0))
 		{
-			Label goal = offer(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, null, null, from.spent, withdrawn);
-			if (goal != null)
-			{
-				goal.endBook = end;
-			}
+			offer(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, null, null, from.spent, withdrawn);
 		}
 	}
 
@@ -867,7 +860,6 @@ final class LabelSearch
 		TransportOptions.Edge ref;
 		TransportOptions.Edge ref2;
 		int edgeHalf;
-		Book endBook;
 		boolean dead;
 
 		List<Label> chain()

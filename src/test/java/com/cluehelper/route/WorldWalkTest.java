@@ -36,7 +36,9 @@ public class WorldWalkTest
 		WorldPoint start = new WorldPoint(wallX - 3, doorY, 0);
 		List<WorldPoint> line = new WorldWalk().path(Ground.sceneOnly(scene), start, WalkGoal.tile(new WorldPoint(wallX + 3, doorY, 0)));
 
+		WorldPoint goal = new WorldPoint(wallX + 3, doorY, 0);
 		assertEquals(start, line.get(0));
+		assertEquals("ends at the goal: " + line, goal, line.get(line.size() - 1));
 		assertFalse("through the door: " + line, line.contains(new WorldPoint(wallX, doorY, 0)));
 	}
 

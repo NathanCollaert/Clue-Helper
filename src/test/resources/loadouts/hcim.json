@@ -1,6 +1,7 @@
 {
   "name": "hcim",
   "description": "Hardcore Ironman: the mid-level Ironman, but routes never land in or walk through the Wilderness.",
+  "accountType": "HARDCORE_IRONMAN",
   "members": true,
   "bank": true,
   "walkTier": "open",
@@ -37,8 +38,10 @@
   ],
   "vars": {
     "default": "fail",
-    "values": {
-      "4070": 0,
+    "varbits": {
+      "4070": 0
+    },
+    "varps": {
       "4560": 0
     }
   },

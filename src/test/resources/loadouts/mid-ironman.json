@@ -1,6 +1,7 @@
 {
   "name": "mid-ironman",
   "description": "Mid-level Ironman: ~60s stats, the common transport quests, no diaries, standard book with runes, jewellery teleports carried, tablets banked, no POH.",
+  "accountType": "IRONMAN",
   "members": true,
   "bank": true,
   "walkTier": "open",
@@ -13,7 +14,7 @@
     "Death to the Dorgeshuun", "The Giant Dwarf", "Client of Kourend", "Children of the Sun",
     "Biohazard", "Tai Bwo Wannai Trio"
   ],
-  "vars": { "default": "fail", "values": { "4070": 0, "4560": 0 } },
+  "vars": { "default": "fail", "varbits": { "4070": 0 }, "varps": { "4560": 0 } },
   "book": "standard",
   "runes": true,
   "fixedTransportItems": true,

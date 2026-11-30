@@ -67,4 +67,48 @@ public class HouseOwnershipTest
 		machine.entered(false);
 		assertEquals(HouseOwnership.Ownership.UNCERTAIN, machine.getOwnership());
 	}
+
+	@Test
+	public void anEntryCountsForFifteenSecondsAfterItsClick()
+	{
+		assertEquals(HouseOwnership.Ownership.OWNED, enteredAfterHome(15_000));
+		assertEquals(HouseOwnership.Ownership.UNCERTAIN, enteredAfterHome(15_001));
+	}
+
+	@Test
+	public void aClickInsideAHouseIsNoEntry()
+	{
+		long[] now = {0};
+		HouseOwnership machine = new HouseOwnership(() -> now[0]);
+		machine.startedInside(false);
+		machine.observeClick("Friend's house", "<col=ffff>Portal");
+		machine.left();
+		now[0] = 3_000;
+		machine.entered(false);
+		assertEquals(HouseOwnership.Ownership.UNCERTAIN, machine.getOwnership());
+	}
+
+	@Test
+	public void buildModeOnlyConfirmsOwnershipInsideAHouse()
+	{
+		HouseOwnership machine = new HouseOwnership(() -> 0);
+		machine.buildModeSeen();
+		assertEquals("outside", HouseOwnership.Ownership.UNCERTAIN, machine.getOwnership());
+
+		machine.observeClick("Visit-Last", "<col=00ff00>friend</col>");
+		machine.entered(false);
+		assertEquals(HouseOwnership.Ownership.FOREIGN, machine.getOwnership());
+		machine.buildModeSeen();
+		assertEquals(HouseOwnership.Ownership.OWNED, machine.getOwnership());
+	}
+
+	private static HouseOwnership.Ownership enteredAfterHome(long millis)
+	{
+		long[] now = {0};
+		HouseOwnership machine = new HouseOwnership(() -> now[0]);
+		machine.observeClick("Home", "<col=ffff>Portal");
+		now[0] = millis;
+		machine.entered(false);
+		return machine.getOwnership();
+	}
 }

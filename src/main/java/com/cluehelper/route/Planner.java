@@ -546,12 +546,6 @@ public final class Planner
 				}
 				at = leg.getTo();
 			}
-			Map<String, Integer> spent = new LinkedHashMap<>();
-			for (LabelSearch.Label label : goal.chain())
-			{
-				tally(ctx, label.ref, spent);
-				tally(ctx, label.ref2, spent);
-			}
 			List<ItemUse> withdraw = withdraw(ctx, goal);
 			boolean banked = goal.b == PlanContext.BANKED;
 			boolean depositFirst = banked && slotsNeeded(ctx, withdraw) > ctx.in.getPlayer().getFreeInventorySlots();
@@ -568,8 +562,6 @@ public final class Planner
 				.depositFirst(depositFirst)
 				.openBankStart(banked && !bankLeg)
 				.startBook(ctx.homeBook)
-				.endBook(goal.endBook != null ? goal.endBook : LabelSearch.endBook(goal.k))
-				.spent(spent)
 				.build();
 		}
 
@@ -646,14 +638,6 @@ public final class Planner
 		}
 
 		/** Every unit a leg uses, tracked by the search or not. */
-		private static void tally(PlanContext ctx, TransportOptions.Edge ref, Map<String, Integer> spent)
-		{
-			for (int i = 0; ref != null && i < ref.res.length; i++)
-			{
-				spent.merge(ctx.resources.name(ref.res[i]), ref.amounts[i], Integer::sum);
-			}
-		}
-
 		private static Leg leg(PlanContext ctx, LabelSearch.Label label, WorldPoint at)
 		{
 			Leg.LegBuilder leg = Leg.builder().kind(label.kind).from(at).to(at).halfTicks(label.edgeHalf).bookAfter(LabelSearch.bookOf(label.k));

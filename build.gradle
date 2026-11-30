@@ -46,8 +46,15 @@ tasks.withType(JavaForkOptions).configureEach {
 	systemProperty 'cluehelper.siblings', siblings
 }
 
-test {
+tasks.withType(Test).configureEach {
 	maxHeapSize = '256m'
+	testLogging {
+		events 'failed', 'skipped'
+		exceptionFormat 'full'
+	}
+}
+
+test {
 	doFirst {
 		def checkedOut = recordings.isDirectory() ? git(recordings, 'rev-parse HEAD') : ''
 		def pinned = recordingsPin.exists() ? recordingsPin.text.trim() : ''
@@ -55,6 +62,22 @@ test {
 			logger.warn("Clue-Helper-Recordings is at ${checkedOut.take(7)}, not at the pin ${pinned.take(7)}: gradlew pinRecordings once it is pushed")
 		}
 	}
+}
+
+tasks.register('fastTest', Test) {
+	group = 'verification'
+	description = 'Every test but the four slowest (the campaign and its variants, the gear acts, the hot/cold simulation), while working: gradlew fastTest'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	exclude '**/CampaignGoldensTest*', '**/CampaignVariantsTest*', '**/GearActsGoldenTest*', '**/HotColdSimulationTest*'
+}
+
+tasks.register('fullTest', Test) {
+	group = 'verification'
+	description = 'Every test, with each campaign recording planned for every loadout and setting variant, not one of each: gradlew fullTest'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	systemProperty 'cluehelper.fullTest', 'true'
 }
 
 tasks.register('pinRecordings') {
@@ -111,10 +134,10 @@ tasks.register('bakeData', JavaExec) {
 
 tasks.register('acceptTickChanges', JavaExec) {
 	group = 'tools'
-	description = "Take the new tick counts of the campaign steps the last test run marked ticks-only, after reading build/campaign/changed.html; -Pwording also takes steps whose guide lines were only reworded; -Ptargets steps whose outlines and clicks only changed, and fills them into older recordings"
+	description = "Take the new tick counts of the campaign steps the last test run marked ticks-only, after reading build/campaign/changed.html; -Pwording also takes steps whose guide lines were only reworded; -Ptargets steps whose outlines and clicks only changed; -PlargeTicks a best route whose ticks moved by more than half"
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.campaign.AcceptTickChanges'
-	args(['wording', 'targets'].findAll { project.hasProperty(it) })
+	args(['wording', 'targets', 'largeTicks'].findAll { project.hasProperty(it) })
 }
 
 tasks.register('campaignReplay', JavaExec) {

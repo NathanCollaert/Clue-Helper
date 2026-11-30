@@ -2,7 +2,6 @@ package com.cluehelper.hotcold;
 
 import com.cluehelper.step.HotColdTier;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.step.StepIndex;
 import com.google.gson.Gson;
@@ -26,6 +25,8 @@ import org.junit.Test;
  */
 public class HotColdDecisionReplayTest
 {
+	private static final int RECORDED_DECISIONS = 9;
+
 	@Test
 	public void liveDecisionsReplay() throws IOException
 	{
@@ -56,7 +57,7 @@ public class HotColdDecisionReplayTest
 				decisions++;
 			}
 		}
-		assertTrue("a live run's decisions are recorded", decisions > 0);
+		assertEquals("the live run's decisions", RECORDED_DECISIONS, decisions);
 		assertEquals(List.of(), differences);
 	}
 

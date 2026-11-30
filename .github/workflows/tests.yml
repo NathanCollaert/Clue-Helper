@@ -1,8 +1,12 @@
 name: Tests
 
+# A change to documents only runs nothing. A pull request into main, the last gate before players get the build, runs
+# the full tier: every recording planned for every loadout and setting variant.
 on:
   push:
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
 
 # The plugin, and the campaign's recordings at the commit it pins, side by side as on a developer's machine.
 defaults:
@@ -30,10 +34,15 @@ jobs:
           java-version: 17
           cache: gradle
       - run: chmod +x gradlew
-      - run: ./gradlew test
+      - run: ./gradlew ${{ github.base_ref == 'main' && 'fullTest' || 'test' }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: campaign-changes
-          path: Clue-Helper/build/campaign/changed.html
+          name: test-results
+          path: |
+            Clue-Helper/build/reports/tests
+            Clue-Helper/build/campaign
+            Clue-Helper/build/edge-cases.txt
+            Clue-Helper/build/drift
+            Clue-Helper/build/gear-acts
           if-no-files-found: ignore

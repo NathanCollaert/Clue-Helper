@@ -25,6 +25,8 @@ import net.runelite.api.gameval.VarbitID;
 /** A fixture names its items by family; each family maps to its fully charged id. */
 public final class Loadouts
 {
+	private static final int HOME_TELEPORT_TIMER_VARP = 892;
+	private static final int MINIGAME_TELEPORT_TIMER_VARP = 888;
 	public static final List<String> NAMES = List.of("maxed-main", "mid-ironman", "hcim", "gim", "uim", "fresh", "f2p");
 
 	private static final Map<String, Integer> ITEMS = Map.ofEntries(
@@ -74,8 +76,6 @@ public final class Loadouts
 	private static final List<Integer> RUNES = List.of(ItemID.AIRRUNE, ItemID.WATERRUNE, ItemID.EARTHRUNE, ItemID.FIRERUNE,
 		ItemID.MINDRUNE, ItemID.BODYRUNE, ItemID.COSMICRUNE, ItemID.CHAOSRUNE, ItemID.NATURERUNE, ItemID.LAWRUNE,
 		ItemID.DEATHRUNE, ItemID.ASTRALRUNE, ItemID.BLOODRUNE, ItemID.SOULRUNE, ItemID.WRATHRUNE);
-	private static final Map<String, AccountType> ACCOUNT_TYPES = Map.of("mid-ironman", AccountType.IRONMAN, "uim", AccountType.ULTIMATE_IRONMAN,
-		"hcim", AccountType.HARDCORE_IRONMAN, "gim", AccountType.GROUP_IRONMAN);
 	/** Runes are taken to sit in a rune pouch, so only the carried items fill slots. */
 	private static final int INVENTORY_SLOTS = 28;
 	private static final int BANKED_TABLETS = 5;
@@ -93,6 +93,15 @@ public final class Loadouts
 		List<Integer> banked;
 		PlayerSnapshot bankedSnapshot;
 		JsonObject fixture;
+	}
+
+	/** With the home and minigame teleport timers read as ready, which fixtures leave unread. */
+	public static PlayerSnapshot ready(PlayerSnapshot player)
+	{
+		Map<Integer, Integer> varps = new HashMap<>(player.getVarps());
+		varps.put(HOME_TELEPORT_TIMER_VARP, 0);
+		varps.put(MINIGAME_TELEPORT_TIMER_VARP, 0);
+		return player.toBuilder().varps(varps).build();
 	}
 
 	public static Loadout load(String name)
@@ -127,13 +136,13 @@ public final class Loadouts
 		Map<Skill, Integer> levels = levels(f.getAsJsonObject("skills"));
 		Map<Quest, QuestState> quests = quests(f.get("quests"));
 		JsonObject vars = f.getAsJsonObject("vars");
-		Map<Integer, Integer> values = new HashMap<>();
-		vars.getAsJsonObject("values").entrySet().forEach(e -> values.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt()));
+		Map<Integer, Integer> values = ids(vars.getAsJsonObject("varbits"));
+		Map<Integer, Integer> varps = vars.has("varps") ? ids(vars.getAsJsonObject("varps")) : Map.of();
 		boolean varsPass = vars.get("default").getAsString().equals("pass");
 		PlayerSnapshot snapshot = PlayerSnapshot.builder()
 			.version(1)
 			.membersWorld(f.get("members").getAsBoolean())
-			.accountType(ACCOUNT_TYPES.getOrDefault(name, AccountType.NORMAL))
+			.accountType(AccountType.valueOf(f.get("accountType").getAsString()))
 			.inventory(inventory)
 			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - carriedItems))
 			.boostedLevels(levels)
@@ -144,7 +153,7 @@ public final class Loadouts
 			.questsRead(true)
 			.quests(quests)
 			.varbits(values)
-			.varps(values)
+			.varps(varps)
 			.unknownVars(varsPass ? PlayerSnapshot.UnknownVars.PASS : PlayerSnapshot.UnknownVars.FAIL)
 			.charges(charges)
 			.house("full".equals(f.get("poh").getAsString()) ? fullyBuiltHouse() : HouseState.NONE)
@@ -256,6 +265,13 @@ public final class Loadouts
 		double range = 0.325 * Math.floor(3 * l.get(Skill.RANGED) / 2.0);
 		double mage = 0.325 * Math.floor(3 * l.get(Skill.MAGIC) / 2.0);
 		return (int) Math.floor(base + Math.max(melee, Math.max(range, mage)));
+	}
+
+	private static Map<Integer, Integer> ids(JsonObject values)
+	{
+		Map<Integer, Integer> byId = new HashMap<>();
+		values.entrySet().forEach(e -> byId.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt()));
+		return byId;
 	}
 
 	private static Set<String> strings(JsonObject f, String key)

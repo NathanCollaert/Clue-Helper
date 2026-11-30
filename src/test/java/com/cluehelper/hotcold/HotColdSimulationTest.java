@@ -41,7 +41,7 @@ public class HotColdSimulationTest
 	private static final int LOCAL_TILES = 32;
 	private static final int LOCAL_STRIDE = 4;
 	private static final int MOST_FEELS = 12;
-	/** Regression bounds, a little above the planner's current means. */
+	/** Regression bounds, a little above the planner's means on 2026-11-30: beginner 1.80, master 4.04. */
 	private static final double BEGINNER_MEAN_FEELS = 2.0;
 	private static final double MASTER_MEAN_FEELS = 4.2;
 	private static final Path OUT = Paths.get("build/hotcold/simulation.tsv");

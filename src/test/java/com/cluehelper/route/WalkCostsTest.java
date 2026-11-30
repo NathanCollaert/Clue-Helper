@@ -17,6 +17,10 @@ public class WalkCostsTest
 {
 	/** Every so many nodes, to keep the test quick. */
 	private static final int NODE_STRIDE = 25;
+	/** About a sixteenth below today's 6,080, so a bake that drops a few pairs still passes. */
+	private static final int LEAST_PAIRS = 5_700;
+	/** Today 13 of 6,080 pass the tile limit uncompared: at most one in a hundred may. */
+	private static final int CAPPED_PER_COMPARED = 100;
 	/** The walk generator's search limit. */
 	private static final int WALK_LIMIT = 200;
 
@@ -59,7 +63,8 @@ public class WalkCostsTest
 		}
 		System.out.printf("walks against the table: %d pairs, %d differ, %d past the search's tile limit%n", compared,
 			mismatches.size(), capped);
-		assertTrue(compared > 0);
+		assertTrue("pairs compared: " + compared, compared >= LEAST_PAIRS);
+		assertTrue(capped + " pairs past the search's tile limit", capped * CAPPED_PER_COMPARED <= compared);
 		assertTrue(String.join("\n", mismatches.subList(0, Math.min(20, mismatches.size()))), mismatches.isEmpty());
 	}
 }

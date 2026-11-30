@@ -2,35 +2,128 @@ package com.cluehelper;
 
 import static org.junit.Assert.assertEquals;
 
+import com.cluehelper.player.Loadouts;
+import com.cluehelper.player.PlayerSnapshot;
+import com.cluehelper.route.DriftSteps;
+import com.cluehelper.route.Ground;
+import com.cluehelper.route.NoTeleportAreas;
+import com.cluehelper.route.Plan;
+import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.PlanRecording;
+import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.Planner;
-import com.cluehelper.route.Route;
+import com.cluehelper.route.PlannerSettings;
+import com.cluehelper.route.RequiredItems;
+import com.cluehelper.route.RouteText;
+import com.cluehelper.route.WalkCosts;
+import com.cluehelper.route.WalkGates;
+import com.cluehelper.route.WalkTable;
+import com.cluehelper.route.WorldMap;
+import com.cluehelper.step.Step;
+import com.cluehelper.transport.AvailabilityEngine;
+import com.cluehelper.transport.Catalog;
 import com.google.gson.Gson;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
+import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirements;
+import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
-/** Plans recorded in the client, planned again: the inputs a hand-built case would miss. */
+/**
+ * Plans recorded in the client, planned again: the inputs a hand-built case would miss. Each recording or pasted route
+ * report in Clue-Helper-Recordings' {@code plans} folder is a case, its name saying what it pins, with its signed-off
+ * route in {@code plans/expected.txt}: adding a case is adding its file and its line.
+ */
 public class RecordedRoutesTest
 {
-	/**
-	 * In the Brimhaven Agility Arena pen, which opens only to the south, the walk to the hot/cold dig spot and the Max cape
-	 * to the house then its spirit tree tie on rank: the walk wins, with no teleports.
-	 */
+	private static final Path PLANS = Siblings.RECORDINGS.resolve("plans");
+	private static final Path EXPECTED = PLANS.resolve("expected.txt");
+	private static final Path ACTUAL = Paths.get("build/plans-expected.txt");
+
 	@Test
-	public void aTieWithTwoTeleportsWalks() throws IOException
+	public void recordedPlansReplayTheirSignedOffRoute() throws IOException
 	{
-		PlanRecording recording = recording("/com/cluehelper/route/hotcold-from-the-agility-arena-pen.json");
-		Route best = Planner.plan(new PlanReplay().input(recording, null)).getBest();
-		assertEquals("walk 28", best.describe());
+		List<String> routes = new ArrayList<>();
+		PlanReplay replay = new PlanReplay();
+		try (Stream<Path> files = Files.list(PLANS))
+		{
+			for (Path file : files.filter(RecordedRoutesTest::isCase).sorted().collect(Collectors.toList()))
+			{
+				PlanRecording recording = new Gson().fromJson(PlanReplay.recordingJson(file.toFile()), PlanRecording.class);
+				PlanInput input = replay.input(recording, PlanReplay.sceneBeside(file.toFile()));
+				routes.add(file.getFileName() + "\t" + RouteText.describe(input, Planner.plan(input).getBest()));
+			}
+		}
+		Golden.assertMatches("recorded plans' routes", Files.readAllLines(EXPECTED, StandardCharsets.UTF_8), routes, ACTUAL,
+			"once the new route is the right one, copy " + ACTUAL + " over " + EXPECTED);
 	}
 
-	private static PlanRecording recording(String resource) throws IOException
+	private static boolean isCase(Path file)
 	{
-		try (InputStream in = RecordedRoutesTest.class.getResourceAsStream(resource))
+		String name = file.getFileName().toString();
+		return !file.equals(EXPECTED) && (name.endsWith(".json") || name.endsWith(PlanReplay.REPORT));
+	}
+
+	/** A player's route report must replay to the route they saw, or a reported bug can't be reproduced. */
+	@Test
+	public void aRecordedPlanReplaysTheSameRoute() throws IOException
+	{
+		String[][] cases = {
+			{"maxed-main", "coordinate:3548", "3164 3486 0"},
+			{"mid-ironman", "map:3599", "3222 3218 0"},
+			{"hcim", "coordinate:3556", "2965 3380 0"},
+			{"uim", "cryptic:probably filled with wizards socks.", "3093 3244 0"},
+			{"f2p", "spot:MISTHALIN_VARROCK_STONE_CIRCLE", "3012 3355 0"},
+		};
+		long now = 29_000_000L;
+		PlanReplay replay = new PlanReplay();
+		Map<String, Step> steps = DriftSteps.read();
+		WalkTable table = WalkTable.load(RuneLiteAPI.GSON);
+		WorldMap map = WorldMap.load();
+		Catalog catalog = Catalog.read(RuneLiteAPI.GSON);
+		AvailabilityEngine engine = new AvailabilityEngine(Loadouts.runeModel(), id -> "item " + id);
+		RequiredItems spade = RequiredItems.builder()
+			.needs(List.of(new RequiredItems.Need("spade", ItemRequirements.item(ItemID.SPADE), false, true))).build();
+		List<String> failures = new ArrayList<>();
+		for (String[] c : cases)
 		{
-			return new Gson().fromJson(new String(in.readAllBytes(), StandardCharsets.UTF_8), PlanRecording.class);
+			Loadouts.Loadout loadout = Loadouts.load(c[0]);
+			String[] xyz = c[2].split(" ");
+			WorldPoint tile = new WorldPoint(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
+			PlayerSnapshot player = withSpade(loadout.getCarried());
+			boolean[] rowOpen = new WalkGates(table, player, engine, now).rowOpen();
+			PlanInput live = PlanInput.builder().step(steps.get(c[1])).player(player).banked(loadout.getBankedSnapshot())
+				.required(spade).engine(engine).nowMinutes(now).catalog(catalog).table(table).noTeleport(NoTeleportAreas.load())
+				.start(PlanStart.teleportOnly(tile, WalkCosts.from(Ground.world(map, null, table, row -> rowOpen[row]), tile)))
+				.settings(PlannerSettings.builder().build()).build();
+			Plan plan = Planner.plan(live);
+			String json = RuneLiteAPI.GSON.toJson(PlanRecording.of(plan, live));
+			PlanInput replayedInput = replay.input(new Gson().fromJson(json, PlanRecording.class), null);
+			String replayed = RouteText.describe(replayedInput, Planner.plan(replayedInput).getBest());
+			String planned = RouteText.describe(live, plan.getBest());
+			if (plan.getBest() == null || !planned.equals(replayed))
+			{
+				failures.add(c[0] + " " + c[1] + ": planned " + planned + ", replayed " + replayed);
+			}
 		}
+		assertEquals("", String.join("\n", failures));
+	}
+
+	private static PlayerSnapshot withSpade(PlayerSnapshot player)
+	{
+		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
+		inventory.put(ItemID.SPADE, 1);
+		return player.toBuilder().inventory(inventory).build();
 	}
 }

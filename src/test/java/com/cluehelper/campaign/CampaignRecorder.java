@@ -123,7 +123,7 @@ public final class CampaignRecorder
 		recording.foreignHouseStart = input.isForeignHouseStart();
 		recordNamesInNotes(tape, plan, input);
 		recording.client = tape.answers();
-		recording.expected = Outcome.of(plan, guide);
+		recording.expected = Outcome.of(input, plan, guide);
 		WalkCosts walk = input.getStart().getWalk();
 		return new Capture(recording, walk == null ? null : walk.getScene(), tile, problems(tape, travel, input.getStep()));
 	}

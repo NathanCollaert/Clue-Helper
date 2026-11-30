@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.Golden;
 import com.cluehelper.campaign.CampaignReplay;
 import com.cluehelper.memory.FakeProfileConfig;
 import com.cluehelper.player.PlayerModel;
@@ -24,7 +25,6 @@ import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import org.junit.Test;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -77,9 +77,9 @@ public class GearActsGoldenTest
 			write(GOLDEN, out.toString());
 			throw new AssertionError(GOLDEN + " was missing and is now written: read it, then run again");
 		}
-		write(ACTUAL, out.toString());
 		assertTrue("no gear acts replayed", out.length() > 0);
-		assertEquals("gear acts differ from " + GOLDEN + ": see " + ACTUAL, Files.readString(GOLDEN).replace("\r\n", "\n"), out.toString());
+		Golden.assertMatches("gear acts", Files.readAllLines(GOLDEN, StandardCharsets.UTF_8), out.toString().lines().collect(Collectors.toList()),
+			ACTUAL, "read the diff, then copy " + ACTUAL + " over " + GOLDEN);
 	}
 
 	private void play(StringBuilder out, CampaignReplay.Guide guide, SubStep act, Set<Integer> candidates) throws Exception

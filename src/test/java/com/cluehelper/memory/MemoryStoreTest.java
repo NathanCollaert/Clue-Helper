@@ -67,6 +67,35 @@ public class MemoryStoreTest
 	}
 
 	@Test
+	public void aHeldValueIsWrittenOnceBySaveHeld()
+	{
+		profile.logIn("main");
+		Bank held = new Bank();
+		held.seenAt = 7;
+		bank.hold(held);
+		assertTrue("hold writes nothing", profile.values("main").isEmpty());
+
+		bank.saveHeld();
+		assertTrue(profile.values("main").remove("bank").contains("7"));
+		bank.saveHeld();
+		assertTrue("a second save writes nothing", profile.values("main").isEmpty());
+	}
+
+	@Test
+	public void reloadDropsAHeldValue()
+	{
+		profile.logIn("main");
+		Bank held = new Bank();
+		held.seenAt = 7;
+		bank.hold(held);
+
+		store.reload();
+		bank.saveHeld();
+		assertTrue(profile.values("main").isEmpty());
+		assertEquals(0, bank.get().seenAt);
+	}
+
+	@Test
 	public void unreadableJsonStartsFresh()
 	{
 		profile.logIn("main");

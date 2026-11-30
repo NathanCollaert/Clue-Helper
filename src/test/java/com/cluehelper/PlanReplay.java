@@ -58,7 +58,7 @@ public final class PlanReplay
 	private static final int WARM_UP = 2;
 	private static final int TIMED = 3;
 	private static final long NANOS_PER_MILLI = 1_000_000;
-	private static final String REPORT = ".txt";
+	static final String REPORT = ".txt";
 	static final String SCENE_SUFFIX = ".scene.gz";
 
 	private final WalkTable table = WalkTable.load(RuneLiteAPI.GSON);
@@ -92,7 +92,7 @@ public final class PlanReplay
 	}
 
 	/** The scene {@code PlanTrace} saved beside a recording, or null for a recording without one. */
-	private static File sceneBeside(File recording)
+	static File sceneBeside(File recording)
 	{
 		File scene = new File(recording.getParentFile(), recording.getName().replaceFirst("\\.json$", SCENE_SUFFIX));
 		return recording.getName().endsWith(".json") && scene.isFile() ? scene : null;
@@ -131,7 +131,7 @@ public final class PlanReplay
 			: known.toBuilder().kind(TargetKind.valueOf(recording.getKind())).targets(targets(recording)).build();
 	}
 
-	private static String recordingJson(File file) throws IOException
+	static String recordingJson(File file) throws IOException
 	{
 		String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
 		if (!file.getName().endsWith(REPORT))

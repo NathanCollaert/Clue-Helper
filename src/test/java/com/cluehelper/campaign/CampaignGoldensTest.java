@@ -34,8 +34,11 @@ public class CampaignGoldensTest
 		}
 		ChangeReport.write(changed);
 		System.out.println(files.size() + " campaign steps replayed, " + changed.size() + " changed");
-		assertTrue(changed.size() + " of " + files.size() + " finished steps changed (see " + CampaignFiles.CHANGED_PAGE + "):\n"
-			+ changed.stream().map(step -> step.getChange() + " " + step.getRecording().key).collect(Collectors.joining("\n")),
+		long failed = changed.stream().filter(step -> step.getChange() == Outcome.Change.FAILED).count();
+		assertTrue(changed.size() + " of " + files.size() + " finished steps changed, " + failed + " of them failed to replay (see "
+			+ CampaignFiles.CHANGED_PAGE + " for each group and what to do):\n"
+			+ changed.stream().map(step -> step.getChange() + " " + step.getRecording().key
+				+ (step.getNow().isFailed() ? ": " + step.getNow().getRoute().get(0) : "")).collect(Collectors.joining("\n")),
 			changed.isEmpty());
 	}
 }

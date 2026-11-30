@@ -1,6 +1,8 @@
 package com.cluehelper.route;
 
+import com.cluehelper.player.Book;
 import com.cluehelper.player.Container;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /** A route as one line of a golden file: its ticks, its legs, what it spends and withdraws, and the book it ends on. */
@@ -10,7 +12,8 @@ public final class RouteText
 	{
 	}
 
-	public static String describe(Route route)
+	/** @param input what the route was planned from, which says what its legs spend */
+	public static String describe(PlanInput input, Route route)
 	{
 		if (route == null)
 		{
@@ -18,9 +21,11 @@ public final class RouteText
 		}
 		int rank = route.getRankHalfTicks() - tieBreakHalfTicks(route);
 		String extras = rank != route.getHalfTicks() ? " (rank " + (rank + 1) / 2 + ")" : "";
-		String spent = route.getSpent().isEmpty() ? "" : " " + route.getSpent();
-		String ends = route.getEndBook() != route.getStartBook() ? " leaves you on " + route.getEndBook() : "";
-		return route.getTicks() + "t" + extras + ": " + (route.isOpenBankStart() ? "(at the open bank) " : "") + route.describe() + spent
+		Map<String, Integer> spent = RouteSpends.spent(input, route);
+		Book endBook = RouteSpends.endBook(input, route);
+		String spends = spent.isEmpty() ? "" : " " + spent;
+		String ends = endBook != route.getStartBook() ? " leaves you on " + endBook : "";
+		return route.getTicks() + "t" + extras + ": " + (route.isOpenBankStart() ? "(at the open bank) " : "") + route.describe() + spends
 			+ ends + withdraw(route);
 	}
 

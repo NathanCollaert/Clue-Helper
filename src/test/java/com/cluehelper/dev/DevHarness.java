@@ -18,6 +18,7 @@ import com.cluehelper.player.HouseState;
 import com.cluehelper.player.PlayerModel;
 import com.cluehelper.poh.PohService;
 import com.cluehelper.route.Plan;
+import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RoutePlanner;
 import com.cluehelper.step.ClueTypes;
 import com.cluehelper.step.Step;
@@ -68,6 +69,7 @@ public class DevHarness
 	private AvailabilitySet lastJudged;
 	private final RoutePlanner routes;
 	private final RouteDump routeDump;
+	private Plan lastDumped;
 	private final StepGuide guide;
 	private final PohService poh;
 	/** PohService's memory key. */
@@ -135,6 +137,7 @@ public class DevHarness
 		stepLogger.setEnabled(true);
 		unregister.add(clueLink.addListener(this::onStepChange));
 		unregister.add(routes.addListener(this::onPlanned));
+		unregister.add(routes.addInputListener(this::onPlannedFrom));
 		unregister.add(guide.addListener(this::onGuideChanged));
 		commands = c;
 		log.info("developer mode: ::ch-help lists the dev commands");
@@ -272,6 +275,16 @@ public class DevHarness
 	{
 		log.info("{} {}", RouteDump.TAG, routeDump.header(plan));
 		routeDump.summary(plan).forEach(line -> log.info("{}   {}", RouteDump.TAG, line));
+		lastDumped = plan;
+	}
+
+	/** Told right after {@link #onPlanned} for the same plan, and of plans made ahead, which aren't dumped. */
+	private void onPlannedFrom(Plan plan, PlanInput input)
+	{
+		if (plan == lastDumped)
+		{
+			log.info("{}   {}", RouteDump.TAG, routeDump.spends(plan, input));
+		}
 	}
 
 	/** Client thread. The guide line again every tick: a change the guide doesn't announce (a highlight) shows too. */

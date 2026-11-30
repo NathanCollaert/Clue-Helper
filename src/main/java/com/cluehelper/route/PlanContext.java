@@ -626,11 +626,6 @@ final class PlanContext
 			return resource == cape || most < MOST_USES_PER_ROUTE * mostPerUse.get(resource);
 		}
 
-		String name(int resource)
-		{
-			return new ArrayList<>(ids.keySet()).get(resource);
-		}
-
 		private int set(String key, int bankState, int units)
 		{
 			Integer id = ids.get(key);

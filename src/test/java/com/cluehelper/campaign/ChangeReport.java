@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.Value;
@@ -22,6 +23,7 @@ final class ChangeReport
 	private static final String TICKS_ONLY = "Ticks only";
 	private static final String GUIDE_ONLY = "Guide lines only";
 	private static final String TARGETS_ONLY = "Outlines and clicks only";
+	private static final String FAILED = "Replay failed: ";
 	private static final String FIRST_LEG_END = " → ";
 
 	@Value
@@ -41,7 +43,7 @@ final class ChangeReport
 	{
 		Files.createDirectories(CampaignFiles.CHANGED.getParent());
 		List<String> lines = changed.stream()
-			.map(step -> (step.getChange() == Outcome.Change.TICKS ? "ticks" : "route") + "\t" + step.getRecording().key + "\t" + step.getFile())
+			.map(step -> kind(step.getChange()) + "\t" + step.getRecording().key + "\t" + step.getFile() + "\t" + step.getNow().fingerprint())
 			.collect(Collectors.toList());
 		Files.write(CampaignFiles.CHANGED, lines, StandardCharsets.UTF_8);
 		Files.write(CampaignFiles.CHANGED_PAGE, page(changed).getBytes(StandardCharsets.UTF_8));
@@ -66,10 +68,7 @@ final class ChangeReport
 		for (Map.Entry<String, List<Changed>> group : ordered)
 		{
 			html.append("<h2>").append(escape(group.getKey())).append(" (").append(group.getValue().size()).append(")</h2>");
-			if (group.getKey().equals(TICKS_ONLY))
-			{
-				html.append("<p>Same route and guide. After reading them: <code>gradlew acceptTickChanges</code></p>");
-			}
+			html.append("<p>").append(escape(remedy(group.getKey(), group.getValue().get(0)))).append("</p>");
 			html.append("<table><tr><th>Step</th><th>Signed off</th><th>Now</th></tr>");
 			group.getValue().forEach(step -> html.append(row(step)));
 			html.append("</table>");
@@ -77,8 +76,38 @@ final class ChangeReport
 		return html.toString();
 	}
 
+	/** How {@code changed.txt} names a change, which the campaign and {@code acceptTickChanges} read. */
+	static String kind(Outcome.Change change)
+	{
+		return change.name().toLowerCase(Locale.ROOT);
+	}
+
+	private static String remedy(String group, Changed first)
+	{
+		if (group.startsWith(FAILED))
+		{
+			return "A tape or harness problem, not a route change. Find the cause with gradlew campaignReplay -Pfile=" + first.getFile()
+				+ "; if the tape lacks a read the planner now makes, play the steps again in the campaign.";
+		}
+		switch (group)
+		{
+			case TICKS_ONLY:
+				return "Same route and guide. After reading them: gradlew acceptTickChanges";
+			case TARGETS_ONLY:
+				return "Same route and guide lines. If the outlines and clicks are right: gradlew acceptTickChanges -Ptargets; else play them again.";
+			case GUIDE_ONLY:
+				return "Same route. If only the wording changed: gradlew acceptTickChanges -Pwording; else play them again.";
+			default:
+				return "The route changed: the campaign puts these steps back in its queue to play again.";
+		}
+	}
+
 	private static String group(Changed step)
 	{
+		if (step.getChange() == Outcome.Change.FAILED)
+		{
+			return FAILED + step.getNow().failedWhere().substring("replay failed: ".length());
+		}
 		if (step.getChange() == Outcome.Change.TICKS)
 		{
 			return TICKS_ONLY;
@@ -96,10 +125,10 @@ final class ChangeReport
 		return "Route: " + firstLeg(before) + FIRST_LEG_END + firstLeg(now);
 	}
 
-	/** Route changes first, then guide-only changes, then outline-only ones, then tick-only ones. */
+	/** Failed replays first, then route changes, guide-only changes, outline-only ones and tick-only ones. */
 	private static int rank(String group)
 	{
-		return group.equals(TICKS_ONLY) ? 3 : group.equals(TARGETS_ONLY) ? 2 : group.equals(GUIDE_ONLY) ? 1 : 0;
+		return group.startsWith(FAILED) ? -1 : group.equals(TICKS_ONLY) ? 3 : group.equals(TARGETS_ONLY) ? 2 : group.equals(GUIDE_ONLY) ? 1 : 0;
 	}
 
 	private static String firstLeg(Outcome outcome)

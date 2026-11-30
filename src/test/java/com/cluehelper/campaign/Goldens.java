@@ -79,6 +79,12 @@ final class Goldens
 		return new Goldens(shared, names);
 	}
 
+	/** Every item name the recordings were given, by id. */
+	Map<Integer, String> itemNames()
+	{
+		return Map.copyOf(itemNames);
+	}
+
 	/** For a test: skipped on a machine without the recordings, failed in CI, where they must be there. */
 	static Goldens openForTest() throws IOException
 	{

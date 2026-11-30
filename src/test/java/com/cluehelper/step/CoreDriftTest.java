@@ -4,14 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
+import com.cluehelper.Golden;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +42,6 @@ public class CoreDriftTest
 	private static final Path ACTUAL = Paths.get("build/drift/core-steps.tsv");
 	private static final Path VIEW_ROWS = Paths.get("build/drift/steps.json");
 	private static final String SPOT_PREFIX = "spot:";
-	private static final int MOST_DIFF_LINES = 40;
 
 	private static final Set<String> EXPECTED_WITHOUT_ROW = new TreeSet<>(List.of(
 		"cryptic:search a crate in the haymaker's arms.",
@@ -187,14 +183,9 @@ public class CoreDriftTest
 	{
 		List<String> actual = snapshotLines();
 		Files.createDirectories(ACTUAL.getParent());
-		Files.write(ACTUAL, actual, StandardCharsets.UTF_8);
 		writeViewRows();
-
-		List<String> golden = golden();
-		if (!golden.equals(actual))
-		{
-			fail("core's resolved steps differ from " + GOLDEN + " (actual in " + ACTUAL + "):\n" + diff(golden, actual));
-		}
+		Golden.assertMatches("core's resolved steps", Golden.resource(GOLDEN), actual, ACTUAL,
+			"read the diff, then copy " + ACTUAL + " over src/test/resources" + GOLDEN);
 	}
 
 	@Test
@@ -300,39 +291,6 @@ public class CoreDriftTest
 	private static List<CacheRow> rowsOf(String key)
 	{
 		return cacheRows.getOrDefault(key, List.of());
-	}
-
-	private static List<String> golden() throws IOException
-	{
-		try (InputStream in = CoreDriftTest.class.getResourceAsStream(GOLDEN))
-		{
-			if (in == null)
-			{
-				return List.of();
-			}
-			try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)))
-			{
-				return reader.lines().collect(Collectors.toList());
-			}
-		}
-	}
-
-	private static String diff(List<String> golden, List<String> actual)
-	{
-		Set<String> goldenSet = new TreeSet<>(golden);
-		Set<String> actualSet = new TreeSet<>(actual);
-		List<String> out = new ArrayList<>();
-		for (String line : difference(goldenSet, actualSet))
-		{
-			out.add("- " + line);
-		}
-		for (String line : difference(actualSet, goldenSet))
-		{
-			out.add("+ " + line);
-		}
-		out.sort((a, b) -> a.substring(2).compareTo(b.substring(2)));
-		int shown = Math.min(out.size(), MOST_DIFF_LINES);
-		return String.join("\n", out.subList(0, shown)) + (out.size() > shown ? "\n… " + (out.size() - shown) + " more" : "");
 	}
 
 	private static String tiles(List<WorldPoint> points)

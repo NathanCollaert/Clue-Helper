@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,7 +30,9 @@ import org.junit.Test;
 public class ConventionsTest
 {
 	private static final Path MAIN_SOURCES = Paths.get("src/main/java");
-	private static final Path MAIN_CLASSES = Paths.get("build/classes/java/main");
+	private static final String CONFIG_CLASS = "com/cluehelper/ClueHelperConfig.class";
+	/** Wherever Gradle or an IDE compiled main to, found without loading the class. */
+	private static final Path MAIN_CLASSES = mainClasses();
 	private static final Path CONFIG_SOURCE = MAIN_SOURCES.resolve("com/cluehelper/ClueHelperConfig.java");
 
 	private static final Map<String, Pattern> BANNED = new LinkedHashMap<>();
@@ -108,6 +112,29 @@ public class ConventionsTest
 		assertEquals("calls that change the Clue Scroll plugin's state:\n" + String.join("\n", hits), 0, hits.size());
 	}
 
+	/** The planner runs on a background thread from snapshots: a client read there races the game. */
+	private static final List<String> PURE_ROUTE_CLASSES = List.of("Planner", "LabelSearch", "PlanContext", "LowerBound");
+	private static final Pattern CLIENT_TYPE = Pattern.compile("\\b(Client|ClientThread)\\b");
+
+	@Test
+	public void plannerClassesNeverNameTheClient() throws IOException
+	{
+		List<String> hits = new ArrayList<>();
+		for (String name : PURE_ROUTE_CLASSES)
+		{
+			Path file = MAIN_SOURCES.resolve("com/cluehelper/route/" + name + ".java");
+			List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+			for (int i = 0; i < lines.size(); i++)
+			{
+				if (CLIENT_TYPE.matcher(lines.get(i)).find())
+				{
+					hits.add(name + ".java:" + (i + 1) + ": " + lines.get(i).trim());
+				}
+			}
+		}
+		assertEquals("the client in a planner class:\n" + String.join("\n", hits), 0, hits.size());
+	}
+
 	@Test
 	public void configHasEveryKey() throws IOException
 	{
@@ -182,6 +209,67 @@ public class ConventionsTest
 			}
 		}
 		assertEquals("move recorded or large test data to Clue-Helper-Recordings", List.of(), offenders);
+	}
+
+	private static final Path TEST_SOURCES = Paths.get("src/test/java");
+	private static final Pattern TEST_METHOD = Pattern.compile("@Test(\\([^)]*\\))?\\s+public\\s+void\\s+(\\w+)\\s*\\([^)]*\\)[^{]*\\{");
+	/** What makes a test able to fail: an assertion, a golden comparison, or an exception it expects. */
+	private static final Pattern CAN_FAIL = Pattern.compile("\\bassert\\w*\\s*\\(|\\bfail\\s*\\(|\\bGolden\\.|\\bthrow\\b|expected\\s*=");
+	/** The dev client's launcher: named as RuneLite's plugin template names it, and holds no test. */
+	private static final String LAUNCHER = "ClueHelperPluginTest.java";
+
+	/** A test that cannot fail passes whatever the code does; a test class with no test is never run. */
+	@Test
+	public void everyTestCanFail() throws IOException
+	{
+		List<String> offenders = new ArrayList<>();
+		for (Path file : javaFiles(TEST_SOURCES))
+		{
+			String name = file.getFileName().toString();
+			String source = Files.readString(file, StandardCharsets.UTF_8);
+			Matcher test = TEST_METHOD.matcher(source);
+			boolean anyTest = false;
+			while (test.find())
+			{
+				anyTest = true;
+				String body = test.group() + source.substring(test.end(), bodyEnd(source, test.end()));
+				if (!CAN_FAIL.matcher(body).find())
+				{
+					offenders.add(name + " " + test.group(2) + " asserts nothing");
+				}
+			}
+			if (name.endsWith("Test.java") && !anyTest && !name.equals(LAUNCHER))
+			{
+				offenders.add(name + " has no test");
+			}
+		}
+		assertEquals(List.of(), offenders);
+	}
+
+	/** The index just past the brace that closes the block opened before {@code from}. */
+	private static int bodyEnd(String source, int from)
+	{
+		int depth = 1;
+		int i = from;
+		while (depth > 0 && i < source.length())
+		{
+			char c = source.charAt(i++);
+			depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+		}
+		return i;
+	}
+
+	private static Path mainClasses()
+	{
+		try
+		{
+			URL config = ConventionsTest.class.getClassLoader().getResource(CONFIG_CLASS);
+			return Paths.get(config.toURI()).getParent().getParent().getParent();
+		}
+		catch (URISyntaxException e)
+		{
+			throw new IllegalStateException("can't locate the compiled main classes", e);
+		}
 	}
 
 	private static String configSource() throws IOException
