@@ -15,6 +15,7 @@ import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RoutePlanner;
 import com.cluehelper.route.StepNeeds;
+import com.cluehelper.step.Stage;
 import com.cluehelper.step.Step;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -29,6 +30,7 @@ import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
@@ -50,7 +52,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class StepGuideWalkTest
 {
-	private static final Path PROBLEMS = Paths.get("build/guide-walk/problems.txt");
+	private static final Path PROBLEMS = Paths.get("build/guide-walk");
 	private static final Path ITEMS = Paths.get("src/test/resources/gear-acts/items.tsv");
 	private static final int MOST_LINES = 60;
 	private static final int TELEPORT_ANIMATION = 714;
@@ -72,23 +74,57 @@ public class StepGuideWalkTest
 	@Test
 	public void eachGuideAdvancesOncePerActionAndEndsOnTheStepsAct() throws IOException
 	{
+		assertNoProblems("each-guide.txt", walkEach(guide -> true, Walk::play));
+	}
+
+	/** A clue's step keys repeat (a Sherlock task, a cryptic text), so a step can come round again in one session. */
+	@Test
+	public void aStepPlayedAgainIsGuidedAsTheFirstTime() throws IOException
+	{
+		assertNoProblems("played-again.txt", walkEach(StepGuideWalkTest::hasTask, walk ->
+		{
+			List<String> first = walk.play();
+			List<String> firstReplanned = walk.replanned;
+			walk.beginTheTask();
+			walk.stepGuide.stop();
+			walk.world.reset();
+			List<String> again = walk.play();
+			boolean same = again.equals(first) && walk.replanned.equals(firstReplanned);
+			return same ? List.of() : List.of("played again: " + again + " then " + walk.replanned + ", the first time: " + first + " then " + firstReplanned);
+		}));
+	}
+
+	/** Every guide with a route that {@code walked} keeps, played by {@code play}: a count, then each problem with its step's key. */
+	private List<String> walkEach(Predicate<CampaignReplay.Guide> walked, Function<Walk, List<String>> play) throws IOException
+	{
 		Files.readAllLines(ITEMS).forEach(line -> items.put(Integer.parseInt(line.split("\t")[0]), line.split("\t", -1)));
 		names = CampaignReplay.itemNames();
 		List<String> problems = new ArrayList<>();
-		int[] walked = {0};
+		int[] count = {0};
 		CampaignReplay.eachGuide(guide ->
 		{
-			if (guide.getPlan().getBest() != null)
+			if (guide.getPlan().getBest() != null && walked.test(guide))
 			{
-				walked[0]++;
-				new Walk(guide).play().forEach(problem -> problems.add(guide.getKey() + ": " + problem));
+				count[0]++;
+				play.apply(new Walk(guide)).forEach(problem -> problems.add(guide.getKey() + ": " + problem));
 			}
 		});
-		Files.createDirectories(PROBLEMS.getParent());
-		Files.write(PROBLEMS, problems, StandardCharsets.UTF_8);
-		assertTrue("no guide walked", walked[0] > 0);
-		assertTrue(problems.size() + " problems over " + walked[0] + " guides, all in " + PROBLEMS + ":\n"
-			+ problems.stream().limit(MOST_LINES).collect(Collectors.joining("\n")), problems.isEmpty());
+		assertTrue("no guide walked", count[0] > 0);
+		problems.add(0, problems.size() + " problems over " + count[0] + " guides");
+		return problems;
+	}
+
+	private static void assertNoProblems(String file, List<String> problems) throws IOException
+	{
+		Path written = PROBLEMS.resolve(file);
+		Files.createDirectories(PROBLEMS);
+		Files.write(written, problems, StandardCharsets.UTF_8);
+		assertTrue(problems.stream().limit(MOST_LINES).collect(Collectors.joining("\n")) + "\nall in " + written, problems.size() == 1);
+	}
+
+	private static boolean hasTask(CampaignReplay.Guide guide)
+	{
+		return guide.getStep().getStages().stream().anyMatch(stage -> stage.getKind() == Stage.Kind.TASK);
 	}
 
 	/** One guide played by a perfect player, from the recording's tile and loadout. */
@@ -100,7 +136,12 @@ public class StepGuideWalkTest
 		final StepGuide stepGuide;
 		final ActWatcher actWatcher;
 		final BankMemory bank;
-		final List<String> problems = new ArrayList<>();
+		List<String> problems;
+		int notified;
+		/** The line the walk ended on: the step's act, unless something went wrong. */
+		SubStep reached;
+		/** What is left to do once the planner plans again at the act, as it does each tick. */
+		List<String> replanned;
 
 		Walk(CampaignReplay.Guide guide)
 		{
@@ -126,9 +167,11 @@ public class StepGuideWalkTest
 
 		List<String> play()
 		{
+			problems = new ArrayList<>();
 			try
 			{
 				stepGuide.start();
+				stepGuide.addListener(() -> notified++);
 				routes.listener.accept(guide.getPlan());
 				for (int line = 0; line <= stepGuide.getSteps().size(); line++)
 				{
@@ -139,10 +182,18 @@ public class StepGuideWalkTest
 					}
 				}
 				SubStep last = listedNow();
+				reached = last;
 				boolean endsTheList = index() == stepGuide.getSteps().size() - 1;
 				if (last == null || !isStepsAct(last) || !endsTheList && last.getStage() == null)
 				{
 					problems.add("ended on #" + index() + " " + describe(last) + " of " + stepGuide.getSteps().size());
+				}
+				routes.listener.accept(guide.getPlan());
+				replanned = shape(stepGuide.getSteps().subList(index(), stepGuide.getSteps().size()));
+				boolean stillToBank = guide.getPlan().getBest().isBanked();
+				if (!stillToBank && !describe(listedNow()).equals(describe(last)))
+				{
+					problems.add("a new plan at " + describe(last) + " shows " + describe(listedNow()));
 				}
 				if (!routes.refused.isEmpty())
 				{
@@ -156,6 +207,16 @@ public class StepGuideWalkTest
 			return problems;
 		}
 
+		/** The player starts the task the walk ended on, on its object. */
+		void beginTheTask()
+		{
+			if (reached != null && reached.isTask() && !reached.getStage().getObjectIds().isEmpty())
+			{
+				MenuTarget object = MenuTarget.builder().objectIds(reached.getStage().getObjectIds()).build();
+				stepGuide.onMenuOptionClicked(new MenuOptionClicked(world.click(object)));
+			}
+		}
+
 		/**
 		 * An idle tick first, which must not move the guide, then the line's action, which must end exactly that line. Lines
 		 * already done where the action leaves the player (a walk to where the teleport lands) are passed over with it.
@@ -163,11 +224,16 @@ public class StepGuideWalkTest
 		private boolean doWithoutIdleAdvance(SubStep listed)
 		{
 			int at = index();
+			int heard = notified;
 			world.tick(stepGuide);
 			if (index() != at)
 			{
 				problems.add("an idle tick advanced past #" + at + " " + describe(listed));
 				return false;
+			}
+			if (notified != heard)
+			{
+				problems.add("an idle tick refreshed the box at #" + at + " " + describe(listed));
 			}
 			List<String> shape = shape(stepGuide.getSteps());
 			if (!act(listed))
@@ -428,14 +494,25 @@ public class StepGuideWalkTest
 			FakeProfileConfig profiles = new FakeProfileConfig();
 			profiles.logIn("walk");
 			store = profiles.newStore();
+			varbits.putAll(guide.getPlayer().getVarbits());
+			client = client();
+			set(player, "client", client);
+			reset();
+		}
+
+		/** Back where the recording stood, carrying what it carried. */
+		void reset()
+		{
 			PlayerSnapshot recorded = guide.getPlayer();
-			varbits.putAll(recorded.getVarbits());
+			inventory.clear();
 			inventory.putAll(recorded.getInventory());
+			worn.clear();
 			worn.putAll(recorded.getWorn());
 			tile = guide.getInput().getStart().getTile();
 			book = recorded.getSpellbook() == null ? 0 : recorded.getSpellbook().getBook().ordinal();
-			client = client();
-			set(player, "client", client);
+			animation = -1;
+			uriBeside = false;
+			playing = "";
 			sync();
 		}
 

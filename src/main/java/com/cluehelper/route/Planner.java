@@ -62,6 +62,10 @@ public final class Planner
 			return plan.requirementNotes(requirementNotes(ctx)).build();
 		}
 		List<List<int[]>> orders = legOrders(ctx, step);
+		if (orders.isEmpty())
+		{
+			return plan.note("no place left for one of this step's stages").build();
+		}
 		ctx.freezeNodes();
 		int area = step.getKind() == TargetKind.AREA ? areaHalfTicks(step) : 0;
 		boolean probes = step.getKind() == TargetKind.PROBES;
@@ -115,7 +119,8 @@ public final class Planner
 
 	/**
 	 * One leg per stage, any of its tiles. A stage done anywhere (Sherlock's task with no place) has no leg. Three-step
-	 * parts may be visited in any order; every other step's stages keep theirs.
+	 * parts may be visited in any order; every other step's stages keep theirs. None when a stage has places but none
+	 * can be used now.
 	 */
 	private static List<List<int[]>> stageOrders(PlanContext ctx, Step step)
 	{
@@ -129,6 +134,10 @@ public final class Planner
 			if (places.length > 0)
 			{
 				legs.add(places);
+			}
+			else if (!stage.getTiles().isEmpty())
+			{
+				return List.of();
 			}
 		}
 		return anyOrder ? permutations(legs) : List.of(legs);

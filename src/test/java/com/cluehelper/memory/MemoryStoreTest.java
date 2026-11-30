@@ -102,4 +102,17 @@ public class MemoryStoreTest
 		profile.values("main").put("bank", "{not json");
 		assertTrue(bank.get().items.isEmpty());
 	}
+
+	@Test
+	public void aHeldValueIsNeverSavedIntoAnotherProfile()
+	{
+		profile.logIn("main");
+		Bank held = new Bank();
+		held.seenAt = 7;
+		bank.hold(held);
+
+		profile.logIn("ironman");
+		bank.saveHeld();
+		assertTrue(profile.values("ironman").isEmpty());
+	}
 }

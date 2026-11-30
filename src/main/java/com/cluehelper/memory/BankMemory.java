@@ -11,6 +11,8 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.util.Text;
 
 /**
  * The bank, group storage and huntsman's kit as last seen. Client thread, except the getters. Saved to the profile only
@@ -54,6 +56,18 @@ public class BankMemory
 		this.storedGroup = memory.slot(GROUP_STORAGE_KEY, Seen.class, () -> null);
 		this.pin = memory.slot(PIN_KEY, Pin.class, Pin::new);
 		this.storedKit = memory.slot(KIT_KEY, Seen.class, () -> null);
+	}
+
+	/**
+	 * Client thread. The bank's load event is missed when it was opened before the plugin started, and its close event
+	 * when it was closed while the plugin was off; its PIN was done to open it.
+	 */
+	public void start()
+	{
+		Widget bank = client.getWidget(InterfaceID.Bankmain.UNIVERSE);
+		bankOpen = bank != null && !bank.isHidden();
+		pinDoneThisSession |= bankOpen;
+		version++;
 	}
 
 	/** Null when this profile has never opened it. Any thread. */
@@ -152,7 +166,7 @@ public class BankMemory
 
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		String option = event.getMenuOption();
+		String option = Text.removeTags(event.getMenuOption());
 		if (bankOpen && option != null && option.regionMatches(true, 0, DEPOSIT, 0, DEPOSIT.length()))
 		{
 			lateDeposits.onDepositClicked(client.getTickCount());

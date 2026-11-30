@@ -15,6 +15,7 @@ import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.util.Text;
 
 /** Client thread only, except {@link #getHouse()}. */
 @Singleton
@@ -51,6 +52,7 @@ public class PohService
 	volatile HouseState house = HouseState.NONE;
 	boolean seenATick;
 	boolean wasInside;
+	boolean wasBuildMode;
 	int scanAtTick = -1;
 	boolean varsDirty = true;
 	boolean houseDirty = true;
@@ -87,7 +89,7 @@ public class PohService
 
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		ownership.observeClick(event.getMenuOption(), event.getMenuTarget());
+		ownership.observeClick(Text.removeTags(event.getMenuOption()), event.getMenuTarget());
 	}
 
 	/** A nexus line drawn, with its struct id and line number, which is its hotkey. */
@@ -143,7 +145,10 @@ public class PohService
 		publish();
 	}
 
-	/** Whose house the player is in follows the entry, the exit and build mode. */
+	/**
+	 * Whose house the player is in follows the entry, the exit and build mode. The house is scanned on the way in, and
+	 * again as build mode ends, which reloads it with the player inside and whatever was built.
+	 */
 	private void followHouseEntry()
 	{
 		boolean buildMode = client.getVarbitValue(VarbitID.POH_BUILDING_MODE) == 1;
@@ -169,7 +174,12 @@ public class PohService
 		{
 			ownership.buildModeSeen();
 		}
+		else if (inside && wasBuildMode && !buildMode)
+		{
+			scanAtTick = client.getTickCount() + SCAN_DELAY_TICKS;
+		}
 		wasInside = inside;
+		wasBuildMode = buildMode;
 		seenATick = true;
 	}
 

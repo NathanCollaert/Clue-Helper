@@ -78,8 +78,6 @@ public class ClueHelperPlugin extends Plugin
 
 	@Inject
 	PlannerRunner planner;
-	@Inject
-	BackgroundThread backgroundThread;
 
 	@Inject
 	RoutePlanner routes;
@@ -162,7 +160,7 @@ public class ClueHelperPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		backgroundThread.start();
+		bundledData.load();
 		carryOverWildernessSettings();
 		guideOverlay.show(GuideBox.EMPTY);
 		clueLink.start();
@@ -173,6 +171,7 @@ public class ClueHelperPlugin extends Plugin
 		routes.start();
 		guide.start();
 		hotCold.start();
+		clientThread.invoke(bankMemory::start);
 		withdrawTab.start();
 		routeReport.start();
 		unregister.add(routes.addListener(plan -> box.refresh()));
@@ -193,7 +192,13 @@ public class ClueHelperPlugin extends Plugin
 		{
 			overlayManager.remove(overlay);
 		}
-		coreBoxMerge.giveBack(clueLink.isActive());
+		boolean coreActive = clueLink.isActive();
+		clientThread.invoke(() ->
+		{
+			coreBoxMerge.giveBack(coreActive);
+			menuLines.colourLines(null, null, false);
+		});
+		memory.saveHeld();
 		unregister.forEach(Runnable::run);
 		unregister.clear();
 		routeReport.stop();
@@ -202,7 +207,6 @@ public class ClueHelperPlugin extends Plugin
 		guide.stop();
 		routes.stop();
 		planner.cancelAll();
-		backgroundThread.stop();
 		availability.stop();
 		poh.stop();
 		playerModel.stop();
@@ -375,6 +379,17 @@ public class ClueHelperPlugin extends Plugin
 		unlocks.onGameStateChanged(event);
 		guide.onGameStateChanged(event);
 		threeStepSwap.onGameStateChanged(event);
+		sceneDoors.onGameStateChanged(event);
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			memory.saveHeld();
+		}
+	}
+
+	@Subscribe
+	public void onClientShutdown(ClientShutdown event)
+	{
+		memory.saveHeld();
 	}
 
 	@Subscribe

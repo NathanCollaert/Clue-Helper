@@ -407,7 +407,7 @@ final class LabelSearch
 		{
 			if (landing.node != from.node && !ctx.forbidden(landing.node))
 			{
-				int half = Math.max(entry.halfTicks, landing.halfTicks) - (ctx.isLastFairyRing(landing.row) ? 2 * landing.row.getMenuTicks() : 0);
+				int half = Math.max(entry.halfTicks, landing.halfTicks) - ctx.lastRingDiscount(landing.row);
 				transport(from, landing.node, k, half, Leg.Kind.FAIRY_RING, entry, landing);
 			}
 		}

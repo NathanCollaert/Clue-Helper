@@ -71,6 +71,8 @@ public class PlayerModel
 	int missingQuestPoints;
 	volatile boolean musicDirty;
 	volatile boolean dirty;
+	/** Between logging in or hopping and the scene: every scene load ends in LOGGED_IN, a teleport's too. */
+	boolean loginPending;
 	HouseState house = HouseState.NONE;
 	long memoryVersion = -1;
 	long version;
@@ -107,6 +109,7 @@ public class PlayerModel
 		watch(varbits, OWN_VARPS);
 		dirty = true;
 		questsDirty = true;
+		musicDirty = true;
 	}
 
 	public void stop()
@@ -130,10 +133,15 @@ public class PlayerModel
 
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOGGED_IN)
+		if (event.getGameState() == GameState.LOGGING_IN || event.getGameState() == GameState.HOPPING)
 		{
-			questsDirty = true;
-			musicDirty = true;
+			loginPending = true;
+		}
+		else if (event.getGameState() == GameState.LOGGED_IN)
+		{
+			questsDirty |= loginPending;
+			musicDirty |= loginPending;
+			loginPending = false;
 			dirty = true;
 		}
 		else if (event.getGameState() == GameState.LOGIN_SCREEN)

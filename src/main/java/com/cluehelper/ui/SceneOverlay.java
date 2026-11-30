@@ -119,6 +119,11 @@ public class SceneOverlay extends Overlay
 	{
 		WorldView view = client.getTopLevelWorldView();
 		drawGuideLine(graphics, view);
+		if (shownLine.isEmpty())
+		{
+			// Menus and the inventory read these between frames: with no line, none is along it
+			pathObjects = Map.of();
+		}
 		if (view == null)
 		{
 			return null;

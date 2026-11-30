@@ -41,8 +41,8 @@ public class KeyRingMemory
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		String target = event.getMenuTarget() == null ? "" : Text.removeTags(event.getMenuTarget()).toLowerCase(Locale.ROOT);
-		boolean takenOff = REMOVE.equals(event.getMenuOption()) && METAL_KEY.equals(target) && isRingOpen();
-		boolean putBack = USE.equals(event.getMenuOption()) && ON_THE_RING.equals(target);
+		boolean takenOff = REMOVE.equals(Text.removeTags(event.getMenuOption())) && METAL_KEY.equals(target) && isRingOpen();
+		boolean putBack = USE.equals(Text.removeTags(event.getMenuOption())) && ON_THE_RING.equals(target);
 		if (takenOff || putBack)
 		{
 			remember(takenOff);

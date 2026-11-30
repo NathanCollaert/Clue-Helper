@@ -37,6 +37,7 @@ public class RoutePlanner
 	private static final int POCKET_TILES = 3;
 	private static final int NO_TARGET_NEAR = -1;
 	private static final long NO_SCENE = Long.MIN_VALUE;
+	private static final long MINUTES_PER_DAY = 24 * 60;
 
 	@Inject
 	Client client;
@@ -76,6 +77,8 @@ public class RoutePlanner
 	long gatesVersion = -1;
 	boolean[] rowOpen;
 	WorldPoint lastTile;
+	/** The targets the start's walk was searched for: another step's may need a walk where this one had none. */
+	List<WorldPoint> startTargets = List.of();
 	/** After a teleport the scene loads a tick after the tile moves: a walk over the old scene must be redone. */
 	long lastSceneBase = NO_SCENE;
 	@Getter
@@ -101,6 +104,8 @@ public class RoutePlanner
 	/** The committed walk was kept once although the last plan didn't offer it. */
 	boolean walkHeld;
 	final Set<String> refusedChanges = new HashSet<>();
+	/** The UTC day of the refusals: the game's daily reset allows a cape change again, so they last until it. */
+	long refusedOnDay;
 	/** A teleport under way: its item or runes are already spent, so a plan now would fetch them again. */
 	BooleanSupplier travelling = () -> false;
 
@@ -215,6 +220,10 @@ public class RoutePlanner
 		{
 			refresh();
 		}
+		else if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			forgetRefusals();
+		}
 	}
 
 	/** Client thread. Plans now rather than on the next tick, after something off the tick changed {@link #travelStep()}. */
@@ -226,6 +235,10 @@ public class RoutePlanner
 	/** The start walk from a new tile first, then a plan once any of its inputs changed. */
 	private void refresh()
 	{
+		if (today() != refusedOnDay)
+		{
+			forgetRefusals();
+		}
 		Step shown = travelStep();
 		Step step = shown != null ? shown : travelStep(clueLink.getAheadStep());
 		PlayerSnapshot snapshot = player.getSnapshot();
@@ -358,7 +371,7 @@ public class RoutePlanner
 
 	/**
 	 * Client thread. The game refused a cape change for today's limit, whatever SB_SWAP_CHECK says, so no cape change is
-	 * offered again this session.
+	 * offered again until the daily reset.
 	 */
 	public void onCapeChangesRefused()
 	{
@@ -369,14 +382,30 @@ public class RoutePlanner
 
 	/**
 	 * Client thread. No var tells of some refusals (the Music cape's "untrimmed cape" rule), so the row isn't offered
-	 * again this session.
+	 * again until logout or the daily reset.
 	 */
 	public void onRowRefused(String row)
 	{
+		refusedOnDay = today();
 		if (refusedChanges.add(row))
 		{
 			lastTrigger = null;
 		}
+	}
+
+	private void forgetRefusals()
+	{
+		if (!refusedChanges.isEmpty())
+		{
+			refusedChanges.clear();
+			lastTrigger = null;
+		}
+		refusedOnDay = today();
+	}
+
+	private static long today()
+	{
+		return AvailabilityService.nowMinutes() / MINUTES_PER_DAY;
 	}
 
 	private void updateStart(WalkData data, PlayerSnapshot snapshot, RuneModel runes, Step step)
@@ -386,6 +415,10 @@ public class RoutePlanner
 		if (position.getKind() != Position.Kind.WORLD)
 		{
 			startRunner.cancelAll();
+		}
+		if (position.getKind() == Position.Kind.NONE)
+		{
+			return;
 		}
 		if (position.getKind() == Position.Kind.POH && table.node(PositionRules.POH_NODE) != WalkTable.NO_NODE)
 		{
@@ -404,17 +437,18 @@ public class RoutePlanner
 		WorldView view = client.getTopLevelWorldView();
 		long sceneBase = sceneBase(view);
 		boolean sceneReloaded = sceneBase != lastSceneBase;
-		if (position.getTile().equals(lastTile) && (start != null || startRunner.isWorking()) && !sceneReloaded)
+		List<WorldPoint> targets = step.getTargets();
+		if (position.getTile().equals(lastTile) && targets.equals(startTargets) && (start != null || startRunner.isWorking()) && !sceneReloaded)
 		{
 			return;
 		}
 		lastTile = position.getTile();
+		startTargets = targets;
 		lastSceneBase = sceneBase;
 		refreshGates(table, snapshot, runes);
 		LoadedScene scene = doors.withDoorsOpen(view, LoadedScene.capture(view), table);
 		Ground ground = Ground.world(data.getMap(), scene, table, openRows());
 		WorldPoint tile = position.getTile();
-		List<WorldPoint> targets = step.getTargets();
 		startRunner.submit(() -> WalkCosts.from(ground, tile), walk -> walked(table, tile, targets, walk));
 	}
 

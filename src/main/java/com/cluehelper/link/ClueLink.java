@@ -173,10 +173,21 @@ public class ClueLink
 		return wasActive != state.isActive() || hadStep != state.hasStep();
 	}
 
-	/** The clue's step as the player's state leaves it. */
+	/** The clue's step as the player's state leaves it; one that can't be worked out shows as unreadable. */
 	private Step stepOf(ClueScroll clue)
 	{
-		return Stages.adjusted(atPlacedNpc(resolve(clue)), this::owns, playerTile());
+		try
+		{
+			return Stages.adjusted(atPlacedNpc(resolver.resolve(clue, core)), this::owns, playerTile());
+		}
+		catch (RuntimeException e)
+		{
+			if (loggedFailures.add(clue.getClass().getName()))
+			{
+				log.warn("Could not work out the step of the Clue Scroll plugin's {}", clue.getClass().getSimpleName(), e);
+			}
+			return StepResolver.unreadable(clue);
+		}
 	}
 
 	/** Notes each clue item that came into the inventory since the last tick, and forgets those that left it. */
@@ -204,22 +215,6 @@ public class ClueLink
 	{
 		List<ClueScroll> held = List.copyOf(heldClues.values());
 		return held.isEmpty() ? null : held.get(held.size() - 1);
-	}
-
-	private Step resolve(ClueScroll clue)
-	{
-		try
-		{
-			return resolver.resolve(clue, core);
-		}
-		catch (RuntimeException e)
-		{
-			if (loggedFailures.add(clue.getClass().getName()))
-			{
-				log.warn("Could not read the Clue Scroll plugin's {}", clue.getClass().getSimpleName(), e);
-			}
-			return StepResolver.unreadable(clue);
-		}
 	}
 
 	/** The step at the one target the game placed its NPC at; at all of them before the game has placed it. */

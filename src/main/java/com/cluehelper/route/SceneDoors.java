@@ -2,6 +2,7 @@ package com.cluehelper.route;
 
 import com.cluehelper.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
@@ -9,6 +10,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.client.util.Text;
 
 /**
  * The walk table, like Shortest Path, takes doors as open: a closed one costs a click, not a detour. A locked door
@@ -25,7 +27,8 @@ public final class SceneDoors
 	/** A doorway walked through (the Lighthouse's) is passed like an opened door. */
 	private static final String WALK_THROUGH = "Walk-through";
 	private static final Set<String> LOCK_OPTIONS = Set.of("Pick-lock", "Unlock");
-	private static final String LOCKED = "locked";
+	/** A whole word: "You have unlocked a new music track" is no refusal. */
+	private static final Pattern LOCKED = Pattern.compile("\\blocked\\b",Pattern.CASE_INSENSITIVE);
 	/** WallObject.getOrientationA's sides of its tile. */
 	public static final int WEST = 1;
 	public static final int NORTH = 2;
@@ -72,16 +75,30 @@ public final class SceneDoors
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		WorldView view = client.getTopLevelWorldView();
-		boolean open = OPEN.equals(event.getMenuOption()) && view != null;
+		boolean open = OPEN.equals(Text.removeTags(event.getMenuOption())) && view != null;
 		lastOpened = open ? new Door(event.getId(), WorldPoint.fromScene(view, event.getParam0(), event.getParam1(), view.getPlane())) : null;
 	}
 
 	public void onChatMessage(ChatMessage message)
 	{
 		boolean game = message.getType() == ChatMessageType.GAMEMESSAGE || message.getType() == ChatMessageType.SPAM;
-		if (game && lastOpened != null && message.getMessage().toLowerCase().contains(LOCKED))
+		if (game && lastOpened != null && saysLocked(message.getMessage()))
 		{
 			locked.add(lastOpened);
+		}
+	}
+
+	static boolean saysLocked(String line)
+	{
+		return LOCKED.matcher(line).find();
+	}
+
+	/** A door locked to one account may open to the next, or to the same one once it has the key. */
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			locked.clear();
 		}
 	}
 

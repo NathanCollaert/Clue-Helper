@@ -51,8 +51,9 @@ public final class ScrollBook
 	/**
 	 * The master scroll book stays out of the Wilderness. Its own teleport there reads the loose scroll, taken out with the
 	 * bank closed (a click in the bank interface deposits), then the book is deposited; any other teleport there banks a
-	 * carried book. Each sub-step is done by what is carried and whether the bank is open, so a new plan picks up where
-	 * the player is.
+	 * carried book. Walking in, the book goes at the route's own bank stop; a route with none (one that starts in the
+	 * Wilderness) keeps it. Each sub-step is done by what is carried and whether the bank is open, so a new plan picks up
+	 * where the player is.
 	 */
 	static List<SubStep> withBookBanked(List<SubStep> steps, boolean carriesBook, boolean wildernessTarget)
 	{
@@ -66,12 +67,13 @@ public final class ScrollBook
 				return bookBanked(steps, i, bookRow);
 			}
 		}
-		return carriesBook && wildernessTarget ? bookBanked(steps, steps.size(), false) : steps;
+		boolean banks = steps.stream().anyMatch(step -> step.getKind() == Kind.BANK);
+		return carriesBook && wildernessTarget && banks ? bookBanked(steps, steps.size(), false) : steps;
 	}
 
 	/**
 	 * The book banked before the teleport at {@code teleportAt}. Walking into the Wilderness, {@code teleportAt} is the
-	 * route's end: the plan's bank stop takes the book.
+	 * route's end and its bank stop takes the book.
 	 */
 	private static List<SubStep> bookBanked(List<SubStep> steps, int teleportAt, boolean bookRow)
 	{

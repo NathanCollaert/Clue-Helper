@@ -150,6 +150,8 @@ public class StepGuide
 	/** While an enemy attacks during a dig or an emote. */
 	Fight fight;
 	boolean onActTile;
+	/** The list was built at the step: its acts, maybe after a walk back to a STASH. */
+	boolean actsListed;
 	/** Where a chained fairy code landed with more codes to dial; null otherwise. */
 	WorldPoint chainLanding;
 	/** After a talk that hands over a puzzle or light box: open it, solve it, then talk again. */
@@ -237,7 +239,8 @@ public class StepGuide
 	/** The listed sub-step at {@code at}, or null past the end. */
 	private SubStep listedAt(int at)
 	{
-		return at < steps.size() ? steps.get(at) : null;
+		List<SubStep> listed = steps;
+		return at < listed.size() ? listed.get(at) : null;
 	}
 
 	/**
@@ -358,7 +361,8 @@ public class StepGuide
 			if (route != null || routeStep == null || !routeStep.getKey().equals(step.getKey()) || steps.isEmpty())
 			{
 				route = null;
-				routeStep = step;
+				beginStep(step);
+				actsListed = false;
 				steps = withRememberedWayIn(inWayIn(step, goIn), step);
 				index = 0;
 				updateHighlights();
@@ -444,7 +448,7 @@ public class StepGuide
 	/** Call from a PostMenuSort handler that runs after Menu Entry Swapper's. */
 	public void onPostMenuSort()
 	{
-		if (client.isMenuOpen() || client.isKeyPressed(KeyCode.KC_SHIFT))
+		if (client.isMenuOpen() || client.isKeyPressed(KeyCode.KC_SHIFT) || client.isWidgetSelected())
 		{
 			return;
 		}
@@ -493,7 +497,7 @@ public class StepGuide
 				return;
 			}
 		}
-		if (routeStep != null && !isAtStep() && !itemsFirst(route, routeStep) && arrived(routeStep))
+		if (routeStep != null && !actsListed && !itemsFirst(route, routeStep) && arrived(routeStep))
 		{
 			follow(route);
 			return;
@@ -519,7 +523,7 @@ public class StepGuide
 	{
 		if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
-			show(advance(lastTile));
+			show(advance(lastTile) | refreshOnActTile(lastTile));
 		}
 	}
 
@@ -1011,7 +1015,7 @@ public class StepGuide
 		}
 		SubStep current = getCurrent();
 		// The object is often clicked from afar, during the walk to it: the click counts whatever the sub-step.
-		if (isTaskObject(event.getId()))
+		if (isObjectClick(event) && isTaskObject(event.getId()))
 		{
 			taskStartedKey = routeStep.getKey();
 			WorldView view = client.getTopLevelWorldView();
@@ -1029,8 +1033,8 @@ public class StepGuide
 		MenuTarget menuTarget = highlights.getMenuTarget();
 		boolean onItem = (menuTarget.getItemIds().contains(event.getItemId())
 			|| menuTarget.getItemNames().contains(MenuLabels.normalise(event.getMenuTarget())))
-			&& menuLines.isTeleportClick(menuTarget, event.getMenuOption());
-		boolean onObject = menuTarget.getObjectIds().contains(event.getId());
+			&& menuLines.isTeleportClick(menuTarget, Text.removeTags(event.getMenuOption()));
+		boolean onObject = isObjectClick(event) && menuTarget.getObjectIds().contains(event.getId());
 		boolean onMapButton = menuLines.isMapButton(menuTarget, event.getWidget());
 		if ((onItem || onObject || onMapButton) && !current.getRow().isOpensMenu())
 		{
@@ -1095,15 +1099,12 @@ public class StepGuide
 		Step step = routes.travelStep();
 		WorldPoint tile = player.getPosition().getTile();
 		noteDeposit(routeStep, step);
-		if (routeStep == null || step == null || !routeStep.getKey().equals(step.getKey()))
-		{
-			stepSince = client.getTickCount();
-		}
 		route = committed;
-		routeStep = step;
+		beginStep(step);
 		boolean atStep = step != null && !itemsFirst(committed, step) && (stillAtAct(step, tile) || arrived(step));
 		List<SubStep> base = step == null || committed == null && !atStep ? List.of() : atStep ? actsHere(step, tile)
 			: subSteps.of(committed, step);
+		actsListed = atStep;
 		steps = withRememberedWayIn(deposit.before(base, tile), step);
 		index = 0;
 		resetTravel();
@@ -1114,11 +1115,30 @@ public class StepGuide
 		pickUpForAct(tile);
 		refreshCurrent();
 		showMaking();
+		refreshOnActTile(tile);
 		updateHighlights();
 		// After the highlights: a boat's key is read for the dock they name
 		keyFromOpenList();
 		refreshObjects();
 		notifyListeners();
+	}
+
+	/** A step's task and spent items start over with the step, even when an earlier clue had the same key. */
+	private void beginStep(Step step)
+	{
+		if (routeStep == null || step == null || !routeStep.getKey().equals(step.getKey()))
+		{
+			stepSince = client.getTickCount();
+			taskStartedKey = null;
+			taskStartedAt = null;
+			spentStepKey = null;
+		}
+		routeStep = step;
+	}
+
+	private static boolean isObjectClick(MenuOptionClicked event)
+	{
+		return LeftClicks.OBJECT_OPTIONS.contains(event.getMenuAction()) || event.getMenuAction() == MenuAction.WIDGET_TARGET_ON_GAME_OBJECT;
 	}
 
 	/**
@@ -1298,10 +1318,17 @@ public class StepGuide
 
 	/**
 	 * At a step of several places, the act of the stage nearest to the player. A place on another floor counts as further
-	 * off, not out of reach: a tree up a ladder is still nearer than an NPC across the map.
+	 * off, not out of reach: a tree up a ladder is still nearer than an NPC across the map. A stage done anywhere (a
+	 * prayer to activate) is here wherever the player is, and comes first, as the route lists it.
 	 */
 	private static SubStep actHere(Step step, WorldPoint tile)
 	{
+		Optional<Stage> anywhere = step.getStages().stream()
+			.filter(stage -> stage.getKind() != Stage.Kind.FINAL && stage.getTiles().isEmpty()).findFirst();
+		if (anywhere.isPresent())
+		{
+			return SubSteps.stageAct(anywhere.get());
+		}
 		Stage nearest = null;
 		int nearestDistance = Integer.MAX_VALUE;
 		for (Stage stage : step.getStages())
@@ -1343,12 +1370,17 @@ public class StepGuide
 		route = null;
 		routeStep = null;
 		stepSince = ActWatcher.NEVER;
+		taskStartedKey = null;
+		taskStartedAt = null;
+		spentStepKey = null;
+		jumpedFrom = null;
 		actReachedStepKey = null;
 		chainLanding = null;
 		steps = List.of();
 		index = 0;
 		resetTravel();
 		lastTile = null;
+		actsListed = false;
 		waiting = null;
 		fight = null;
 		boxView = null;
@@ -1415,7 +1447,7 @@ public class StepGuide
 	{
 		MenuTarget target = highlights.getMenuTarget();
 		boolean onItem = target.getItemIds().contains(event.getItemId());
-		return onItem && !menuLines.isTeleportClick(target, event.getMenuOption());
+		return onItem && !menuLines.isTeleportClick(target, Text.removeTags(event.getMenuOption()));
 	}
 
 	/**

@@ -36,7 +36,7 @@ final class LowerBound
 			int fairy = options.fairyEntries.values().stream().mapToInt(e -> e.halfTicks).min().orElse(UNREACHABLE);
 			for (TransportOptions.Teleport landing : options.fairyLandings)
 			{
-				cheapest = Math.min(cheapest, fairy + walk[landing.node]);
+				cheapest = Math.min(cheapest, fairy - ctx.lastRingDiscount(landing.row) + walk[landing.node]);
 			}
 		}
 		bound = walk;

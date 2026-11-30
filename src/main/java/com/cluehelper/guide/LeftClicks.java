@@ -40,7 +40,7 @@ public final class LeftClicks
 
 	@Inject
 	Client client;
-	/** Kept in the profile, so a hover once is enough for every later session. */
+	/** Kept in the profile, so a hover once is enough for every later session; held until logout, a hop or shutdown. */
 	MemorySlot<Learned> remembered;
 
 	@Inject
@@ -287,7 +287,7 @@ public final class LeftClicks
 		Learned next = new Learned();
 		next.clicks = new HashMap<>(learned());
 		next.clicks.put(key, option);
-		remembered.set(next);
+		remembered.hold(next);
 		return true;
 	}
 

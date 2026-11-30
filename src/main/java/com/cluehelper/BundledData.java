@@ -11,27 +11,37 @@ import javax.inject.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-/** The data files the plugin ships, read off the client thread from start-up on. */
+/** The data files the plugin ships, read off the client thread from the plugin's first start on. */
 @Slf4j
 @Singleton
 public class BundledData
 {
 	@Getter
-	final CompletableFuture<Catalog> catalog;
-	final CompletableFuture<StepIndex> steps;
+	final CompletableFuture<Catalog> catalog = new CompletableFuture<>();
+	final CompletableFuture<StepIndex> steps = new CompletableFuture<>();
 	/** Null inside when the walk data is unreadable: no routes are planned. */
 	@Getter
-	final CompletableFuture<WalkData> walk;
-
+	final CompletableFuture<WalkData> walk = new CompletableFuture<>();
 	@Inject
-	BundledData(BackgroundThread executor, Gson gson)
+	BackgroundThread executor;
+	@Inject
+	Gson gson;
+	boolean loading;
+
+	/** Call from start-up: RuneLite also creates the plugins it never starts, and those should read nothing. */
+	void load()
 	{
-		catalog = CompletableFuture.supplyAsync(() -> orElse(() -> Catalog.read(gson), Catalog.EMPTY,
-			"catalog is unreadable: no teleports will be offered"), executor);
-		steps = CompletableFuture.supplyAsync(() -> orElse(() -> StepIndex.read(gson), StepIndex.empty(),
-			"step data is unreadable: every step resolves as unknown"), executor);
-		walk = CompletableFuture.supplyAsync(() -> orElse(() -> WalkData.load(gson), null,
-			"walk data is unreadable: no routes will be planned"), executor);
+		if (loading)
+		{
+			return;
+		}
+		loading = true;
+		executor.execute(() -> catalog.complete(orElse(() -> Catalog.read(gson), Catalog.EMPTY,
+			"catalog is unreadable: no teleports will be offered")));
+		executor.execute(() -> steps.complete(orElse(() -> StepIndex.read(gson), StepIndex.empty(),
+			"step data is unreadable: every step resolves as unknown")));
+		executor.execute(() -> walk.complete(orElse(() -> WalkData.load(gson), null,
+			"walk data is unreadable: no routes will be planned")));
 	}
 
 	/** Blocks while the load is still running, which only a step right after start-up can hit. */

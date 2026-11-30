@@ -1,7 +1,6 @@
 package com.cluehelper.route;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import lombok.Value;
 import net.runelite.api.*;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
@@ -24,9 +23,10 @@ final class AlternativeRequirement implements ItemRequirement
 	final ItemRequirement item;
 	final List<Part> parts;
 	final boolean madeThere;
-	final BooleanSupplier atThePlace;
+	/** Where the step's needs were read, on the client thread: the planner never reads the player's tile itself. */
+	final boolean atThePlace;
 
-	AlternativeRequirement(ItemRequirement item, List<Part> parts, boolean madeThere, BooleanSupplier atThePlace)
+	AlternativeRequirement(ItemRequirement item, List<Part> parts, boolean madeThere, boolean atThePlace)
 	{
 		this.item = item;
 		this.parts = List.copyOf(parts);
@@ -43,7 +43,7 @@ final class AlternativeRequirement implements ItemRequirement
 	@Override
 	public boolean fulfilledBy(Item[] items)
 	{
-		boolean itemCounts = !madeThere || atThePlace.getAsBoolean();
+		boolean itemCounts = !madeThere || atThePlace;
 		return itemCounts && item.fulfilledBy(items) || parts.stream().allMatch(part -> part.requirement.fulfilledBy(items));
 	}
 

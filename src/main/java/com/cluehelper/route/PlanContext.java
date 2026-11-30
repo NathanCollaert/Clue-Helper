@@ -97,7 +97,7 @@ final class PlanContext
 			|| in.getStep().getStages().stream().anyMatch(stage -> allInWilderness(stage.getTiles()));
 		avoidsWilderness = in.getSettings().isAvoidWilderness() && !onlyInWilderness && !startsInWilderness(in.getStart());
 		depositsBookFirst = in.getSettings().isScrollBookOutOfWilderness() && targetInWilderness
-			&& in.getPlayer().carried(BookScrolls.BOOK) > 0;
+			&& in.getPlayer().carried(BookScrolls.BOOK) > 0 && !startsInWilderness(in.getStart());
 		options[NOT_BANKED] = new TransportOptions(this, in.getPlayer(), NOT_BANKED);
 		if (in.getSettings().isBankEdge() && in.getBanked() != null)
 		{
@@ -418,11 +418,12 @@ final class PlanContext
 		return node != pohNode || hasTransport == 1 || !in.isForeignHouseStart();
 	}
 
-	/** The ring's Last-destination option goes there in one click, with no dialling. */
-	boolean isLastFairyRing(CatalogRow landing)
+	/** The half-ticks of dialling saved on the ring's Last-destination option, which goes there in one click. */
+	int lastRingDiscount(CatalogRow landing)
 	{
 		String last = in.getPlayer().getLastFairyRing();
-		return last != null && landing.getCode() != null && last.equals(landing.getCode().replace("-", ""));
+		boolean lastDialled = last != null && landing.getCode() != null && last.equals(landing.getCode().replace("-", ""));
+		return lastDialled ? 2 * landing.getMenuTicks() : 0;
 	}
 
 	/**

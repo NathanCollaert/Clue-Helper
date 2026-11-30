@@ -44,7 +44,9 @@ public class StepNeeds
 	final Supplier<WorldPoint> playerTile;
 	/** One requirement per hand-data entry, so a re-plan's needs equal the last ones. */
 	final Map<StepIndex.Requires, ItemRequirement> wayInItems = new HashMap<>();
-	final Map<StepIndex.Alternative, ItemRequirement> widened = new HashMap<>();
+	/** By whether the player is at the place, which a made-there alternative depends on. */
+	final Map<Map.Entry<StepIndex.Alternative, Boolean>, ItemRequirement> widened = new HashMap<>();
+	final Map<Integer, ItemRequirement> keys = new HashMap<>();
 	/** One requirement per item id picked from a brought-if-owned entry, for the same reason. */
 	final Map<Integer, ItemRequirement> ownedPicks = new HashMap<>();
 
@@ -143,8 +145,9 @@ public class StepNeeds
 		{
 			return item;
 		}
-		return widened.computeIfAbsent(other, alternative -> new AlternativeRequirement(item, alternative.getAll().stream()
-			.map(ids -> part(ids, alternative.getCounts())).collect(toList()), alternative.isMadeThere(), () -> isAtThePlace(step)));
+		boolean here = other.isMadeThere() && isAtThePlace(step);
+		return widened.computeIfAbsent(Map.entry(other, here), key -> new AlternativeRequirement(item, other.getAll().stream()
+			.map(ids -> part(ids, other.getCounts())).collect(toList()), other.isMadeThere(), here));
 	}
 
 	/** On the step's island or in its area: a made-there item carried here was made here. */
@@ -210,11 +213,11 @@ public class StepNeeds
 	 * The step's key once its kill stage is dropped, the key or its ring being owned (StageTarget): brought along, out of
 	 * the bank when it's there. Null while the key is still to be got, or for a step without one.
 	 */
-	private static ItemRequirement ownedKey(Step step)
+	private ItemRequirement ownedKey(Step step)
 	{
 		return isGettingLeft(step) ? null : step.getData().getTargets().stream()
 			.filter(target -> target.getKind() == StepIndex.Target.Kind.KEY && target.getKeyTile() != null)
-			.findFirst().map(target -> Stages.keyItem(target.getKey())).orElse(null);
+			.findFirst().map(target -> keys.computeIfAbsent(target.getKey(), Stages::keyItem)).orElse(null);
 	}
 
 	/** Any one of the items, under one name. */
