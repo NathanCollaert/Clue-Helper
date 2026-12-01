@@ -71,7 +71,7 @@ public class PlayerModel
 	Map<Quest, QuestState> quests = Map.of();
 	boolean questsRead;
 	volatile boolean questsDirty;
-	int lockedMusicTracks;
+	Set<String> lockedTrackNames = Set.of();
 	int missingQuestPoints;
 	volatile boolean musicDirty;
 	volatile boolean dirty;
@@ -272,7 +272,7 @@ public class PlayerModel
 		if (musicDirty)
 		{
 			musicDirty = false;
-			lockedMusicTracks = musicTracks.locked();
+			lockedTrackNames = musicTracks.locked();
 			dirty = true;
 		}
 		if (dirty)
@@ -411,7 +411,8 @@ public class PlayerModel
 			.realLevels(real)
 			.totalLevel(client.getTotalLevel())
 			.combatLevel(client.getLocalPlayer().getCombatLevel())
-			.lockedMusicTracks(lockedMusicTracks)
+			.lockedMusicTracks(lockedTrackNames.size())
+			.lockedTrackNames(lockedTrackNames)
 			.missingQuestPoints(missingQuestPoints)
 			.questsRead(questsRead)
 			.quests(quests)

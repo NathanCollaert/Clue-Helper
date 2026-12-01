@@ -17,7 +17,9 @@ public class LevelNeed
 		COMBAT("combat level %d", PlayerSnapshot::getCombatLevel, null),
 		/** Held against 0: what is still missing counts down to it. */
 		MUSIC_TRACKS("every music track", player -> -player.getLockedMusicTracks(), "still locked"),
-		ALL_QUEST_POINTS("every quest point", player -> -player.getMissingQuestPoints(), "short");
+		ALL_QUEST_POINTS("every quest point", player -> -player.getMissingQuestPoints(), "short"),
+		/** Real levels: a boost doesn't open the guild. */
+		WARRIORS_GUILD("Attack and Strength %d together, or 99 in one", PlayerSnapshot::guildLevel, null);
 
 		final String format;
 		final ToIntFunction<PlayerSnapshot> have;

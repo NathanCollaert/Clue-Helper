@@ -28,6 +28,9 @@ public class RequiredItems
 	/** Rune staves, of which only one can be wielded: a withdraw takes one at most (water and earth by one mud staff). */
 	@Builder.Default
 	Set<Integer> staves = Set.of();
+	/** Of items that meet the same needs, these are the ones kept for the withdraw (a tinderbox over a bow). */
+	@Builder.Default
+	Set<Integer> preferred = Set.of();
 
 	@Value
 	public static class Need
@@ -113,13 +116,13 @@ public class RequiredItems
 		Set<Integer> held = carried.keySet().stream().filter(staves::contains).collect(toSet());
 		if (!held.isEmpty())
 		{
-			List<ItemUse> withHeld = minimalWithdraw(open, player, carried, banked, stavesBut(held, leftBehind));
+			List<ItemUse> withHeld = minimalWithdraw(open, player, carried, banked, preferred, stavesBut(held, leftBehind));
 			if (allMet(open, with(carried, withHeld)))
 			{
 				return withHeld;
 			}
 		}
-		List<ItemUse> fewest = minimalWithdraw(open, player, carried, banked, leftBehind);
+		List<ItemUse> fewest = minimalWithdraw(open, player, carried, banked, preferred, leftBehind);
 		List<Integer> picked = fewest.stream().map(ItemUse::getItemId).filter(staves::contains).collect(toList());
 		if (picked.size() <= 1)
 		{
@@ -128,7 +131,7 @@ public class RequiredItems
 		List<ItemUse> best = null;
 		for (int kept : picked)
 		{
-			List<ItemUse> withdraw = minimalWithdraw(open, player, carried, banked, stavesBut(Set.of(kept), leftBehind));
+			List<ItemUse> withdraw = minimalWithdraw(open, player, carried, banked, preferred, stavesBut(Set.of(kept), leftBehind));
 			if (allMet(open, with(carried, withdraw)) && (best == null || withdraw.size() < best.size()))
 			{
 				best = withdraw;
@@ -150,7 +153,7 @@ public class RequiredItems
 	 * {@code left} items stay in the bank.
 	 */
 	private static List<ItemUse> minimalWithdraw(List<Need> open, PlayerSnapshot player, Map<Integer, Integer> carried,
-		PlayerSnapshot banked, Set<Integer> left)
+		PlayerSnapshot banked, Set<Integer> preferred, Set<Integer> left)
 	{
 		List<ItemUse> candidates = new ArrayList<>();
 		addCandidates(open, Container.BANK, banked.getBank(), candidates);
@@ -174,7 +177,31 @@ public class RequiredItems
 				kept.add(candidate);
 			}
 		}
-		return List.copyOf(kept);
+		return List.copyOf(preferring(open, carried, preferred, candidates, kept));
+	}
+
+	/** Each kept item swapped, where the needs stay met, for a preferred candidate not kept (a tinderbox for a bow). */
+	private static List<ItemUse> preferring(List<Need> open, Map<Integer, Integer> carried, Set<Integer> preferred,
+		List<ItemUse> candidates, List<ItemUse> kept)
+	{
+		List<ItemUse> swapped = new ArrayList<>(kept);
+		for (ItemUse unpreferred : kept)
+		{
+			for (ItemUse wanted : candidates)
+			{
+				List<ItemUse> trial = new ArrayList<>(swapped);
+				if (!preferred.contains(unpreferred.getItemId()) && preferred.contains(wanted.getItemId()) && !swapped.contains(wanted)
+					&& trial.contains(unpreferred))
+				{
+					trial.set(trial.indexOf(unpreferred), wanted);
+					if (allMet(open, with(carried, trial)))
+					{
+						swapped = trial;
+					}
+				}
+			}
+		}
+		return swapped;
 	}
 
 	private static long needsMetAlone(List<Need> open, int itemId)

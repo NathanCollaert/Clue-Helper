@@ -21,6 +21,8 @@ public final class Planner
 	private static final String NOT_FOUND = "Required but not found:";
 	private static final String LEVELS_SHORT = "Levels too low:";
 	private static final String QUESTS_UNFINISHED = "Quests not finished:";
+	private static final String NOT_DONE = "Not done yet:";
+	private static final String TRACK_LOCKED = "Music track not unlocked:";
 	private static final String NOT_YET = "Not possible yet:";
 	private static final String THROUGH_WILDERNESS = "only reachable through the Wilderness";
 	private static final String STEP_IS = "No guide: this clue step is ";
@@ -51,10 +53,10 @@ public final class Planner
 		{
 			return plan.danger(STEP_IS + "in the Wilderness").build();
 		}
-		List<String> shortLevels = shortLevels(step, in.getPlayer());
-		if (!shortLevels.isEmpty())
+		List<String> unmet = unmetNeeds(step, in.getPlayer());
+		if (!unmet.isEmpty())
 		{
-			return plan.requirementNotes(shortLevels).build();
+			return plan.requirementNotes(unmet).build();
 		}
 		if (ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
 			|| !ctx.required.getMissing().isEmpty())
@@ -280,6 +282,31 @@ public final class Planner
 	}
 
 	/** A level the task needs and the player lacks: the step can't be done, so nothing routes to it. */
+	/** What the step's own task needs and the player lacks: levels, quests, varbits and a music track not yet unlocked. */
+	private static List<String> unmetNeeds(Step step, PlayerSnapshot player)
+	{
+		StepIndex.Entry data = step.getData();
+		List<String> quests = new ArrayList<>();
+		List<String> undone = new ArrayList<>();
+		for (StepIndex.Need need : data.getNeeds())
+		{
+			Integer varbit = need.getQuest() == null ? player.varbit(need.getVarbit()) : null;
+			if (need.getQuest() != null ? player.isQuestsRead() && !player.finished(need.getQuest())
+				: varbit != null && varbit != need.getValue())
+			{
+				(need.getQuest() != null ? quests : undone).add(need.getQuest() != null ? need.getQuest().getName() : need.getText());
+			}
+		}
+		List<String> notes = new ArrayList<>(shortLevels(step, player));
+		notes.addAll(section(QUESTS_UNFINISHED, each(quests)));
+		notes.addAll(section(NOT_DONE, each(undone)));
+		if (data.getMusic() != null && player.isLocked(data.getMusic().getTrack()))
+		{
+			notes.addAll(section(TRACK_LOCKED, each(List.of(data.getMusic().getTrack()))));
+		}
+		return notes;
+	}
+
 	private static List<String> shortLevels(Step step, PlayerSnapshot player)
 	{
 		List<String> tooLow = new ArrayList<>();

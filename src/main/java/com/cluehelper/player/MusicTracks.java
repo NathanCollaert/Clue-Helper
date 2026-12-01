@@ -8,7 +8,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.gameval.DBTableID;
 
 /**
- * Client thread only. Counts the music tracks the Music cape still needs, read from the game's Music table the way
+ * Client thread only. Names the music tracks the Music cape still needs, read from the game's Music table the way
  * Shortest Path's ClientPlayerStateSource does (BSD-2, see NOTICE). The cape refuses to teleport while one is locked,
  * and a game update that adds a track locks it again.
  */
@@ -30,15 +30,16 @@ public class MusicTracks
 		return message.getType() == ChatMessageType.GAMEMESSAGE && message.getMessage().contains(UNLOCKED_TEXT);
 	}
 
-	int locked()
+	/** The display names of the tracks still locked. */
+	Set<String> locked()
 	{
 		Map<Integer, Integer> unlockVarps = new HashMap<>();
-		int locked = 0;
+		Set<String> locked = new HashSet<>();
 		for (int track : client.getDBTableRows(DBTableID.Music.ID))
 		{
 			if (countsForTheCape(track) && !isUnlocked(track, unlockVarps))
 			{
-				locked++;
+				locked.add((String) client.getDBTableField(track, DBTableID.Music.COL_DISPLAYNAME, 0)[0]);
 			}
 		}
 		return locked;

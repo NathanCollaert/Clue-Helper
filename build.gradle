@@ -49,8 +49,21 @@ tasks.withType(JavaForkOptions).configureEach {
 tasks.withType(Test).configureEach {
 	maxHeapSize = '256m'
 	testLogging {
-		events 'failed', 'skipped'
+		events 'passed', 'failed', 'skipped'
 		exceptionFormat 'full'
+	}
+	// The long replays print "[progress]" lines; the rest of a test's output stays out of the console.
+	onOutput { descriptor, event ->
+		if (event.message.startsWith('[progress]')) {
+			logger.lifecycle(event.message.trim())
+		}
+	}
+	afterSuite { descriptor, result ->
+		if (descriptor.className && result.testCount > 0) {
+			logger.lifecycle("${descriptor.className.tokenize('.').last()}: ${result.testCount} tests, ${result.failedTestCount} failed, ${(result.endTime - result.startTime).intdiv(1000)}s")
+		} else if (!descriptor.parent) {
+			logger.lifecycle("Tests: ${result.testCount} run, ${result.successfulTestCount} passed, ${result.failedTestCount} failed, ${result.skippedTestCount} skipped")
+		}
 	}
 }
 

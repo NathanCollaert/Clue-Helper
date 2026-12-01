@@ -1750,6 +1750,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2508 3640 0	2505 3641 1	Climb-up	Staircase	4568	
 2508 3640 0	2505 3641 2	Top-floor	Staircase	4568	
 2508 10289 0	2509 10288 1	Use-Lift	Platform	15239	
+2509 3635 0	2509 3636 0	Walk-through	Doorway	4577	
+2509 3636 0	2509 3635 0	Walk-through	Doorway	4577	
 2509 3847 0	2509 10245 0	Climb-down	Ladder	15116	
 2509 10245 0	2510 3846 0	Climb-up	Ladder	15115	
 2509 10288 1	2507 10288 0	Use-Lift	Lift Platform	15242	
@@ -1783,9 +1785,13 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2516 3430 0	2518 3431 1	Climb-up	Staircase	16671	
 2516 3611 0	2518 3611 0	Jump-across	Basalt rock	4554	
 2517 3165 1	2517 3165 0	Climb-down	Ladder	16679	
+2517 3356 0	2517 3357 0	Open	Gate	2039	
+2517 3357 0	2517 3356 0	Open	Gate	2039	
 2517 3426 1	2516 3423 0	Climb-down	Staircase	16667	
 2517 3428 0	2518 3431 1	Climb-up	Staircase	16671	
 2517 3431 0	2518 3431 1	Climb-up	Staircase	16671	
+2518 3356 0	2518 3357 0	Open	Gate	2041	
+2518 3357 0	2518 3356 0	Open	Gate	2041	
 2518 3428 0	2518 3431 1	Climb-up	Staircase	16671	
 2518 3431 0	2518 3431 1	Climb-up	Staircase	16671	
 2518 3431 1	2519 3430 0	Climb-down	Staircase	16673	
@@ -2030,11 +2036,15 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2572 3242 0	2571 3241 1	Climb-up	Staircase	16671	
 2572 3242 1	2571 3241 2	Climb-up	Staircase	16672	
 2572 3242 1	2572 3242 0	Climb-down	Staircase	16672	
+2572 3287 1	2572 3288 1	Pick-lock	Door	11724	
 2572 3287 1	2572 3288 1	Open	Door	11724	
+2572 3288 1	2572 3287 1	Pick-lock	Door	11724	
 2572 3288 1	2572 3287 1	Pick-lock	Door	11724	
 2572 3294 1	2571 3298 0	Climb-down	Staircase	15648	
 2572 3298 0	2571 3294 1	Climb-up	Staircase	15645	
 2572 3305 1	2572 3306 1	Pick-lock	Door	11724	
+2572 3305 1	2572 3306 1	Pick-lock	Door	11724	
+2572 3306 1	2572 3305 1	Pick-lock	Door	11724	
 2572 3306 1	2572 3305 1	Open	Door	11724	
 2572 3324 0	2574 3325 1	Climb-up	Staircase	16671	
 2572 9499 0	2588 9573 0	Pray-at	Chaos altar	412	
@@ -2600,10 +2610,14 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2727 5346 0	2731 5346 1	Climb-up	Stairs	22937	
 2727 5347 0	2731 5346 1	Climb-up	Stairs	22937	
 2727 9774 0	2723 3374 0	Climb-up	Staircase	16665	
+2728 3349 0	2728 3350 0	Open	Gate	2391	
+2728 3350 0	2728 3349 0	Open	Gate	2391	
 2728 3490 0	2728 3490 1	Climb-up	Ladder	25938	
 2728 3490 1	2728 3490 0	Climb-down	Ladder	25939	
 2728 3492 0	2728 3492 1	Climb-up	Ladder	25938	
 2728 3492 1	2728 3492 0	Climb-down	Ladder	25939	
+2729 3349 0	2729 3350 0	Open	Gate	2392	
+2729 3350 0	2729 3349 0	Open	Gate	2392	
 2729 3489 0	2729 3491 3	Climb-up	Wall	14927	
 2729 3491 0	2729 3491 1	Climb-up	Ladder	25938	
 2729 3491 1	2729 3491 0	Climb-down	Ladder	25939	
@@ -3457,8 +3471,12 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2900 3680 0	2903 3680 0	Climb	Rocks	16524	
 2900 3719 0	2898 3715 0	Move	Boulder	26415	
 2901 3473 0	2900 3473 0	Open	Door	2861	
+2901 3510 0	2902 3510 0	Open	Door	2624	
+2901 3511 0	2902 3511 0	Open	Door	2625	
 2901 3679 0	2903 3680 0	Climb	Rocks	16524	
 2901 9867 0	2899 3469 0	Climb-up	Staircase	24687	
+2902 3510 0	2901 3510 0	Open	Door	2624	
+2902 3511 0	2901 3511 0	Open	Door	2625	
 2902 3681 0	2900 3680 0	Climb	Rocks	16524	
 2903 3643 0	2907 10019 0	Enter	Cave Entrance	3757	
 2903 3680 0	2900 3680 0	Climb	Rocks	16524	
@@ -4966,6 +4984,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3190 9833 0	3186 3433 0	Climb-up	Staircase	11805	
 3190 9834 0	3186 3434 0	Climb-up	Staircase	11805	
 3191 3339 0	3193 3346 0	Jump-to	Stepping stone	62412	
+3191 3362 0	3191 3363 0	Open	Door	1805	
+3191 3363 0	3191 3362 0	Open	Door	1805	
 3191 3520 0	3191 3523 0	Cross	Wilderness Ditch	23271	
 3191 3523 0	3191 3520 0	Cross	Wilderness Ditch	23271	
 3191 3962 0	3191 3963 0	Open	Door	11726	
@@ -5093,6 +5113,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3210 3520 0	3210 3523 0	Cross	Wilderness Ditch	23271	
 3210 3523 0	3210 3520 0	Cross	Wilderness Ditch	23271	
 3210 9616 0	3210 3216 0	Climb-up	Ladder	17385	
+3210 9898 0	3210 9899 0	Slash	Web	733	
+3210 9899 0	3210 9898 0	Slash	Web	733	
 3211 3243 0	3211 3243 1	Climb-up	Ladder	16683	
 3211 3243 1	3211 3243 0	Climb-down	Ladder	16679	
 3211 3520 0	3211 3523 0	Cross	Wilderness Ditch	23271	

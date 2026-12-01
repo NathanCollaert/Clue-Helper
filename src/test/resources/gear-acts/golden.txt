@@ -2106,18 +2106,18 @@
   worn [4024] inv [4025, 19525] done
 -- worn
   worn [19525] inv [4024, 4025] done
-== skill:SHERLOCK:craft a nature rune. #1 Equip the Nature talisman or tiara (or a catalytic one, Runecraft or Max cape)
+== skill:SHERLOCK:craft a nature rune. #4 Equip the Nature talisman or tiara (or a catalytic one, Runecraft or Max cape, or the Hat of the Eye)
 -- recorded
-  worn [13342, 28329, 29796, 32386, 33066] inv [307, 552, 564, 590, 946, 952, 1523, 7936, 12934, 13111, 13140, 13241, 19476, 19669, 21268, 21389, 26948, 28260] done
+  worn [13342] inv [383, 449, 995, 1623, 19476, 19564] done
 -- bare
   worn [] inv []
-   -> Equip: [Nature talisman or tiara (or a catalytic one, Runecraft or Max cape)]
+   -> Equip: [Nature talisman or tiara (or a catalytic one, Runecraft or Max cape, or the Hat of the Eye)]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
 -- carried
-  worn [] inv [1462, 5541, 7936, 9765, 9766, 13280, 13342, 24704, 26798, 26801] done
+  worn [] inv [1462, 5541, 7936, 9765, 9766, 13280, 13342, 24704, 26798, 26801, 26850, 26858, 26864, 26870] done
 -- worn
-  worn [13342, 26801] inv [1462, 5541, 7936, 9765, 9766, 13280, 24704, 26798] done
+  worn [13342, 26870] inv [1462, 5541, 7936, 9765, 9766, 13280, 24704, 26798, 26801, 26850, 26858, 26864] done
 == skill:SHERLOCK:score a goal in skullball. #2 Equip the Ring of Charos
 -- recorded
   worn [4587, 6465, 11283, 22326, 22327, 22328, 22981, 24133, 29804, 31097] inv [564, 952, 1775, 1785, 7936, 10933, 10939, 10940, 10941, 10981, 13069, 13115, 13140, 13241, 13280, 21389, 28329] done
@@ -2238,18 +2238,18 @@
   worn [1347, 2493, 2890] inv [] done
 -- worn
   worn [1347, 2493, 2890] inv [] done
-== emote:10238 #3 Take off your amulet and ring
+== emote:10238 #1 Take off your amulet and ring
 -- recorded
-  worn [13342] inv [952, 13069] done
+  worn [13342] inv [995, 13132] done
 -- bare
   worn [] inv [] done
 -- carried
   worn [] inv [2487, 2499] done
 -- worn
   worn [2487, 2499] inv [] done
-== emote:10238 #6 Equip the items
+== emote:10238 #4 Equip the items
 -- recorded
-  worn [13342] inv [952, 13069]
+  worn [13342] inv [995, 13132]
    -> Equip: [Blue d'hide body, Blue d'hide vambraces]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2265,18 +2265,18 @@
   worn [2487, 2499] inv [] done
 -- worn
   worn [2487, 2499] inv [] done
-== emote:10238 #8 Take off your amulet and ring
+== emote:10238 #6 Take off your amulet and ring
 -- recorded
-  worn [13342] inv [952, 13069] done
+  worn [13342] inv [995, 13132] done
 -- bare
   worn [] inv [] done
 -- carried
   worn [] inv [2487, 2499] done
 -- worn
   worn [2487, 2499] inv [] done
-== emote:10238 #9 Equip the items
+== emote:10238 #7 Equip the items
 -- recorded
-  worn [13342] inv [952, 13069]
+  worn [13342] inv [995, 13132]
    -> Equip: [Blue d'hide body, Blue d'hide vambraces]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4088,7 +4088,10 @@
   worn [22846, 25592, 25594, 25596, 25598] inv [307, 13258, 13259, 13260, 13261, 13431, 30773] done
 == skill:SHERLOCK:chop a redwood log whilst sporting the finest lumberjack gear. #4 Equip:
 -- recorded
-  worn [10933, 10939, 10940, 10941, 13342, 32386] inv [952, 995, 13140, 19476, 19669, 34631] done
+  worn [11283, 26235, 27235, 27238, 27241, 28310, 28902, 31097, 33639] inv [383, 449, 995, 1623, 12926, 13111, 13132, 13280, 19476, 30638]
+   -> Equip: [Lumberjack outfit]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
 -- bare
   worn [] inv []
    -> Equip: [Lumberjack outfit]
@@ -4096,9 +4099,9 @@
    stuck
 -- carried
   worn [] inv [1349, 1351, 1353, 1355, 1357, 1359, 1361, 6739, 10933, 10939, 10940, 10941, 13241, 13242, 20011, 23279, 23673, 23675, 25066, 25110, 25371, 25378, 28169, 28171, 28173, 28175, 28196, 28199, 28202, 28205, 28208, 28211, 28214, 28217, 28220, 28223, 28226, 30347, 30348, 30352]
-   -> Equip: [Lumberjack boots, Lumberjack top, Lumberjack legs, Lumberjack hat, Forestry top, Forestry legs, Forestry hat, Forestry boots]
-   outline [10933, 10939, 10940, 10941, 28169, 28171, 28173, 28175] fill [10933, 10939, 10940, 10941, 28169, 28171, 28173, 28175] tab INVENTORY menu [[Wear]@[10933], [Wear]@[10939], [Wear]@[10940], [Wear]@[10941], [Wear]@[28169], [Wear]@[28171], [Wear]@[28173], [Wear]@[28175]]
-  worn [28169, 28171, 28173, 28175] inv [1349, 1351, 1353, 1355, 1357, 1359, 1361, 6739, 10933, 10939, 10940, 10941, 13241, 13242, 20011, 23279, 23673, 23675, 25066, 25110, 25371, 25378, 28196, 28199, 28202, 28205, 28208, 28211, 28214, 28217, 28220, 28223, 28226, 30347, 30348, 30352] done
+   -> Equip: [Lumberjack boots, Lumberjack top, Lumberjack legs, Lumberjack hat]
+   outline [10933, 10939, 10940, 10941] fill [10933, 10939, 10940, 10941] tab INVENTORY menu [[Wear]@[10933], [Wear]@[10939], [Wear]@[10940], [Wear]@[10941]]
+  worn [10933, 10939, 10940, 10941] inv [1349, 1351, 1353, 1355, 1357, 1359, 1361, 6739, 13241, 13242, 20011, 23279, 23673, 23675, 25066, 25110, 25371, 25378, 28169, 28171, 28173, 28175, 28196, 28199, 28202, 28205, 28208, 28211, 28214, 28217, 28220, 28223, 28226, 30347, 30348, 30352] done
 -- worn
   worn [28169, 28171, 28173, 28175, 30352] inv [1349, 1351, 1353, 1355, 1357, 1359, 1361, 6739, 10933, 10939, 10940, 10941, 13241, 13242, 20011, 23279, 23673, 23675, 25066, 25110, 25371, 25378, 28196, 28199, 28202, 28205, 28208, 28211, 28214, 28217, 28220, 28223, 28226, 30347, 30348] done
 == skill:SHERLOCK:complete a lap of the rellekka rooftop agility course whilst sporting the finest amount of grace. #4 Equip:

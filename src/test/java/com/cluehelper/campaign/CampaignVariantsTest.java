@@ -66,8 +66,12 @@ public class CampaignVariantsTest
 		Goldens goldens = Goldens.openForTest();
 		CampaignReplay replay = CampaignReplay.load();
 		Map<Integer, String> names = goldens.itemNames();
-		for (Path file : goldens.files())
+		List<Path> files = goldens.files();
+		ReplayProgress progress = new ReplayProgress("variants", files.size());
+		int checked = 0;
+		for (Path file : files)
 		{
+			progress.done(++checked);
 			CampaignRecording recording = goldens.read(file);
 			CampaignReplay.Variant recorded = CampaignReplay.Variant.asRecorded(recording);
 			CampaignReplay.Guide base;

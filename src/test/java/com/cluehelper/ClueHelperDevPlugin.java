@@ -238,7 +238,7 @@ public class ClueHelperDevPlugin extends Plugin
 			() -> mockedClue);
 		WaitWindows windows = new WaitWindows(client, gson, timingLog, timeline.session());
 		LockWatch lockWatch = new LockWatch(client);
-		List<Object> timingTraces = List.of(lockWatch, animationTrace,
+		List<Object> timingTraces = List.of(lockWatch, animationTrace, new WorldProbe(client),
 			new LegTimingTrace(client, service(StepGuide.class), gson, timingLog, windows, lockWatch),
 			new CrossingTrace(client, gson, timingLog, windows, lockWatch), new BankStopTrace(client, gson, timingLog), actTrace,
 			new StashTrace(client, gson, timingLog, windows), new BookScrollTrace(client, gson, timingLog),

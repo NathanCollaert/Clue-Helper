@@ -241,6 +241,10 @@ public final class RequirementParser
 		{
 			return new LevelNeed(null, LevelNeed.Aggregate.COMBAT, max ? MAX_COMBAT_LEVEL : required);
 		}
+		if (lower.startsWith("warriors"))
+		{
+			return max ? null : new LevelNeed(null, LevelNeed.Aggregate.WARRIORS_GUILD, required);
+		}
 		if (lower.startsWith("quest"))
 		{
 			return max ? new LevelNeed(null, LevelNeed.Aggregate.ALL_QUEST_POINTS, 0) : null;

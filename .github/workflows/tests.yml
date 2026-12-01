@@ -35,6 +35,11 @@ jobs:
           cache: gradle
       - run: chmod +x gradlew
       - run: ./gradlew ${{ github.base_ref == 'main' && 'fullTest' || 'test' }}
+      - if: always()
+        run: |
+          if [ -s build/campaign/changed.txt ]; then
+            { echo '### Campaign steps that changed'; echo; cut -f1,2 build/campaign/changed.txt | sed 's/	/ /; s/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

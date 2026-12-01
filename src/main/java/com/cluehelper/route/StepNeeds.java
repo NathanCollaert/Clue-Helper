@@ -113,6 +113,8 @@ public class StepNeeds
 		return RequiredItems.builder()
 			.needs(List.copyOf(needs))
 			.stash(stash(requirements))
+			.preferred(step.getData().getRequires().stream().filter(StepIndex.Requires::isFirstPreferred)
+				.map(way -> way.getIds().get(0)).collect(toSet()))
 			.spadeAtLeprechaun(client.getVarbitValue(VarbitID.FARMING_TOOLS_SPADE) > 0)
 			.build();
 	}
@@ -135,9 +137,10 @@ public class StepNeeds
 	}
 
 	/** Core's item, or the hand data's other way to the same thing; core's bank tag then lacks the other items. */
-	private ItemRequirement withAlternatives(ItemRequirement item, Step step)
+	private ItemRequirement withAlternatives(ItemRequirement accepted, Step step)
 	{
 		StepIndex.Entry data = step.getData();
+		ItemRequirement item = data == null || data.getRejects().isEmpty() ? accepted : withoutRejected(accepted, data.getRejects());
 		StepIndex.Alternative other = data == null ? null
 			: data.getAlternatives().stream().filter(alternative -> item.fulfilledBy(alternative.getInstead())).findFirst().orElse(null);
 		if (other == null)
@@ -147,6 +150,31 @@ public class StepNeeds
 		boolean here = other.isMadeThere() && isAtThePlace(step);
 		return widened.computeIfAbsent(Map.entry(other, here), key -> new AlternativeRequirement(item, other.getAll().stream()
 			.map(ids -> part(ids, other.getCounts())).collect(toList()), other.isMadeThere(), here));
+	}
+
+	/** Core's item less the ids the game doesn't take for it. */
+	private static ItemRequirement withoutRejected(ItemRequirement item, Set<Integer> rejected)
+	{
+		return new ItemRequirement()
+		{
+			@Override
+			public boolean fulfilledBy(int itemId)
+			{
+				return !rejected.contains(itemId) && item.fulfilledBy(itemId);
+			}
+
+			@Override
+			public boolean fulfilledBy(Item[] items)
+			{
+				return Arrays.stream(items).anyMatch(owned -> fulfilledBy(owned.getId()));
+			}
+
+			@Override
+			public String getCollectiveName(Client client)
+			{
+				return item.getCollectiveName(client);
+			}
+		};
 	}
 
 	/** On the step's island or in its area: a made-there item carried here was made here. */

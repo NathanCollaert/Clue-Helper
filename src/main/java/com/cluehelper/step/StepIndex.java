@@ -91,6 +91,12 @@ public final class StepIndex
 		boolean hidden;
 		/** The skill levels the task itself needs; boosts count. */
 		List<Level> levels = List.of();
+		/** Hand data: what else the task needs, all of it: quests finished and varbits set (Jorral gives the device after Making History). */
+		List<Need> needs = List.of();
+		/** Hand data: the track a music clue plays; null for every other step. */
+		Music music;
+		/** Hand data: ids core accepts for the task's items that the game doesn't (an ornament whip for Sherlock's abyssal demons). */
+		Set<Integer> rejects = Set.of();
 		/** Baked: the places visited in turn, the last ({@link Stage.Kind#FINAL}) core's targets; empty for one place. */
 		List<Stage> stages = List.of();
 		/** Baked: what is done once at the step, {@link Step#NPC_NAME} for core's name of its NPC (see guide's Acts). */
@@ -254,6 +260,24 @@ public final class StepIndex
 		}
 	}
 
+	/** A quest to finish, or a varbit that must hold a value, before the task can be done. */
+	@Getter
+	public static final class Need
+	{
+		/** Null for a varbit need. */
+		Quest quest;
+		int varbit;
+		int value;
+		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
+		String text;
+	}
+
+	@Getter
+	public static final class Music
+	{
+		String track;
+	}
+
 	@Getter
 	public static final class Level
 	{
@@ -352,6 +376,8 @@ public final class StepIndex
 		/** A quest whose finishing makes it unneeded (Monkey Madness II, for the Elder Guard's greegree); null for none. */
 		@Getter(AccessLevel.NONE)
 		String unlessQuest;
+		/** Of the ids the player owns more than one, the first listed is the one brought (a tinderbox over a bow). */
+		boolean firstPreferred;
 		/** {@code [varbit, value]} pairs that, all met, make it unneeded (God Wars' ropes, tied for good); empty for none. */
 		@Getter(AccessLevel.NONE)
 		List<int[]> unlessVarbits = List.of();

@@ -99,7 +99,7 @@ at the open Grand Exchange bank: mid-ironman, to Varrock bank crates, spade requ
 house: Burthorpe castle steps (Eohric), no games necklace, a fully built house
   best      28t: Construction cape: Tele to POH → Jewellery box: 5. Burthorpe → walk 13
 house: Burthorpe castle steps (Eohric), no games necklace, no house
-  best      39t: Max cape: Warriors' Guild → walk 34
+  best      39t (rank 40): Burthorpe Games Room Minigame Teleport → walk 13 {cooldown:888=1}
 house: Fountain of Rune 12101 on Arceuus, no cape uses left, a fully built house
   best      74t: Construction cape: Tele to POH → House obelisk: Level 50 Wilderness → walk 58
   note      Wilderness target

@@ -1131,6 +1131,10 @@
 26798	Catalytic talisman	-1	|||Locate|Drop
 26801	Catalytic tiara	0	|Wear|||Drop
 26818	Ring of the elements	12	|Wear|Rub|Last Destination|Uncharge
+26850	Hat of the Eye	0	|Wear|||Drop
+26858	Hat of the Eye (red)	0	|Wear|||Drop
+26864	Hat of the Eye (green)	0	|Wear|||Drop
+26870	Hat of the Eye (blue)	0	|Wear|||Drop
 26914	Amulet of the Eye	2	|Wear|Teleport||Destroy
 26945	Pharaoh's sceptre (uncharged)	3	Wield|||Check|Drop
 26948	Pharaoh's sceptre	3	Wield|Teleport|Last-Teleport|Check|Uncharge

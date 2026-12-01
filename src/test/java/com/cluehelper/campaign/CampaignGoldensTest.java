@@ -22,10 +22,13 @@ public class CampaignGoldensTest
 		List<Path> files = goldens.files();
 		List<ChangeReport.Changed> changed = new ArrayList<>();
 		CampaignReplay replay = files.isEmpty() ? null : CampaignReplay.load();
+		ReplayProgress progress = new ReplayProgress("campaign replay", files.size());
+		int replayed = 0;
 		for (Path file : files)
 		{
 			CampaignRecording recording = goldens.read(file);
 			Outcome now = replay.replay(recording, file.getParent());
+			progress.done(++replayed);
 			Outcome.Change change = recording.expected.changeTo(now);
 			if (change != Outcome.Change.NONE)
 			{

@@ -98,6 +98,8 @@ player varbits		VarbitID.SPELLBOOK=4070
 player varbits		VarbitID.LUNAR_SPELLBOOK_CHANGE=3617
 player varbits		VarbitID.SB_SWAP_CHECK=4816
 player varbits		VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED=9631
+player varbits		VarbitID.BRUT_FIRE=3759
+player varbits		VarbitID.BRUT_HERB_POTION=3761
 player varbits		VarbitID.IRONMAN=1777
 player varbits		VarbitID.LUMBRIDGE_DIARY_ELITE_COMPLETE=4498
 rune pouch slots	1	VarbitID.RUNE_POUCH_TYPE_1=29	VarbitID.RUNE_POUCH_QUANTITY_1=1624
