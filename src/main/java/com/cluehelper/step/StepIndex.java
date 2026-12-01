@@ -260,6 +260,19 @@ public final class StepIndex
 		}
 	}
 
+	/** The skills a way-in item's ids each need a level in, and that level by id (the logs of a pyre ship). */
+	@Getter
+	public static final class ItemLevels
+	{
+		List<Skill> skills = List.of();
+		Map<Integer, Integer> byId = Map.of();
+
+		public boolean isUsableAt(int id, ToIntFunction<Skill> level)
+		{
+			return skills.stream().allMatch(skill -> level.applyAsInt(skill) >= byId.getOrDefault(id, 0));
+		}
+	}
+
 	/** A quest to finish, or a varbit that must hold a value, before the task can be done. */
 	@Getter
 	public static final class Need
@@ -376,6 +389,8 @@ public final class StepIndex
 		/** A quest whose finishing makes it unneeded (Monkey Madness II, for the Elder Guard's greegree); null for none. */
 		@Getter(AccessLevel.NONE)
 		String unlessQuest;
+		/** Levels an id of the item needs, so a log is only asked for when the player can use it; null when no id needs one. */
+		ItemLevels itemLevels;
 		/** Of the ids the player owns more than one, the first listed is the one brought (a tinderbox over a bow). */
 		boolean firstPreferred;
 		/** {@code [varbit, value]} pairs that, all met, make it unneeded (God Wars' ropes, tied for good); empty for none. */

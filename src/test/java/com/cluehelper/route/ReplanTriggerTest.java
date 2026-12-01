@@ -54,6 +54,8 @@ public class ReplanTriggerTest
 				switch (method.getName())
 				{
 					case "getVarbitValue":
+					case "getRealSkillLevel":
+					case "getBoostedSkillLevel":
 						return 0;
 					case "getItemDefinition":
 						return itemNamed("item " + args[0]);

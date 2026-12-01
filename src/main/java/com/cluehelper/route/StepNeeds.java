@@ -43,7 +43,7 @@ public class StepNeeds
 	/** Where the player stands; null while unknown. */
 	final Supplier<WorldPoint> playerTile;
 	/** One requirement per hand-data entry, so a re-plan's needs equal the last ones. */
-	final Map<StepIndex.Requires, ItemRequirement> wayInItems = new HashMap<>();
+	final Map<Object, ItemRequirement> wayInItems = new HashMap<>();
 	/** By whether the player is at the place, which a made-there alternative depends on. */
 	final Map<Map.Entry<StepIndex.Alternative, Boolean>, ItemRequirement> widened = new HashMap<>();
 	final Map<Integer, ItemRequirement> keys = new HashMap<>();
@@ -93,7 +93,7 @@ public class StepNeeds
 				continue;
 			}
 			boolean fetchedOnTheWay = gettingLeft && way.getFrom() != null;
-			ItemRequirement item = way.isBroughtIfOwned() ? firstOwned(way) : wayInItems.computeIfAbsent(way, w -> anyOf(w.getName(), w.getIds()));
+			ItemRequirement item = way.isBroughtIfOwned() ? firstOwned(way) : wayInItem(way);
 			if (!fetchedOnTheWay && !usedUpGoingIn(way, step) && item != null)
 			{
 				needs.add(new RequiredItems.Need(way.getName(), item, false));
@@ -117,6 +117,16 @@ public class StepNeeds
 				.map(way -> way.getIds().get(0)).collect(toSet()))
 			.spadeAtLeprechaun(client.getVarbitValue(VarbitID.FARMING_TOOLS_SPADE) > 0)
 			.build();
+	}
+
+	/** Any of the way's ids; one needing a level is left out until the player has it. */
+	private ItemRequirement wayInItem(StepIndex.Requires way)
+	{
+		StepIndex.ItemLevels levels = way.getItemLevels();
+		List<Integer> ids = levels == null ? way.getIds() : way.getIds().stream()
+			.filter(id -> levels.isUsableAt(id, skill -> Math.max(client.getRealSkillLevel(skill), client.getBoostedSkillLevel(skill))))
+			.collect(toList());
+		return wayInItems.computeIfAbsent(levels == null ? way : List.of(way, ids), key -> anyOf(way.getName(), ids));
 	}
 
 	/** The first of the item's ids the player owns, as its own requirement; null while none is owned. */
