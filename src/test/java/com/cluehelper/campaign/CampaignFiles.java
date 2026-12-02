@@ -30,6 +30,8 @@ public final class CampaignFiles
 	/** The golden test's report: each changed key with {@code route} or {@code ticks}, and the page that shows why. */
 	public static final Path CHANGED = Paths.get("build/campaign/changed.txt");
 	public static final Path CHANGED_PAGE = Paths.get("build/campaign/changed.html");
+	/** The same steps by their clue text, for a pull request or a run summary to show. */
+	public static final Path CHANGED_SUMMARY = Paths.get("build/campaign/changed.md");
 	static final String RECORDING_SUFFIX = ".json";
 	static final String SCENE_SUFFIX = ".scene.gz";
 	private static final int SLUG_CHARS = 48;

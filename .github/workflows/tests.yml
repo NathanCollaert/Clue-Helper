@@ -3,7 +3,9 @@ name: Tests
 # A change to documents only runs nothing. A pull request into main, the last gate before players get the build, runs
 # the full tier: every recording planned for every loadout and setting variant.
 on:
+  # The daily bake tests what it pushes to bake itself, and lists the outcome in its pull request.
   push:
+    branches-ignore: [bake]
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
@@ -40,8 +42,8 @@ jobs:
       - run: ./gradlew ${{ github.base_ref == 'main' && 'fullTest' || 'test' }}
       - if: always()
         run: |
-          if [ -s build/campaign/changed.txt ]; then
-            { echo '### Campaign steps that changed'; echo; cut -f1,2 build/campaign/changed.txt | sed 's/	/ /; s/^/- /'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s build/campaign/changed.md ]; then
+            { echo '### Campaign steps that changed'; echo; cat build/campaign/changed.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - if: failure()
         uses: actions/upload-artifact@v7

@@ -16,7 +16,8 @@ import lombok.Value;
 /**
  * The golden test's report on the steps whose outcome changed: {@code changed.txt}, which the campaign reads to put
  * route changes back in the queue and {@code acceptTickChanges} reads to take tick-only ones, and {@code changed.html},
- * the same steps side by side, grouped by what changed, the largest route group first.
+ * the same steps side by side, grouped by what changed, the largest route group first, and {@code changed.md}, the
+ * same groups named by each step's tier, type and clue text.
  */
 final class ChangeReport
 {
@@ -25,6 +26,8 @@ final class ChangeReport
 	private static final String TARGETS_ONLY = "Outlines and clicks only";
 	private static final String FAILED = "Replay failed: ";
 	private static final String FIRST_LEG_END = " → ";
+	private static final String ROUTE = "Route: ";
+	private static final String ROUTE_CHANGED = "Route changed";
 
 	@Value
 	static class Changed
@@ -47,6 +50,37 @@ final class ChangeReport
 			.collect(Collectors.toList());
 		Files.write(CampaignFiles.CHANGED, lines, StandardCharsets.UTF_8);
 		Files.write(CampaignFiles.CHANGED_PAGE, page(changed).getBytes(StandardCharsets.UTF_8));
+		Files.write(CampaignFiles.CHANGED_SUMMARY, summary(changed).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** The page's groups with every route change in one, each step named as a player reads it. */
+	private static String summary(List<Changed> changed)
+	{
+		Map<String, List<Changed>> groups = new LinkedHashMap<>();
+		changed.forEach(step -> groups.computeIfAbsent(summaryGroup(step), g -> new ArrayList<>()).add(step));
+		return groups.entrySet().stream()
+			.sorted(Comparator.comparingInt(group -> rank(group.getKey())))
+			.map(group -> summarySection(group.getKey(), group.getValue()))
+			.collect(Collectors.joining("\n"));
+	}
+
+	private static String summaryGroup(Changed step)
+	{
+		String group = group(step);
+		return group.startsWith(ROUTE) ? ROUTE_CHANGED : group;
+	}
+
+	private static String summarySection(String group, List<Changed> steps)
+	{
+		StringBuilder section = new StringBuilder("**" + group + " (" + steps.size() + ")**: " + remedy(group, steps.get(0)) + "\n\n");
+		steps.forEach(step -> section.append("- ").append(readable(step.getRecording())).append("\n"));
+		return section.toString();
+	}
+
+	private static String readable(CampaignRecording recording)
+	{
+		String tier = recording.tier.substring(0, 1).toUpperCase(Locale.ROOT) + recording.tier.substring(1);
+		return tier + " " + recording.type + ": " + (recording.text == null ? recording.key : recording.text);
 	}
 
 	private static String page(List<Changed> changed)
@@ -122,7 +156,7 @@ final class ChangeReport
 		{
 			return GUIDE_ONLY;
 		}
-		return "Route: " + firstLeg(before) + FIRST_LEG_END + firstLeg(now);
+		return ROUTE + firstLeg(before) + FIRST_LEG_END + firstLeg(now);
 	}
 
 	/** Failed replays first, then route changes, guide-only changes, outline-only ones and tick-only ones. */
