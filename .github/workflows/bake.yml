@@ -7,9 +7,8 @@ name: Daily bake
 # A bake branch topped by someone else's commit (a recordings.pin after a replay) is left alone. Merging stays manual;
 # the pull request is closed once dev has the same data.
 # wiki only opens and closes issues: the wiki's page gives no landing tiles, so nothing can be added to the data from it.
+# Started each morning by bake-schedule.yml on dev, or by hand.
 on:
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:

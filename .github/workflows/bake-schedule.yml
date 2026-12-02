@@ -1,0 +1,18 @@
+name: Daily bake schedule
+
+# A schedule always runs the default branch's copy of a workflow, which is main's; a dispatch runs the copy on the branch
+# it names. So this file only starts the bake, and the bake runs dev's bake.yml, the one that matches the code it builds.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bake.yml --ref dev --repo "$GITHUB_REPOSITORY"

@@ -13,7 +13,8 @@
 
 - Work on `dev`. `main` only receives `dev` through a pull request at release time; a GitHub branch rule
   blocks pushing to `main` directly.
-- Pull `dev` before starting work. The daily bake workflow (`.github/workflows/bake.yml`) never pushes to `dev`: on
+- Pull `dev` before starting work. The daily bake workflow (`.github/workflows/bake.yml`, started on `dev` each
+  morning by `bake-schedule.yml`, so a change to it applies without a release) never pushes to `dev`: on
   days the generated or baked files change it force-pushes them to the `bake` branch and opens or refreshes one
   "Regenerate the bundled data" pull request into `dev`. It does so even when the tests fail (the run ends red and the
   pull request says so): replay the changed campaign steps before merging it. A commit of yours on top of `bake` (a
