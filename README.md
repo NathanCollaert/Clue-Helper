@@ -14,6 +14,10 @@ Clue Helper runs alongside RuneLite's built-in **Clue Scroll** plugin. Clue Scro
 Helper tells you the quickest way to *get there* with what's in your inventory, your bank, your house and your
 spellbook, and highlights every click on the way.
 
+<p>
+  <img src="docs/images/talk-to-ned.webp" alt="The Clue Helper box under Clue Scroll's says &quot;Talk to Ned&quot;; a path line leads through the outlined door to Ned in Draynor Village">
+</p>
+
 
 ## Getting started
 
@@ -22,6 +26,10 @@ spellbook, and highlights every click on the way.
 3. Open your bank once, so banked teleports and items count too.
 
 A small **Clue Helper** box appears under Clue Scroll's: what to do now, the items it needs, and the step after it.
+
+<p>
+  <img src="docs/images/max-cape.webp" alt="The Clue Helper box says &quot;Max cape: Tele to POH&quot; and the worn Max cape is outlined in the equipment panel">
+</p>
 
 
 ## What it does
@@ -35,6 +43,10 @@ A small **Clue Helper** box appears under Clue Scroll's: what to do now, the ite
 | 📜 **Every type** | Emotes, STASH units, Charlie, Falo, Sherlock, keys and the ways in, all guided. |
 | 🔥 **Hot/cold** | Where to feel the strange device next, then the route to the dig. |
 | 🧩 **Three-steps** | Keeps your quickest master three-step aside and guides combining its pieces onto slower ones. |
+
+<p>
+  <img src="docs/images/fairy-ring.webp" alt="A fairy ring clue: the box says &quot;Fairy ring: River Salve - BIP&quot; and a path line leads to the outlined fairy ring in the player's house">
+</p>
 
 
 ## Report a slow route or a bug

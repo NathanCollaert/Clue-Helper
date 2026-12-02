@@ -1,6 +1,7 @@
 package com.cluehelper;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeTrue;
 
 import com.cluehelper.player.Loadouts;
 import com.cluehelper.player.PlayerSnapshot;
@@ -55,6 +56,7 @@ public class RecordedRoutesTest
 	@Test
 	public void recordedPlansReplayTheirSignedOffRoute() throws IOException
 	{
+		assumeTrue(PLANS + " is missing: clone Clue-Helper-Recordings beside the plugin to replay its plans", Files.isDirectory(PLANS));
 		Golden.assertMatches("recorded plans' routes", Files.readAllLines(EXPECTED, StandardCharsets.UTF_8), routes(), ACTUAL,
 			"once the new route is the right one, copy " + ACTUAL + " over " + EXPECTED);
 	}

@@ -223,6 +223,22 @@ public class ConventionsTest
 		assertEquals(CONFIG_KEYS, keys);
 	}
 
+	/** The hub reads the properties file and the build names the jar from build.gradle: a release bumps both. */
+	@Test
+	public void bothVersionStringsAgree() throws IOException
+	{
+		String gradle = versionIn("build.gradle", "^version\\s*=\\s*'([^']+)'");
+		String properties = versionIn("runelite-plugin.properties", "^version=(\\S+)");
+		assertEquals("build.gradle and runelite-plugin.properties", gradle, properties);
+	}
+
+	private static String versionIn(String file, String regex) throws IOException
+	{
+		Matcher m = Pattern.compile(regex, Pattern.MULTILINE).matcher(Files.readString(Paths.get(file)));
+		assertTrue(file + " names a version", m.find());
+		return m.group(1);
+	}
+
 	@Test
 	public void configEnumsArePublicTopLevelTypes() throws IOException
 	{

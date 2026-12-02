@@ -50,7 +50,7 @@ public final class DataBake
 		}
 		Files.writeString(StepLoader.JSON, stepsJson(), StandardCharsets.UTF_8);
 		Files.writeString(RuneLoader.JSON, fieldPerLine(GSON.toJsonTree(RuneLoader.load())), StandardCharsets.UTF_8);
-		Files.write(TABLES, tablesWithValues(), StandardCharsets.UTF_8);
+		Files.writeString(TABLES, String.join("\n", tablesWithValues()) + "\n", StandardCharsets.UTF_8);
 		System.out.println("baked " + CATALOG + ", " + WalkLoader.JSON + ", " + WalkLoader.COLUMNS + ", " + StepLoader.JSON + ", " + RuneLoader.JSON + " and " + TABLES);
 	}
 

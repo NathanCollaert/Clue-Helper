@@ -1,6 +1,6 @@
 package com.cluehelper.ui;
 
-import com.cluehelper.ClueHelperConfig;
+import com.cluehelper.*;
 import com.cluehelper.guide.*;
 import com.cluehelper.hotcold.*;
 import com.cluehelper.link.*;
@@ -42,6 +42,8 @@ public class GuideBoxPresenter
 	ClueHelperConfig config;
 	@Inject
 	GuideOverlay overlay;
+	@Inject
+	BundledData bundledData;
 	boolean shownWorking;
 	List<Object> shownLines = List.of();
 
@@ -90,8 +92,8 @@ public class GuideBoxPresenter
 
 	private BoxState boxState()
 	{
-		return BoxState.of(isDormant(), clueLink.isActive(), clueLink.hasStep(), guide.owesStashPutBack(),
-			planner.isWorking());
+		return BoxState.of(isDormant(), clueLink.isActive(), bundledData.isUnreadable(), clueLink.hasStep(),
+			guide.owesStashPutBack(), planner.isWorking());
 	}
 
 	private boolean isDormant()

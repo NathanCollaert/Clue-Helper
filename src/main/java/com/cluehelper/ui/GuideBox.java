@@ -46,7 +46,7 @@ public class GuideBox
 
 	public boolean isShown()
 	{
-		return state.showsRoutes();
+		return state != BoxState.NO_CLUE;
 	}
 
 	/** "Working…" only while there is nothing else to show: a re-plan keeps the last guidance on screen. */

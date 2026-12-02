@@ -22,6 +22,9 @@ public class BundledData
 	/** Null inside when the walk data is unreadable: no routes are planned. */
 	@Getter
 	final CompletableFuture<WalkData> walk = new CompletableFuture<>();
+	/** A data file could not be read, so the guide has nothing to work from. */
+	@Getter
+	volatile boolean unreadable;
 	@Inject
 	BackgroundThread executor;
 	@Inject
@@ -68,7 +71,7 @@ public class BundledData
 	}
 
 	/** Runs on the load thread, so any failure falls back rather than leaving the future failed. */
-	private static <T> T orElse(Callable<T> read, T fallback, String unreadable)
+	private <T> T orElse(Callable<T> read, T fallback, String failure)
 	{
 		try
 		{
@@ -76,7 +79,8 @@ public class BundledData
 		}
 		catch (Exception e)
 		{
-			log.warn("the bundled {}", unreadable, e);
+			log.warn("the bundled {}", failure, e);
+			unreadable = true;
 			return fallback;
 		}
 	}
