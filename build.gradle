@@ -15,11 +15,11 @@ def runeLiteVersion = project.findProperty('runeliteVersion') ?: 'latest.release
 dependencies {
 	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
 
-	compileOnly 'org.projectlombok:lombok:1.18.20'
-	annotationProcessor 'org.projectlombok:lombok:1.18.20'
+	compileOnly 'org.projectlombok:lombok:1.18.30'
+	annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
-	testCompileOnly 'org.projectlombok:lombok:1.18.20'
-	testAnnotationProcessor 'org.projectlombok:lombok:1.18.20'
+	testCompileOnly 'org.projectlombok:lombok:1.18.30'
+	testAnnotationProcessor 'org.projectlombok:lombok:1.18.30'
 
 	testImplementation 'junit:junit:4.12'
 	testImplementation group: 'net.runelite', name: 'client', version: runeLiteVersion
@@ -28,10 +28,11 @@ dependencies {
 
 group = 'com.cluehelper'
 version = '1.9.0'
-sourceCompatibility = '11'
 
-tasks.withType(JavaCompile) {
+// The Plugin Hub compiles on JDK 11: release, not sourceCompatibility, also refuses the newer JDK's APIs here.
+tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
+	options.release = 11
 }
 
 // Clue-Helper-Tools and Clue-Helper-Recordings sit beside the main checkout; a session worktree finds them through git.
@@ -47,6 +48,8 @@ tasks.withType(JavaForkOptions).configureEach {
 }
 
 tasks.withType(Test).configureEach {
+	// A ceiling on purpose: the campaign loads the walk table, the collision map and every recording, and a jump in
+	// what they hold should fail here rather than pass unnoticed.
 	maxHeapSize = '256m'
 	testLogging {
 		events 'passed', 'failed', 'skipped'
@@ -141,7 +144,7 @@ tasks.register('spellbookTimings', JavaExec) {
 
 tasks.register('bakeData', JavaExec) {
 	group = 'tools'
-	description = 'Parse the catalog and walk requirement tables into the JSON the plugin loads: gradlew bakeData'
+	description = 'Bake the catalog, walk, step and rune tables into the JSON the plugin loads, and the gameval values into tables.tsv: gradlew bakeData'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.transport.DataBake'
 }

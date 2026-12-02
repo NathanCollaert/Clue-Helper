@@ -2,7 +2,10 @@ name: Daily bake
 
 # bake never pushes to dev: it puts a change on the bake branch and opens or refreshes one pull request into dev. It
 # opens it for a change that fails the tests all the same, and ends red: the campaign's goldens have to be replayed in
-# a dev client, which no runner can do, before the pull request can be merged.
+# a dev client, which no runner can do, before the pull request can be merged. It pushes with the BAKE_DEPLOY_KEY
+# secret, a deploy key with write access: a push made with the workflow's own token starts no Tests run on the branch.
+# A bake branch topped by someone else's commit (a recordings.pin after a replay) is left alone. Merging stays manual;
+# the pull request is closed once dev has the same data.
 # wiki only opens and closes issues: the wiki's page gives no landing tiles, so nothing can be added to the data from it.
 on:
   schedule:
@@ -31,6 +34,7 @@ jobs:
   bake:
     runs-on: ubuntu-latest
     env:
+      BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
       # The same list as Clue-Helper-Tools' drift/lib.sh. It stays here too: the re-bake runs without that repo.
       GENERATED: >-
         src/main/resources/com/cluehelper
@@ -46,6 +50,7 @@ jobs:
         with:
           ref: dev
           path: Clue-Helper
+          ssh-key: ${{ secrets.BAKE_DEPLOY_KEY }}
       - id: pin
         run: echo "commit=$(cat recordings.pin)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
@@ -132,16 +137,22 @@ jobs:
         env:
           CLUE_HELPER_CACHE_DUMP: ${{ steps.fetch.outcome == 'success' && 'fetched' || '' }}
         run: ./gradlew test
+      - id: bake-branch
+        run: |
+          if git fetch --depth=1 origin bake && [ "$(git log -1 --format=%ae FETCH_HEAD)" != "$BOT_EMAIL" ]; then
+            echo "kept=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::The bake branch ends in a commit that is not the bot's, so it was left as it is: merge or close its pull request"
+          fi
       # Forced: the branch is cut from today's dev, so yesterday's unmerged change is replaced, not stacked on.
       - name: Open or refresh the pull request into dev
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.diff.outputs.changed == 'true' && steps.bake-branch.outputs.kept != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTS: ${{ steps.test.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "$BOT_EMAIL"
           git switch -C bake
           git add -A -- $GENERATED
           git commit -m "Regenerate the bundled data against the latest RuneLite and Shortest Path releases"
@@ -157,6 +168,17 @@ jobs:
             gh pr edit bake --body "$body"
           else
             gh pr create --head bake --base dev --title "Regenerate the bundled data" --body "$body"
+          fi
+      # Only after a regeneration that finished: one thrown away says nothing about whether dev has the new data.
+      - name: Close the pull request once dev has the same data
+        if: >-
+          steps.diff.outputs.changed != 'true' && steps.regenerate.outcome == 'success'
+          && steps.steps.outcome == 'success' && steps.bake-branch.outputs.kept != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(gh pr list --head bake --base dev --state open --json number --jq '.[].number')" ]; then
+            gh pr close bake --delete-branch --comment "Closed by the daily bake: dev already has today's data."
           fi
       - if: steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7

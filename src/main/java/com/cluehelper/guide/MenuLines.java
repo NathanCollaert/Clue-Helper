@@ -37,8 +37,10 @@ public class MenuLines
 	private static final Pattern COLOUR_TAG = Pattern.compile("<col=([0-9a-fA-F]+)>");
 	/** A minigame card's text is its name, a break, then its places. */
 	private static final String LINE_BREAK = "<br>";
-	/** The Pendant of Ates' and the balloon's maps have one button per place, by the place its catalog line names. */
-	/** A button's widget, or a parent's widget and the button's index among its dynamic children (the mushtree's). */
+	/**
+	 * The Pendant of Ates' and the balloon's maps have one button per place, by the place its catalog line names: the
+	 * button's widget, or a parent's widget and the button's index among its dynamic children (the mushtree's).
+	 */
 	private static final Map<String, int[]> MAP_BUTTONS = Tables.byKey("map buttons", Tables.Row::ids);
 	private static final String MAP_TELEPORT = "Teleport";
 	private static final String MAP_REGION = "Select";

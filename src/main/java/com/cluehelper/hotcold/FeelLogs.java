@@ -52,7 +52,6 @@ public final class FeelLogs
 		return next;
 	}
 
-	/** Readings of the step, anchors left out. */
 	/** The most recent step of the tier with a log, or null. */
 	public String latestKey(String tierPrefix)
 	{

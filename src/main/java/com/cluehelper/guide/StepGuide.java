@@ -369,10 +369,6 @@ public class StepGuide
 		follow(committed);
 	}
 
-	/**
-	 * A task begun on its object goes on there, not back to a bank: its items are in the object now (the pyre logs, built
-	 * into the pyre), so the step's needs no longer read as carried.
-	 */
 	/** The task's spell cast on one of its items (the ensouled head): the head is spent, the task goes on where it was cast. */
 	private boolean isTaskCastItem(int itemId)
 	{
@@ -408,6 +404,10 @@ public class StepGuide
 			.collect(Collectors.toUnmodifiableList());
 	}
 
+	/**
+	 * A task begun on its object goes on there, not back to a bank: its items are in the object now (the pyre logs, built
+	 * into the pyre), so the step's needs no longer read as carried.
+	 */
 	private boolean isTaskUnderway()
 	{
 		SubStep current = getCurrent();
@@ -1280,13 +1280,13 @@ public class StepGuide
 		return step.getKey() + "@" + step.getTargets();
 	}
 
-	/** The box shows the acts alone: nothing to travel. */
 	/** An ended emote's STASH items are still carried, so the guide walks back to its unit to put them away. */
 	public boolean owesStashPutBack()
 	{
 		return deposit.getAt() != null;
 	}
 
+	/** The box shows the acts alone: nothing to travel. */
 	public boolean isAtStep()
 	{
 		return !steps.isEmpty() && steps.stream().allMatch(sub -> sub.getKind() == Kind.ACT);

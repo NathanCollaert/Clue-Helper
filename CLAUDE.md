@@ -16,7 +16,9 @@
 - Pull `dev` before starting work. The daily bake workflow (`.github/workflows/bake.yml`) never pushes to `dev`: on
   days the generated or baked files change it force-pushes them to the `bake` branch and opens or refreshes one
   "Regenerate the bundled data" pull request into `dev`. It does so even when the tests fail (the run ends red and the
-  pull request says so): replay the changed campaign steps before merging it.
+  pull request says so): replay the changed campaign steps before merging it. A commit of yours on top of `bake` (a
+  `recordings.pin` after the replay) stops the force-push until the pull request is merged or closed. Merging is always
+  done by hand; the bake closes the pull request itself once `dev` has the same data.
 - The same workflow opens an issue labelled `missing-teleport` for every teleport on the wiki's Transportation page
   that the catalog has no row for, and closes it once the catalog has one. The row is added in Clue-Helper-Tools, from
   the draft in the issue. An issue closed as not planned is never raised again.
