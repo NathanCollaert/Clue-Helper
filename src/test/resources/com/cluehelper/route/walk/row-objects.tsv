@@ -1977,6 +1977,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2568 9627 0	2568 3227 0	Climb-up	Ladder	17385	
 2568 9631 0	2568 3231 0	Climb-up	Ladder	17385	
 2568 9894 0	2568 9893 0	Open	Door	2002	
+2569 3118 0	2569 3119 0	Slash	Web	733	
+2569 3119 0	2569 3118 0	Slash	Web	733	
 2569 3121 0	2569 9525 0	Climb-down	Staircase	16664	
 2569 3226 0	2569 9626 0	Climb-down	Ladder	17384	
 2569 3228 0	2569 9628 0	Climb-down	Ladder	17384	
@@ -1997,6 +1999,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2569 9683 0	2587 3237 0	Climb-up	Stairs	2853	
 2569 9684 0	2587 3237 0	Climb-up	Stairs	2853	
 2569 9685 0	2587 3237 0	Climb-up	Stairs	2853	
+2570 3118 0	2570 3119 0	Slash	Web	733	
+2570 3119 0	2570 3118 0	Slash	Web	733	
 2570 3121 0	2569 9525 0	Climb-up	Staircase	16665	
 2570 3227 0	2570 9627 0	Climb-down	Ladder	17384	
 2570 3231 0	2570 9631 0	Climb-down	Ladder	17384	
@@ -3397,6 +3401,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2892 3671 0	2893 10074 2	Enter	Cave Entrance	3759	
 2892 9799 0	2886 9799 0	Squeeze-through	Obstacle pipe	16509	
 2892 10074 2	2893 3671 0	Exit	Cave Exit	3760	
+2893 3507 0	2893 9907 0	Climb-down	Ladder	17384	
 2893 3671 0	2893 10074 2	Enter	Cave Entrance	3759	
 2893 9907 0	2893 3507 0	Climb-up	Ladder	17387	
 2893 10074 2	2893 3671 0	Exit	Cave Exit	3760	

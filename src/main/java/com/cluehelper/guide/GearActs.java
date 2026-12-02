@@ -150,10 +150,15 @@ final class GearActs
 			.anyMatch(id -> requirement.fulfilledBy(id) && leftClicks.wearOption(id) == null);
 	}
 
-	/** The act's own requirements, then the way in's and the step's needs it names, as judged now. */
+	/**
+	 * The act's own requirements, then the way in's and the step's needs it names, as judged now. Core's items the step can
+	 * do without are left out (the Trollweiss sled, used on the slope down and not at the emote).
+	 */
 	private List<ItemRequirement> wanted(SubStep act, Step step)
 	{
-		List<ItemRequirement> wanted = new ArrayList<>(act.getWorn());
+		List<String> optional = step.getData().getOptional();
+		List<ItemRequirement> wanted = act.getWorn().stream()
+			.filter(requirement -> !optional.contains(requirement.getCollectiveName(client))).collect(toCollection(ArrayList::new));
 		if (act.isWornWayIn())
 		{
 			step.getData().wornRequiresFor(player::finished, player.carriedIds())

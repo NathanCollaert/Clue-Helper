@@ -5,7 +5,6 @@ import com.google.gson.Gson;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import lombok.*;
@@ -26,6 +25,8 @@ public final class WalkTable
 	public static final String JSON = "walk.json";
 	public static final String COLUMNS = "columns.bin";
 	private static final int[] NO_ROWS = new int[0];
+	/** The walk data makes one node of the landings this close together. */
+	private static final int EXIT_CLUSTER_TILES = 2;
 
 	WorldPoint[] tiles;
 	WorldPoint[] placed;
@@ -68,6 +69,8 @@ public final class WalkTable
 	transient int[] entryAlternative;
 	/** 0 when the entry has no {@link #entryAlternative}; else an index into {@link #gateSet(int)}. */
 	transient int[] entryAlternativeGateSet;
+	/** The first {@link Exit} row the entry's walk crosses, or −1: a walk from a landing passes the next cave unseen. */
+	transient int[] entryExit;
 	/** Entries that walk into a node: {@code reverseEntry[i]} for i in {@code [reverseStart[node], reverseStart[node + 1])}. */
 	transient int[] reverseStart;
 	transient int[] reverseEntry;
@@ -100,6 +103,7 @@ public final class WalkTable
 			table.entryOpen = ints(in);
 			table.entryAlternative = ints(in);
 			table.entryAlternativeGateSet = ints(in);
+			table.entryExit = ints(in);
 			table.reverseStart = ints(in);
 			table.reverseEntry = ints(in);
 			table.entryFrom = ints(in);
@@ -189,14 +193,50 @@ public final class WalkTable
 		return rowsByOrigin.getOrDefault(tile, NO_ROWS);
 	}
 
-	/**
-	 * The exit a walk of {@code tiles} from {@code from} to {@code to} goes through, the one with the least walking either
-	 * side of it (the whirlpool down to the Ancient Cavern); null when none fits.
-	 */
-	public Exit exitBetween(WorldPoint from, WorldPoint to, int tiles)
+	/** The first exit the walk from node {@code from} to node {@code to} crosses; null for none, or no such entry. */
+	public Exit entryExit(int from, int to)
 	{
-		ToIntFunction<Exit> walked = exit -> from.distanceTo2D(exit.getOrigin()) + exit.getDestination().distanceTo2D(to);
-		return exits.values().stream().filter(exit -> walked.applyAsInt(exit) <= tiles).min(Comparator.comparingInt(walked)).orElse(null);
+		for (int e = entryStart[from]; e < entryStart[from + 1]; e++)
+		{
+			if (entryTo[e] == to)
+			{
+				return entryExit[e] < 0 ? null : exits.get(exitKey(rowOrigin[entryExit[e]], rowDest[entryExit[e]]));
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The exits a walk of the table crosses, in order: an exit lands on a node, whose walk on to {@code to} crosses the
+	 * next (a cave, then a crevasse inside it).
+	 */
+	public List<Exit> entryExits(int from, int to)
+	{
+		List<Exit> crossed = new ArrayList<>();
+		for (Exit exit = entryExit(from, to); exit != null && !crossed.contains(exit); )
+		{
+			crossed.add(exit);
+			int landing = nodeBy(exit.getDestination());
+			exit = landing == NO_NODE || landing == to ? null : entryExit(landing, to);
+		}
+		return List.copyOf(crossed);
+	}
+
+	/** The node an exit's landing became: one per landings within 2 tiles of each other. */
+	private int nodeBy(WorldPoint landing)
+	{
+		for (int dx = -EXIT_CLUSTER_TILES; dx <= EXIT_CLUSTER_TILES; dx++)
+		{
+			for (int dy = -EXIT_CLUSTER_TILES; dy <= EXIT_CLUSTER_TILES; dy++)
+			{
+				int node = node(landing.dx(dx).dy(dy));
+				if (node != NO_NODE)
+				{
+					return node;
+				}
+			}
+		}
+		return NO_NODE;
 	}
 
 	/** Null unless the row from {@code origin} to {@code destination} is an {@link Exit}. */

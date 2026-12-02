@@ -273,12 +273,42 @@ public final class StepIndex
 		}
 	}
 
-	/** A quest to finish, or a varbit that must hold a value, before the task can be done. */
+	/** A quest to finish or start, or a varbit or varp that must hold a value, before the task can be done. */
 	@Getter
 	public static final class Need
 	{
-		/** Null for a varbit need. */
+		/** Null for a var need. */
 		Quest quest;
+		/** The quest only has to be started (Falo talks once The Fremennik Trials is under way). */
+		boolean started;
+		/** A quest's progress kept in a varp rather than a varbit (Priest in Peril's); zero for a varbit need. */
+		int varp;
+		Compare compare = Compare.EQUALS;
+		/** For {@link Compare#NOT_BETWEEN}: the first value that meets the need again. */
+		int until;
+
+		public enum Compare
+		{
+			EQUALS,
+			/** A quest at or past a stage. */
+			AT_LEAST,
+			/** Not in a stretch of a quest (Song of the Elves from its start until Seren is beaten). */
+			NOT_BETWEEN
+		}
+
+		public boolean isMetBy(int current)
+		{
+			switch (compare)
+			{
+				case EQUALS:
+					return current == value;
+				case AT_LEAST:
+					return current >= value;
+				case NOT_BETWEEN:
+					return current < value || current >= until;
+			}
+			throw new IllegalStateException("unknown comparison " + compare);
+		}
 		int varbit;
 		int value;
 		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
@@ -377,7 +407,7 @@ public final class StepIndex
 		PutOn putOn;
 		List<Integer> ids = List.of();
 		String name;
-		/** Brought only by a player owning one, the first owned of {@link #ids} (the strange old lockpick, least charged first). */
+		/** Brought only by a player owning one of {@link #ids} (a nose peg); with {@link #firstPreferred}, the first owned. */
 		boolean broughtIfOwned;
 		/** Worn to go in (a diving helmet), not just carried (a spade). */
 		boolean wear;

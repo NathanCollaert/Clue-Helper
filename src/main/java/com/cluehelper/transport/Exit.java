@@ -25,4 +25,6 @@ public class Exit
 	Set<Integer> otherForms;
 	/** The chat option the talk picks; empty for none. */
 	String chat;
+	/** The object while someone has shut it (a trapdoor to open first); -1 for none. */
+	int closed;
 }

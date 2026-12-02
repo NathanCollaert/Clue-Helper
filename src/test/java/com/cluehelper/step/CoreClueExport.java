@@ -34,6 +34,8 @@ import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 public class CoreClueExport
 {
 	private static final String CLUES_PACKAGE = CoreClues.CLUES_PACKAGE;
+	/** Deep enough for an item requirement inside two "any of" lists (Pyramid Plunder's Menaphite set); a guard against cycles. */
+	private static final int MAX_DEPTH = 12;
 
 	private static ClueScrollPlugin fakePlugin;
 
@@ -162,7 +164,7 @@ public class CoreClueExport
 			}
 			return array;
 		}
-		if (isCoreClueType(value.getClass()) && depth < 6)
+		if (isCoreClueType(value.getClass()) && depth < MAX_DEPTH)
 		{
 			return describeFields(value, depth);
 		}

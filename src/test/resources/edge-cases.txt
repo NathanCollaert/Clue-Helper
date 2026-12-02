@@ -47,6 +47,15 @@ stopWildernessClues with a Wilderness target: stopped
   danger    No guide: this clue step is in the Wilderness
 stopWildernessClues, targets in and out of it: to the one outside
   best      4t (rank 6): Varrock Teleport {item:556=3, item:554=1, item:563=1}
+fresh, short of the level, the quest and the item: every reason named, the step blocked
+  best      none
+  needs     Levels too low:
+  needs     - 60 Attack (has 1; boosts count)
+  needs     Quests not finished:
+  needs     - Monkey Madness I
+  needs     Required but not found:
+  needs     - Dragon scimitar
+  blocked
 stopWildernessClues, King Black Dragon's lair: only reachable through it, stopped
   best      none
   danger    No guide: this clue step is only reachable through the Wilderness
@@ -78,6 +87,7 @@ required spade: nowhere, at a tool leprechaun
   needs     Required but not found:
   needs     - Spade
   needs     Your spade is with a tool leprechaun
+  blocked
 emote item in the bank, STASH filled
   best      57t (rank 59): Necklace of passage: Wizards' Tower → walk 52 {charge:21146=1}
 Max cape and Construction cape banked, at the Crafting Guild bank, to Taverley shop boxes
@@ -184,10 +194,12 @@ quest gate: maxed without Song of the Elves, to Prifddinas: no route, the quest 
   best      none
   note      Quests not finished:
   needs     - Song of the Elves
+  blocked
 skill level: maxed at 70 Fishing, Sherlock's anglerfish: no route, the level named
   best      none
   needs     Levels too low:
   needs     - 82 Fishing (has 70; boosts count)
+  blocked
 start on a node: standing at the Varrock Teleport landing, to Varrock bank crates
   best      28t: walk 28
 Dramen staff in the inventory, not worn, at the Tower of Life ring: dials AIQ there

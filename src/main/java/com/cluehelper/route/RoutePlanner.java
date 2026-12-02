@@ -28,6 +28,8 @@ public class RoutePlanner
 	/** Once acted on, the followed route gives way only to one that saves a quarter of its time left, and at least this. */
 	private static final int MIN_SWITCH_TICKS = 2;
 	private static final int SWITCH_SHARE = 4;
+	/** Walking this far without getting nearer the followed route's first walk target gives the route up. */
+	private static final int LEFT_FOLLOWED_TILES = 10;
 	/** A Spellbook Swap's free cast stays pending this long after varbit 3617 turns 1. */
 	private static final int SWAP_WINDOW_TICKS = 200;
 	private static final int TARGET_WALK_BUCKET_TILES = 10;
@@ -99,6 +101,9 @@ public class RoutePlanner
 	boolean acted;
 	/** Where the committed route was planned from and what the player carried then, to tell when they act on it. */
 	WorldPoint committedFrom;
+	/** Since acting on the followed route: the nearest the player came to its first walk target, and where. */
+	int nearestToFollowed = Integer.MAX_VALUE;
+	WorldPoint nearestAt;
 	PlayerSnapshot committedWith;
 	/** The committed walk was kept once although the last plan didn't offer it. */
 	boolean walkHeld;
@@ -112,13 +117,6 @@ public class RoutePlanner
 	void init(BackgroundThread executor, ClientThread clientThread)
 	{
 		startRunner = new PlannerRunner(executor, clientThread);
-	}
-
-	/** The walk table's exit a walk leg goes through within so many tiles of walking; null for none, or before it loads. */
-	public Exit exitBetween(Leg leg, int tiles)
-	{
-		WalkData loaded = walk;
-		return loaded == null ? null : loaded.getTable().exitBetween(leg.getFrom(), leg.getTo(), tiles);
 	}
 
 	/** The guide takes such a scroll out at the bank as the plan does. */
@@ -151,6 +149,8 @@ public class RoutePlanner
 		acted = false;
 		committedFrom = null;
 		committedWith = null;
+		nearestToFollowed = Integer.MAX_VALUE;
+		nearestAt = null;
 		walkHeld = false;
 		lastTrigger = null;
 		lastTile = null;
@@ -285,6 +285,10 @@ public class RoutePlanner
 		PlanInput input = input(step, snapshot, runes, required);
 		Route followed = followed(step);
 		acted = acted || followed != null && isActedOn(followed, snapshot);
+		if (acted && followed != null && walkedAwayFrom(followed))
+		{
+			acted = false;
+		}
 		followed = acted ? followed : null;
 		PlanInput followingInput = followed == null ? input
 			: input.toBuilder().followedFirstTransport(followed.getFirstTransportKey()).followedIdentity(followed.getIdentity()).build();
@@ -563,7 +567,13 @@ public class RoutePlanner
 	private void onPlanned(Plan planned, PlanInput input)
 	{
 		plan = planned;
+		Route before = committed;
 		committed = commit(planned, input.getStep().getTargets());
+		if (before == null || committed == null || !before.getIdentity().equals(committed.getIdentity()))
+		{
+			nearestToFollowed = Integer.MAX_VALUE;
+			nearestAt = null;
+		}
 		if (!acted)
 		{
 			committedFrom = input.getStart().getTile();
@@ -635,6 +645,35 @@ public class RoutePlanner
 		WorldPoint end = first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
 		return end != null && committedFrom != null && !at.equals(committedFrom)
 			&& at.distanceTo2D(end) < committedFrom.distanceTo2D(end);
+	}
+
+	/**
+	 * The player walks on without getting nearer the route's first walk target (south out of the Wilderness while it
+	 * leads to an obelisk): they have left it, so it no longer holds against a better route.
+	 */
+	private boolean walkedAwayFrom(Route route)
+	{
+		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
+		WorldPoint end = first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		WorldPoint at = start == null ? null : start.getTile();
+		if (end == null || at == null)
+		{
+			return false;
+		}
+		int distance = at.distanceTo2D(end);
+		if (distance < nearestToFollowed || nearestAt == null)
+		{
+			nearestToFollowed = distance;
+			nearestAt = at;
+			return false;
+		}
+		if (at.distanceTo2D(nearestAt) < LEFT_FOLLOWED_TILES)
+		{
+			return false;
+		}
+		nearestToFollowed = Integer.MAX_VALUE;
+		nearestAt = null;
+		return true;
 	}
 
 	private boolean withdrewFor(Route route, PlayerSnapshot now)

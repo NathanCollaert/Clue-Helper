@@ -21,9 +21,13 @@ public final class Planner
 	private static final String NOT_FOUND = "Required but not found:";
 	private static final String LEVELS_SHORT = "Levels too low:";
 	private static final String QUESTS_UNFINISHED = "Quests not finished:";
+	private static final String QUESTS_UNSTARTED = "Quests not started:";
 	private static final String NOT_DONE = "Not done yet:";
 	private static final String TRACK_LOCKED = "Music track not unlocked:";
 	private static final String NOT_YET = "Not possible yet:";
+	private static final String OR = "or";
+	private static final String NO_WALK_DATA = "No route: the plugin has no way to this spot yet";
+	private static final String NO_ROUTE_FROM_WHAT_YOU_HAVE = "no route from what you have";
 	private static final String THROUGH_WILDERNESS = "only reachable through the Wilderness";
 	private static final String STEP_IS = "No guide: this clue step is ";
 	/** A hand-written need named with its other ways: "Chef's hat (or cooking cape, Max cape, Varrock armour 3)". */
@@ -53,15 +57,16 @@ public final class Planner
 		{
 			return plan.danger(STEP_IS + "in the Wilderness").build();
 		}
-		List<String> unmet = unmetNeeds(step, in.getPlayer());
+		List<String> unmet = new ArrayList<>(unmetNeeds(step, in.getPlayer()));
+		boolean itemsMissing = ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
+			|| !ctx.required.getMissing().isEmpty();
+		if (itemsMissing)
+		{
+			unmet.addAll(requirementNotes(ctx));
+		}
 		if (!unmet.isEmpty())
 		{
-			return plan.requirementNotes(unmet).build();
-		}
-		if (ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
-			|| !ctx.required.getMissing().isEmpty())
-		{
-			return plan.requirementNotes(requirementNotes(ctx)).build();
+			return plan.requirementNotes(List.copyOf(unmet)).blocked(true).build();
 		}
 		List<List<int[]>> orders = legOrders(ctx, step);
 		if (orders.isEmpty())
@@ -93,6 +98,7 @@ public final class Planner
 		boolean missingNamed = requirementNotes.contains(NOT_FOUND);
 		List<String> noRoute = probes || best != null || missingNamed ? List.of() : noRouteNotes(ctx, orders);
 		plan.note(!noRoute.isEmpty() ? noRoute.get(0) : best != null && ctx.onlyInWilderness ? "Wilderness target" : null);
+		plan.blocked(!noRoute.isEmpty() && step.getData().getReach() == null && !noRoute.get(0).equals(NO_WALK_DATA));
 		List<String> notes = new ArrayList<>(noRoute.subList(Math.min(1, noRoute.size()), noRoute.size()));
 		notes.addAll(requirementNotes);
 		plan.requirementNotes(List.copyOf(notes));
@@ -281,24 +287,32 @@ public final class Planner
 		return ways;
 	}
 
-	/** A level the task needs and the player lacks: the step can't be done, so nothing routes to it. */
 	/** What the step's own task needs and the player lacks: levels, quests, varbits and a music track not yet unlocked. */
 	private static List<String> unmetNeeds(Step step, PlayerSnapshot player)
 	{
 		StepIndex.Entry data = step.getData();
-		List<String> quests = new ArrayList<>();
+		List<String> unfinished = new ArrayList<>();
+		List<String> unstarted = new ArrayList<>();
 		List<String> undone = new ArrayList<>();
 		for (StepIndex.Need need : data.getNeeds())
 		{
-			Integer varbit = need.getQuest() == null ? player.varbit(need.getVarbit()) : null;
-			if (need.getQuest() != null ? player.isQuestsRead() && !player.finished(need.getQuest())
-				: varbit != null && varbit != need.getValue())
+			Quest quest = need.getQuest();
+			if (quest == null)
 			{
-				(need.getQuest() != null ? quests : undone).add(need.getQuest() != null ? need.getQuest().getName() : need.getText());
+				Integer current = need.getVarp() != 0 ? player.varp(need.getVarp()) : player.varbit(need.getVarbit());
+				if (current != null && !need.isMetBy(current))
+				{
+					undone.add(need.getText());
+				}
+			}
+			else if (player.isQuestsRead() && !(need.isStarted() ? player.started(quest) : player.finished(quest)))
+			{
+				(need.isStarted() ? unstarted : unfinished).add(quest.getName());
 			}
 		}
 		List<String> notes = new ArrayList<>(shortLevels(step, player));
-		notes.addAll(section(QUESTS_UNFINISHED, each(quests)));
+		notes.addAll(section(QUESTS_UNFINISHED, each(unfinished)));
+		notes.addAll(section(QUESTS_UNSTARTED, each(unstarted)));
 		notes.addAll(section(NOT_DONE, each(undone)));
 		if (data.getMusic() != null && player.isLocked(data.getMusic().getTrack()))
 		{
@@ -341,8 +355,9 @@ public final class Planner
 	}
 
 	/**
-	 * The note on a step with no route, then what the player lacks for it listed as missing items are. A target with no
-	 * walk node, or one no entry within the table's 200-tile walks reaches, is a gap in the walk data, not the player's.
+	 * Why nothing reaches the step: each shut way in (by quests, by items, a locked ride near it), "or" between them,
+	 * since opening any one is enough. A target with no walk node, or one no entry within the table's 200-tile walks
+	 * reaches, is a gap in the walk data, not the player's.
 	 */
 	private static List<String> noRouteNotes(PlanContext ctx, List<List<int[]>> orders)
 	{
@@ -356,15 +371,24 @@ public final class Planner
 		boolean noWalkData = targets.stream().anyMatch(n -> n == WalkTable.NO_NODE || !ctx.isTableNode(n) || table.reverseStart[n + 1] == table.reverseStart[n]);
 		if (noWalkData)
 		{
-			return List.of("No route: the plugin has no way to this spot yet");
+			return List.of(NO_WALK_DATA);
 		}
 		Set<String> quests = lockingQuests(ctx, targets);
-		if (!quests.isEmpty())
+		List<String> shutByQuests = quests.isEmpty() ? List.of() : section(QUESTS_UNFINISHED, List.of(List.copyOf(quests)));
+		List<String> notes = new ArrayList<>();
+		for (List<String> way : List.of(shutByQuests, section(NOT_FOUND, lockingItems(ctx, targets)), blockedRideNotes(ctx)))
 		{
-			return section(QUESTS_UNFINISHED, List.of(List.copyOf(quests)));
+			if (way.isEmpty() || notes.containsAll(way))
+			{
+				continue;
+			}
+			if (!notes.isEmpty())
+			{
+				notes.add(OR);
+			}
+			notes.addAll(way);
 		}
-		List<List<String>> items = lockingItems(ctx, targets);
-		return !items.isEmpty() ? section(NOT_FOUND, items) : blockedRideNotes(ctx);
+		return notes.isEmpty() ? List.of(NO_ROUTE_FROM_WHAT_YOU_HAVE) : notes;
 	}
 
 	/**
@@ -403,7 +427,7 @@ public final class Planner
 			.filter(verdict -> !verdict.isAvailable() && !verdict.getWhyNot().isEmpty())
 			.findFirst()
 			.map(Planner::blockedRideLines)
-			.orElse(List.of("no route from what you have"));
+			.orElse(List.of());
 	}
 
 	/** What shuts the ride, as every missing note reads: items, levels, quests, then anything else. */
@@ -450,7 +474,7 @@ public final class Planner
 		{
 			if (!lines.isEmpty())
 			{
-				lines.add("or");
+				lines.add(OR);
 			}
 			lines.add("- " + wayLine(way));
 		}
@@ -574,7 +598,8 @@ public final class Planner
 				stageReached = false;
 				if (merge)
 				{
-					legs.set(legs.size() - 1, last.toBuilder().to(leg.getTo()).halfTicks(last.getHalfTicks() + leg.getHalfTicks()).bookAfter(leg.getBookAfter()).build());
+					legs.set(legs.size() - 1, last.toBuilder().to(leg.getTo()).halfTicks(last.getHalfTicks() + leg.getHalfTicks()).bookAfter(leg.getBookAfter())
+						.exits(Stream.concat(last.getExits().stream(), leg.getExits().stream()).collect(toUnmodifiableList())).build());
 				}
 				else
 				{
@@ -694,7 +719,9 @@ public final class Planner
 					// The exit's node has no tile, so its origin class is WILD0's: its own class says how far south it goes.
 					return leg.to(Leg.wildernessExitEnd(at, ctx.abstractClass(label.node).getExitY())).build();
 				case WALK:
-					return leg.to(ctx.tile(label.node)).build();
+					LabelSearch.Label from = label.parent;
+					boolean tableWalk = from != null && ctx.isTableNode(from.node) && ctx.isTableNode(label.node);
+					return leg.to(ctx.tile(label.node)).exits(tableWalk ? ctx.table.entryExits(from.node, label.node) : List.of()).build();
 				default:
 					throw new IllegalArgumentException("unhandled leg kind " + label.kind);
 			}

@@ -74,7 +74,8 @@ public final class ScrollBook
 
 	/**
 	 * The book banked before the teleport at {@code teleportAt}. Walking into the Wilderness, {@code teleportAt} is the
-	 * route's end and its bank stop takes the book.
+	 * route's end and its bank stop takes the book. At an open bank the route starts with its withdraw, which is then
+	 * the stop: the book goes in before it, with no closing in between.
 	 */
 	private static List<SubStep> bookBanked(List<SubStep> steps, int teleportAt, boolean bookRow)
 	{
@@ -93,6 +94,11 @@ public final class ScrollBook
 		if (bookRow && (bookFromBank || bank < 0))
 		{
 			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), closeBank()));
+			return List.copyOf(out);
+		}
+		if (bank < 0 && withdraw >= 0)
+		{
+			out.addAll(withdraw, List.of(bankAgain(null), deposit()));
 			return List.copyOf(out);
 		}
 		if (bank < 0)

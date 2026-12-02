@@ -58,15 +58,13 @@ public final class SubSteps
 	final IntPredicate weaponOrArmour;
 	/** The teleports, for the spirit tree a planted-tree task travels to. */
 	final Supplier<List<CatalogRow>> catalog;
-	/** The walk table's exit a leg goes through within so many tiles of walking, or null. */
-	final BiFunction<Leg, Integer, Exit> exitBetween;
 
 	@Inject
 	SubSteps(Client client, PlayerModel player, BankMemory bankMemory, StepNeeds stepNeeds, RoutePlanner routes, CombatGear gear,
 		AvailabilityService availability)
 	{
 		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
-			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, availability::getCatalog, routes::exitBetween);
+			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, availability::getCatalog);
 	}
 
 
@@ -100,17 +98,6 @@ public final class SubSteps
 			}
 		}
 		return List.copyOf(named);
-	}
-
-	/**
-	 * The exit a walk to a kill jumps through, farther than the walk's time covers (the whirlpool down to the Ancient
-	 * Cavern), a dungeon counted where it lies under the surface; null for a plain walk. Its far side isn't loaded, so
-	 * the player's own walk search doesn't know it yet.
-	 */
-	private Exit jumpedBy(Leg leg)
-	{
-		boolean jumps = aboveGround(leg.getFrom()).distanceTo2D(aboveGround(leg.getTo())) > leg.getHalfTicks();
-		return jumps ? exitBetween.apply(leg, leg.getHalfTicks()) : null;
 	}
 
 	/** The surface tile over a dungeon's: the game lays most dungeons out this far north of where they lie. */
@@ -332,17 +319,23 @@ public final class SubSteps
 		return snapshot.get().carriesItemNamed(ScrollBook.BOOK_NAME, id -> client.getItemDefinition(id).getName());
 	}
 
-	/** The exit a start leg leaves by, or null for any other walk. */
-	private Exit exitOf(Leg leg)
+	/**
+	 * The exits a walk goes through, in order: the walk data's, starting on a start leg from the one the walk from the
+	 * player's tile takes first. The step's way in has lines of its own, so it isn't one.
+	 */
+	private List<Exit> exitsOf(Leg leg, StepIndex.WayIn way)
 	{
 		PlanStart from = start.get();
 		boolean fromHere = from != null && from.getTile() != null && leg.getFrom().getPlane() == from.getTile().getPlane()
 			&& leg.getFrom().distanceTo2D(from.getTile()) <= START_DRIFT_TILES;
-		if (from == null || from.getKind() != PlanStart.Kind.SCENE || !fromHere)
+		Exit seen = from != null && from.getKind() == PlanStart.Kind.SCENE && fromHere ? from.getWalk().firstExitTo(leg.getTo()) : null;
+		List<Exit> exits = new ArrayList<>(leg.getExits());
+		if (seen != null)
 		{
-			return null;
+			int at = exits.indexOf(seen);
+			exits = at >= 0 ? exits.subList(at, exits.size()) : List.of(seen);
 		}
-		return from.getWalk().exitTo(leg.getTo());
+		return exits.stream().filter(exit -> !isWayIn(exit, way)).collect(toUnmodifiableList());
 	}
 
 	/**
@@ -411,24 +404,20 @@ public final class SubSteps
 			{
 				Leg leg = legs.get(i);
 				Leg next = i + 1 < legs.size() ? legs.get(i + 1) : null;
-				Exit exit = leg.getKind() == Leg.Kind.WALK ? exitOf(leg) : null;
+				List<Exit> exits = leg.getKind() == Leg.Kind.WALK ? exitsOf(leg, step.getData().getEntry()) : List.of();
 				Stage reached = stage < stages.size() - 1 && stages.get(stage).getTiles().contains(leg.getTo()) ? stages.get(stage) : null;
-				if (reached != null && leg.getKind() == Leg.Kind.WALK && exit == null)
+				if (reached != null && leg.getKind() == Leg.Kind.WALK && (exits.isEmpty() || walksOnPast(exits.get(exits.size() - 1), leg, step)))
 				{
+					exits.forEach(exit -> steps.add(LegSteps.jump(exit)));
 					if (entersStepArea(leg, step))
 					{
 						steps.add(LegSteps.enter(step.getData()));
-					}
-					Exit jump = reached.getKind() == Stage.Kind.KEY ? jumpedBy(leg) : null;
-					if (jump != null)
-					{
-						steps.add(LegSteps.jump(jump));
 					}
 					steps.add(LegSteps.walkToStage(leg, reached, step.getData()));
 				}
 				else
 				{
-					addLeg(leg, next, exit);
+					addLeg(leg, next, exits);
 				}
 				if (reached != null)
 				{
@@ -458,12 +447,12 @@ public final class SubSteps
 			}
 		}
 
-		private void addLeg(Leg leg, Leg next, Exit exit)
+		private void addLeg(Leg leg, Leg next, List<Exit> exits)
 		{
 			switch (leg.getKind())
 			{
 				case WALK:
-					addWalk(leg, next, exit);
+					addWalk(leg, next, exits);
 					break;
 				case WILDERNESS_EXIT:
 					steps.add(SubStep.of(Kind.WILDERNESS_EXIT, "Walk south out of deep Wilderness")
@@ -491,11 +480,20 @@ public final class SubSteps
 			}
 		}
 
-		/** A walk into the step's area goes in by its way in, with the STASH items first when the unit stands outside. */
-		private void addWalk(Leg leg, Leg next, Exit exit)
+		/**
+		 * A walk into the step's area goes in by its way in, with the STASH items first when the unit stands outside. A
+		 * walk that goes on past an exit takes it first, then walks on as any walk does; the last exit of one that ends
+		 * by its landing is the walk's own line.
+		 */
+		private void addWalk(Leg leg, Leg next, List<Exit> exits)
 		{
-			boolean wayIn = exit != null && isWayIn(exit, step.getData().getEntry());
-			if ((exit == null || wayIn) && entersStepArea(leg, step))
+			if (exits.size() > 1 || exits.size() == 1 && walksOnPast(exits.get(0), leg, step))
+			{
+				steps.add(LegSteps.jump(exits.get(0)));
+				addWalk(leg, next, exits.subList(1, exits.size()));
+				return;
+			}
+			if (exits.isEmpty() && entersStepArea(leg, step))
 			{
 				if (stashFirst())
 				{
@@ -504,9 +502,13 @@ public final class SubSteps
 				}
 				steps.add(LegSteps.enter(step.getData()));
 			}
-			if (exit != null || wayIn || !boardedThere(next))
+			if (!exits.isEmpty())
 			{
-				steps.add(exit != null && !wayIn ? LegSteps.exit(leg, exit) : LegSteps.walk(leg, next, step, takeFromStash && !stashFirst()));
+				steps.add(LegSteps.exit(leg, exits.get(0)));
+			}
+			else if (!boardedThere(next))
+			{
+				steps.add(LegSteps.walk(leg, next, step, takeFromStash && !stashFirst()));
 			}
 		}
 
@@ -598,6 +600,16 @@ public final class SubSteps
 		WorldPoint stash = stashTile(step);
 		StepIndex.WayIn way = step.getData().getEntry();
 		return stash != null && way != null && !way.isInside(stash);
+	}
+
+	/**
+	 * The walk lands from the exit far from where it ends, so it walks on past the landing. A dig's walk goes on unless the
+	 * landing is the spot: "Dig" reads as now.
+	 */
+	private static boolean walksOnPast(Exit exit, Leg leg, Step step)
+	{
+		int landingTiles = step.getRequirements().getSpade() == SpadeNeed.SPADE ? ARRIVE_TILES : LANDING_TILES;
+		return !PositionRules.near(exit.getDestination(), leg.getTo(), landingTiles);
 	}
 
 	/** The way in's own row, or another row through its object to where it lands (the crevice's rows from each tile round it). */

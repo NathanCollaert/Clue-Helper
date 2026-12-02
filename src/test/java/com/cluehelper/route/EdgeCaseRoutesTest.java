@@ -261,6 +261,13 @@ public class EdgeCaseRoutesTest
 			checked(input(hcim, wildTarget, PlanStart.teleportOnly(ANYWHERE), stopped).build())));
 		lines.add(line("stopWildernessClues, targets in and out of it: to the one outside",
 			checked(input(hcim, inAndOut, PlanStart.teleportOnly(ANYWHERE), stopped).build())));
+		PlayerSnapshot fresh = Loadouts.ready(Loadouts.load("fresh").getCarried());
+		RequiredItems scimitar = RequiredItems.builder().needs(List.of(new RequiredItems.Need("Dragon scimitar",
+			ItemRequirements.item(ItemID.DRAGON_SCIMITAR), true))).build();
+		String scimitarKey = "skill:SHERLOCK:equip a dragon scimitar.";
+		Step scimitarStep = step(scimitarKey).toBuilder().data(StepIndex.read(new Gson()).entry(scimitarKey)).build();
+		lines.add(line("fresh, short of the level, the quest and the item: every reason named, the step blocked",
+			checked(input(fresh, scimitarStep, PlanStart.teleportOnly(ANYWHERE), plain).required(scimitar).build())));
 		lines.add(line("stopWildernessClues, King Black Dragon's lair: only reachable through it, stopped",
 			checked(input(maxed, step("emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask."),
 				PlanStart.teleportOnly(ANYWHERE), stopped).build())));
@@ -656,6 +663,10 @@ public class EdgeCaseRoutesTest
 			out.append("\n  danger    ").append(plan.getDanger());
 		}
 		plan.getRequirementNotes().forEach(note -> out.append("\n  needs     ").append(note));
+		if (plan.isBlocked())
+		{
+			out.append("\n  blocked");
+		}
 		return out.toString();
 	}
 

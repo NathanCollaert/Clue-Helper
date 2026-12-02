@@ -76,7 +76,7 @@ public class BakedDataTest
 	@Test
 	public void runeModelIsBakedFromTheCurrentCacheSlice() throws IOException
 	{
-		assertBaked(RuneLoader.JSON, RuneLoader.json(DataBake.GSON));
+		assertBaked(RuneLoader.JSON, DataBake.fieldPerLine(DataBake.GSON.toJsonTree(RuneLoader.load())));
 	}
 
 	@Test

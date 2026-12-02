@@ -170,14 +170,18 @@ final class PathObjects
 
 	/**
 	 * The object a row crosses. Across a short hop on one floor it stands between the row's ends: the Kharazi Jungle's
-	 * bushes share one id, and the one beside the origin is as near as the one in front of it.
+	 * bushes share one id, and the one beside the origin is as near as the one in front of it. A wall crossed between
+	 * neighbouring tiles stands on one of them: once it is gone (a web slashed), the one beside it is no way through.
 	 */
 	private TileObject rowObject(WorldView view, Exit row, WorldPoint origin)
 	{
 		WorldPoint end = row.getDestination();
 		boolean hop = end.getPlane() == origin.getPlane() && end.distanceTo2D(origin) <= ROW_OBJECT_TILES;
+		boolean step = hop && end.distanceTo2D(origin) <= 1;
+		Predicate<TileObject> crossed = object -> isObject(object, row.getObjectId()) && (!step || !(object instanceof WallObject)
+			|| object.getWorldLocation().equals(origin) || object.getWorldLocation().equals(end));
 		// Stepping stones put the same rock on both sides of the water: the near one is clicked to jump to the far one
-		return nearestAround(view, origin, object -> isObject(object, row.getObjectId()), (at, object) -> hop
+		return nearestAround(view, origin, crossed, (at, object) -> hop
 			? (squaredDistance(at, origin) + squaredDistance(at, end)) * TIE_BREAK + squaredDistance(at, origin)
 			: squaredDistance(at, origin));
 	}

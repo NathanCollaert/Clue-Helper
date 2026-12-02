@@ -16,6 +16,7 @@ public class GuideBox
 	public static final GuideBox EMPTY = GuideBox.builder().state(BoxState.NO_CLUE).build();
 	private static final String NO_ROUTE = "No route from what you have";
 	private static final String NO_PLAN_YET = "Waiting for the first plan";
+	private static final String CANT_DO_YET = "Can't do this step yet";
 	private static final Set<String> ROUTE_NOTES = Set.of(NO_ROUTE, NO_PLAN_YET, "Walk too long", "No target tile for this step yet");
 
 	BoxState state;
@@ -31,6 +32,8 @@ public class GuideBox
 	String danger;
 	/** Null outside a hot/cold step, or when the route says it all. */
 	HotColdView hotCold;
+	/** The step can't be done with what the player has: the title says so, and the notes say why. */
+	boolean blocked;
 
 	/** What the player is asked to do once, so that what they own counts. */
 	@Value
@@ -49,12 +52,16 @@ public class GuideBox
 	/** "Working…" only while there is nothing else to show: a re-plan keeps the last guidance on screen. */
 	public String title()
 	{
+		if (blocked)
+		{
+			return CANT_DO_YET;
+		}
 		return state == BoxState.WORKING && hasGuidance() ? null : state.getTitle();
 	}
 
 	public String detail()
 	{
-		return title() == null ? null : state.getDetail();
+		return blocked || title() == null ? null : state.getDetail();
 	}
 
 	private boolean hasGuidance()
@@ -85,7 +92,9 @@ public class GuideBox
 		{
 			return box.danger(plan.getDanger()).build();
 		}
-		if (now != null)
+		boolean blocked = plan.isBlocked() && committed == null;
+		box.blocked(blocked);
+		if (now != null && !blocked)
 		{
 			box.now(now.getText()).nowItems(now.getItems()).nowDetail(now.getDetail())
 				.next(next == null ? null : upcomingLine(next));

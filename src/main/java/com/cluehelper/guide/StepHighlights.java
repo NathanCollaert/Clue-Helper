@@ -66,10 +66,12 @@ final class StepHighlights
 				return actHighlights(shown, current, step);
 			case EXIT:
 				Exit exit = current.getExit();
-				MenuTarget way = thenClicks(wayTarget(exit.getObjectId(), exit.getOption()),
+				MenuTarget opened = wayTarget(exit.getObjectId(), exit.getOption());
+				MenuTarget way = thenClicks(exit.getClosed() < 0 ? opened : opened.toBuilder().path(List.of(OPEN_OPTION, exit.getOption())).build(),
 					exit.getChat().isEmpty() ? List.of() : List.of(exit.getChat()));
 				Set<Integer> forms = new HashSet<>(way.getObjectIds());
 				forms.addAll(exit.getOtherForms());
+				forms.addAll(exit.getClosed() < 0 ? Set.of() : Set.of(exit.getClosed()));
 				return shown.menuTarget(withDialogue(way.toBuilder().objectIds(Set.copyOf(forms)).build(), wayInOf(step, exit))).build();
 			case WALK:
 				// Gear that only works at the way in goes on there first: its walk leads to the spot, not the object
@@ -131,6 +133,13 @@ final class StepHighlights
 		}
 		boolean taking = act.getDone() == SubStep.Done.STASH_WITHDRAWN && step != null;
 		return taking ? step.getRequirements().getStashObjectId() : StepRequirements.NO_STASH;
+	}
+
+	/** The STASH unit's Search, filled and coloured in its menu: at the act, and on the walk to it. */
+	static Highlights.HighlightsBuilder searchStash(Highlights.HighlightsBuilder shown, int stash)
+	{
+		return shown.menuTarget(MenuTarget.builder().objectIds(Set.of(stash)).path(List.of(SEARCH_OPTION)).build())
+			.objectOption(SEARCH_OPTION);
 	}
 
 	List<TileObject> fillObjects(List<TileObject> objects, Highlights shown)
@@ -230,7 +239,7 @@ final class StepHighlights
 		int stash = stashOf(current, step);
 		if (stash != StepRequirements.NO_STASH)
 		{
-			return shown.menuTarget(MenuTarget.builder().objectIds(Set.of(stash)).build()).objectOption(SEARCH_OPTION).build();
+			return searchStash(shown, stash).build();
 		}
 		if (!current.getActItems().isEmpty() && !waitsForDepositBox(current) && isAtWaypoint(current))
 		{

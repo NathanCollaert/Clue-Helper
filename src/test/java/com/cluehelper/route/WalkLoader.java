@@ -1,6 +1,10 @@
 package com.cluehelper.route;
 
 import com.cluehelper.transport.*;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -19,6 +23,7 @@ public final class WalkLoader
 	public static final Path JSON = Paths.get("src/main/resources/com/cluehelper/route/walk", WalkTable.JSON);
 	public static final Path COLUMNS = Paths.get("src/main/resources/com/cluehelper/route/walk", WalkTable.COLUMNS);
 	private static final Path SOURCES = Paths.get("src/test/resources/com/cluehelper/route/walk");
+	private static final Path STEP_SOURCES = Paths.get("src/test/resources/com/cluehelper/step/steps");
 	private static final List<String> GATE_COLUMNS = List.of(RequirementParser.SKILLS, RequirementParser.QUESTS,
 		RequirementParser.VARBITS, RequirementParser.VARPS, RequirementParser.ITEMS);
 	private static final int FIRST_GATE_COLUMN = 1;
@@ -41,6 +46,7 @@ public final class WalkLoader
 	private int[] entryOpen;
 	private int[] entryAlternative;
 	private int[] entryAlternativeGateSet;
+	private int[] entryExit;
 	private int[] reverseStart;
 	private int[] reverseEntry;
 	private int[] entryFrom;
@@ -113,6 +119,8 @@ public final class WalkLoader
 		json.put("rowObjectsAt", rowObjectsAt(rowObjects));
 		json.put("slashGate", slashGate(rowObjects));
 		Map<VarCheck.Kind, Set<Integer>> watched = watchedVars(watchedRequirements);
+		watched.get(VarCheck.Kind.VARBIT).addAll(stepNeedVars("varbit"));
+		watched.get(VarCheck.Kind.VARP).addAll(stepNeedVars("varp"));
 		json.put("watchedVarbits", watched.get(VarCheck.Kind.VARBIT));
 		json.put("watchedVarps", watched.get(VarCheck.Kind.VARP));
 		return new Baked(json, columnsByField());
@@ -129,6 +137,7 @@ public final class WalkLoader
 		columns.put("entryOpen", entryOpen);
 		columns.put("entryAlternative", entryAlternative);
 		columns.put("entryAlternativeGateSet", entryAlternativeGateSet);
+		columns.put("entryExit", entryExit);
 		columns.put("reverseStart", reverseStart);
 		columns.put("reverseEntry", reverseEntry);
 		columns.put("entryFrom", entryFrom);
@@ -215,6 +224,21 @@ public final class WalkLoader
 		entryOpen = open.toArray();
 		entryAlternative = alternative.toArray();
 		entryAlternativeGateSet = alternativeSet.toArray();
+		entryExit = new int[entryTo.length];
+		Arrays.fill(entryExit, -1);
+		for (int node = 0; node < nodes; node++)
+		{
+			for (int exits = in.next(); exits > 0; exits--)
+			{
+				int row = in.next();
+				int position = 0;
+				for (int crossing = in.next(); crossing > 0; crossing--)
+				{
+					position += in.next();
+					entryExit[entryStart[node] + position] = row;
+				}
+			}
+		}
 	}
 
 	private void readRows(Varints in)
@@ -313,7 +337,7 @@ public final class WalkLoader
 				Set<Integer> forms = new TreeSet<>(first.getOtherForms());
 				forms.add(later.getObjectId());
 				return new Exit(first.getOrigin(), first.getDestination(), first.getOption(), first.getTarget(), first.getText(),
-					first.getObjectId(), forms, first.getChat());
+					first.getObjectId(), forms, first.getChat(), first.getClosed());
 			});
 		}
 		return byRow;
@@ -358,6 +382,35 @@ public final class WalkLoader
 	}
 
 	/** Every var a gate reads, directly or as an item clause's var branch, by kind. */
+	/**
+	 * The varbits or varps ({@code kind}) a step's needs read (an unlocked emote, a quest's stage). The plugin reads
+	 * only the vars it watches, and it watches this table's from the start, so a step need's var is listed here too.
+	 */
+	private static Set<Integer> stepNeedVars(String kind) throws IOException
+	{
+		Set<Integer> vars = new TreeSet<>();
+		try (DirectoryStream<Path> files = Files.newDirectoryStream(STEP_SOURCES, "*.json"))
+		{
+			for (Path file : files)
+			{
+				JsonObject steps = new Gson().fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class).getAsJsonObject("steps");
+				for (Map.Entry<String, JsonElement> step : steps.entrySet())
+				{
+					JsonElement needs = step.getValue().getAsJsonObject().get("needs");
+					for (JsonElement need : needs == null ? new JsonArray() : needs.getAsJsonArray())
+					{
+						JsonElement var = need.getAsJsonObject().get(kind);
+						if (var != null)
+						{
+							vars.add(var.getAsInt());
+						}
+					}
+				}
+			}
+		}
+		return vars;
+	}
+
 	private static Map<VarCheck.Kind, Set<Integer>> watchedVars(List<Requirements> requirements)
 	{
 		Map<VarCheck.Kind, Set<Integer>> watched = new EnumMap<>(VarCheck.Kind.class);
@@ -383,7 +436,9 @@ public final class WalkLoader
 	private static Exit rowAction(String[] c, Set<Integer> otherForms)
 	{
 		int objectId = c[4].isEmpty() ? -1 : Integer.parseInt(c[4]);
-		return new Exit(parseTile(c[0]), parseTile(c[1]), c[2], c[3], exitText(c[2], c[3]), objectId, otherForms, c.length > 5 ? c[5] : "");
+		int closed = c.length > 6 && !c[6].isEmpty() ? Integer.parseInt(c[6]) : -1;
+		return new Exit(parseTile(c[0]), parseTile(c[1]), c[2], c[3], exitText(c[2], c[3]), objectId, otherForms, c.length > 5 ? c[5] : "",
+			closed);
 	}
 
 	/** The guide's line for a row's option and its object or NPC name, which is empty when unknown. */
@@ -454,7 +509,7 @@ public final class WalkLoader
 			RequirementParser.VARPS, RequirementParser.ITEMS),
 		BANKS("banks.tsv", "Tile", "Name", RequirementParser.MEMBERS, RequirementParser.SKILLS, RequirementParser.QUESTS,
 			RequirementParser.VARBITS, RequirementParser.VARPS, RequirementParser.ITEMS, "GroupStorage"),
-		EXITS("exits.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat"),
+		EXITS("exits.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat", "Closed"),
 		ROW_OBJECTS("row-objects.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat"),
 		NODES("nodes.tsv", "id", "x", "y", "z", "placedX", "placedY", "placedZ", "kinds");
 

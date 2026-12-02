@@ -70,6 +70,26 @@ public final class WalkCosts
 	}
 
 	/**
+	 * The first exit a walk to {@code tile} goes through, though it walks on past it (the Heroes' Guild ladder on the way
+	 * to the STASH below it); else {@link #exitTo}.
+	 */
+	public Exit firstExitTo(WorldPoint tile)
+	{
+		int packed = tile == null ? WalkSearch.NONE : WalkTable.pack(tile);
+		if (tile == null || search.cost(packed) == UNREACHED)
+		{
+			return exitTo(tile);
+		}
+		Exit first = null;
+		for (int at = packed; at != WalkSearch.NONE; at = search.parent(at))
+		{
+			int via = search.via(at);
+			first = via != WalkSearch.NONE && ground.table.rowIsExit[via] ? ground.exit(via) : first;
+		}
+		return first;
+	}
+
+	/**
 	 * The walk to a tile by {@code tile}: itself, else a straight neighbour with no wall between (a crate, a fairy
 	 * ring), else the nearest within 2 tiles.
 	 */

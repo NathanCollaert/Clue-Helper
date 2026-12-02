@@ -1,6 +1,5 @@
 package com.cluehelper.player;
 
-import com.google.gson.Gson;
 import java.nio.file.*;
 import java.util.*;
 import net.runelite.api.EnumID;
@@ -47,11 +46,6 @@ public final class RuneLoader
 	public static List<Spell> spells()
 	{
 		return spells(new RuneModelTest.SliceCacheView(SLICE));
-	}
-
-	public static String json(Gson gson)
-	{
-		return gson.toJson(load()) + "\n";
 	}
 
 	static RuneModel load(CacheView cache)

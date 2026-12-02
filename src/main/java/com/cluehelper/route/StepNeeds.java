@@ -47,7 +47,7 @@ public class StepNeeds
 	/** By whether the player is at the place, which a made-there alternative depends on. */
 	final Map<Map.Entry<StepIndex.Alternative, Boolean>, ItemRequirement> widened = new HashMap<>();
 	final Map<Integer, ItemRequirement> keys = new HashMap<>();
-	/** One requirement per item id picked from a brought-if-owned entry, for the same reason. */
+	/** One requirement per item id picked from a first-preferred brought-if-owned entry, for the same reason. */
 	final Map<Integer, ItemRequirement> ownedPicks = new HashMap<>();
 
 	@Inject
@@ -93,7 +93,7 @@ public class StepNeeds
 				continue;
 			}
 			boolean fetchedOnTheWay = gettingLeft && way.getFrom() != null;
-			ItemRequirement item = way.isBroughtIfOwned() ? firstOwned(way) : wayInItem(way);
+			ItemRequirement item = way.isBroughtIfOwned() ? owned(way) : wayInItem(way);
 			if (!fetchedOnTheWay && !usedUpGoingIn(way, step) && item != null)
 			{
 				needs.add(new RequiredItems.Need(way.getName(), item, false));
@@ -129,12 +129,19 @@ public class StepNeeds
 		return wayInItems.computeIfAbsent(levels == null ? way : List.of(way, ids), key -> anyOf(way.getName(), ids));
 	}
 
-	/** The first of the item's ids the player owns, as its own requirement; null while none is owned. */
-	private ItemRequirement firstOwned(StepIndex.Requires way)
+	/**
+	 * Null while the player owns none of the item; else any of it, so a carried one does without a bank stop, or only
+	 * the first owned for a first-preferred item (the least charged lockpick).
+	 */
+	private ItemRequirement owned(StepIndex.Requires way)
 	{
 		Set<Integer> owned = ownedItemIds.get();
-		return way.getIds().stream().filter(owned::contains).findFirst()
-			.map(id -> ownedPicks.computeIfAbsent(id, first -> anyOf(way.getName(), List.of(first)))).orElse(null);
+		Integer first = way.getIds().stream().filter(owned::contains).findFirst().orElse(null);
+		if (first == null || !way.isFirstPreferred())
+		{
+			return first == null ? null : wayInItem(way);
+		}
+		return ownedPicks.computeIfAbsent(first, id -> anyOf(way.getName(), List.of(id)));
 	}
 
 	private boolean isOptional(String name, StepIndex.Entry data)

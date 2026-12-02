@@ -2,6 +2,7 @@ package com.cluehelper.route;
 
 import com.cluehelper.player.Book;
 import com.cluehelper.transport.*;
+import java.util.List;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
@@ -40,6 +41,9 @@ public class Leg
 	SpellbookChange change;
 	/** The book after the leg; for a pending Spellbook Swap, the temporary book. */
 	Book bookAfter;
+	/** The exits a walk of the walk data crosses, in order (a cave, then a crevasse inside it). */
+	@Builder.Default
+	List<Exit> exits = List.of();
 
 	public static Leg teleport(WorldPoint from, CatalogRow row, int halfTicks, Book book)
 	{

@@ -152,7 +152,7 @@ public class ActWatcher
 		switch (done)
 		{
 			case STASH_WITHDRAWN:
-				return withdrawTick >= since;
+				return holdsStashItems(since);
 			case STASH_DEPOSITED:
 				return depositTick >= since;
 			case URI_HERE:

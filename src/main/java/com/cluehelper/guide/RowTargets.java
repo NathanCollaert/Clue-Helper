@@ -38,6 +38,13 @@ final class RowTargets
 		return line(row).objectIds(row.getObjects()).npcIds(row.getNpcs()).path(row.getClicks()).build();
 	}
 
+	/** An NPC a ride the player can't take names (Holgart without his boat): never a stand-in for another ride's crew. */
+	boolean isLockedRideNpc(int npcId)
+	{
+		return availability.getCarried().getRows().stream()
+			.anyMatch(judged -> !judged.isAvailable() && judged.getRow().getNpcs().contains(npcId));
+	}
+
 	/** The menu line the row picks, by its kind and what identifies it. */
 	static MenuTarget.MenuTargetBuilder line(CatalogRow row)
 	{

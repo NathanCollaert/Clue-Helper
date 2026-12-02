@@ -198,6 +198,12 @@ public class PlayerSnapshot
 		return quests.get(quest) == QuestState.FINISHED;
 	}
 
+	public boolean started(Quest quest)
+	{
+		QuestState state = quests.get(quest);
+		return state != null && state != QuestState.NOT_STARTED;
+	}
+
 	/** Null when the snapshot didn't read it. */
 	public Integer varbit(int id)
 	{

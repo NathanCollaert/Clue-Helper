@@ -883,6 +883,11 @@ public class SceneOverlay extends Overlay
 		boolean wayIn = isWayInClicked(event);
 		TileObject clicked = Stream.concat(pathObjects.keySet().stream(), wayIn ? guide.getHighlightObjects().stream() : Stream.empty())
 			.filter(object -> object.getId() == event.getId()).findFirst().orElse(null);
+		if (wayIn && clicked == null)
+		{
+			startCrossing(true);
+			return;
+		}
 		if (clicked == null || view == null || AbyssObstacles.isObstacle(clicked.getId()) || !wayIn && opensInPlace(view, clicked))
 		{
 			return;
@@ -939,12 +944,15 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	/** The step's way in taken (a slope slid down): no line is drawn until the player is through and stands idle. */
+	/**
+	 * The step's way in taken (a slope slid down), also from the walk there: no line is drawn until the player is through
+	 * and stands idle.
+	 */
 	private boolean isWayInClicked(MenuOptionClicked event)
 	{
 		SubStep current = guide.getCurrent();
-		return current != null && current.getKind() == SubStep.Kind.ENTER
-			&& guide.getHighlights().getMenuTarget().getObjectIds().contains(event.getId());
+		return current != null && current.getWayIn() != null && (current.getWayIn().getObject() == event.getId()
+			|| current.getKind() == SubStep.Kind.ENTER && guide.getHighlights().getMenuTarget().getObjectIds().contains(event.getId()));
 	}
 
 	/** Client thread. The items used on objects the line leads through: a strange old lockpick on a Barrows door. */
@@ -990,12 +998,16 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	/** Its time is up, or the player has had a tick to step in and stands idle. */
+	/**
+	 * Its time is up, or the player has had a tick to step in and stands idle on a tile. A sled sliding down a slope passes
+	 * the pose check while still moving, so the model must also have reached its tile.
+	 */
 	private boolean isOver(int fromTick, int maxTicks)
 	{
 		Player local = client.getLocalPlayer();
 		int since = client.getTickCount() - fromTick;
-		boolean idle = local != null && local.getAnimation() == NO_ANIMATION && local.getPoseAnimation() == local.getIdlePoseAnimation();
+		boolean idle = local != null && local.getAnimation() == NO_ANIMATION && local.getPoseAnimation() == local.getIdlePoseAnimation()
+			&& local.getLocalLocation().equals(LocalPoint.fromWorld(client.getTopLevelWorldView(), local.getWorldLocation()));
 		return since > maxTicks || since >= CROSSING_START_TICKS && idle;
 	}
 

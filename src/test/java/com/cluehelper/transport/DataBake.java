@@ -33,6 +33,7 @@ public final class DataBake
 	private static final JsonSerializer<Set<?>> SORTED_SETS = (set, type, context) ->
 		context.serialize(set.stream().map(String::valueOf).sorted().toArray(String[]::new));
 	static final Gson GSON = RuneLiteAPI.GSON.newBuilder().registerTypeHierarchyAdapter(Set.class, SORTED_SETS).create();
+	private static final Gson INDENTED = GSON.newBuilder().setPrettyPrinting().create();
 
 	private DataBake()
 	{
@@ -40,7 +41,7 @@ public final class DataBake
 
 	public static void main(String[] args) throws IOException
 	{
-		Files.writeString(CATALOG, recordPerLine(GSON.toJsonTree(CatalogLoader.load())), StandardCharsets.UTF_8);
+		Files.writeString(CATALOG, fieldPerLine(GSON.toJsonTree(CatalogLoader.load())), StandardCharsets.UTF_8);
 		WalkLoader.Baked walk = WalkLoader.load();
 		Files.writeString(WalkLoader.JSON, walkJson(walk), StandardCharsets.UTF_8);
 		try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(WalkLoader.COLUMNS)))
@@ -48,7 +49,7 @@ public final class DataBake
 			out.write(walk.getColumns());
 		}
 		Files.writeString(StepLoader.JSON, stepsJson(), StandardCharsets.UTF_8);
-		Files.writeString(RuneLoader.JSON, RuneLoader.json(GSON), StandardCharsets.UTF_8);
+		Files.writeString(RuneLoader.JSON, fieldPerLine(GSON.toJsonTree(RuneLoader.load())), StandardCharsets.UTF_8);
 		Files.write(TABLES, tablesWithValues(), StandardCharsets.UTF_8);
 		System.out.println("baked " + CATALOG + ", " + WalkLoader.JSON + ", " + WalkLoader.COLUMNS + ", " + StepLoader.JSON + ", " + RuneLoader.JSON + " and " + TABLES);
 	}
@@ -60,7 +61,16 @@ public final class DataBake
 
 	static String stepsJson() throws IOException
 	{
-		return recordPerLine(StepLoader.tree(StepLoader.load()));
+		return fieldPerLine(StepLoader.tree(StepLoader.load()));
+	}
+
+	/**
+	 * Every field on a line of its own, indented: a pull request shows which field of which step or row changed, not a
+	 * whole record's line. The steps, the catalog and the rune model are written so; the jar compresses the indents away.
+	 */
+	static String fieldPerLine(JsonElement json)
+	{
+		return INDENTED.toJson(json) + "\n";
 	}
 
 	/**

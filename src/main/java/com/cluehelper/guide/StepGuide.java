@@ -175,7 +175,10 @@ public class StepGuide
 		return listedAt(index + 1);
 	}
 
-	/** During a fight, the act to do again. Past a bank stop, what follows its task, which the stop shows already. */
+	/**
+	 * During a fight, the act to do again. Past a bank stop, what follows its task, which the stop shows already. A gear
+	 * act names the pieces carried for it now, as it will once current.
+	 */
 	public SubStep getNext()
 	{
 		if (fight != null && fight.getAgain() != null)
@@ -188,7 +191,8 @@ public class StepGuide
 		{
 			at++;
 		}
-		return listedAt(at);
+		SubStep next = listedAt(at);
+		return next == null ? null : gearActs.refresh(next, routeStep);
 	}
 
 	/**
@@ -731,7 +735,8 @@ public class StepGuide
 	 * An act's NPC given by name (Fycie) is found by name; the overlay leaves it to core while core marks it. Shortest
 	 * Path names one NPC per ride (a charter's Trader Crewmember), but a port's crew have several ids: when the named one
 	 * isn't there, an NPC of the same name near the boarding tile with the ride's option is it, else any NPC there with
-	 * that option (a boat's ride may be another NPC's than the one the row names).
+	 * that option (a boat's ride may be another NPC's than the one the row names), unless a ride the player can't take
+	 * names it.
 	 */
 	private List<NPC> npcsFor(MenuTarget target)
 	{
@@ -746,7 +751,8 @@ public class StepGuide
 			return named;
 		}
 		String name = client.getNpcDefinition(target.getNpcIds().iterator().next()).getName();
-		List<NPC> offering = sceneObjects.npcsNear(boarding, RIDE_NPC_TILES, target.getPath().get(0));
+		List<NPC> offering = sceneObjects.npcsNear(boarding, RIDE_NPC_TILES, target.getPath().get(0)).stream()
+			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(Collectors.toUnmodifiableList());
 		List<NPC> sameName = offering.stream().filter(npc -> npc.getName() != null && npc.getName().equalsIgnoreCase(name))
 			.collect(Collectors.toUnmodifiableList());
 		return sameName.isEmpty() ? offering : sameName;
@@ -1100,12 +1106,17 @@ public class StepGuide
 	private void noteDeposit(Step ended, Step next)
 	{
 		boolean emote = ended != null && ClueTypes.EMOTE.equals(ended.getType()) && ended.getData().getStash() != null;
-		boolean takenFromStash = actWatcher.holdsStashItems(stepSince);
-		if (!emote || !takenFromStash || next != null && ended.getKey().equals(next.getKey()))
+		if (!emote || next != null && ended.getKey().equals(next.getKey()))
 		{
 			return;
 		}
 		StashMemory.State stash = stepNeeds.of(ended).getStash();
+		// The unit's emptied state is kept in the profile; this session's withdraw alone is lost on a logout or restart
+		boolean takenFromStash = actWatcher.holdsStashItems(stepSince) || stash == StashMemory.State.EMPTY;
+		if (!takenFromStash)
+		{
+			return;
+		}
 		List<String> back = itemsToPutBack(ended);
 		if ((stash == StashMemory.State.FILLED || stash == StashMemory.State.EMPTY) && !back.isEmpty())
 		{
@@ -1440,9 +1451,10 @@ public class StepGuide
 	{
 		scene = SceneHighlights.NONE;
 		highlights = stepHighlights.refreshed(stepHighlights.of(getCurrent(), routeStep), getCurrent(), routeStep);
-		if (stashAhead() != StepRequirements.NO_STASH)
+		int stash = stashAhead();
+		if (stash != StepRequirements.NO_STASH)
 		{
-			highlights = highlights.toBuilder().objectOption(StepHighlights.SEARCH_OPTION).build();
+			highlights = StepHighlights.searchStash(highlights.toBuilder(), stash).build();
 		}
 	}
 

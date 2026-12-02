@@ -7,6 +7,7 @@
 383	Raw shark	-1	||||Drop
 440	Iron ore	-1	||||Drop
 449	Adamantite ore	-1	||||Drop
+526	Bones	-1	Bury||||Drop
 536	Dragon bones	-1	Bury||||Drop
 544	Monk's robe top	4	|Wear|||Drop
 552	Ghostspeak amulet	2	|Wear|||Drop
@@ -1326,3 +1327,17 @@
 34428	Elemental amulet	2	|Wear|||Drop
 34631	Net trap	-1	||||Drop
 34723	Archivist's folio	-1	Read||Charge|Check|Drop
+35039	Graceful hood	0	|Wear|||Drop
+35041	Graceful hood	0	|Wear|||Drop
+35042	Graceful cape	1	|Wear|||Drop
+35044	Graceful cape	1	|Wear|||Drop
+35045	Graceful top	4	|Wear|||Drop
+35047	Graceful top	4	|Wear|||Drop
+35048	Graceful legs	7	|Wear|||Drop
+35050	Graceful legs	7	|Wear|||Drop
+35051	Graceful gloves	9	|Wear|||Drop
+35053	Graceful gloves	9	|Wear|||Drop
+35054	Graceful boots	10	|Wear|||Drop
+35056	Graceful boots	10	|Wear|||Drop
+19631	Ape atoll teleport	-1	Break||||Drop
+385	Shark	-1	Eat||||Drop

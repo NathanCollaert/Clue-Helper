@@ -12,6 +12,7 @@ import java.util.regex.*;
 import java.util.stream.Stream;
 import net.runelite.api.Prayer;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import static java.util.stream.Collectors.*;
 import com.cluehelper.step.SubStep.Kind;
 
@@ -33,6 +34,8 @@ public final class ActParts
 	private static final Set<String> TYPES_WITH_OWN_ACT = Set.of(ClueTypes.EMOTE, ClueTypes.MUSIC, ClueTypes.HOT_COLD, ClueTypes.SKILL);
 	/** Core's emotes of each emote step in order, by key: the plugin has them only in these baked acts. */
 	private static final Map<String, List<String>> EMOTES = emotesByKey();
+	private static final String SWING_BULLROARER = "Swing the bullroarer";
+	private static final String SWING_OPTION = "Swing";
 	private static final Pattern ACTIVATE_PRAYER = Pattern.compile("activate the (\\w+) prayer\\.?");
 
 	private ActParts()
@@ -257,7 +260,7 @@ public final class ActParts
 		if (isDig(step))
 		{
 			return List.of(main.toBuilder().text("Dig").detail(withFloor(step, source, source.getNote())).fights(fights(source))
-				.again("Dig again").build());
+				.again("Dig again").actItems(Set.of(ItemID.SPADE, ItemID.EASTER23_SPADE)).actOption("Dig").build());
 		}
 		if (source.getChallenge() != null && !step.getNpcs().isEmpty())
 		{
@@ -279,12 +282,24 @@ public final class ActParts
 			acts.add(LegSteps.walkToClue(spot, SubSteps.ARRIVE_TILES, step.getData()));
 		}
 		List<String> stepEmotes = EMOTES.getOrDefault(step.getKey(), List.of());
-		String emotes = stepEmotes.isEmpty() ? "the emote" : String.join(", then ", stepEmotes);
-		acts.add(SubStep.of(Kind.ACT, "Perform " + emotes)
-			.done(SubStep.Done.URI_HERE).fights(fights(source)).again("Perform " + emotes + " again").tab(SubStep.Tab.EMOTES).build());
+		acts.add(stepEmotes.equals(List.of(Emote.BULL_ROARER.getName())) ? swingBullroarer(source) : perform(stepEmotes, source));
 		acts.add(SubStep.of(Kind.ACT, "Talk to Uri")
 			.option(TALK_OPTION).npcIds(URI_IDS).build());
 		return List.copyOf(acts);
+	}
+
+	private static SubStep perform(List<String> stepEmotes, StepSource.Entry source)
+	{
+		String emotes = stepEmotes.isEmpty() ? "the emote" : String.join(", then ", stepEmotes);
+		return SubStep.of(Kind.ACT, "Perform " + emotes)
+			.done(SubStep.Done.URI_HERE).fights(fights(source)).again("Perform " + emotes + " again").tab(SubStep.Tab.EMOTES).build();
+	}
+
+	/** Core's one "emote" that is no emote: the Watchtower's bullroarer is an item, swung from the inventory. */
+	private static SubStep swingBullroarer(StepSource.Entry source)
+	{
+		return SubStep.of(Kind.ACT, SWING_BULLROARER).actItems(Set.of(ItemID.BULLROARER)).actOption(SWING_OPTION)
+			.done(SubStep.Done.URI_HERE).fights(fights(source)).again(SWING_BULLROARER + " again").tab(Tab.INVENTORY).build();
 	}
 
 	private static Map<String, List<String>> emotesByKey()
