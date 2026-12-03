@@ -1,4 +1,4 @@
-# Seeded by tools/catalog/seed.py in Clue-Helper-Tools from Shortest Path 9c83c97 (BSD-2, see NOTICE). Don't edit: fix in that repo's tools/catalog/fixes.tsv.
+# Seeded by tools/catalog/seed.py in Clue-Helper-Tools from Shortest Path 0855bfb (BSD-2, see NOTICE). Don't edit: fix in that repo's tools/catalog/fixes.tsv.
 Category	Display info	Origin	Destination	Code	menuOption menuTarget objectID	Items	Skills	Quests	Varbits	VarPlayers	Wilderness level	Duration	Menu ticks	Consumable	Spends	Book	Members	House	Menu	Planted	Gameval
 boat	Boat: Fishing Platform	2720 3301 0	2782 3273 0		Travel Holgart 7789			Sea Slug	2614=0		-1	9	1	F	none	any	Y		npc Travel		varbit:2614=SLUG2_NPC_TRACK1 npc:7789=HOLGARTLANDTRAVEL
 boat	Boat: Witchaven	2782 3273 0	2720 3301 0		Travel Holgart 5070			Sea Slug	2614=0		-1	9	1	F	none	any	Y		npc Travel		varbit:2614=SLUG2_NPC_TRACK1 npc:5070=HOLGARTPLATFORM
@@ -102,6 +102,9 @@ boat	Boat: Northern Coast	3191 2370 0	3197 2531 0		Travel Rowboat 57952				18321
 boat	Boat: Eastern Coast	3191 2370 0	3264 2463 0		Travel Rowboat 57952				18321>3		-1	6	1	F	none	any	Y		op Travel > Eastern Coast		varbit:18321=TT object:57952=CONCH_ROWBOAT_SOUTH
 boat	Boat: the Leviathan	2064 6436 0	2066 6370 0		Travel Rowboat 49212				15128>37		-1	5	1	F	none	any	Y		op Travel		varbit:15128=DT2_SCAR object:49212=DT2_SCAR_BOAT_CAMP
 boat	Boat: the Scar	2066 6370 0	2064 6436 0		Travel Rowboat 49213						-1	5	1	F	none	any	Y		op Travel		object:49213=DT2_SCAR_BOAT_ISLAND
+boat	Boat: the Graveyard	2632 3703 0	2757 3970 0		Talk-to Fremennik warrior 16773				16952>42;16952<61		-1	20	1	F	none	any	Y		npc Talk-to		varbit:16952=GRAVEYARD npc:16773=GRAVEYARD_WARBAND_BOARDING_NPC
+boat	Boat: the Graveyard	2632 3703 0	2757 3970 0		Talk-to Fremennik warrior 16773				16952=68		-1	20	1	F	none	any	Y		npc Talk-to		varbit:16952=GRAVEYARD npc:16773=GRAVEYARD_WARBAND_BOARDING_NPC
+boat	Boat: Rellekka	2757 3970 0	2632 3703 0		Talk-to Fremennik warrior 16943				16952=68		-1	20	1	F	none	any	Y		npc Talk-to		varbit:16952=GRAVEYARD npc:16943=GRAVEYARD_WARBAND_BOARDING_NPC_POST
 boat	Ship: Musa Point	3029 3217 0	2956 3146 0		Musa Point Captain Tobias 14979	995=30					-1	10	1	T	item	any	N		npc Musa Point		item:995=COINS npc:14979=CAPTAIN_TOBIAS_2OP
 boat	Ship: Port Sarim	2956 3146 0	3029 3217 0		Port Sarim Customs officer 14985	995=30					-1	10	1	T	item	any	N		npc Port Sarim		item:995=COINS npc:14985=CUSTOMS_OFFICER_2OP
 boat	Ship: Pandemonium	3029 3217 0	3064 3003 0		The Pandemonium Captain Tobias 14979	995=30		Pandemonium			-1	10	1	T	item	any	Y		npc The Pandemonium		item:995=COINS npc:14979=CAPTAIN_TOBIAS_2OP
