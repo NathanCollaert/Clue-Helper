@@ -18,6 +18,7 @@ final class LegSteps
 	private static final String CODE_SEPARATOR = "-";
 	/** Teleports that land anywhere in a place, by name: how far from the catalog's landing tile a landing still counts. */
 	private static final Map<String, Integer> SCATTERED_LANDING_TILES = Map.of("Dorgesh-kaan sphere", 120);
+	static final String WITHDRAW = "Withdraw from the bank:";
 
 	private LegSteps()
 	{
@@ -65,7 +66,7 @@ final class LegSteps
 			return closeBank();
 		}
 		List<String> items = route.getWithdraw().stream().map(use -> itemLine(use, itemLines)).collect(toList());
-		String text = route.isDepositFirst() ? "Deposit to free slots, then withdraw:" : "Withdraw from the bank:";
+		String text = route.isDepositFirst() ? "Deposit to free slots, then withdraw:" : WITHDRAW;
 		return SubStep.of(Kind.WITHDRAW, text).items(List.copyOf(items))
 			.bankItems(route.getWithdraw().stream().map(ItemUse::getItemId).collect(toUnmodifiableSet()))
 			.carriedAfterBank(route.getCarriedAfterBank()).build();

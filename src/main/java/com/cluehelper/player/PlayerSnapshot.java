@@ -62,6 +62,8 @@ public class PlayerSnapshot
 	@Builder.Default
 	Map<Integer, Charge> charges = Map.of();
 	int freeInventorySlots;
+	/** Kg, as the game shows it: what is carried and worn, weight-reducing pieces taking off theirs. */
+	int weight;
 	/** Placeholders left out; empty except in a banked snapshot. */
 	@Builder.Default
 	Map<Integer, Integer> bank = Map.of();

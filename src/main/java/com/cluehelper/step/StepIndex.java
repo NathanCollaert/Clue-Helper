@@ -462,6 +462,8 @@ public final class StepIndex
 		List<String> dialogue = List.of();
 		/** Ground items to pick up part way in before going on (the Mogre Camp's rocks); null when none. */
 		PickUp pickUp;
+		/** Kg the player must weigh less than to go in (the dive to the Mogre Camp); 0 for no limit. */
+		int maxWeight;
 		/** Its gear goes on at the way in, not before the walk there (a sled is only ridden at the top). */
 		boolean gearThere;
 		/** Entered at one of several places, the one used last remembered (the Barrows crypt with the tunnel). */

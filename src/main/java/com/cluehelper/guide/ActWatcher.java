@@ -169,6 +169,7 @@ public class ActWatcher
 			case SLOTS_EMPTY:
 			case ITEM_HELD:
 			case TRACK_PLAYING:
+			case UNDER_WEIGHT:
 				return false;
 			default:
 				throw new IllegalArgumentException("unhandled act end " + done);

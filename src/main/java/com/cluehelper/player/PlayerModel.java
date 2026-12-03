@@ -400,6 +400,7 @@ public class PlayerModel
 			.spellbook(spellbook())
 			.charges(charges(held))
 			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - usedInventorySlots()))
+			.weight(client.getWeight())
 			.house(house)
 			.plantedTrees(grownPatches.grown())
 			.growingAllotments(grownPatches.growingAllotments())

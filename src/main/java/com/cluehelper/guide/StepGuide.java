@@ -1509,6 +1509,8 @@ public class StepGuide
 				return act.getHeldWhenDone().stream().anyMatch(player.carriedIds()::contains);
 			case TRACK_PLAYING:
 				return isPlaying(act.getTrack());
+			case UNDER_WEIGHT:
+				return player.now().getWeight() < routeStep.getData().getWayIn().getMaxWeight();
 			default:
 				return actWatcher.isDone(act.getDone(), stepSince);
 		}

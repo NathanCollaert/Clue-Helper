@@ -2084,6 +2084,7 @@
         "text": "the Motherlode Mine cave",
         "act": "Enter the Motherlode Mine cave",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -2365,6 +2366,7 @@
         "text": "the Rogues\u0027 Den trapdoor",
         "act": "Enter the Rogues\u0027 Den trapdoor",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -5187,6 +5189,7 @@
         "text": "the Elder Guard at Awowogei\u0027s palace door (talk, and he lets you in)",
         "act": "Talk to the Elder Guard",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -8436,6 +8439,7 @@
         "text": "Rantz\u0027s cave entrance",
         "act": "Enter Rantz\u0027s cave",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -18432,6 +18436,7 @@
         "text": "the Hardwood Grove doors",
         "act": "Pay to enter the Hardwood Grove",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -31470,6 +31475,7 @@
         "text": "the avalanche, down to Ping and Pong\u0027s room",
         "act": "Use the avalanche",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -38140,6 +38146,7 @@
         "text": "the slope down Trollweiss Mountain",
         "act": "Slide down the slope",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": true,
         "remembered": false,
         "tried": []
@@ -39893,6 +39900,7 @@
         "text": "the crevice",
         "act": "Use a rope on the crevice",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -42134,6 +42142,7 @@
         "text": "the Cooking Guild door",
         "act": "Open the Cooking Guild door",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -47116,6 +47125,7 @@
           "No thanks, you\u0027re not having my money.",
           "No, do your worst!"
         ],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -58952,6 +58962,7 @@
         "text": "the Shadow Dungeon ladder",
         "act": "Climb down the Shadow Dungeon ladder",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -59318,6 +59329,7 @@
         "text": "the Jalsavrah pyramid entrance (the mummy is behind one of the four)",
         "act": "Enter the Jalsavrah pyramid",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -59678,6 +59690,7 @@
         "text": "the Shellbane gryphon\u0027s cave",
         "act": "Enter the Shellbane gryphon\u0027s cave",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -60121,6 +60134,7 @@
         "text": "the Desert Mining Camp gate",
         "act": "Open the Desert Mining Camp gate",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -71041,6 +71055,7 @@
         "text": "the Shadow Dungeon ladder",
         "act": "Climb down the Shadow Dungeon ladder",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -73074,6 +73089,7 @@
         "act": "Climb the Agility Pyramid",
         "partWayAct": "Climb to the top",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -73785,6 +73801,7 @@
         "text": "the slope down Trollweiss Mountain",
         "act": "Slide down the slope",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -77616,6 +77633,7 @@
         "text": "the magic axe hut door",
         "act": "Pick the lock of the magic axe hut door",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -78244,6 +78262,7 @@
         "act": "Dig into a crypt",
         "partWayAct": "Search the sarcophagus",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": true,
         "tried": [
@@ -80575,6 +80594,7 @@
         "act": "Start Pyramid Plunder at the Guardian mummy",
         "partWayAct": "Go through rooms 1 to 6",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -84591,6 +84611,7 @@
             "plane": 1
           }
         },
+        "maxWeight": 28,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -95776,6 +95797,7 @@
         "text": "the Nature Altar\u0027s ruins",
         "act": "Enter the Nature Altar\u0027s ruins",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -95973,6 +95995,7 @@
         "text": "the Cosmic Altar\u0027s ruins",
         "act": "Enter the Cosmic Altar\u0027s ruins",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -99853,6 +99876,7 @@
         "text": "the Shade Catacombs\u0027 wooden doors",
         "act": "Open the Shade Catacombs\u0027 doors",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []
@@ -102216,6 +102240,7 @@
         "text": "the werewolf trapdoor",
         "act": "Climb down the werewolf trapdoor",
         "dialogue": [],
+        "maxWeight": 0,
         "gearThere": false,
         "remembered": false,
         "tried": []

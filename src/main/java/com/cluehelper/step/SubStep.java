@@ -34,7 +34,9 @@ public class SubStep
 		/** One of {@code heldWhenDone} is carried or worn. */
 		ITEM_HELD,
 		/** The music tab's now playing is {@code track}. */
-		TRACK_PLAYING
+		TRACK_PLAYING,
+		/** The player weighs less than the step's way in allows. */
+		UNDER_WEIGHT
 	}
 
 	public enum Tab
@@ -156,7 +158,7 @@ public class SubStep
 	/** Gear put on or taken off, or something fetched before the act: done where the player stands, no line to the place. */
 	public boolean isPreparation()
 	{
-		return done == Done.WORN || done == Done.SLOTS_EMPTY || done == Done.ITEM_HELD;
+		return done == Done.WORN || done == Done.SLOTS_EMPTY || done == Done.ITEM_HELD || done == Done.UNDER_WEIGHT;
 	}
 
 	/** Its items go into a bank or deposit box (the master scroll book, weapons before Entrana). */

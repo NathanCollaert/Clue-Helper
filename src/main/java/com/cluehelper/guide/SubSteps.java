@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.Tables;
 import com.cluehelper.memory.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
@@ -46,6 +47,7 @@ public final class SubSteps
 	private static final String DIG = "Dig";
 	private static final String WALK_TO_DIG = "Walk to the dig spot";
 	private static final String DEPOSIT = "Deposit";
+	private static final Map<String, Double> WORN_WEIGHTS = Tables.byKey("worn weight", row -> Double.parseDouble(row.text()));
 
 	/** For item names. */
 	final Client client;
@@ -58,13 +60,16 @@ public final class SubSteps
 	final IntPredicate weaponOrArmour;
 	/** The teleports, for the spirit tree a planted-tree task travels to. */
 	final Supplier<List<CatalogRow>> catalog;
+	/** For an item's weight and slot; null for one with no stats. */
+	final IntFunction<ItemStats> itemStats;
 
 	@Inject
 	SubSteps(Client client, PlayerModel player, BankMemory bankMemory, StepNeeds stepNeeds, RoutePlanner routes, CombatGear gear,
-		AvailabilityService availability)
+		AvailabilityService availability, ItemManager itemManager)
 	{
 		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
-			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports());
+			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports(),
+			itemManager::getItemStats);
 	}
 
 	/** Client thread only. The route's legs as sub-steps, then the step's own acts. */
@@ -77,6 +82,7 @@ public final class SubSteps
 		steps = withGearOnArrival(steps);
 		steps = withEntranaDeposits(steps);
 		steps = withRideItemsWorn(route, steps);
+		steps = withWeightCut(route, steps, step);
 		if (scrollBookOutOfWilderness.getAsBoolean())
 		{
 			steps = ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step));
@@ -176,6 +182,190 @@ public final class SubSteps
 			out.addAll(0, List.of(LegSteps.openBank(null), bankDeposit(banned), LegSteps.closeBank()));
 		}
 		return List.copyOf(out);
+	}
+
+	/**
+	 * A way in with a weight limit (the dive to the Mogre Camp): when the player would weigh too much after the bank, the
+	 * fewest changes that get them under are made there, at a bank first if the route has none. The line to get under
+	 * stays before the way in while they weigh too much, as the bank may not be enough.
+	 */
+	private List<SubStep> withWeightCut(Route route, List<SubStep> steps, Step step)
+	{
+		StepIndex.WayIn way = step.getData().getWayIn();
+		int wayIn = IntStream.range(0, steps.size()).filter(i -> steps.get(i).getWayIn() != null).findFirst().orElse(-1);
+		if (way == null || way.getMaxWeight() == 0 || wayIn < 0)
+		{
+			return steps;
+		}
+		double over = snapshot.get().getWeight() + withdrawnWeight(route) - way.getMaxWeight();
+		if (over < 0)
+		{
+			return steps;
+		}
+		List<SubStep> out = new ArrayList<>(steps);
+		out.add(wayIn, SubStep.of(Kind.ACT, "Get under " + way.getMaxWeight() + " kg").done(SubStep.Done.UNDER_WEIGHT).build());
+		weightCut(over, step, steps).ifPresent(cut -> cutAtBank(out, wayIn, cut));
+		return List.copyOf(out);
+	}
+
+	private double withdrawnWeight(Route route)
+	{
+		return route == null ? 0 : route.getWithdraw().stream().mapToDouble(use -> carriedWeight(use.getItemId(), use.getQuantity())).sum();
+	}
+
+	/** Teleport items and gear go only when nothing else is enough. */
+	private Optional<WeightCut.Cut> weightCut(double over, Step step, List<SubStep> steps)
+	{
+		Set<Integer> needed = neededIds(step, steps);
+		Set<Integer> putOnSlots = steps.stream().filter(sub -> sub.getDone() == SubStep.Done.WORN)
+			.flatMap(sub -> sub.getActItems().stream()).map(this::slot).filter(OptionalInt::isPresent).map(OptionalInt::getAsInt)
+			.collect(toUnmodifiableSet());
+		Set<Integer> neededAndTeleports = new HashSet<>(needed);
+		catalog.get().forEach(row -> row.getRequirements().getItems().forEach(clause -> clause.ids().forEach(neededAndTeleports::add)));
+		return weightCut(over, neededAndTeleports, putOnSlots).or(() -> weightCut(over, needed, putOnSlots));
+	}
+
+	/** Nothing {@code kept} deposited, and no piece put on in a slot something is put on in already or kept worn in. */
+	private Optional<WeightCut.Cut> weightCut(double over, Set<Integer> kept, Set<Integer> putOnSlots)
+	{
+		PlayerSnapshot player = snapshot.get();
+		List<WeightCut.Item> carried = player.getInventory().entrySet().stream()
+			.filter(item -> !kept.contains(item.getKey()) && !isClue(item.getKey()))
+			.map(item -> new WeightCut.Item(item.getKey(), carriedWeight(item.getKey(), item.getValue())))
+			.filter(item -> item.getWeight() > 0).collect(toList());
+		Map<Integer, WeightCut.Item> worn = new HashMap<>();
+		Set<Integer> lockedSlots = new HashSet<>(putOnSlots);
+		for (int itemId : player.getWorn().keySet())
+		{
+			double weight = wornWeight(itemId);
+			if (kept.contains(itemId) || weight <= 0)
+			{
+				slot(itemId).ifPresent(lockedSlots::add);
+			}
+			else
+			{
+				slot(itemId).ifPresent(slot -> worn.put(slot, new WeightCut.Item(itemId, weight)));
+			}
+		}
+		return WeightCut.pick(over, carried, worn, weightReducingPieces(player, lockedSlots));
+	}
+
+	/** The owned piece taking off the most in each slot not locked, the bank's only while banking counts. */
+	private Map<Integer, WeightCut.Piece> weightReducingPieces(PlayerSnapshot player, Set<Integer> lockedSlots)
+	{
+		Map<Integer, WeightCut.Piece> best = new HashMap<>();
+		for (int itemId : new TreeSet<>(stepNeeds.getOwnedItemIds().get()))
+		{
+			Double worn = WORN_WEIGHTS.get(client.getItemDefinition(itemId).getName());
+			OptionalInt slot = slot(itemId);
+			if (worn != null && slot.isPresent() && !lockedSlots.contains(slot.getAsInt()))
+			{
+				double saving = player.getInventory().containsKey(itemId) ? carriedWeight(itemId, 1) - worn : -worn;
+				best.merge(slot.getAsInt(), new WeightCut.Piece(itemId, saving), (a, b) -> b.getSaving() > a.getSaving() ? b : a);
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * What the route and the step use: each sub-step's items, each teleport's, and what the step needs carried or worn,
+	 * its way in's gear included.
+	 */
+	private Set<Integer> neededIds(Step step, List<SubStep> steps)
+	{
+		Set<Integer> needed = new HashSet<>();
+		for (SubStep sub : steps)
+		{
+			needed.addAll(sub.getActItems());
+			needed.addAll(sub.getBankItems());
+			if (sub.getRow() != null)
+			{
+				sub.getRow().getRequirements().getItems().forEach(clause -> clause.ids().forEach(needed::add));
+			}
+		}
+		snapshot.get().carriedIds().stream().filter(itemId -> isStepNeed(step, itemId)).forEach(needed::add);
+		return needed;
+	}
+
+	private boolean isClue(int itemId)
+	{
+		return client.getItemDefinition(itemId).getName().startsWith("Clue scroll");
+	}
+
+	/** A stack weighs as one item. */
+	private double carriedWeight(int itemId, int count)
+	{
+		ItemStats stats = itemStats.apply(itemId);
+		if (stats == null)
+		{
+			return 0;
+		}
+		return stats.getWeight() * (client.getItemDefinition(itemId).isStackable() ? 1 : count);
+	}
+
+	private double wornWeight(int itemId)
+	{
+		Double reduced = WORN_WEIGHTS.get(client.getItemDefinition(itemId).getName());
+		return reduced != null ? reduced : carriedWeight(itemId, 1);
+	}
+
+	private OptionalInt slot(int itemId)
+	{
+		ItemStats stats = itemStats.apply(itemId);
+		return stats == null || !stats.isEquipable() ? OptionalInt.empty() : OptionalInt.of(stats.getEquipment().getSlot());
+	}
+
+	/**
+	 * At the route's last withdraw before the way in, or at a bank opened first: the deposits, then the pieces not carried
+	 * withdrawn with the rest, then put on. Worn items to deposit come off before the bank opens, which hides the
+	 * equipment tab.
+	 */
+	private void cutAtBank(List<SubStep> out, int wayIn, WeightCut.Cut cut)
+	{
+		int withdraw = IntStream.range(0, wayIn).filter(i -> out.get(i).getKind() == Kind.WITHDRAW).reduce((first, last) -> last).orElse(-1);
+		if (withdraw < 0)
+		{
+			out.addAll(0, List.of(LegSteps.openBank(null), LegSteps.closeBank()));
+			withdraw = 1;
+		}
+		Set<Integer> carried = snapshot.get().carriedIds();
+		Set<Integer> fromBank = cut.getEquip().stream().filter(itemId -> !carried.contains(itemId)).collect(toCollection(TreeSet::new));
+		out.set(withdraw, withAlsoWithdrawn(out.get(withdraw), fromBank));
+		int putOn = withdraw;
+		for (int piece : cut.getEquip())
+		{
+			out.add(++putOn, equip(Set.of(piece), fromBank));
+		}
+		int bank = withdraw > 0 && out.get(withdraw - 1).getKind() == Kind.BANK ? withdraw - 1 : withdraw;
+		if (!cut.getDeposit().isEmpty())
+		{
+			out.add(withdraw, bankDeposit(Set.copyOf(cut.getDeposit())));
+		}
+		Set<Integer> offSlots = cut.getDeposit().stream().filter(snapshot.get().getWorn()::containsKey).map(this::slot)
+			.filter(OptionalInt::isPresent).map(OptionalInt::getAsInt).collect(toSet());
+		EquipmentInventorySlot[] off = Arrays.stream(EquipmentInventorySlot.values()).filter(slot -> offSlots.contains(slot.getSlotIdx()))
+			.toArray(EquipmentInventorySlot[]::new);
+		if (off.length > 0)
+		{
+			out.add(bank, takeOff(List.of(new SlotLimitationRequirement("Too heavy", off))).build());
+		}
+	}
+
+	private SubStep withAlsoWithdrawn(SubStep withdraw, Set<Integer> itemIds)
+	{
+		if (itemIds.isEmpty())
+		{
+			return withdraw;
+		}
+		Set<Integer> bankItems = new HashSet<>(withdraw.getBankItems());
+		bankItems.addAll(itemIds);
+		List<String> items = new ArrayList<>(withdraw.getItems());
+		items.addAll(itemNames(itemIds));
+		Map<Integer, Integer> carriedAfter = new HashMap<>(withdraw.getCarriedAfterBank());
+		itemIds.forEach(itemId -> carriedAfter.put(itemId, 1));
+		String text = withdraw.getItems().isEmpty() ? LegSteps.WITHDRAW : withdraw.getText();
+		return withdraw.toBuilder().text(text).bankItems(Set.copyOf(bankItems)).items(List.copyOf(items))
+			.carriedAfterBank(Map.copyOf(carriedAfter)).build();
 	}
 
 	/**

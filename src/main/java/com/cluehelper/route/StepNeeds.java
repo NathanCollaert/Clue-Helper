@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.function.*;
 import java.util.stream.IntStream;
 import javax.inject.*;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
@@ -37,6 +37,7 @@ public class StepNeeds
 	final IntFunction<StashMemory.State> stashStates;
 	final BiFunction<GearBonus, Collection<Integer>, Map<Integer, GearPicker.Piece>> gearPieces;
 	/** What gear is picked from: carried, and stored while banking counts. */
+	@Getter
 	final Supplier<Set<Integer>> ownedItemIds;
 	/** The quests that waive a step's way-in items. */
 	final Predicate<Quest> finishedQuests;

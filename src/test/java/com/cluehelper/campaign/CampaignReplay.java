@@ -229,7 +229,7 @@ public final class CampaignReplay
 			.build();
 		Plan plan = Planner.plan(input);
 		SubSteps subSteps = new SubSteps(client, () -> player, id -> onlyInBankedKit(recording, id, variant), needs, () -> start,
-			variant.getSettings()::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports);
+			variant.getSettings()::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports, id -> null);
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
 		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide, subSteps);
 	}

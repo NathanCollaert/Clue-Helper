@@ -65,6 +65,8 @@ final class PlanContext
 	final boolean bookStaysOut;
 	/** The master scroll book is carried and stays out of the Wilderness, where the target is: a bank stop comes first. */
 	private final boolean depositsBookFirst;
+	/** Already too heavy for the step's way in: a bank stop comes first, where the guide says what to leave. */
+	private final boolean tooHeavy;
 	final int bankStopHalfTicks;
 	final RequiredItems.Verdict required;
 	final int[] requiredWithdraw;
@@ -101,6 +103,7 @@ final class PlanContext
 		depositsBookFirst = bookStaysOut && targetInWilderness
 			&& in.getPlayer().carried(BookScrolls.BOOK) > 0 && !startsInWilderness(in.getStart());
 		options[NOT_BANKED] = new TransportOptions(this, in.getPlayer(), NOT_BANKED);
+		tooHeavy = in.getSettings().isBankEdge() && in.getBanked() != null && tooHeavyToGoIn(in);
 		if (in.getSettings().isBankEdge() && in.getBanked() != null)
 		{
 			options[BANKED] = new TransportOptions(this, in.getBanked(), BANKED);
@@ -241,7 +244,7 @@ final class PlanContext
 
 	boolean arrivesWithoutBank()
 	{
-		return !depositsBookFirst && !required.isFromBank();
+		return !depositsBookFirst && !tooHeavy && !required.isFromBank();
 	}
 
 	/** Arriving at this target: the book is deposited first only where the target is in the Wilderness. */
@@ -249,7 +252,16 @@ final class PlanContext
 	{
 		WorldPoint at = tile(node);
 		boolean depositsBook = depositsBookFirst && (at == null || isWilderness(at));
-		return !depositsBook && !required.isFromBank();
+		return !depositsBook && !tooHeavy && !required.isFromBank();
+	}
+
+	/** Not yet in or on the way in, whose weight limit the player is at or over. */
+	private static boolean tooHeavyToGoIn(PlanInput in)
+	{
+		StepIndex.WayIn way = in.getStep().getData().getWayIn();
+		WorldPoint at = in.getStart() == null ? null : in.getStart().getTile();
+		return way != null && way.getMaxWeight() > 0 && in.getPlayer().getWeight() >= way.getMaxWeight()
+			&& at != null && !way.isInside(at) && !way.isPartWay(at);
 	}
 
 	/** After a bank stop with nothing withdrawn yet, these are the only nodes worth walking or teleporting to. */
