@@ -1,6 +1,6 @@
 package com.cluehelper.transport;
 
-import lombok.Value;
+import lombok.*;
 import lombok.experimental.PackagePrivate;
 
 @Value
@@ -11,6 +11,7 @@ public class VarCheck
 		VARBIT, VARP
 	}
 
+	@RequiredArgsConstructor
 	public enum Op
 	{
 		EQUAL("="), GREATER(">"), SMALLER("<"), BIT_SET("&"),
@@ -19,11 +20,6 @@ public class VarCheck
 
 		@PackagePrivate
 		final String code;
-
-		Op(String code)
-		{
-			this.code = code;
-		}
 	}
 
 	Kind kind;

@@ -1,5 +1,8 @@
 package com.cluehelper;
 
+import lombok.RequiredArgsConstructor;
+
+@RequiredArgsConstructor
 public enum GuideBoxStyle
 {
 	NONE("None"),
@@ -14,11 +17,6 @@ public enum GuideBoxStyle
 	}
 
 	final String label;
-
-	GuideBoxStyle(String label)
-	{
-		this.label = label;
-	}
 
 	@Override
 	public String toString()

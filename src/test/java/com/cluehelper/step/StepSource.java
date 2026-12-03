@@ -1,6 +1,6 @@
 package com.cluehelper.step;
 
-import java.util.List;
+import java.util.*;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
@@ -45,7 +45,6 @@ public final class StepSource
 		/** Whatever form the task's objects are in, their left click does the task (a funeral pyre). */
 		private boolean leftClickDoesIt;
 
-		/** In the order of {@link StepIndex.Entry#getPlaces()}. */
 		public List<Place> getPlaces()
 		{
 			return places == null ? List.of() : places;
@@ -76,6 +75,10 @@ public final class StepSource
 	{
 		/** The cache's how-to: "Kill any Chicken to obtain a key". */
 		private String text;
+		/** An object's name when talking is all it does (the spirit tree); null otherwise. */
+		private String talkTo;
+		/** A loc target's object ids: its own and the cache's fallback form. */
+		private Set<Integer> locs = Set.of();
 	}
 
 	@Getter
@@ -120,6 +123,8 @@ public final class StepSource
 		private String grown;
 		/** The chat options to pick, in order, after the click. */
 		private List<String> dialogue = List.of();
+		/** The area the task works anywhere in (the Dark Altar's reanimation ground); null for a place that is a tile. */
+		private StepIndex.Box span;
 
 		/** The menu option that does the task on the place's objects or NPCs ("Chop down"), or null. */
 		public String getOption()

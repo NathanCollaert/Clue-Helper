@@ -2,6 +2,7 @@ package com.cluehelper.player;
 
 import java.util.*;
 import lombok.*;
+import net.runelite.api.gameval.ObjectID;
 
 @Value
 @Builder(toBuilder = true)
@@ -10,7 +11,8 @@ public class HouseState
 	public static final HouseState NONE = HouseState.builder().build();
 	private static final int UNLEARNED_WALK_TICKS = 4;
 	/** Base ids of the three nexus tiers and the Leagues one. */
-	public static final List<Integer> NEXUS_OBJECTS = List.of(33408, 33409, 33410, 56075);
+	public static final List<Integer> NEXUS_OBJECTS = List.of(ObjectID.POH_NEXUS_PORTAL_1, ObjectID.POH_NEXUS_PORTAL_2,
+		ObjectID.POH_NEXUS_PORTAL_3, ObjectID.POH_NEXUS_PORTAL_LEAGUE_5);
 
 	public enum Source
 	{

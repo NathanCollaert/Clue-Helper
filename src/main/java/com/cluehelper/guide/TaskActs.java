@@ -89,10 +89,10 @@ final class TaskActs
 	 */
 	String detail(Step step)
 	{
-		String book = step == null ? null : step.getData().getBook();
-		if (book != null && !book.equals(player.currentBook().name()))
+		Book book = step == null ? null : step.getData().getBook();
+		if (book != null && book != player.currentBook())
 		{
-			return "Switch to the " + book.toLowerCase(Locale.ROOT) + " spellbook first";
+			return "Switch to the " + book.name().toLowerCase(Locale.ROOT) + " spellbook first";
 		}
 		String inKit = neededFromCarriedKit(step);
 		if (inKit != null)
@@ -232,9 +232,9 @@ final class TaskActs
 	/** A carried staff the task's runes come from, while no such staff is wielded; null otherwise. */
 	private Integer staffToWield(Step step)
 	{
-		PlayerSnapshot snapshot = player.getSnapshot();
+		PlayerSnapshot snapshot = player.now();
 		RuneModel runes = player.getRuneModel();
-		if (step == null || snapshot == null || runes == null)
+		if (step == null || runes == null)
 		{
 			return null;
 		}

@@ -3,7 +3,7 @@ package com.cluehelper.ui;
 import com.cluehelper.BackgroundThread;
 import com.cluehelper.route.*;
 import java.util.List;
-import javax.inject.Inject;
+import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
 import net.runelite.client.callback.ClientThread;
@@ -12,10 +12,13 @@ import net.runelite.client.callback.ClientThread;
  * The walk the path line draws, searched off the client thread, on its own runner so it never supersedes a route plan:
  * once per goal, and again once the player leaves it. Client thread.
  */
+@Singleton
 final class WalkLine
 {
 	/** A player this far from every tile of the walk still ahead took another way, or went back over an obstacle. */
 	private static final int OFF_WALK_TILES = 2;
+	/** A player this far from all of it landed elsewhere (a teleport, a lever): the walk no longer leads from them. */
+	private static final int LANDED_AWAY_TILES = 10;
 
 	@Inject
 	Client client;
@@ -39,7 +42,10 @@ final class WalkLine
 		runner = new PlannerRunner(executor, clientThread);
 	}
 
-	/** Searches the walk to {@code goal} again when it is new, left, or stale; the walk found last stays until then. */
+	/**
+	 * Searches the walk to {@code goal} again when it is new, left, or stale; the walk found last stays until then, unless
+	 * the player is away from it.
+	 */
 	void follow(WorldView view, WalkCosts here, WalkGoal goal)
 	{
 		boolean newGoal = !goal.equals(this.goal);
@@ -108,7 +114,8 @@ final class WalkLine
 
 	/**
 	 * A goal searched again from a tile no walk leaves (a stepping stone mid-shortcut) finds nothing: the walk found
-	 * before stands. A new goal out of reach still clears it, never leading the wrong way.
+	 * before stands. A new goal out of reach still clears it, never leading the wrong way, and so does a landing away from
+	 * it while the search runs.
 	 */
 	private void search(WorldView view, WalkCosts here, WalkGoal goal)
 	{
@@ -126,6 +133,11 @@ final class WalkLine
 			: Ground.world(data.getMap(), here.getScene(), data.getTable(), routes.openRows());
 		WorldPoint from = local.getWorldLocation();
 		searchedFrom = from;
+		if (isAwayFrom(LANDED_AWAY_TILES))
+		{
+			walk = List.of();
+			passed = 0;
+		}
 		runner.submit(() -> walker.path(ground, from, goal), found ->
 		{
 			if (found.isEmpty() && sameGoal)
@@ -166,12 +178,17 @@ final class WalkLine
 
 	private boolean isLeft()
 	{
+		return isAwayFrom(OFF_WALK_TILES);
+	}
+
+	private boolean isAwayFrom(int tiles)
+	{
 		Player local = client.getLocalPlayer();
 		if (local == null || walk.isEmpty())
 		{
 			return false;
 		}
 		WorldPoint at = local.getWorldLocation();
-		return getAhead().stream().noneMatch(tile -> tile.getPlane() == at.getPlane() && tile.distanceTo2D(at) <= OFF_WALK_TILES);
+		return getAhead().stream().noneMatch(tile -> tile.getPlane() == at.getPlane() && tile.distanceTo2D(at) <= tiles);
 	}
 }

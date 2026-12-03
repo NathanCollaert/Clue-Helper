@@ -47,7 +47,8 @@ public class UnlockMemory
 	@Inject
 	Client client;
 	MemorySlot<Learned> learned;
-	MemoryStore memory;
+	MemorySlot<OldUnlock> oldXericsHonour;
+	MemorySlot<OldUnlock> oldDragontooth;
 	WorldPoint lastTile;
 	Map<Integer, Integer> lastFares = Map.of();
 	/**
@@ -60,8 +61,9 @@ public class UnlockMemory
 	@Inject
 	void init(MemoryStore memory)
 	{
-		this.memory = memory;
 		learned = memory.slot(UNLOCKS_KEY, Learned.class, Learned::new);
+		oldXericsHonour = memory.slot("xericsHonour", OldUnlock.class, OldUnlock::new);
+		oldDragontooth = memory.slot("dragontoothFreeTrips", OldUnlock.class, OldUnlock::new);
 	}
 
 	public Set<String> unlocks()
@@ -69,7 +71,7 @@ public class UnlockMemory
 		return Set.copyOf(current());
 	}
 
-	/** Releases before 1.7.0 kept Xeric's Honour and Dragontooth under keys of their own: merged in once, and saved. */
+	/** Releases before 1.7.0 kept Xeric's Honour and Dragontooth under keys of their own: merged in until saved. */
 	private Set<String> current()
 	{
 		Learned saved = learned.get();
@@ -78,20 +80,30 @@ public class UnlockMemory
 			return saved.unlocks;
 		}
 		Set<String> unlocks = new HashSet<>(saved.unlocks);
-		Map.of("xericsHonour", XERICS_HONOUR, "dragontoothFreeTrips", DRAGONTOOTH).forEach((key, unlock) ->
+		if (oldXericsHonour.get().learnedAt > 0)
 		{
-			if (memory.slot(key, OldUnlock.class, OldUnlock::new).get().learnedAt > 0)
-			{
-				unlocks.add(unlock);
-			}
-		});
-		save(unlocks);
+			unlocks.add(XERICS_HONOUR);
+		}
+		if (oldDragontooth.get().learnedAt > 0)
+		{
+			unlocks.add(DRAGONTOOTH);
+		}
 		return unlocks;
+	}
+
+	/** Saves the unlocks of a profile last written before 1.7.0, with its old keys merged in. */
+	void saveMergedOldKeys()
+	{
+		if (learned.get().version < Learned.VERSION)
+		{
+			save(current());
+		}
 	}
 
 	/** Call before the player model's GameTick handler, so its snapshot has fresh unlocks. */
 	public void onGameTick()
 	{
+		saveMergedOldKeys();
 		Player local = client.getLocalPlayer();
 		WorldPoint tile = local == null ? null : WorldPoint.fromLocalInstance(client, local.getLocalLocation());
 		Map<Integer, Integer> fares = carriedFares();
@@ -114,7 +126,7 @@ public class UnlockMemory
 	{
 		if (message.getType() == ChatMessageType.GAMEMESSAGE && Text.removeTags(message.getMessage()).startsWith(TABLET_USED))
 		{
-			setLearned(XERICS_HONOUR, true);
+			learn(XERICS_HONOUR);
 		}
 	}
 
@@ -136,7 +148,7 @@ public class UnlockMemory
 			boolean farePaidElsewhere = before.containsKey(unlock.fare) && fares.get(unlock.fare) >= before.get(unlock.fare);
 			if ((fromBalloon || !unlock.fromBalloon) && PositionRules.near(to, unlock.landing, LANDING_TILES) && farePaidElsewhere)
 			{
-				setLearned(unlock.name, true);
+				learn(unlock.name);
 			}
 		}
 	}
@@ -148,15 +160,24 @@ public class UnlockMemory
 		{
 			if (unlock.fromBalloon && unlock.landing.equals(row.getDestination()) && carriedFares().getOrDefault(unlock.fare, 0) == 0)
 			{
-				setLearned(unlock.name, false);
+				unlearn(unlock.name);
 			}
 		}
 	}
 
-	private void setLearned(String unlock, boolean known)
+	private void learn(String unlock)
 	{
 		Set<String> unlocks = new HashSet<>(current());
-		if (known ? unlocks.add(unlock) : unlocks.remove(unlock))
+		if (unlocks.add(unlock))
+		{
+			save(unlocks);
+		}
+	}
+
+	private void unlearn(String unlock)
+	{
+		Set<String> unlocks = new HashSet<>(current());
+		if (unlocks.remove(unlock))
 		{
 			save(unlocks);
 		}

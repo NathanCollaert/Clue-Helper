@@ -42,13 +42,6 @@ public class Stage
 	/** Any of these owned anywhere, the bank too, skips the stage: the way in's requires bring it from there. */
 	@Builder.Default
 	Set<Integer> skippedWhenOwned = Set.of();
-
-	/** The stage as done at one of its places: that place's text, not the first place's. */
-	public Stage atPlace(WorldPoint tile)
-	{
-		String text = placeTexts.get(tile);
-		return text == null || text.equals(detail) ? this : toBuilder().detail(text).build();
-	}
 	/** Tiles that count only while the named patch is grown, by tile. */
 	@Builder.Default
 	Map<WorldPoint, String> grownOnly = Map.of();
@@ -95,4 +88,11 @@ public class Stage
 	/** The chat options picked after the option, in order. */
 	@Builder.Default
 	List<String> dialogue = List.of();
+
+	/** The stage as done at one of its places: that place's text, not the first place's. */
+	public Stage atPlace(WorldPoint tile)
+	{
+		String text = placeTexts.get(tile);
+		return text == null || text.equals(detail) ? this : toBuilder().detail(text).build();
+	}
 }

@@ -5,11 +5,11 @@ import com.cluehelper.transport.*;
 import java.util.*;
 import java.util.stream.*;
 import net.runelite.api.gameval.ItemID;
+import static java.util.stream.Collectors.*;
 
 /** An unread var fails its gate, so an unread account walks the always-open way. */
 public final class WalkGates
 {
-	private static final int[] NOTHING = new int[0];
 	/** Any tier cuts a web on the first slash; a knife does half the time, other blades at most as often. */
 	private static final Set<Integer> WILDERNESS_SWORDS = Set.of(ItemID.WILDERNESS_SWORD_EASY, ItemID.WILDERNESS_SWORD_MEDIUM,
 		ItemID.WILDERNESS_SWORD_HARD, ItemID.WILDERNESS_SWORD_ELITE);
@@ -36,13 +36,13 @@ public final class WalkGates
 		gateWithdraw = new int[gates.size() + 1][];
 		gateExtra = new int[gates.size() + 1];
 		gatePass[0] = true;
-		gateWithdraw[0] = NOTHING;
+		gateWithdraw[0] = IntList.EMPTY;
 		for (int g = 0; g < gates.size(); g++)
 		{
 			CatalogRow asRow = CatalogRow.builder().name("gate " + (g + 1)).requirements(gates.get(g)).build();
 			RowAvailability judged = engine.judge(asRow, player, nowMinutes);
 			gatePass[g + 1] = judged.isAvailable();
-			gateWithdraw[g + 1] = judged.isAvailable() ? TransportOptions.ids(TransportOptions.withdrawUses(judged.getWitness())) : NOTHING;
+			gateWithdraw[g + 1] = judged.isAvailable() ? TransportOptions.ids(TransportOptions.withdrawUses(judged.getWitness())) : IntList.EMPTY;
 			if (judged.isAvailable() && isSlash(gates.get(g)))
 			{
 				slashWith(g + 1, judged, player);
@@ -52,7 +52,7 @@ public final class WalkGates
 		setWithdraw = new int[table.gateSetCount() + 1][];
 		setExtra = new int[table.gateSetCount() + 1];
 		setPass[0] = true;
-		setWithdraw[0] = NOTHING;
+		setWithdraw[0] = IntList.EMPTY;
 		for (int s = 1; s <= table.gateSetCount(); s++)
 		{
 			boolean pass = true;
@@ -64,7 +64,7 @@ public final class WalkGates
 				setExtra[s] += gateExtra[gate];
 			}
 			setPass[s] = pass;
-			setWithdraw[s] = pass ? withdraw.stream().mapToInt(Integer::intValue).toArray() : NOTHING;
+			setWithdraw[s] = pass ? withdraw.stream().mapToInt(Integer::intValue).toArray() : IntList.EMPTY;
 		}
 	}
 
@@ -92,7 +92,7 @@ public final class WalkGates
 			if (set != 0)
 			{
 				ways.add(IntStream.of(table.gateSet(set)).filter(gate -> !gatePass[gate])
-					.mapToObj(gate -> table.getGates().get(gate - 1)).collect(Collectors.toList()));
+					.mapToObj(gate -> table.getGates().get(gate - 1)).collect(toList()));
 			}
 		}
 		return ways;

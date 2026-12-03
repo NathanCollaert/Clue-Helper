@@ -109,7 +109,7 @@ final class PlanContext
 		gates[NOT_BANKED] = new WalkGates(table, in.getPlayer(), in.getEngine(), in.getNowMinutes());
 		bankStopHalfTicks = BANK_STOP_HALF_TICKS + (in.isPinPending() ? PIN_HALF_TICKS : 0);
 		PlayerSnapshot bankedPlayer = options[BANKED] == null ? null : in.getBanked();
-		Set<RequiredItems.Need> atStages = judgeStageNeeds(bankedPlayer);
+		Set<RequiredItems.Need> atStages = placeBooksAndJudgeStageNeeds(bankedPlayer);
 		required = in.getRequired().toBuilder()
 			.needs(in.getRequired().getNeeds().stream().filter(need -> !atStages.contains(need)).collect(toList()))
 			.staves(in.getEngine().getRunes().staves())
@@ -131,19 +131,16 @@ final class PlanContext
 	}
 
 	/**
-	 * The needs some stage wants on arrival (a part's worn gear, Sherlock's task items); each such stage's verdict is kept
-	 * by its target nodes. A stage done anywhere has no node, so its needs stay the step's, carried from the start.
+	 * Places each stage's book, and returns the needs some stage wants on arrival (a part's worn gear, Sherlock's task
+	 * items); each such stage's verdict is kept by its target nodes. A stage done anywhere has no node, so its needs stay
+	 * the step's, carried from the start. Stage by stage, books first, as extra nodes are numbered in the order asked.
 	 */
-	private Set<RequiredItems.Need> judgeStageNeeds(PlayerSnapshot bankedPlayer)
+	private Set<RequiredItems.Need> placeBooksAndJudgeStageNeeds(PlayerSnapshot bankedPlayer)
 	{
 		Set<RequiredItems.Need> atStages = new HashSet<>();
 		for (Stage stage : in.getStep().getStages())
 		{
-			if (stage.getBook() != null)
-			{
-				stage.getTiles().forEach(tile -> stageBooks.put(nodeAt(tile), stage.getBook()));
-				anywhereBook = stage.getTiles().isEmpty() ? stage.getBook() : anywhereBook;
-			}
+			placeBook(stage);
 			List<RequiredItems.Need> wanted = in.getRequired().getNeeds().stream()
 				.filter(need -> stage.getWorn().contains(need.getName()) || stage.isTakesStepItems() && need.isStepItem())
 				.collect(toList());
@@ -168,6 +165,15 @@ final class PlanContext
 			}
 		}
 		return atStages;
+	}
+
+	private void placeBook(Stage stage)
+	{
+		if (stage.getBook() != null)
+		{
+			stage.getTiles().forEach(tile -> stageBooks.put(nodeAt(tile), stage.getBook()));
+			anywhereBook = stage.getTiles().isEmpty() ? stage.getBook() : anywhereBook;
+		}
 	}
 
 	/** A need a place takes another item for is that item there (pure essence for fragments). */
@@ -224,7 +230,7 @@ final class PlanContext
 	int[] stageWithdraw(int node, int bankState)
 	{
 		RequiredItems.Verdict verdict = stageNeeds.get(node);
-		return verdict == null || verdict.isCarried() || bankState != BANKED ? new int[0] : TransportOptions.ids(verdict.getWithdraw());
+		return verdict == null || verdict.isCarried() || bankState != BANKED ? IntList.EMPTY : TransportOptions.ids(verdict.getWithdraw());
 	}
 
 	/** Every stage's bank items, taken at the bank stop as a web's knife is. */
@@ -357,6 +363,12 @@ final class PlanContext
 	}
 
 	/** Where the player stands at the node: a table node's own tile can be an NPC's or an object's, off the walkable floor. */
+	/** The bank state that sees the most: banked when the bank is planned with, else what is carried. */
+	int widestBankState()
+	{
+		return options[BANKED] != null ? BANKED : NOT_BANKED;
+	}
+
 	WorldPoint standTile(int node)
 	{
 		WorldPoint placed = isTableNode(node) ? table.placed(node) : null;
@@ -514,7 +526,7 @@ final class PlanContext
 		{
 			return;
 		}
-		TransportOptions widest = options[options[BANKED] != null ? BANKED : NOT_BANKED];
+		TransportOptions widest = options[widestBankState()];
 		Set<Book> reachable = EnumSet.noneOf(Book.class);
 		SpellbookState state = in.getPlayer().getSpellbook();
 		for (TransportOptions o : options)

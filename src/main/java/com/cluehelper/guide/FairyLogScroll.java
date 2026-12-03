@@ -1,7 +1,6 @@
 package com.cluehelper.guide;
 
 import com.cluehelper.transport.MenuLine;
-import java.util.*;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
@@ -16,7 +15,7 @@ import net.runelite.client.callback.ClientThread;
  * Client thread.
  */
 @Singleton
-public class FairyLogFilter
+public class FairyLogScroll
 {
 	public static final int BUILD_LOG_SCRIPT = 8080;
 	private static final int NONE = -1;
@@ -71,10 +70,9 @@ public class FairyLogFilter
 	/** Null for none. */
 	private Widget wantedRow()
 	{
-		Widget contents = client.getWidget(InterfaceID.FairyringsLog.CONTENTS);
 		MenuTarget target = guide.getHighlights().getMenuTarget();
 		String letters = target.getLine() == MenuLine.FAIRY_CODE ? FairyDials.letters(target.getLineKey()) : null;
-		if (contents == null || contents.isHidden() || letters == null || fairyDials.isDialled(letters) || isSearching())
+		if (letters == null || fairyDials.isDialled(letters) || isSearching())
 		{
 			return null;
 		}
@@ -85,39 +83,5 @@ public class FairyLogFilter
 	{
 		String search = client.getVarcStrValue(VarClientID.FAIRYRINGS_SEARCHSTRING);
 		return search != null && !search.isBlank();
-	}
-
-	/**
-	 * The game draws a row's code at the row's height: in the list as its dynamic children, among the favourites as a
-	 * text beside the row.
-	 */
-	static List<Widget> codeBeside(Widget row)
-	{
-		Widget parent = row.getParent();
-		if (parent == null)
-		{
-			return List.of();
-		}
-		List<Widget> beside = new ArrayList<>();
-		for (Widget drawn : orNone(parent.getDynamicChildren()))
-		{
-			if (drawn.getOriginalY() == row.getOriginalY())
-			{
-				beside.add(drawn);
-			}
-		}
-		for (Widget laidOut : orNone(parent.getStaticChildren()))
-		{
-			if (laidOut != row && laidOut.getOriginalY() == row.getOriginalY() && Widgets.hasText(laidOut))
-			{
-				beside.add(laidOut);
-			}
-		}
-		return beside;
-	}
-
-	private static Widget[] orNone(Widget[] children)
-	{
-		return children == null ? new Widget[0] : children;
 	}
 }

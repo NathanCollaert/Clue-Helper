@@ -5,6 +5,7 @@
 345	Raw herring	-1	||||Drop
 373	Swordfish	-1	Eat||||Drop
 383	Raw shark	-1	||||Drop
+385	Shark	-1	Eat||||Drop
 440	Iron ore	-1	||||Drop
 449	Adamantite ore	-1	||||Drop
 526	Bones	-1	Bury||||Drop
@@ -207,6 +208,7 @@
 2412	Saradomin cape	1	|Wear|||Drop
 2414	Zamorak cape	1	|Wear|||Drop
 2415	Saradomin staff	3	|Wield|||Drop
+2444	Ranging potion(4)	-1	Drink|||Empty|Drop
 2487	Blue d'hide vambraces	9	|Wear|||Drop
 2491	Black d'hide vambraces	9	|Wear|||Drop
 2493	Blue d'hide chaps	7	|Wear|||Drop
@@ -728,10 +730,13 @@
 12608	Book of War	5	|Wield|Preach||Drop
 12610	Book of Law	5	|Wield|Preach||Drop
 12612	Book of Darkness	5	|Wield|Preach||Drop
+12625	Stamina potion(4)	-1	Drink|||Empty|Drop
 12629	Stamina potion(2)	-1	Drink|||Empty|Drop
+12631	Stamina potion(1)	-1	Drink|||Empty|Drop
 12637	Saradomin halo	0	|Wear|||Drop
 12658	Iban's staff (u)	3	|Wield||Check|Drop
 12691	Tyrannical ring (i)	12	|Wear|Uncharge||Drop
+12695	Super combat potion(4)	-1	Drink|||Empty|Drop
 12773	Volcanic abyssal whip	3	|Wield|||Drop
 12774	Frozen abyssal whip	3	|Wield|||Drop
 12785	Ring of wealth (i)	12	|Wear|Features|Rub|Drop
@@ -789,6 +794,7 @@
 13381	Shayzien body (5)	4	|Wear|||Drop
 13431	Sandworms	-1	||||Drop
 13439	Raw anglerfish	-1	||||Drop
+13441	Anglerfish	-1	Eat||||Drop
 13446	Dark essence block	-1	||||Drop
 13579	Graceful hood	0	|Wear|||Drop
 13580	Graceful hood	0	|Wear|||Drop
@@ -871,6 +877,8 @@
 19481	Heavy ballista	3	|Wield|||Drop
 19525	Kruk monkey greegree	3	|Hold|||Drop
 19564	Royal seed pod	-1	Commune||||Drop
+19629	Barrows teleport	-1	Break||||Drop
+19631	Ape atoll teleport	-1	Break||||Drop
 19639	Black slayer helmet	0	|Wear|Check|Disassemble|Drop
 19641	Black slayer helmet (i)	0	|Wear|Check|Disassemble|Drop
 19643	Green slayer helmet	0	|Wear|Check|Disassemble|Drop
@@ -884,6 +892,7 @@
 19722	Dragon defender (t)	5	|Wield|||Dismantle
 19933	Saradomin d'hide boots	10	|Wear|||Drop
 19936	Zamorak d'hide boots	10	|Wear|||Drop
+19939	Strange device	-1	Feel||||Destroy
 19941	Heavy casket	3	|Wield|Open||Drop
 20011	3rd Age axe	3	|Wield|||Drop
 20014	3rd Age pickaxe	3	|Wield|||Drop
@@ -1339,5 +1348,3 @@
 35053	Graceful gloves	9	|Wear|||Drop
 35054	Graceful boots	10	|Wear|||Drop
 35056	Graceful boots	10	|Wear|||Drop
-19631	Ape atoll teleport	-1	Break||||Drop
-385	Shark	-1	Eat||||Drop

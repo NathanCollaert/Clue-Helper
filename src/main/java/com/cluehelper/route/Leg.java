@@ -20,12 +20,7 @@ public class Leg
 		SWAP_TELEPORT,
 		FAIRY_RING,
 		SPELLBOOK_CHANGE,
-		BANK;
-
-		public boolean isTransport()
-		{
-			return this == TELEPORT || this == SWAP_TELEPORT || this == FAIRY_RING;
-		}
+		BANK
 	}
 
 	@NonNull
@@ -66,7 +61,7 @@ public class Leg
 
 	public boolean isTransport()
 	{
-		return kind.isTransport();
+		return kind == Kind.TELEPORT || kind == Kind.SWAP_TELEPORT || kind == Kind.FAIRY_RING;
 	}
 
 	public String describe()

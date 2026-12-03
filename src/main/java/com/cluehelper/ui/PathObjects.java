@@ -9,6 +9,7 @@ import javax.inject.*;
 import lombok.Value;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
+import net.runelite.api.gameval.ObjectID;
 
 /** The objects a path line leads through: each walk row it takes (a ladder, stairs, a shortcut) and each closed door. */
 @Singleton
@@ -19,20 +20,10 @@ final class PathObjects
 	/** Outweighs any squared distance within reach, so the distance to the row's origin only breaks ties. */
 	private static final int TIE_BREAK = 100;
 	/** Row objects that open only after another is used each time, by id: Meiyerditch's barricade after its rocky surface. */
-	private static final Map<Integer, Prerequisite> FIRST = Map.of(18054, new Prerequisite(18056, "Search"));
-
-	static boolean isUsedFirst(int objectId)
-	{
-		return FIRST.values().stream().anyMatch(first -> first.getObjectId() == objectId);
-	}
-
-	@Value
-	private static class Prerequisite
-	{
-		int objectId;
-		String option;
-	}
+	private static final Map<Integer, Prerequisite> FIRST = Map.of(ObjectID.MYQ3_GHETTO_BARICADE_WALL_SECRETPASS,
+		new Prerequisite(ObjectID.MYQ3_SECRET_ROCK_BARRICADE_UNLOCK, "Search"));
 	private static final String OPEN = "Open";
+
 	@Inject
 	Client client;
 	@Inject
@@ -247,5 +238,17 @@ final class PathObjects
 		Tile tile = LoadedScene.tile(view, at);
 		WallObject wall = tile == null ? null : tile.getWallObject();
 		return wall != null && (wall.getOrientationA() & sides) != 0 && doors.opensOnClick(wall) ? wall : null;
+	}
+
+	static boolean isUsedFirst(int objectId)
+	{
+		return FIRST.values().stream().anyMatch(first -> first.getObjectId() == objectId);
+	}
+
+	@Value
+	private static class Prerequisite
+	{
+		int objectId;
+		String option;
 	}
 }

@@ -94,10 +94,10 @@ final class RowTargets
 	 */
 	private List<String> wornOption(Set<Integer> held)
 	{
-		PlayerSnapshot snapshot = player.getSnapshot();
+		Set<Integer> worn = player.wornIds();
 		for (int itemId : held)
 		{
-			String option = snapshot != null && snapshot.getWorn().containsKey(itemId)
+			String option = worn.contains(itemId)
 				? client.getItemDefinition(itemId).getStringValue(ParamID.OC_ITEM_OP1) : null;
 			if (option != null && !option.isEmpty())
 			{

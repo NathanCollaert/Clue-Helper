@@ -85,7 +85,7 @@ public final class RuneModel
 
 	public String shortfall(int rune, int quantity, int have)
 	{
-		return "needs " + quantity + " " + runeName(rune).toLowerCase() + (quantity == 1 ? "" : "s") + " (has " + have + ")";
+		return "needs " + quantity + " " + runeName(rune).toLowerCase(Locale.ROOT) + (quantity == 1 ? "" : "s") + " (has " + have + ")";
 	}
 
 	@Value

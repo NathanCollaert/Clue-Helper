@@ -84,15 +84,14 @@ final class GearActs
 		{
 			return equipping(act, List.of(carriedCover), names(List.of(carriedCover)));
 		}
-		Map<ItemRequirement, List<Integer>> carried = new LinkedHashMap<>();
-		unmet.forEach(requirement -> carried.put(requirement, toEquip(requirement, worn, inventory)));
 		List<Integer> chosen = new ArrayList<>();
 		List<String> names = new ArrayList<>();
-		carried.forEach((requirement, pieces) ->
+		for (ItemRequirement requirement : unmet)
 		{
+			List<Integer> pieces = toEquip(requirement, worn, inventory);
 			chosen.addAll(pieces);
 			names.addAll(pieces.isEmpty() ? List.of(requirement.getCollectiveName(client)) : names(pieces));
-		});
+		}
 		return equipping(act, chosen, names);
 	}
 

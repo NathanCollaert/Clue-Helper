@@ -150,7 +150,7 @@ final class PerfWatch
 		AvailabilityService availability = service(AvailabilityService.class);
 		AvailabilityEngine engine = new AvailabilityEngine(runes, availability::itemName);
 		long now = AvailabilityService.nowMinutes();
-		log.info("{} at {}, instance {}, catalog {} rows, banked snapshot {}", TAG, at, view.isInstance(), availability.getCatalog().size(),
+		log.info("{} at {}, instance {}, catalog {} rows, banked snapshot {}", TAG, at, view.isInstance(), availability.getCatalog().getTeleports().size(),
 			availability.getBankedSnapshot() != null);
 
 		time("PERF-6 SceneObjects.find(glowing pillar)", () -> call(objects, "find", Set.of(ObjectID.WILDERNESS_PORTAL_STONE_GLOWING)));
@@ -166,11 +166,11 @@ final class PerfWatch
 		WalkCosts walk = WalkCosts.from(ground, at);
 		time("PERF-10 RoutePlanner.nearest", () -> callStatic(RoutePlanner.class, "nearest", data.getTable(), walk));
 		time("PERF-3 new WalkGates", () -> new WalkGates(data.getTable(), snapshot, engine, now));
-		time("PERF-1 judge carried", () -> engine.carried(availability.getCatalog(), snapshot, now));
+		time("PERF-1 judge carried", () -> engine.carried(availability.getCatalog().getTeleports(), snapshot, now));
 		PlayerSnapshot banked = availability.getBankedSnapshot();
 		if (banked != null)
 		{
-			time("PERF-1 judge banked", () -> engine.carried(availability.getCatalog(), banked, now));
+			time("PERF-1 judge banked", () -> engine.carried(availability.getCatalog().getTeleports(), banked, now));
 		}
 		time("PERF-8 StageTarget.owned", () -> StageTarget.owned(snapshot, banked));
 		Step travel = service(RoutePlanner.class).travelStep();

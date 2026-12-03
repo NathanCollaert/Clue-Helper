@@ -84,15 +84,15 @@ public class HotColdSimulationTest
 	{
 		HotColdTier tier = previous.isBeginnerClue() ? HotColdTier.BEGINNER : HotColdTier.MASTER;
 		List<Spot> spots = Spots.of(index, tier);
-		ProbePlanner.Costs costs = ProbePlanner.Costs.builder().wildernessPenaltyTicks(HotColdService.WILDERNESS_PENALTY_TICKS).build();
+		int wildernessPenaltyTicks = ProbeJob.WILDERNESS_PENALTY_TICKS;
 		List<Reading> leftOver = new ArrayList<>();
-		solve(previous, tier, start, spots, landings, costs, leftOver);
+		solve(previous, tier, start, spots, landings, wildernessPenaltyTicks, leftOver);
 		leftOver.subList(Math.min(feelsLeft, leftOver.size()), leftOver.size()).clear();
 		List<String> wrong = new ArrayList<>();
 		for (HotColdLocation truth : HotColdLocation.values())
 		{
 			if (truth.isBeginnerClue() == previous.isBeginnerClue() && truth != previous
-				&& solve(truth, tier, start, spots, landings, costs, new ArrayList<>(leftOver))[2] != 1)
+				&& solve(truth, tier, start, spots, landings, wildernessPenaltyTicks, new ArrayList<>(leftOver))[2] != 1)
 			{
 				wrong.add(truth.name() + " after " + previous.name());
 			}
@@ -104,8 +104,7 @@ public class HotColdSimulationTest
 	{
 		HotColdTier tier = beginner ? HotColdTier.BEGINNER : HotColdTier.MASTER;
 		List<Spot> spots = Spots.of(index, tier);
-		ProbePlanner.Costs costs = ProbePlanner.Costs.builder()
-			.wildernessPenaltyTicks(HotColdService.WILDERNESS_PENALTY_TICKS).build();
+		int wildernessPenaltyTicks = ProbeJob.WILDERNESS_PENALTY_TICKS;
 		int total = 0;
 		List<String> failures = new ArrayList<>();
 		for (HotColdLocation truth : HotColdLocation.values())
@@ -114,7 +113,7 @@ public class HotColdSimulationTest
 			{
 				continue;
 			}
-			int[] result = solve(truth, tier, start, spots, landings, costs, new ArrayList<>());
+			int[] result = solve(truth, tier, start, spots, landings, wildernessPenaltyTicks, new ArrayList<>());
 			total += result[0];
 			String outcome = result[2] == 1 ? "dug" : "FAILED";
 			rows.add((beginner ? "beginner" : "master") + "\t" + truth.name() + "\t" + result[0] + "\t" + result[1] + "\t" + outcome);
@@ -132,7 +131,7 @@ public class HotColdSimulationTest
 	 * @return feels, ticks, 1 when the dig found the spot
 	 */
 	private static int[] solve(HotColdLocation truth, HotColdTier tier, WorldPoint start, List<Spot> spots, List<WorldPoint> landings,
-		ProbePlanner.Costs costs, List<Reading> readings)
+		int wildernessPenaltyTicks, List<Reading> readings)
 	{
 		WorldPoint centre = truth.getWorldPoint();
 		HotColdSolver core = coreSolver(tier);
@@ -140,7 +139,7 @@ public class HotColdSimulationTest
 		int ticks = 0;
 		for (int feels = 0; feels <= MOST_FEELS; feels++)
 		{
-			HotColdPlan plan = ProbeJob.decide("sim", spots, tier, readings, coreSpots(core), nearby(at), landingsWithin(landings), costs);
+			HotColdPlan plan = ProbeJob.decide("sim", spots, tier, readings, coreSpots(core), nearby(at), landingsWithin(landings), wildernessPenaltyTicks);
 			if (plan.getAction() == HotColdPlan.Action.DIG_HERE || plan.getAction() == HotColdPlan.Action.DIG_SPOT)
 			{
 				boolean found = plan.getTile().distanceTo2D(centre) <= Band.digRadius(tier);

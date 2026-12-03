@@ -89,7 +89,7 @@ public final class SceneFiles
 			int planes = Integer.parseInt(h[4]);
 			int[][][] flags = readPlanes(reader, planes, sizeX);
 			int[][][] doorSides = DOORS.equals(reader.readLine()) ? readPlanes(reader, planes, sizeX) : null;
-			LoadedScene scene = new LoadedScene(Integer.parseInt(h[0]), Integer.parseInt(h[1]), sizeX, Integer.parseInt(h[3]), flags, doorSides);
+			LoadedScene scene = new LoadedScene(Integer.parseInt(h[0]), Integer.parseInt(h[1]), sizeX, Integer.parseInt(h[3]), flags, doorSides, 0);
 			return new Recorded(scene, new WorldPoint(Integer.parseInt(h[5]), Integer.parseInt(h[6]), Integer.parseInt(h[7])));
 		}
 	}

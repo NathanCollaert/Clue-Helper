@@ -60470,7 +60470,7 @@
       ],
       "npcs": [],
       "clicks": [
-        "1: Lookout"
+        "1. Lookout"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -60549,7 +60549,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 2. Glade",
+      "name": "Mounted Xeric\u0027s talisman: 2. Hosidius",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60587,11 +60587,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Glade",
+      "pick": "Hosidius",
       "key": "2",
       "approach": "the marker",
       "options": [
-        "2. Glade"
+        "2. Hosidius"
       ],
       "objects": [
         "33411",
@@ -60603,7 +60603,7 @@
       ],
       "npcs": [],
       "clicks": [
-        "2: Glade"
+        "2. Hosidius"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -60612,7 +60612,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 2. Glade (left-click)",
+      "name": "Mounted Xeric\u0027s talisman: 2. Hosidius (left-click)",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60657,11 +60657,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Glade",
+      "pick": "Hosidius",
       "key": "2",
       "approach": "the marker",
       "options": [
-        "2. Glade (left-click)"
+        "2. Hosidius (left-click)"
       ],
       "objects": [
         "33411",
@@ -60682,7 +60682,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 3. Inferno",
+      "name": "Mounted Xeric\u0027s talisman: 3. Lovakengj",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60720,11 +60720,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Inferno",
+      "pick": "Lovakengj",
       "key": "3",
       "approach": "the marker",
       "options": [
-        "3. Inferno"
+        "3. Lovakengj"
       ],
       "objects": [
         "33411",
@@ -60736,7 +60736,7 @@
       ],
       "npcs": [],
       "clicks": [
-        "3: Inferno"
+        "3. Lovakengj"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -60745,7 +60745,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 3. Inferno (left-click)",
+      "name": "Mounted Xeric\u0027s talisman: 3. Lovakengj (left-click)",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60790,11 +60790,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Inferno",
+      "pick": "Lovakengj",
       "key": "3",
       "approach": "the marker",
       "options": [
-        "3. Inferno (left-click)"
+        "3. Lovakengj (left-click)"
       ],
       "objects": [
         "33411",
@@ -60815,7 +60815,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 4. Heart",
+      "name": "Mounted Xeric\u0027s talisman: 4. Kourend Castle",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60853,11 +60853,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Heart",
+      "pick": "Kourend Castle",
       "key": "4",
       "approach": "the marker",
       "options": [
-        "4. Heart"
+        "4. Kourend Castle"
       ],
       "objects": [
         "33411",
@@ -60869,7 +60869,7 @@
       ],
       "npcs": [],
       "clicks": [
-        "4: Heart"
+        "4. Kourend Castle"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -60878,7 +60878,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 4. Heart (left-click)",
+      "name": "Mounted Xeric\u0027s talisman: 4. Kourend Castle (left-click)",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60923,11 +60923,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Heart",
+      "pick": "Kourend Castle",
       "key": "4",
       "approach": "the marker",
       "options": [
-        "4. Heart (left-click)"
+        "4. Kourend Castle (left-click)"
       ],
       "objects": [
         "33411",
@@ -60948,7 +60948,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 5. Honour",
+      "name": "Mounted Xeric\u0027s talisman: 5. Quidamortem",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -60997,11 +60997,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Honour",
+      "pick": "Quidamortem",
       "key": "5",
       "approach": "the marker",
       "options": [
-        "5. Honour"
+        "5. Quidamortem"
       ],
       "objects": [
         "33411",
@@ -61013,7 +61013,7 @@
       ],
       "npcs": [],
       "clicks": [
-        "5: Honour"
+        "5. Quidamortem"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -61022,7 +61022,7 @@
       "singleLanding": false
     },
     {
-      "name": "Mounted Xeric\u0027s talisman: 5. Honour (left-click)",
+      "name": "Mounted Xeric\u0027s talisman: 5. Quidamortem (left-click)",
       "category": "MOUNTED",
       "origin": {
         "x": 1858,
@@ -61078,11 +61078,11 @@
       },
       "objectId": -1,
       "label": "Mounted Xeric\u0027s talisman",
-      "pick": "Honour",
+      "pick": "Quidamortem",
       "key": "5",
       "approach": "the marker",
       "options": [
-        "5. Honour (left-click)"
+        "5. Quidamortem (left-click)"
       ],
       "objects": [
         "33411",

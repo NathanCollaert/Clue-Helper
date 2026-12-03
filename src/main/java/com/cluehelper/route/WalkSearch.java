@@ -11,11 +11,12 @@ final class WalkSearch
 	private static final int BUCKETS = 1024;
 	/** A walk from a tile reaches tens of thousands of tiles at most: the table starts small and doubles as it fills. */
 	private static final int FIRST_SLOTS = 1 << 12;
-	private static final int[] NO_ROWS = {};
 
 	/** Told of each tile as its cost settles: the cost after which the search may stop, or {@link #UNREACHED}. */
 	interface Stop
 	{
+		Stop NEVER = (tile, cost) -> UNREACHED;
+
 		int after(int tile, int cost);
 	}
 
@@ -37,12 +38,23 @@ final class WalkSearch
 	int settledBelow;
 
 	/**
+	 * A search where an {@link Exit} row's landing is reached but not walked on from: a route goes on from its node.
+	 *
 	 * @param maxCost no tile past this cost is reached
-	 * @param exitsEnd an {@link Exit} row's landing is reached but not walked on from: a route goes on from its node
 	 */
-	WalkSearch(Ground ground, int maxCost, boolean exitsEnd)
+	static WalkSearch endingAtExits(Ground ground, int maxCost)
 	{
-		this(ground, maxCost, exitsEnd, false, ground.tileLimit());
+		return new WalkSearch(ground, maxCost, true, false, ground.tileLimit());
+	}
+
+	/**
+	 * A search that walks on from every row's landing, exits included.
+	 *
+	 * @param maxCost no tile past this cost is reached
+	 */
+	static WalkSearch through(Ground ground, int maxCost)
+	{
+		return new WalkSearch(ground, maxCost, false, false, ground.tileLimit());
 	}
 
 	/**
@@ -98,7 +110,7 @@ final class WalkSearch
 				reached++;
 				stopAfter = Math.min(stopAfter, stop.after(tile, cost));
 				int via = vias[slot(tile)];
-				if (via != NONE && ground.table.rowIsExit[via])
+				if (ground.isExitRow(via))
 				{
 					exitLandings.add(tile);
 					if (exitsEnd)
@@ -164,11 +176,11 @@ final class WalkSearch
 
 	private int expand(IntList[] buckets, int tile, int cost)
 	{
-		int x = x(tile);
-		int y = y(tile);
-		int plane = plane(tile);
+		int x = WalkTable.x(tile);
+		int y = WalkTable.y(tile);
+		int plane = WalkTable.plane(tile);
 		int pushed = 0;
-		for (int row : stepsOnly ? NO_ROWS : ground.openRowsFrom(tile))
+		for (int row : stepsOnly ? IntList.EMPTY : ground.openRowsFrom(tile))
 		{
 			pushed += push(buckets, ground.table.rowDest[row], cost + ground.table.rowCost[row], tile, row);
 		}
@@ -281,20 +293,5 @@ final class WalkSearch
 			h = h + 1 & slotMask;
 		}
 		return h;
-	}
-
-	static int x(int tile)
-	{
-		return tile & 0x3FFF;
-	}
-
-	static int y(int tile)
-	{
-		return tile >>> 14 & 0x3FFF;
-	}
-
-	static int plane(int tile)
-	{
-		return tile >>> 28;
 	}
 }

@@ -119,7 +119,7 @@ class TravelWatcher
 	/** Tells the planner of a book change or teleport the game refused, once its check tick has come. */
 	void checkRefusals(SubStep current)
 	{
-		String refusedChange = changeRefusal.refused(client.getTickCount(), client.getVarbitValue(VarbitID.SPELLBOOK));
+		String refusedChange = changeRefusal.refused(client.getTickCount(), Book.of(client.getVarbitValue(VarbitID.SPELLBOOK)));
 		if (refusedChange != null)
 		{
 			routes.onRowRefused(refusedChange);
@@ -224,7 +224,7 @@ class TravelWatcher
 	 */
 	private boolean isOtherObject(MenuOptionClicked event, MenuTarget target)
 	{
-		return event.getMenuAction().name().startsWith("GAME_OBJECT")
+		return LeftClicks.OBJECT_OPTIONS.contains(event.getMenuAction())
 			&& Stream.concat(Stream.of(target), target.getAlternatives().stream())
 				.noneMatch(teleport -> sceneObjects.isFormOf(event.getId(), teleport.getObjectIds()));
 	}
@@ -270,13 +270,13 @@ class TravelWatcher
 		}
 
 		/** The change the game refused, once its check tick has come and the book is not the one it changes to; null otherwise. */
-		String refused(int tick, int spellbookVarbit)
+		String refused(int tick, Book nowBook)
 		{
 			if (candidate == null || tick < checkTick)
 			{
 				return null;
 			}
-			String refused = spellbookVarbit != book.ordinal() ? candidate : null;
+			String refused = nowBook != book ? candidate : null;
 			candidate = null;
 			return refused;
 		}

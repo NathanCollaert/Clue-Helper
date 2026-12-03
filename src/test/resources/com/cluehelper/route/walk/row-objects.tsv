@@ -4076,6 +4076,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3046 4699 3	3046 4696 3	Jump	Gap	10859	
 3046 9756 0	3046 9757 0	Open	Door	30364	
 3046 9757 0	3046 9756 0	Open	Door	30364	
+3046 10326 0	3048 10336 0	Use	Crevice	19043	
 3047 3227 1	3045 3227 2	Climb-up	Ship's ladder	245	
 3047 3231 1	3045 3231 2	Climb-up	Ship's ladder	245	
 3047 3483 0	3047 3483 1	Climb-up	Ladder	2641	
@@ -4092,6 +4093,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3048 4693 2	3046 4693 2	Climb-over	Low wall	10865	
 3048 4694 2	3046 4694 2	Climb-over	Low wall	10865	
 3048 4697 2	3048 4694 2	Jump	Gap	10859	
+3048 10336 0	3046 10326 0	Use	Crevice	19043	
 3049 3354 1	3050 3353 0	Climb-down	Staircase	24076	
 3049 3520 0	3049 3523 0	Cross	Wilderness Ditch	23271	
 3049 3523 0	3049 3520 0	Cross	Wilderness Ditch	23271	
@@ -4307,7 +4309,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3087 9335 1	3088 9336 0	Climb-down	Ladder	11042	
 3087 9335 1	3148 2938 0	Climb	Sand pile	10950	
 3087 9337 1	3088 9336 0	Climb-down	Ladder	11042	
-3087 9971 0	3087 3571 0	Climb-down	Ladder	16680	
+3087 9971 0	3087 3571 0	Climb-up	Ladder	17385	
 3088 3120 0	3088 9520 0	Climb-down	Ladder	9726	
 3088 3257 3	3088 3255 3	Jump-up	Wall	11630	
 3088 3520 0	3088 3523 0	Cross	Wilderness Ditch	23271	
@@ -4317,8 +4319,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3088 9335 1	3148 2938 0	Climb	Sand pile	10950	
 3088 9336 1	3088 9336 0	Climb-down	Ladder	11042	
 3088 9520 0	3088 3120 0	Climb-up	Ladder	9725	
-3088 9970 0	3088 3570 0	Climb-down	Ladder	16680	
-3088 9972 0	3088 3572 0	Climb-down	Ladder	16680	
+3088 9970 0	3088 3570 0	Climb-up	Ladder	17385	
+3088 9972 0	3088 3572 0	Climb-up	Ladder	17385	
 3089 3091 0	3090 3091 0	Open	Gate	9708	
 3089 3092 0	3090 3092 0	Open	Gate	9470	
 3089 3251 0	3093 3251 1	Climb-up	Staircase	16670	
@@ -4326,7 +4328,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3089 3520 0	3089 3523 0	Cross	Wilderness Ditch	23271	
 3089 3523 0	3089 3520 0	Cross	Wilderness Ditch	23271	
 3089 3571 0	3089 9971 0	Climb-down	Ladder	16680	
-3089 9971 0	3089 3571 0	Climb-down	Ladder	16680	
+3089 9971 0	3089 3571 0	Climb-up	Ladder	17385	
 3090 3091 0	3089 3091 0	Open	Gate	9708	
 3090 3092 0	3089 3092 0	Open	Gate	9470	
 3090 3520 0	3090 3523 0	Cross	Wilderness Ditch	23271	
@@ -4897,6 +4899,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 3175 3523 0	3175 3520 0	Cross	Wilderness Ditch	23271	
 3175 4577 1	3170 4577 0	Enter	Passageway	20513	
 3175 4598 1	3179 4598 1	Enter	Passageway	20535	
+3176 2476 0	3169 8873 0	Enter	Cave entrance	58441	
 3176 3520 0	3176 3523 0	Cross	Wilderness Ditch	23271	
 3176 3523 0	3176 3520 0	Cross	Wilderness Ditch	23271	
 3176 4577 1	3181 4577 2	Enter	Passageway	18308	

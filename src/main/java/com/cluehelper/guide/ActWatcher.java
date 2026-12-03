@@ -39,6 +39,8 @@ public class ActWatcher
 	int uriTick = NEVER;
 	int challengeTick = NEVER;
 	int enemyTick = NEVER;
+	/** The double agent, wizard or guard attacking now; null when none is near. */
+	@Getter(AccessLevel.PACKAGE)
 	NPC enemy;
 	boolean challengeCarried;
 	/** The puzzle or light box carried, by name; null for none. */
@@ -171,12 +173,6 @@ public class ActWatcher
 			default:
 				throw new IllegalArgumentException("unhandled act end " + done);
 		}
-	}
-
-	/** The double agent, wizard or guard attacking now; null when none is near. */
-	NPC getEnemy()
-	{
-		return enemy;
 	}
 
 	boolean foughtSince(int tick)

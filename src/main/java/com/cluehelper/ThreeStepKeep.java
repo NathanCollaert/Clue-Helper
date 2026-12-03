@@ -1,16 +1,14 @@
 package com.cluehelper;
 
+import lombok.RequiredArgsConstructor;
+
+@RequiredArgsConstructor
 public enum ThreeStepKeep
 {
 	QUICKEST_NOW("Quickest now"),
 	QUICKEST_MAXED("All teleports");
 
 	final String label;
-
-	ThreeStepKeep(String label)
-	{
-		this.label = label;
-	}
 
 	@Override
 	public String toString()

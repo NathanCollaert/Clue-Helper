@@ -27,6 +27,8 @@ public final class CatalogLoader
 		"fairy_rings.tsv", "poh.tsv", "spirit_trees.tsv", "quetzals.tsv", "rides.tsv", "sailing.tsv");
 	static final String SPELLBOOK_FILE = "spellbooks.tsv";
 	private static final String ITEM_NAMES = "item-names.tsv";
+	/** A spend's var for the kinds without one. */
+	private static final int NO_VAR = -1;
 
 	static final String CATEGORY = "Category";
 	static final String NAME = "Display info";
@@ -266,7 +268,7 @@ public final class CatalogLoader
 			}
 			String[] parts = clause.split(":", 2);
 			Spend.Kind kind = Spend.Kind.valueOf(parts[0].toUpperCase(Locale.ROOT).replace('-', '_'));
-			spends.add(new Spend(kind, parts.length == 2 ? Integer.parseInt(parts[1]) : Spend.NO_VAR));
+			spends.add(new Spend(kind, parts.length == 2 ? Integer.parseInt(parts[1]) : NO_VAR));
 		}
 		return List.copyOf(spends);
 	}

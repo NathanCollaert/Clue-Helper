@@ -38,7 +38,6 @@ public final class ScrollBook
 	private static final Map<String, Scroll> BY_NAME = Tables.byKey("scrolls",
 		row -> new Scroll(row.getKey(), row.id(0), row.id(1), row.id(2), row.id(3)));
 
-
 	private ScrollBook()
 	{
 	}
@@ -84,7 +83,7 @@ public final class ScrollBook
 		if (bookRow)
 		{
 			String scroll = row.getScroll();
-			out.set(teleportAt, out.get(teleportAt).toBuilder().text("Use: " + MenuLines.pickColoured(scroll + " scroll")).actItemNamed(scroll.toLowerCase())
+			out.set(teleportAt, out.get(teleportAt).toBuilder().text("Use: " + MenuLines.pickColoured(scroll + " scroll")).actItemNamed(scroll.toLowerCase(Locale.ROOT))
 				.actOption(READ_OPTION).build());
 		}
 		int bank = lastBefore(out, teleportAt, Kind.BANK);
@@ -93,7 +92,7 @@ public final class ScrollBook
 		WorldPoint bankTile = bank >= 0 ? out.get(bank).getWaypoint() : null;
 		if (bookRow && (bookFromBank || bank < 0))
 		{
-			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), closeBank()));
+			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), LegSteps.closeBank()));
 			return List.copyOf(out);
 		}
 		if (bank < 0 && withdraw >= 0)
@@ -103,7 +102,7 @@ public final class ScrollBook
 		}
 		if (bank < 0)
 		{
-			out.addAll(0, List.of(bankAgain(null), deposit(), closeBank()));
+			out.addAll(0, List.of(bankAgain(null), deposit(), LegSteps.closeBank()));
 			return List.copyOf(out);
 		}
 		out.add(bank + 1, deposit());
@@ -132,7 +131,7 @@ public final class ScrollBook
 		String scroll = row.getScroll();
 		return SubStep.of(Kind.ACT, "Take out of the master scroll book:").items(List.of(scroll))
 			.row(row).actItemNamed(BOOK_NAME).actOption(OPEN_OPTION)
-			.carriedWhenDone(scroll.toLowerCase()).done(SubStep.Done.ITEM_CARRIED).build();
+			.carriedWhenDone(scroll.toLowerCase(Locale.ROOT)).done(SubStep.Done.ITEM_CARRIED).build();
 	}
 
 	/** A book just withdrawn is opened beside the open bank, where a click on an inventory item deposits it. */
@@ -143,18 +142,12 @@ public final class ScrollBook
 
 	private static SubStep bankAgain(WorldPoint bank)
 	{
-		return SubStep.of(Kind.BANK, "Open the bank").detail("To deposit the master scroll book")
-			.waypoint(bank).build();
+		return LegSteps.openBank(bank).toBuilder().detail("To deposit the master scroll book").build();
 	}
 
 	private static SubStep deposit()
 	{
-		return SubStep.of(Kind.ACT, "Deposit in the bank:").items(List.of(BOOK_SHOWN))
+		return LegSteps.depositInBank().items(List.of(BOOK_SHOWN))
 			.actItemNamed(BOOK_NAME).done(SubStep.Done.ITEM_GONE).build();
-	}
-
-	private static SubStep closeBank()
-	{
-		return SubStep.of(Kind.WITHDRAW, "Close the bank").build();
 	}
 }

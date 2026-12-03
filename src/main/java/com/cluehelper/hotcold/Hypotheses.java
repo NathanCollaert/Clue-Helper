@@ -2,7 +2,6 @@ package com.cluehelper.hotcold;
 
 import com.cluehelper.step.*;
 import java.util.*;
-import java.util.function.IntFunction;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import net.runelite.api.coords.WorldPoint;
@@ -197,15 +196,10 @@ public final class Hypotheses
 		return misses == 0;
 	}
 
-	/** Each kept spot's share of the posterior, largest first. */
+	/** Each kept spot's share of the posterior, largest first, ties in spot order. */
 	public Map<String, Double> spotShares()
 	{
-		return sharesLargestFirst(spotMasses(), 1, s -> spots.get(s).getName());
-	}
-
-	/** Each index with mass, by its name, to its share of {@code total}; largest first, ties in index order. */
-	static Map<String, Double> sharesLargestFirst(double[] mass, double total, IntFunction<String> name)
-	{
+		double[] mass = spotMasses();
 		List<Integer> order = new ArrayList<>();
 		for (int s = 0; s < mass.length; s++)
 		{
@@ -218,7 +212,7 @@ public final class Hypotheses
 		Map<String, Double> shares = new LinkedHashMap<>();
 		for (int s : order)
 		{
-			shares.put(name.apply(s), mass[s] / total);
+			shares.put(spots.get(s).getName(), mass[s]);
 		}
 		return shares;
 	}
@@ -228,7 +222,7 @@ public final class Hypotheses
 		return spotShares().keySet().stream().map(this::spot).collect(toList());
 	}
 
-	public Spot spot(String name)
+	private Spot spot(String name)
 	{
 		return spots.stream().filter(candidate -> candidate.getName().equals(name)).findFirst().orElse(null);
 	}

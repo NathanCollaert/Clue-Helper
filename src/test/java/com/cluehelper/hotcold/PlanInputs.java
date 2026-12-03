@@ -25,7 +25,7 @@ public final class PlanInputs
 			List<Probe> landings = job.landingsWithin(limit);
 			probes.addAll(landings);
 			return landings;
-		}, job.getCosts());
+		}, job.wildernessPenaltyTicks());
 		return new ArrayList<>(probes);
 	}
 }

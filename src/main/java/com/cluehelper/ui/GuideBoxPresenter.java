@@ -114,8 +114,7 @@ public class GuideBoxPresenter
 		{
 			return null;
 		}
-		HotColdTier tier = HotColdTier.of(step.getTier());
-		return HotColdView.of(new HotColdView.Inputs(plan, hotCold.spotsOf(tier), tier, hotCold.hitpoints()));
+		return HotColdView.of(plan, hotCold.spotsOf(plan.getTier()), hotCold.hitpoints());
 	}
 
 	private GuideBox.Prompts prompts()

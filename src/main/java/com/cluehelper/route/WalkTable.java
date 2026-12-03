@@ -1,15 +1,16 @@
 package com.cluehelper.route;
 
+import com.cluehelper.BundledData;
 import com.cluehelper.transport.*;
 import com.google.gson.Gson;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import net.runelite.api.coords.WorldPoint;
+import static java.util.stream.Collectors.*;
 
 /**
  * Immutable once loaded; any thread. Costs are tiles, which are half-ticks when running. Baked from the walk
@@ -24,7 +25,6 @@ public final class WalkTable
 	static final String DIRECTORY = "walk/";
 	public static final String JSON = "walk.json";
 	public static final String COLUMNS = "columns.bin";
-	private static final int[] NO_ROWS = new int[0];
 	/** The walk data makes one node of the landings this close together. */
 	private static final int EXIT_CLUSTER_TILES = 2;
 
@@ -90,11 +90,11 @@ public final class WalkTable
 	public static WalkTable load(Gson gson) throws IOException
 	{
 		WalkTable table;
-		try (Reader in = new InputStreamReader(open(DIRECTORY + JSON), StandardCharsets.UTF_8))
+		try (Reader in = new InputStreamReader(BundledData.open(WalkTable.class, DIRECTORY + JSON), StandardCharsets.UTF_8))
 		{
 			table = gson.fromJson(in, WalkTable.class);
 		}
-		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open(DIRECTORY + COLUMNS)))))
+		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(BundledData.open(WalkTable.class, DIRECTORY + COLUMNS)))))
 		{
 			table.entryStart = ints(in);
 			table.entryTo = ints(in);
@@ -169,7 +169,7 @@ public final class WalkTable
 	/** Where each bank is, whatever it asks of the player. */
 	public List<WorldPoint> bankTiles()
 	{
-		return banks.keySet().stream().map(this::tile).collect(Collectors.toUnmodifiableList());
+		return banks.keySet().stream().map(this::tile).collect(toUnmodifiableList());
 	}
 
 	public int rowCount()
@@ -190,7 +190,7 @@ public final class WalkTable
 	/** The rows that start on the packed tile ({@link #pack}). */
 	int[] rowsFrom(int tile)
 	{
-		return rowsByOrigin.getOrDefault(tile, NO_ROWS);
+		return rowsByOrigin.getOrDefault(tile, IntList.EMPTY);
 	}
 
 	/** The first exit the walk from node {@code from} to node {@code to} crosses; null for none, or no such entry. */
@@ -292,17 +292,27 @@ public final class WalkTable
 
 	static WorldPoint unpack(int packed)
 	{
-		return new WorldPoint(packed & 0x3FFF, packed >>> 14 & 0x3FFF, packed >>> 28);
+		return new WorldPoint(x(packed), y(packed), plane(packed));
 	}
 
-	/** A resource of this package; missing is an error. */
-	static InputStream open(String resource) throws IOException
+	static int x(int packed)
 	{
-		InputStream in = WalkTable.class.getResourceAsStream(resource);
-		if (in == null)
-		{
-			throw new IOException("missing resource " + resource);
-		}
-		return in;
+		return packed & 0x3FFF;
+	}
+
+	static int y(int packed)
+	{
+		return packed >>> 14 & 0x3FFF;
+	}
+
+	static int plane(int packed)
+	{
+		return packed >>> 28;
+	}
+
+	/** Steps apart, diagonals counting as one, between two packed tiles on one floor; {@code MAX_VALUE} across floors. */
+	static int tilesApart(int from, int to)
+	{
+		return plane(from) != plane(to) ? Integer.MAX_VALUE : Math.max(Math.abs(x(from) - x(to)), Math.abs(y(from) - y(to)));
 	}
 }

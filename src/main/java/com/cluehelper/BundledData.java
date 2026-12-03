@@ -1,5 +1,6 @@
 package com.cluehelper;
 
+import com.cluehelper.player.RuneModel;
 import com.cluehelper.route.WalkData;
 import com.cluehelper.step.StepIndex;
 import com.cluehelper.transport.Catalog;
@@ -22,6 +23,9 @@ public class BundledData
 	/** Null inside when the walk data is unreadable: no routes are planned. */
 	@Getter
 	final CompletableFuture<WalkData> walk = new CompletableFuture<>();
+	/** Null inside when the rune data is unreadable: the player is never read. */
+	@Getter
+	final CompletableFuture<RuneModel> runes = new CompletableFuture<>();
 	/** A data file could not be read, so the guide has nothing to work from. */
 	@Getter
 	volatile boolean unreadable;
@@ -45,6 +49,8 @@ public class BundledData
 			"step data is unreadable: every step resolves as unknown")));
 		executor.execute(() -> walk.complete(orElse(() -> WalkData.load(gson), null,
 			"walk data is unreadable: no routes will be planned")));
+		executor.execute(() -> runes.complete(orElse(() -> RuneModel.read(gson), null,
+			"rune data is unreadable: the player is never read")));
 	}
 
 	/** Blocks while the load is still running, which only a step right after start-up can hit. */
@@ -56,18 +62,25 @@ public class BundledData
 	/** A JSON resource beside {@code type}; missing or unreadable is an {@link IllegalStateException}. */
 	public static <T> T read(Gson gson, Class<T> type, String file)
 	{
-		try (InputStream in = type.getResourceAsStream(file))
+		try (InputStream in = open(type, file))
 		{
-			if (in == null)
-			{
-				throw new IllegalStateException(file + " is missing");
-			}
 			return gson.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), type);
 		}
 		catch (IOException e)
 		{
 			throw new IllegalStateException("can't read " + file, e);
 		}
+	}
+
+	/** A resource beside {@code type}; missing is an {@link IllegalStateException}. */
+	public static InputStream open(Class<?> type, String file)
+	{
+		InputStream in = type.getResourceAsStream(file);
+		if (in == null)
+		{
+			throw new IllegalStateException(file + " is missing");
+		}
+		return in;
 	}
 
 	/** Runs on the load thread, so any failure falls back rather than leaving the future failed. */

@@ -5,7 +5,6 @@ import java.util.function.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.clues.CrypticClue;
-import net.runelite.client.plugins.cluescrolls.clues.item.*;
 import static java.util.stream.Collectors.*;
 
 /**
@@ -71,12 +70,6 @@ public final class Stages
 		return entry == null ? "Search it" : entry.getMainAct().getText();
 	}
 
-	/** The key a kill-for-key stage gets: a clue's own key, which no key ring holds. */
-	public static ItemRequirement keyItem(int keyId)
-	{
-		return ItemRequirements.item(keyId);
-	}
-
 	/** The step as the player's state leaves it: a task done anywhere once an item is owned, or under way inside its area. */
 	public static Step adjusted(Step step, Predicate<Integer> owns, WorldPoint at)
 	{
@@ -115,7 +108,7 @@ public final class Stages
 	private static Step doneAnywhereWhenOwned(Step step, Predicate<Integer> owns)
 	{
 		StepIndex.Entry entry = step.getData();
-		if (entry == null || entry.getAnywhereWith().stream().noneMatch(owns))
+		if (entry.getAnywhereWith().stream().noneMatch(owns))
 		{
 			return step;
 		}

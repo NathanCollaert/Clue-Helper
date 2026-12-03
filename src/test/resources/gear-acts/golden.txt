@@ -2076,7 +2076,10 @@
   worn [7534, 21723, 32386] inv [7535] done
 == skill:SHERLOCK:catch a mottled eel with aerial fishing in lake molch. #3 Take off your weapon, shield and gloves
 -- recorded
-  worn [] inv [229, 590, 952, 995, 3404, 13140, 13280, 19672, 21389, 24738] done
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 1203, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
+   -> Take off your weapon, shield and gloves []
+   outline [7462, 12926] fill [7462, 12926] tab EQUIPMENT menu [[Remove]@[7462, 12926]]
+  worn [2503, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 1203, 2444, 7462, 12625, 12695, 12926, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818] done
 -- bare
   worn [] inv [] done
 -- carried
@@ -2802,7 +2805,7 @@
   worn [1127, 1725, 3202] inv [] done
 == emote:29859 #7 Equip the items
 -- recorded
-  worn [13342] inv [952, 1359, 4251, 6317, 13069, 13103, 21171, 25932]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19629, 19939, 25932]
    -> Equip: [Rune longsword, Rune platebody, Rune plateskirt]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2820,7 +2823,7 @@
   worn [1093, 1127, 1303] inv [] done
 == emote:29859 #9 Equip the items
 -- recorded
-  worn [13342] inv [952, 1359, 4251, 6317, 13069, 13103, 21171, 25932]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19629, 19939, 25932]
    -> Equip: [Rune longsword, Rune platebody, Rune plateskirt]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3054,7 +3057,7 @@
   worn [11808, 19936, 21795] inv [2414, 13333] done
 == emote:beckon by a collection of crystalline maple trees. beware of double agents! equip bryophyta's staff and a nature tiara. #6 Equip the items
 -- recorded
-  worn [13342] inv [303, 556, 563, 952, 954, 5300, 10006, 10008, 10010, 10012, 10029, 10150, 10887, 11260, 13111, 13140, 13241, 26948, 29263, 29265, 29267, 29269, 29309]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19629, 19939, 25818]
    -> Equip: [Bryophyta's staff, Nature tiara]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3072,7 +3075,7 @@
   worn [5541, 22370] inv [22368, 22369] done
 == emote:beckon by a collection of crystalline maple trees. beware of double agents! equip bryophyta's staff and a nature tiara. #8 Equip the items
 -- recorded
-  worn [13342] inv [303, 556, 563, 952, 954, 5300, 10006, 10008, 10010, 10012, 10029, 10150, 10887, 11260, 13111, 13140, 13241, 26948, 29263, 29265, 29267, 29269, 29309]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19629, 19939, 25818]
    -> Equip: [Bryophyta's staff, Nature tiara]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3088,12 +3091,12 @@
   worn [5541, 22368] inv [22369, 22370] done
 -- worn
   worn [5541, 22370] inv [22368, 22369] done
-== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #1 Equip:
+== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #4 Equip:
 -- recorded
-  worn [10933, 10939, 10940, 10941, 13342, 28260] inv [556, 563, 952, 1127, 1523, 10595, 11849, 13069, 13111, 13140, 13222, 13241, 21795, 25932]
-   -> Equip: [Imbued Zamorak cape]
-   outline [21795] fill [21795] tab INVENTORY menu [[Wear]@[21795]]
-  worn [10933, 10939, 10940, 10941, 21795, 28260] inv [556, 563, 952, 1127, 1523, 10595, 11849, 13069, 13111, 13140, 13222, 13241, 13342, 25932] done
+  worn [2503, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [590, 952, 1203, 2444, 7462, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 24123, 25818]
+   -> Equip: [a Zamorak item]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
 -- bare
   worn [] inv []
    -> Equip: [a Zamorak item]
@@ -3106,9 +3109,9 @@
   worn [2414] inv [2657, 10858, 11808, 13333, 19936, 21795] done
 -- worn
   worn [2657, 11808, 19936, 21795] inv [2414, 10858, 13333] done
-== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #6 Equip the items
+== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #9 Equip the items
 -- recorded
-  worn [10933, 10939, 10940, 10941, 13342, 28260] inv [556, 563, 952, 1127, 1523, 10595, 11849, 13069, 13111, 13140, 13222, 13241, 21795, 25932]
+  worn [2503, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [590, 952, 1203, 2444, 7462, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 24123, 25818]
    -> Equip: [Zamorak full helm, Shadow sword]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3127,9 +3130,9 @@
    -> Equip: [Shadow sword]
    outline [10858] fill [10858] tab INVENTORY menu [[Wield]@[10858]]
   worn [2657, 10858, 19936, 21795] inv [2414, 11808, 13333] done
-== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #8 Equip the items
+== emote:blow a kiss outside k'ril tsutsaroth's chamber. beware of double agents! equip a zamorak full helm and the shadow sword. #11 Equip the items
 -- recorded
-  worn [10933, 10939, 10940, 10941, 13342, 28260] inv [556, 563, 952, 1127, 1523, 10595, 11849, 13069, 13111, 13140, 13222, 13241, 21795, 25932]
+  worn [2503, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [590, 952, 1203, 2444, 7462, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 24123, 25818]
    -> Equip: [Zamorak full helm, Shadow sword]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3444,7 +3447,7 @@
   worn [6522, 24224] inv [6570, 13329, 21285, 21295, 24133, 24134, 24223] done
 == emote:dance in iban's temple. beware of double agents! equip iban's staff, a black mystic top and a black mystic bottom. #6 Equip the items
 -- recorded
-  worn [2491, 2503, 12524] inv [13280, 19476, 21173, 25932]
+  worn [2503, 4151, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 995, 1359, 2444, 6317, 7936, 12631, 12695, 13068, 13103, 13111, 13222, 13441, 19476, 19629, 19939, 22400]
    -> Equip: [Any iban's staff, Mystic robe top (dark), Mystic robe bottom (dark)]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3462,7 +3465,7 @@
   worn [4101, 4103, 12658] inv [1409] done
 == emote:dance in iban's temple. beware of double agents! equip iban's staff, a black mystic top and a black mystic bottom. #8 Equip the items
 -- recorded
-  worn [2491, 2503, 12524] inv [13280, 19476, 21173, 25932]
+  worn [2503, 4151, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 995, 1359, 2444, 6317, 7936, 12631, 12695, 13068, 13103, 13111, 13222, 13441, 19476, 19629, 19939, 22400]
    -> Equip: [Any iban's staff, Mystic robe top (dark), Mystic robe bottom (dark)]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3478,10 +3481,10 @@
   worn [1409, 4101, 4103] inv [12658] done
 -- worn
   worn [4101, 4103, 12658] inv [1409] done
-== emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask. #5 Equip the items
+== emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask. #6 Equip the items
 -- recorded
-  worn [3105, 3140, 4585] inv [716, 4084, 13280, 19476, 21173, 25932]
-   -> Equip: [Black d'hide body, Black d'hide vambraces, Black dragon mask]
+  worn [2503, 7462, 13115, 13342, 21268, 22947] inv [590, 952, 1359, 1511, 2444, 4151, 6317, 12631, 12695, 13068, 13103, 13111, 13132, 13140, 13222, 13441, 19476, 19629, 19939]
+   -> Equip: [Black d'hide vambraces, Black dragon mask]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
 -- bare
@@ -3496,10 +3499,10 @@
   worn [2491, 2503, 12524] inv [] done
 -- worn
   worn [2491, 2503, 12524] inv [] done
-== emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask. #7 Equip the items
+== emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask. #8 Equip the items
 -- recorded
-  worn [3105, 3140, 4585] inv [716, 4084, 13280, 19476, 21173, 25932]
-   -> Equip: [Black d'hide body, Black d'hide vambraces, Black dragon mask]
+  worn [2503, 7462, 13115, 13342, 21268, 22947] inv [590, 952, 1359, 1511, 2444, 4151, 6317, 12631, 12695, 13068, 13103, 13111, 13132, 13140, 13222, 13441, 19476, 19629, 19939]
+   -> Equip: [Black d'hide vambraces, Black dragon mask]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
 -- bare
@@ -3550,9 +3553,9 @@
   worn [4708, 4710, 4712, 4714] inv [4716, 4718, 4720, 4722, 4724, 4726, 4728, 4730, 4732, 4734, 4736, 4738, 4745, 4747, 4749, 4751, 4753, 4755, 4757, 4759, 4856, 4857, 4858, 4859, 4860, 4862, 4863, 4864, 4865, 4866, 4868, 4869, 4870, 4871, 4872, 4874, 4875, 4876, 4877, 4878, 4880, 4881, 4882, 4883, 4884, 4886, 4887, 4888, 4889, 4890, 4892, 4893, 4894, 4895, 4896, 4898, 4899, 4900, 4901, 4902, 4904, 4905, 4906, 4907, 4908, 4910, 4911, 4912, 4913, 4914, 4916, 4917, 4918, 4919, 4920, 4922, 4923, 4924, 4925, 4926, 4928, 4929, 4930, 4931, 4932, 4934, 4935, 4936, 4937, 4938, 4940, 4941, 4942, 4943, 4944, 4946, 4947, 4948, 4949, 4950, 4952, 4953, 4954, 4955, 4956, 4958, 4959, 4960, 4961, 4962, 4964, 4965, 4966, 4967, 4968, 4970, 4971, 4972, 4973, 4974, 4976, 4977, 4978, 4979, 4980, 4982, 4983, 4984, 4985, 4986, 4988, 4989, 4990, 4991, 4992, 4994, 4995, 4996, 4997, 4998, 30445, 30447, 30449, 30519, 30521, 30523, 30525, 30527, 30529, 30531, 30533, 30535, 30537, 30539, 30541, 30543, 30545, 30547, 30568, 30570, 30571, 30572, 30573, 30574] done
 -- worn
   worn [30543, 30545, 30547, 30574] inv [4708, 4710, 4712, 4714, 4716, 4718, 4720, 4722, 4724, 4726, 4728, 4730, 4732, 4734, 4736, 4738, 4745, 4747, 4749, 4751, 4753, 4755, 4757, 4759, 4856, 4857, 4858, 4859, 4860, 4862, 4863, 4864, 4865, 4866, 4868, 4869, 4870, 4871, 4872, 4874, 4875, 4876, 4877, 4878, 4880, 4881, 4882, 4883, 4884, 4886, 4887, 4888, 4889, 4890, 4892, 4893, 4894, 4895, 4896, 4898, 4899, 4900, 4901, 4902, 4904, 4905, 4906, 4907, 4908, 4910, 4911, 4912, 4913, 4914, 4916, 4917, 4918, 4919, 4920, 4922, 4923, 4924, 4925, 4926, 4928, 4929, 4930, 4931, 4932, 4934, 4935, 4936, 4937, 4938, 4940, 4941, 4942, 4943, 4944, 4946, 4947, 4948, 4949, 4950, 4952, 4953, 4954, 4955, 4956, 4958, 4959, 4960, 4961, 4962, 4964, 4965, 4966, 4967, 4968, 4970, 4971, 4972, 4973, 4974, 4976, 4977, 4978, 4979, 4980, 4982, 4983, 4984, 4985, 4986, 4988, 4989, 4990, 4991, 4992, 4994, 4995, 4996, 4997, 4998, 30445, 30447, 30449, 30519, 30521, 30523, 30525, 30527, 30529, 30531, 30533, 30535, 30537, 30539, 30541, 30568, 30570, 30571, 30572, 30573] done
-== emote:flap at the death altar. beware of double agents! equip a death tiara, a legend's cape and any ring of wealth. #8 Equip the items
+== emote:flap at the death altar. beware of double agents! equip a death tiara, a legend's cape and any ring of wealth. #5 Equip the items
 -- recorded
-  worn [13342, 24757] inv [952, 22400]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [564, 590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13144, 13222, 13441, 13652, 19476, 19629, 19939, 21153, 25932, 29893]
    -> Equip: [Any ring of wealth, Death tiara, Cape of Legends]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3568,9 +3571,9 @@
   worn [1052, 2572, 5547] inv [11980, 11982, 11984, 11986, 11988, 12785, 20786, 20787, 20788, 20789, 20790] done
 -- worn
   worn [1052, 5547, 20790] inv [2572, 11980, 11982, 11984, 11986, 11988, 12785, 20786, 20787, 20788, 20789] done
-== emote:flap at the death altar. beware of double agents! equip a death tiara, a legend's cape and any ring of wealth. #10 Equip the items
+== emote:flap at the death altar. beware of double agents! equip a death tiara, a legend's cape and any ring of wealth. #7 Equip the items
 -- recorded
-  worn [13342, 24757] inv [952, 22400]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [564, 590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13144, 13222, 13441, 13652, 19476, 19629, 19939, 21153, 25932, 29893]
    -> Equip: [Any ring of wealth, Death tiara, Cape of Legends]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3802,9 +3805,9 @@
   worn [11808] inv [20374] done
 -- worn
   worn [20374] inv [11808] done
-== emote:slap your head in the centre of the kourend catacombs. beware of double agents! equip arclight or emberlight along with the amulet of the damned. #5 Equip the items
+== emote:slap your head in the centre of the kourend catacombs. beware of double agents! equip arclight or emberlight along with the amulet of the damned. #4 Equip the items
 -- recorded
-  worn [13258, 13259, 13260, 13261, 13342] inv [307, 563, 565, 590, 952, 1127, 13103, 13115, 13140, 13446, 21268, 23946, 24175, 25818, 30773, 30843]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [564, 590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13144, 13222, 13441, 13652, 19476, 19629, 19939, 21153, 25932, 29893]
    -> Equip: [Arclight or Emberlight, Amulet of the damned]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3820,9 +3823,9 @@
   worn [12851, 19675] inv [12853, 29589, 30305] done
 -- worn
   worn [12853, 30305] inv [12851, 19675, 29589] done
-== emote:slap your head in the centre of the kourend catacombs. beware of double agents! equip arclight or emberlight along with the amulet of the damned. #7 Equip the items
+== emote:slap your head in the centre of the kourend catacombs. beware of double agents! equip arclight or emberlight along with the amulet of the damned. #6 Equip the items
 -- recorded
-  worn [13258, 13259, 13260, 13261, 13342] inv [307, 563, 565, 590, 952, 1127, 13103, 13115, 13140, 13446, 21268, 23946, 24175, 25818, 30773, 30843]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [564, 590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13144, 13222, 13441, 13652, 19476, 19629, 19939, 21153, 25932, 29893]
    -> Equip: [Arclight or Emberlight, Amulet of the damned]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3838,9 +3841,9 @@
   worn [12851, 19675] inv [12853, 29589, 30305] done
 -- worn
   worn [12853, 30305] inv [12851, 19675, 29589] done
-== emote:spin in front of the soul altar. beware of double agents! equip a dragon pickaxe, helm of neitiznot and a pair of rune boots. #7 Equip the items
+== emote:spin in front of the soul altar. beware of double agents! equip a dragon pickaxe, helm of neitiznot and a pair of rune boots. #5 Equip the items
 -- recorded
-  worn [1377, 11864, 12954] inv [995, 4084, 13280, 21268, 21389, 25932]
+  worn [2503, 4151, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 12629, 12695, 13068, 13103, 13111, 13222, 13441, 19476, 19629, 19939]
    -> Equip: [Dragon or Crystal pickaxe, Helm of Neitiznot, Rune boots]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3856,9 +3859,9 @@
   worn [4131, 10828, 11920] inv [12797, 13243, 13244, 23677, 23680, 23682, 25063, 25369, 25376, 30345, 30346, 30351] done
 -- worn
   worn [4131, 10828, 30351] inv [11920, 12797, 13243, 13244, 23677, 23680, 23682, 25063, 25369, 25376, 30345, 30346] done
-== emote:spin in front of the soul altar. beware of double agents! equip a dragon pickaxe, helm of neitiznot and a pair of rune boots. #9 Equip the items
+== emote:spin in front of the soul altar. beware of double agents! equip a dragon pickaxe, helm of neitiznot and a pair of rune boots. #7 Equip the items
 -- recorded
-  worn [1377, 11864, 12954] inv [995, 4084, 13280, 21268, 21389, 25932]
+  worn [2503, 4151, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 12629, 12695, 13068, 13103, 13111, 13222, 13441, 19476, 19629, 19939]
    -> Equip: [Dragon or Crystal pickaxe, Helm of Neitiznot, Rune boots]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3912,7 +3915,7 @@
   worn [30348] inv [6739, 13241, 13242, 23673, 23675, 25066, 25371, 25378, 28217, 28220, 28223, 30347] done
 == emote:swing a bullroarer at the top of the watchtower. beware of double agents! equip a dragon plateskirt, climbing boots and a dragon chainbody. #5 Equip the items
 -- recorded
-  worn [1303, 3389, 11840] inv [4084, 13280, 19476, 21173, 25932]
+  worn [2491, 2503, 12524, 13115, 13342, 21268, 22947] inv [590, 952, 1359, 1511, 2444, 2503, 4151, 6317, 7462, 12631, 12695, 13068, 13103, 13111, 13132, 13140, 13222, 13441, 19476, 19629, 19939]
    -> Equip: [Dragon plateskirt, Climbing boots, Dragon chainbody, Bullroarer]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3930,7 +3933,7 @@
   worn [12414, 12416, 23413] inv [716, 3105, 3140, 4585] done
 == emote:swing a bullroarer at the top of the watchtower. beware of double agents! equip a dragon plateskirt, climbing boots and a dragon chainbody. #7 Equip the items
 -- recorded
-  worn [1303, 3389, 11840] inv [4084, 13280, 19476, 21173, 25932]
+  worn [2491, 2503, 12524, 13115, 13342, 21268, 22947] inv [590, 952, 1359, 1511, 2444, 2503, 4151, 6317, 7462, 12631, 12695, 13068, 13103, 13111, 13132, 13140, 13222, 13441, 19476, 19629, 19939]
    -> Equip: [Dragon plateskirt, Climbing boots, Dragon chainbody, Bullroarer]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4110,7 +4113,7 @@
   worn [35041, 35044, 35047, 35050, 35053, 35056] inv [9771, 9772, 11850, 11851, 11852, 11853, 11854, 11855, 11856, 11857, 11858, 11859, 11860, 11861, 13280, 13340, 13341, 13342, 13579, 13580, 13581, 13582, 13583, 13584, 13585, 13586, 13587, 13588, 13589, 13590, 13591, 13592, 13593, 13594, 13595, 13596, 13597, 13598, 13599, 13600, 13601, 13602, 13603, 13604, 13605, 13606, 13607, 13608, 13609, 13610, 13611, 13612, 13613, 13614, 13615, 13616, 13617, 13618, 13619, 13620, 13621, 13622, 13623, 13624, 13625, 13626, 13627, 13628, 13629, 13630, 13631, 13632, 13633, 13634, 13635, 13636, 13637, 13638, 13667, 13668, 13669, 13670, 13671, 13672, 13673, 13674, 13675, 13676, 13677, 13678, 21061, 21063, 21064, 21066, 21067, 21069, 21070, 21072, 21073, 21075, 21076, 21078, 24743, 24745, 24746, 24748, 24749, 24751, 24752, 24754, 24755, 24757, 24758, 24760, 25069, 25071, 25072, 25074, 25075, 25077, 25078, 25080, 25081, 25083, 25084, 25086, 27444, 27446, 27447, 27449, 27450, 27452, 27453, 27455, 27456, 27458, 27459, 27461, 30045, 30047, 30048, 30050, 30051, 30053, 30054, 30056, 30057, 30059, 30060, 30062, 35039, 35042, 35045, 35048, 35051, 35054] done
 == skill:SHERLOCK:kill the spiritual, magic and godly whilst representing their own god. #4 Equip:
 -- recorded
-  worn [13342, 21024, 24666, 25549, 25555, 29594, 31106] inv [565, 952, 1616, 4151, 13069, 13140, 21268, 25551, 25553]
+  worn [2503, 4151, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 2444, 4446, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19629, 19939, 25932]
    -> Equip: [Saradomin item]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4128,7 +4131,7 @@
   worn [10384, 10458, 10470, 19933, 20372, 23191, 24248, 27165, 27182] inv [2412, 2415, 2661, 2663, 2665, 2667, 3479, 4037, 4041, 6762, 10386, 10388, 10390, 10440, 10446, 10452, 10464, 11806, 11838, 11891, 12637, 12809, 13331, 13332, 21776, 21778, 21791, 23607, 24169, 24232] done
 == skill:SHERLOCK:mine a piece of runite ore whilst sporting the finest mining gear. #4 Equip:
 -- recorded
-  worn [13258, 13259, 13260, 13261, 13342] inv [307, 952, 1523, 13069, 13111, 13140, 13439, 21389, 25818, 25932]
+  worn [2503, 7462, 13115, 13132, 13140, 13342, 21268, 22947] inv [564, 590, 952, 2444, 4446, 12625, 12695, 12926, 13068, 13103, 13111, 13144, 13222, 13441, 13652, 19476, 19629, 19939, 21153, 25932, 29893]
    -> Equip: [Prospector kit]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4630,9 +4633,9 @@
   worn [1173, 1381, 3343] inv [] done
 -- worn
   worn [1173, 1381, 3343] inv [] done
-== emote:12021 #4 Equip the items
+== emote:12021 #7 Equip the items
 -- recorded
-  worn [13103, 13115, 13140, 13342, 26818] inv [952, 13136, 19476, 19631, 21175, 21268, 21389, 25932, 26948, 29893, 30638]
+  worn [7462, 12926, 13136, 13342, 21268, 22947, 25549, 25551, 25553, 25555] inv [590, 952, 995, 2444, 2503, 7936, 12625, 12695, 13068, 13103, 13111, 13115, 13132, 13140, 13222, 13441, 13652, 19476, 19629, 19939, 21151, 23680, 24855, 25818]
    -> Equip: [Staff of air, Bronze full helm, Amulet of power]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4648,9 +4651,9 @@
   worn [1155, 1381, 1731] inv [] done
 -- worn
   worn [1155, 1381, 1731] inv [] done
-== emote:12021 #6 Equip the items
+== emote:12021 #9 Equip the items
 -- recorded
-  worn [13103, 13115, 13140, 13342, 26818] inv [952, 13136, 19476, 19631, 21175, 21268, 21389, 25932, 26948, 29893, 30638]
+  worn [7462, 12926, 13136, 13342, 21268, 22947, 25549, 25551, 25553, 25555] inv [590, 952, 995, 2444, 2503, 7936, 12625, 12695, 13068, 13103, 13111, 13115, 13132, 13140, 13222, 13441, 13652, 19476, 19629, 19939, 21151, 23680, 24855, 25818]
    -> Equip: [Staff of air, Bronze full helm, Amulet of power]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4740,7 +4743,7 @@
   worn [1643, 3200, 4093] inv [] done
 == emote:12027 #5 Equip the items
 -- recorded
-  worn [13342] inv [952, 995, 13068, 13069, 13103, 13111, 13124, 13222, 13660, 21151, 21268, 21276, 21389, 22947, 25818, 26818, 29893, 30638]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 995, 2444, 7936, 12625, 12695, 13068, 13103, 13111, 13136, 13222, 13441, 13652, 19476, 19629, 19939, 21151, 23680, 24855, 25549, 25551, 25553, 25555, 25818, 26818]
    -> Equip: [Adamant sq shield, Bone dagger, Mithril platebody]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -4758,7 +4761,7 @@
   worn [1121, 1183, 8872] inv [] done
 == emote:12027 #7 Equip the items
 -- recorded
-  worn [13342] inv [952, 995, 13068, 13069, 13103, 13111, 13124, 13222, 13660, 21151, 21268, 21276, 21389, 22947, 25818, 26818, 29893, 30638]
+  worn [2503, 7462, 12926, 13115, 13132, 13140, 13342, 21268, 22947] inv [590, 952, 995, 2444, 7936, 12625, 12695, 13068, 13103, 13111, 13136, 13222, 13441, 13652, 19476, 19629, 19939, 21151, 23680, 24855, 25549, 25551, 25553, 25555, 25818, 26818]
    -> Equip: [Adamant sq shield, Bone dagger, Mithril platebody]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck

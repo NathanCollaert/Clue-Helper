@@ -118,7 +118,7 @@ public class StepResolver
 		}
 		if (stage.getItemName() == null)
 		{
-			return keyRequirements.computeIfAbsent(stage.getItemIds().get(0), Stages::keyItem);
+			return keyRequirements.computeIfAbsent(stage.getItemIds().get(0), ItemRequirements::item);
 		}
 		return ItemRequirements.any(stage.getItemName(), stage.getItemIds().stream().map(ItemRequirements::item).toArray(ItemRequirement[]::new));
 	}
@@ -305,7 +305,7 @@ public class StepResolver
 	{
 		SpadeNeed spade = clue.isRequiresSpade() ? SpadeNeed.SPADE : SpadeNeed.NONE;
 		STASHUnit stash = clue instanceof EmoteClue ? ((EmoteClue) clue).getStashUnit() : null;
-		List<ItemRequirement> items = CoreClueReader.challengeCompleted(clue) ? List.of() : CoreClueReader.itemRequirements(clue);
+		List<ItemRequirement> items = CoreClueReader.challengeCompleted(clue) ? List.of() : List.copyOf(CoreClueReader.itemRequirements(clue));
 		ItemRequirement charliesItem = CoreClueReader.returnItem(clue);
 		return new StepRequirements(spade, clue.isRequiresLight(), clue.getFirePitVarbitId(),
 			items, charliesItem == null ? List.of() : List.of(charliesItem), stash == null ? StepRequirements.NO_STASH : stash.getObjectId());

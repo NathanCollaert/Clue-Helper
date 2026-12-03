@@ -45,8 +45,6 @@ final class RedundantCoreLines
 		}
 	}
 
-
-
 	private static int[] wayLinesHighestFirst(ClueScroll clue, ClueScrollPlugin plugin)
 	{
 		if (clue instanceof MapClue)

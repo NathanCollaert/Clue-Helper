@@ -9,7 +9,7 @@ import lombok.Value;
 public class Catalog
 {
 	public static final Catalog EMPTY = new Catalog(List.of(), List.of(), Set.of(), Map.of(), Set.of(), Set.of(), Set.of(), Map.of(), Map.of());
-	/** Baked by the test source set's DataBake from the tables Clue-Helper-Tools/tools/catalog/seed.py writes. */
+	/** Baked by the test source set's DataBake from the catalog tables in Clue-Helper-Tools. */
 	private static final String FILE = "catalog.json";
 
 	List<CatalogRow> teleports;

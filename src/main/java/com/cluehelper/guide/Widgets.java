@@ -13,6 +13,11 @@ public final class Widgets
 	{
 	}
 
+	static Widget[] orNone(Widget[] children)
+	{
+		return children == null ? new Widget[0] : children;
+	}
+
 	/** The widget and everything under it, depth first. */
 	public static List<Widget> descendants(Widget widget)
 	{
@@ -24,9 +29,13 @@ public final class Widgets
 		out.add(widget);
 		for (Widget[] children : new Widget[][]{widget.getStaticChildren(), widget.getDynamicChildren(), widget.getNestedChildren()})
 		{
-			for (int i = 0; children != null && i < children.length; i++)
+			if (children == null)
 			{
-				out.addAll(descendants(children[i]));
+				continue;
+			}
+			for (Widget child : children)
+			{
+				out.addAll(descendants(child));
 			}
 		}
 		return out;

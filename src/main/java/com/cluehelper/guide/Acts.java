@@ -111,18 +111,33 @@ final class Acts
 	private static List<SubStep> emote(Step step, boolean takeFromStash, List<SubStep> baked)
 	{
 		List<SubStep> acts = new ArrayList<>();
-		WorldPoint stash = takeFromStash ? SubSteps.stashTile(step) : null;
 		boolean items = !step.getRequirements().getItems().isEmpty();
-		acts.addAll(items ? SubSteps.remove(EmptySlots.of(step.getRequirements().getItems())) : List.of());
-		acts.addAll(takeFromStash ? List.of(takeOutOfStash()) : List.of());
-		WorldPoint spot = step.getTargets().isEmpty() ? null : step.getTargets().get(0);
-		if (stash != null && spot != null)
+		if (items)
 		{
-			acts.add(LegSteps.walkToClue(spot, SubSteps.ARRIVE_TILES, step.getData()));
+			acts.addAll(SubSteps.remove(EmptySlots.of(step.getRequirements().getItems())));
 		}
-		acts.addAll(takeFromStash ? List.of() : step.getData().getBeforeActs());
-		acts.addAll(items ? List.of(equip(takeFromStash ? itemsToPutOn(step) : step.getRequirements().getItems())) : List.of());
-		acts.addAll(items ? withItemsBackOnForUri(step, baked) : baked);
+		if (takeFromStash)
+		{
+			acts.add(takeOutOfStash());
+			WorldPoint spot = step.getTargets().isEmpty() ? null : step.getTargets().get(0);
+			if (SubSteps.stashTile(step) != null && spot != null)
+			{
+				acts.add(LegSteps.walkToClue(spot, SubSteps.ARRIVE_TILES, step.getData()));
+			}
+		}
+		else
+		{
+			acts.addAll(step.getData().getBeforeActs());
+		}
+		if (items)
+		{
+			acts.add(equip(takeFromStash ? itemsToPutOn(step) : step.getRequirements().getItems()));
+			acts.addAll(withItemsBackOnForUri(step, baked));
+		}
+		else
+		{
+			acts.addAll(baked);
+		}
 		return List.copyOf(acts);
 	}
 

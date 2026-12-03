@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import net.runelite.api.coords.WorldPoint;
@@ -26,6 +27,8 @@ import org.junit.Test;
 public class HotColdDecisionReplayTest
 {
 	private static final int RECORDED_DECISIONS = 9;
+	/** Nothing known of core, so nothing is checked against it. */
+	private static final CoreSpots CORE_UNKNOWN = new CoreSpots(Set.of(), true);
 
 	@Test
 	public void liveDecisionsReplay() throws IOException
@@ -42,12 +45,11 @@ public class HotColdDecisionReplayTest
 				JsonObject recorded = gson.fromJson(line, JsonObject.class);
 				HotColdTier tier = recorded.get("beginner").getAsBoolean() ? HotColdTier.BEGINNER : HotColdTier.MASTER;
 				List<Reading> readings = Arrays.asList(gson.fromJson(recorded.get("readings"), Reading[].class));
-				ProbePlanner.Costs costs = ProbePlanner.Costs.builder()
-					.wildernessPenaltyTicks(recorded.get("wildernessPenaltyTicks").getAsInt()).build();
+				int wildernessPenaltyTicks = recorded.get("wildernessPenaltyTicks").getAsInt();
 				List<Probe> probes = probes(recorded.getAsJsonArray("probes"));
 				HotColdPlan plan = ProbeJob.decide(recorded.get("stepKey").getAsString(), Spots.of(index, tier), tier, readings,
-					CoreSpots.UNKNOWN, ofKind(probes, false), limit -> ofKind(probes, true).stream()
-						.filter(probe -> probe.getRankTicks() <= limit).collect(Collectors.toList()), costs);
+					CORE_UNKNOWN, ofKind(probes, false), limit -> ofKind(probes, true).stream()
+						.filter(probe -> probe.getRankTicks() <= limit).collect(Collectors.toList()), wildernessPenaltyTicks);
 				String expected = recorded.get("action").getAsString() + " " + tile(recorded.getAsJsonArray("tile"));
 				String replayed = plan.getAction() + " " + plan.getTile();
 				if (!expected.equals(replayed))

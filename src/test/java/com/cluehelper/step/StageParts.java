@@ -2,6 +2,7 @@ package com.cluehelper.step;
 
 import com.cluehelper.guide.*;
 import com.cluehelper.player.*;
+import com.google.gson.*;
 import java.util.*;
 import java.util.regex.*;
 import net.runelite.api.coords.WorldPoint;
@@ -33,6 +34,7 @@ final class StageParts
 	private static final Pattern SHORT_PLACE = Pattern.compile("(The|An?) [^:,(.]+");
 	/** A tile no place is at: the walk line a leg ending off the places gets. */
 	private static final WorldPoint OFF_THE_PLACES = new WorldPoint(0, 0, 0);
+	private static final Gson GSON = new Gson();
 
 	private StageParts()
 	{
@@ -48,16 +50,17 @@ final class StageParts
 	 * A master cryptic as one part of a three-step: its act at its first target, which is outlined. Its NPC is named as
 	 * core names it, but where {@code nameIsLive} (a name that changes with a quest): {@link Step#NPC_NAME} stands for it.
 	 */
-	static Stage part(StepIndex.Entry entry, String coreNpc, boolean nameIsLive)
+	static Stage part(StepIndex.Entry entry, StepSource.Entry source, String coreNpc, boolean nameIsLive)
 	{
 		StepIndex.Target target = entry.getTargets().get(0);
-		String name = target.getNpcs().isEmpty() ? target.getTalkTo() : coreNpc;
+		StepSource.Target targetSource = source.getTargets().get(0);
+		String name = target.getNpcs().isEmpty() ? targetSource.getTalkTo() : coreNpc;
 		Step named = Step.builder().npcs(name == null ? List.of() : List.of(NpcAliases.either(name))).build();
 		SubStep act = entry.getMainAct();
 		boolean live = nameIsLive && !target.getNpcs().isEmpty();
 		return Stage.builder().kind(Stage.Kind.PART).act(live ? act.getText() : named.namingNpc(act.getText()))
 			.option(act.getOption()).tiles(List.of(entry.getStand() != null ? entry.getStand() : target.getTile()))
-			.worn(entry.getWornNeeds()).npcIds(Set.copyOf(target.getNpcs())).objectIds(target.getLocs()).build();
+			.worn(entry.getWornNeeds()).npcIds(Set.copyOf(target.getNpcs())).objectIds(targetSource.getLocs()).build();
 	}
 
 	/** In the order the resolver tried them: a key, then a dropped way-in item, then a Sherlock challenge. */
@@ -190,17 +193,26 @@ final class StageParts
 	}
 
 	/** One place per distinct area: the plugin's places, which hold only their objects and area. */
-	private static List<StepIndex.Place> spans(List<StepIndex.Place> places)
+	private static List<StepIndex.Place> spans(List<StepSource.Place> places)
 	{
-		List<StepIndex.Place> spans = new ArrayList<>();
-		for (StepIndex.Place place : places)
+		List<StepSource.Place> spans = new ArrayList<>();
+		for (StepSource.Place place : places)
 		{
 			if (place.getSpan() != null && spans.stream().noneMatch(kept -> kept.getSpan().equals(place.getSpan())))
 			{
 				spans.add(place);
 			}
 		}
-		return List.copyOf(spans);
+		return spans.stream().map(StageParts::pluginPlace).collect(toUnmodifiableList());
+	}
+
+	/** Gson fills the plugin's place, as it does from {@code steps.json}. */
+	private static StepIndex.Place pluginPlace(StepSource.Place place)
+	{
+		JsonObject json = new JsonObject();
+		json.add("objects", GSON.toJsonTree(place.getObjects()));
+		json.add("span", GSON.toJsonTree(place.getSpan()));
+		return GSON.fromJson(json, StepIndex.Place.class);
 	}
 
 	/**
@@ -218,7 +230,7 @@ final class StageParts
 		String where = !source.hasPlaces() ? null : places.isEmpty() ? ANYWHERE : places.get(0).getText();
 		Stage task = Stage.builder().kind(Stage.Kind.TASK).act(source.getAct() == null ? sentence(taskText) : source.getAct()).detail(where)
 			.tiles(placeTiles(places)).ourMarker(true).objectIds(objectsOf(places)).npcIds(npcsOf(places)).takesStepItems(true)
-			.leftClickDoesIt(source.isLeftClickDoesIt()).worn(source.getWear()).spans(spans(entry.getPlaces()))
+			.leftClickDoesIt(source.isLeftClickDoesIt()).worn(source.getWear()).spans(spans(places))
 			.beforeAnywhere(source.getBefore().stream().filter(StepSource.Before::isAnywhere).map(ActParts::beforeAct).collect(toUnmodifiableList()))
 			.beforeThere(source.getBefore().stream().filter(before -> !before.isAnywhere()).map(ActParts::beforeAct).collect(toUnmodifiableList()))
 			.option(places.stream().map(StepSource.Place::getOption).filter(option -> option != null).findFirst().orElse(null))
@@ -229,7 +241,7 @@ final class StageParts
 			.houseObjects(places.stream().filter(place -> PositionRules.POH_NODE.equals(place.getTile()))
 				.flatMap(place -> place.getObjects().stream()).collect(toUnmodifiableSet()))
 			.uses(usesByTile(places))
-			.book(entry.getBook() == null ? null : Book.valueOf(entry.getBook())).build();
+			.book(entry.getBook()).build();
 		return List.of(task, Stage.builder().kind(Stage.Kind.FINAL).tiles(CORE_TARGETS).build());
 	}
 

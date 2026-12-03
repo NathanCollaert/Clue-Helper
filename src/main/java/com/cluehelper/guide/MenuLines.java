@@ -12,7 +12,7 @@ import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
-import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.*;
 import net.runelite.client.util.*;
 import static java.util.stream.Collectors.*;
 
@@ -58,23 +58,6 @@ public class MenuLines
 	private static final int TEXT_COLOUR = 0x40D0FF;
 	/** The grey of the info box's item lines. */
 	private static final int PICK_COLOUR = 0xBEBEBE;
-
-	/** A hotkey or fairy ring code as the info box names it: upper case, in the colour of the menu line it presses. */
-	static String keyText(String key)
-	{
-		return coloured(TEXT_COLOUR, key.toUpperCase(Locale.ROOT));
-	}
-
-	/** What to click in an item or object, apart from the white item it is clicked on. */
-	static String pickColoured(String text)
-	{
-		return coloured(PICK_COLOUR, text);
-	}
-
-	private static String coloured(int rgb, String text)
-	{
-		return String.format("<col=%06x>%s</col>", rgb, text);
-	}
 
 	@Inject
 	Client client;
@@ -168,7 +151,7 @@ public class MenuLines
 
 	public void onWidgetClosed(WidgetClosed event)
 	{
-		originalTextColours.keySet().removeIf(line -> line.getId() >>> 16 == event.getGroupId());
+		originalTextColours.keySet().removeIf(line -> WidgetUtil.componentToInterface(line.getId()) == event.getGroupId());
 		if (event.getGroupId() == InterfaceID.MENU)
 		{
 			listLines.clear();
@@ -228,41 +211,55 @@ public class MenuLines
 	 *
 	 * @param scroll a scroll whose book entry's name and charges are coloured too, or null
 	 */
-	public void colourLines(MenuTarget target, ScrollBook.Scroll scroll, boolean enabled)
+	public void colourLines(MenuTarget target, ScrollBook.Scroll scroll)
 	{
-		Set<Widget> wanted = Collections.newSetFromMap(new IdentityHashMap<>());
-		if (enabled)
-		{
-			Found found = lineWidgets(target);
-			found.widgets.stream().filter(line -> !found.mapButtons.contains(line) && !isColouredByEasyTeleports(line))
-				.flatMap(line -> Widgets.descendants(line).stream()).filter(Widgets::hasText).forEach(wanted::add);
-			if (scroll != null)
-			{
-				for (int text : new int[]{scroll.getCharges(), scroll.getTitle()})
-				{
-					Widget line = client.getWidget(text);
-					if (Widgets.visible(line) && Widgets.hasText(line))
-					{
-						wanted.add(line);
-					}
-				}
-			}
-		}
-		for (Iterator<Map.Entry<Widget, Integer>> it = originalTextColours.entrySet().iterator(); it.hasNext(); )
-		{
-			Map.Entry<Widget, Integer> line = it.next();
-			if (!wanted.contains(line.getKey()))
-			{
-				line.getKey().setTextColor(line.getValue());
-				it.remove();
-			}
-		}
+		Set<Widget> wanted = wantedLines(target, scroll);
+		restoreLinesExcept(wanted);
 		for (Widget line : wanted)
 		{
 			originalTextColours.putIfAbsent(line, line.getTextColor());
 			if (line.getTextColor() != TEXT_COLOUR)
 			{
 				line.setTextColor(TEXT_COLOUR);
+			}
+		}
+	}
+
+	/** Puts back the colour of every line coloured. */
+	public void restoreLines()
+	{
+		restoreLinesExcept(Set.of());
+	}
+
+	private Set<Widget> wantedLines(MenuTarget target, ScrollBook.Scroll scroll)
+	{
+		Set<Widget> wanted = Collections.newSetFromMap(new IdentityHashMap<>());
+		Found found = lineWidgets(target);
+		found.widgets.stream().filter(line -> !found.mapButtons.contains(line) && !isColouredByEasyTeleports(line))
+			.flatMap(line -> Widgets.descendants(line).stream()).filter(Widgets::hasText).forEach(wanted::add);
+		if (scroll != null)
+		{
+			for (int text : new int[]{scroll.getCharges(), scroll.getTitle()})
+			{
+				Widget line = client.getWidget(text);
+				if (Widgets.visible(line) && Widgets.hasText(line))
+				{
+					wanted.add(line);
+				}
+			}
+		}
+		return wanted;
+	}
+
+	private void restoreLinesExcept(Set<Widget> kept)
+	{
+		for (Iterator<Map.Entry<Widget, Integer>> it = originalTextColours.entrySet().iterator(); it.hasNext(); )
+		{
+			Map.Entry<Widget, Integer> line = it.next();
+			if (!kept.contains(line.getKey()))
+			{
+				line.getKey().setTextColor(line.getValue());
+				it.remove();
 			}
 		}
 	}
@@ -295,21 +292,36 @@ public class MenuLines
 		return false;
 	}
 
-	/** Call on {@code MenuOpened}. Each alternative target marks its own option, on its own item. */
-	public void colourMenu(MenuTarget target, boolean enabled)
+	/**
+	 * Call on {@code MenuOpened}. Each alternative target marks its own option, on its own item; never a second option on
+	 * a thing already marked (the talisman's "Teleport menu" beside its left click to the same place).
+	 */
+	public void colourMenu(MenuTarget target)
 	{
-		if (!enabled || target == null || target == MenuTarget.NONE)
+		colourMenu(target, new HashSet<>());
+	}
+
+	private void colourMenu(MenuTarget target, Set<String> markedThings)
+	{
+		if (target == null || target == MenuTarget.NONE)
 		{
 			return;
 		}
 		MenuEntry[] entries = client.getMenu().getMenuEntries();
 		int row = pickRow(entries, target);
-		if (row >= 0)
+		if (row >= 0 && markedThings.add(thingOf(entries[row], row)))
 		{
 			colour(entries[row]);
 			colourSubMenuLine(entries[row].getSubMenu(), target.destination());
 		}
-		target.getAlternatives().forEach(alternative -> colourMenu(alternative, true));
+		target.getAlternatives().forEach(alternative -> colourMenu(alternative, markedThings));
+	}
+
+	/** The thing an entry acts on, by its name; an entry with none (a worn item's swapped left click) stands alone. */
+	private static String thingOf(MenuEntry entry, int row)
+	{
+		String name = entry.getTarget() == null ? "" : Text.removeTags(entry.getTarget());
+		return name.isEmpty() ? "#" + row : name;
 	}
 
 	/** Only the topmost line naming the destination, else the one its hotkey picks. */
@@ -339,13 +351,13 @@ public class MenuLines
 	/** Coloured over any colour Easy Teleports gave it. */
 	private static void colour(MenuEntry entry)
 	{
-		entry.setOption(ColorUtil.wrapWithColorTag(Text.removeTags(entry.getOption()), new Color(TEXT_COLOUR)));
+		entry.setOption(coloured(TEXT_COLOUR, Text.removeTags(entry.getOption())));
 	}
 
 	private Found lineWidgets(MenuTarget target)
 	{
 		Found found = new Found();
-		find(target, found);
+		collect(target, found);
 		return found;
 	}
 
@@ -392,7 +404,7 @@ public class MenuLines
 	{
 		Widget parent = client.getWidget(component);
 		Widget[] children = parent == null || parent.isHidden() ? null : parent.getDynamicChildren();
-		return children == null ? new Widget[0] : children;
+		return Widgets.orNone(children);
 	}
 
 	private static boolean namesPlace(Widget widget, String label)
@@ -401,7 +413,7 @@ public class MenuLines
 			&& Arrays.stream(widget.getActions()).anyMatch(action -> action != null && MenuLabels.matches(action, label));
 	}
 
-	private void find(MenuTarget target, Found out)
+	private void collect(MenuTarget target, Found out)
 	{
 		if (target == null || target == MenuTarget.NONE)
 		{
@@ -433,7 +445,7 @@ public class MenuLines
 		}
 		for (MenuTarget alternative : target.getAlternatives())
 		{
-			find(alternative, out);
+			collect(alternative, out);
 		}
 	}
 
@@ -445,7 +457,7 @@ public class MenuLines
 		List<Predicate<MenuEntry>> preferred = List.of(entry -> destination != null && namesExactly(entry.getOption(), destination),
 			entry -> isDestination(entry, target, destination), entry -> leadsToDestination(entry, target, destination),
 			entry -> MenuLabels.isOpener(entry.getOption()), entry -> goesThroughOpened(entry, destination));
-		return preferred.stream().mapToInt(wanted -> find(entries, target, wanted)).filter(row -> row >= 0).findFirst().orElse(-1);
+		return preferred.stream().mapToInt(wanted -> rowOf(entries, target, wanted)).filter(row -> row >= 0).findFirst().orElse(-1);
 	}
 
 	private void nexus(MenuTarget target, Found out)
@@ -487,7 +499,7 @@ public class MenuLines
 		out.add(row);
 		if (row != null)
 		{
-			FairyLogFilter.codeBeside(row).forEach(out::add);
+			FairyDials.codeBeside(row).forEach(out::add);
 		}
 		if (fairyDials.isDialled(letters))
 		{
@@ -629,40 +641,100 @@ public class MenuLines
 	private void labelled(MenuTarget target, Found out)
 	{
 		String destination = target.destination();
-		if (destination == null || charter(destination, out) || placeButton(destination, out))
+		if (destination == null || charter(destination, out) || placeButton(destination, out) || listLine(destination, out))
 		{
 			return;
 		}
-		Map.Entry<String, int[]> listed = listLines.entrySet().stream().filter(line -> namesExactly(line.getKey(), destination)).findFirst()
-			.or(() -> listLines.entrySet().stream().filter(line -> MenuLabels.matches(line.getKey(), destination)).findFirst()).orElse(null);
-		if (listed != null)
+		chatOption(target.getPath(), out);
+	}
+
+	/** The list line naming the destination, else the one its hotkey picks; false when the list has neither. */
+	private boolean listLine(String destination, Found out)
+	{
+		Map.Entry<String, int[]> named = exactElseLoose(listLines.entrySet(), line -> namesExactly(line.getKey(), destination),
+			line -> MenuLabels.matches(line.getKey(), destination));
+		if (named != null)
 		{
-			Widget listLine = child(listed.getValue());
-			out.add(Widgets.visible(listLine) ? listLine : drawnOverList(listed.getValue(), destination));
-			return;
+			Widget line = child(named.getValue());
+			out.add(Widgets.visible(line) ? line : drawnOverList(named.getValue(), destination));
+			return true;
 		}
 		int index = MenuLabels.hotkeyIndex(destination);
-		for (int[] line : listLines.values())
+		if (index < 0)
 		{
-			if (index >= 0 && line[1] == index)
-			{
-				out.add(child(line));
-				return;
-			}
+			return false;
 		}
+		int[] line = listLines.values().stream().filter(listed -> listed[1] == index).findFirst().orElse(null);
+		Widget keyed = line == null ? null : child(line);
+		if (Widgets.visible(keyed))
+		{
+			out.add(keyed);
+			return true;
+		}
+		Widget button = line == null ? null : drawnOverList(line, destination);
+		if (button != null)
+		{
+			out.add(button);
+			return true;
+		}
+		Widget place = mapPlace(index);
+		out.addMapButton(place);
+		return place != null;
+	}
+
+	/**
+	 * A map drawn over the list with no button named after the place (the mounted Xeric's talisman) labels it with its
+	 * hotkey first, "2. Hosidius", over the marker that is clicked: the clickable widget nearest the label.
+	 */
+	private Widget mapPlace(int hotkey)
+	{
+		List<Widget> drawn = Widgets.descendants(client.getWidget(InterfaceID.MENU, 0));
+		Widget label = drawn.stream()
+			.filter(widget -> Widgets.visible(widget) && Widgets.hasText(widget)
+				&& MenuLabels.hotkeyIndex(Text.removeTags(widget.getText())) == hotkey)
+			.findFirst().orElse(null);
+		if (label == null)
+		{
+			return null;
+		}
+		Rectangle at = label.getBounds();
+		return drawn.stream()
+			.filter(widget -> Widgets.visible(widget) && !Widgets.hasText(widget) && isClickable(widget))
+			.min(Comparator.comparingDouble(widget -> centreDistance(widget.getBounds(), at)))
+			.orElse(label);
+	}
+
+	private static boolean isClickable(Widget widget)
+	{
+		String[] actions = widget.getActions();
+		return actions != null && Arrays.stream(actions).anyMatch(action -> action != null && !action.isEmpty());
+	}
+
+	private static double centreDistance(Rectangle a, Rectangle b)
+	{
+		return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+	}
+
+	/** The shown chat option for the last label of the path that one of them names. */
+	private void chatOption(List<String> path, Found out)
+	{
 		List<Widget> options = Arrays.stream(dynamicChildren(InterfaceID.Chatmenu.OPTIONS)).filter(Widgets::visible).collect(toList());
-		List<String> labels = target.getPath();
-		for (int i = labels.size() - 1; i >= 0; i--)
+		for (int i = path.size() - 1; i >= 0; i--)
 		{
-			String label = labels.get(i);
-			Optional<Widget> option = options.stream().filter(line -> namesExactly(line.getText(), label)).findFirst()
-				.or(() -> options.stream().filter(line -> shows(line.getText(), label)).findFirst());
-			if (option.isPresent())
+			String label = path.get(i);
+			Widget option = exactElseLoose(options, line -> namesExactly(line.getText(), label), line -> shows(line.getText(), label));
+			if (option != null)
 			{
-				out.add(option.get());
+				out.add(option);
 				return;
 			}
 		}
+	}
+
+	/** The first candidate that is the label exactly, else the first that only matches it; null for neither. */
+	private static <T> T exactElseLoose(Collection<T> candidates, Predicate<T> exact, Predicate<T> loose)
+	{
+		return candidates.stream().filter(exact).findFirst().or(() -> candidates.stream().filter(loose).findFirst()).orElse(null);
 	}
 
 	/**
@@ -681,7 +753,7 @@ public class MenuLines
 	 */
 	private Widget drawnOverList(int[] listLine, String destination)
 	{
-		return Widgets.descendants(client.getWidget(listLine[0] >>> 16, 0)).stream()
+		return Widgets.descendants(client.getWidget(WidgetUtil.componentToInterface(listLine[0]), 0)).stream()
 			.filter(widget -> Widgets.visible(widget) && widget.getActions() != null && MenuLabels.matches(widget.getName(), destination))
 			.findFirst().orElse(null);
 	}
@@ -716,7 +788,7 @@ public class MenuLines
 			&& Arrays.stream(sub.getMenuEntries()).anyMatch(option -> shows(option.getOption(), destination));
 	}
 
-	private int find(MenuEntry[] entries, MenuTarget target, Predicate<MenuEntry> wanted)
+	private int rowOf(MenuEntry[] entries, MenuTarget target, Predicate<MenuEntry> wanted)
 	{
 		for (int i = entries.length - 1; i >= 0; i--)
 		{
@@ -778,30 +850,6 @@ public class MenuLines
 		return parent == null ? null : parent.getChild(at[1]);
 	}
 
-	private static final class Found
-	{
-		final List<Widget> widgets = new ArrayList<>();
-		/** A map's place buttons are boxed, not recoloured: their text sits on the map's art. */
-		final Set<Widget> mapButtons = Collections.newSetFromMap(new IdentityHashMap<>());
-
-		void add(Widget widget)
-		{
-			if (Widgets.visible(widget))
-			{
-				widgets.add(widget);
-			}
-		}
-
-		void addMapButton(Widget button)
-		{
-			if (Widgets.visible(button))
-			{
-				widgets.add(button);
-				mapButtons.add(button);
-			}
-		}
-	}
-
 	/**
 	 * A nexus row has no text: its label is the child at the same index in the text layer just before the row's layer
 	 * ({@code TEXT1} before {@code ROWS1}, and the same for a place's second line).
@@ -829,5 +877,46 @@ public class MenuLines
 		int size = client.getObjectStackSize();
 		Object last = size < 1 ? null : client.getObjectStack()[size - 1];
 		return last instanceof String ? (String) last : null;
+	}
+
+	/** A hotkey or fairy ring code as the info box names it: upper case, in the colour of the menu line it presses. */
+	static String keyText(String key)
+	{
+		return coloured(TEXT_COLOUR, key.toUpperCase(Locale.ROOT));
+	}
+
+	/** What to click in an item or object, apart from the white item it is clicked on. */
+	static String pickColoured(String text)
+	{
+		return coloured(PICK_COLOUR, text);
+	}
+
+	private static String coloured(int rgb, String text)
+	{
+		return ColorUtil.wrapWithColorTag(text, new Color(rgb));
+	}
+
+	private static final class Found
+	{
+		final List<Widget> widgets = new ArrayList<>();
+		/** A map's place buttons are boxed, not recoloured: their text sits on the map's art. */
+		final Set<Widget> mapButtons = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		void add(Widget widget)
+		{
+			if (Widgets.visible(widget))
+			{
+				widgets.add(widget);
+			}
+		}
+
+		void addMapButton(Widget button)
+		{
+			if (Widgets.visible(button))
+			{
+				widgets.add(button);
+				mapButtons.add(button);
+			}
+		}
 	}
 }

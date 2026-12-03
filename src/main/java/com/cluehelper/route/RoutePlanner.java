@@ -264,7 +264,7 @@ public class RoutePlanner
 			return;
 		}
 		updateStart(data, snapshot, runes, step);
-		if (start == null)
+		if (start == null || isStartBehind())
 		{
 			return;
 		}
@@ -285,16 +285,20 @@ public class RoutePlanner
 		}
 		lastTrigger = trigger;
 		PlanInput input = input(step, snapshot, runes, required);
-		Route followed = followed(step);
-		acted = acted || followed != null && isActedOn(followed, snapshot);
-		if (acted && followed != null && (walkedAwayFrom(followed) || isBackWhereCommitted(followed, snapshot)))
-		{
-			acted = false;
-		}
-		followed = acted ? followed : null;
+		Route followed = followedIfActedOn(step, snapshot);
 		PlanInput followingInput = followed == null ? input
 			: input.toBuilder().followedFirstTransport(followed.getFirstTransportKey()).followedIdentity(followed.getIdentity()).build();
 		runner.submit(() -> Planner.plan(followingInput), planned -> onPlanned(planned, followingInput));
+	}
+
+	/**
+	 * The player moved and the walk from their new tile is still being searched. A plan now would start where they were,
+	 * which after a teleport is the far side of it (beside the Mage of Zamorak, walking into the Abyss again). The walk's
+	 * result plans at once.
+	 */
+	private boolean isStartBehind()
+	{
+		return startRunner.isWorking() && !Objects.equals(player.getPosition().getTile(), start.getTile());
 	}
 
 	/**
@@ -452,10 +456,19 @@ public class RoutePlanner
 		startTargets = targets;
 		lastSceneBase = sceneBase;
 		refreshGates(table, snapshot, runes);
-		LoadedScene scene = doors.withDoorsOpen(view, LoadedScene.capture(view), table);
-		Ground ground = Ground.world(data.getMap(), scene, table, openRows());
 		WorldPoint tile = position.getTile();
+		Ground ground = Ground.world(data.getMap(), sceneAround(view, tile, table), table, openRows());
 		startRunner.submit(() -> WalkCosts.from(ground, tile), walk -> walked(table, tile, targets, walk));
+	}
+
+	/**
+	 * The loaded scene, unless it is still the one left behind on landing: its exits (the Abyss's blood rift) would make a
+	 * walk from the landing look as if it went back out. The world map stands in until the scene around the player loads.
+	 */
+	private LoadedScene sceneAround(WorldView view, WorldPoint tile, WalkTable table)
+	{
+		LoadedScene scene = LoadedScene.capture(view);
+		return scene != null && scene.contains(tile) ? doors.withDoorsOpen(view, scene, table) : null;
 	}
 
 	/** Client thread: the walk from the player's tile is in, and the plan goes ahead now rather than a tick later. */
@@ -637,8 +650,7 @@ public class RoutePlanner
 	 */
 	private boolean isActedOn(Route route, PlayerSnapshot now)
 	{
-		PlanStart from = start;
-		WorldPoint at = from == null ? null : from.getTile();
+		WorldPoint at = startTile();
 		return at != null && (walkedAlong(route, at) || landsWhereItStarts(route)) || withdrewFor(route, now);
 	}
 
@@ -650,31 +662,56 @@ public class RoutePlanner
 	}
 
 	/**
-	 * The player walks on without getting nearer the route's first walk target (south out of the Wilderness while it
-	 * leads to an obelisk): they have left it, so it no longer holds against a better route.
+	 * The step's followed route while the player acts on it; null once they never did, have left it or are back where it
+	 * was committed, so it no longer holds against a better route.
 	 */
-	private boolean walkedAwayFrom(Route route)
+	private Route followedIfActedOn(Step step, PlayerSnapshot snapshot)
+	{
+		Route followed = followed(step);
+		acted = acted || followed != null && isActedOn(followed, snapshot);
+		if (acted && followed != null)
+		{
+			trackNearestToFollowed(followed);
+			if (hasLeftFollowed(followed))
+			{
+				nearestToFollowed = Integer.MAX_VALUE;
+				nearestAt = null;
+				acted = false;
+			}
+			else if (isBackWhereCommitted(followed, snapshot))
+			{
+				acted = false;
+			}
+		}
+		return acted ? followed : null;
+	}
+
+	/** Keeps the nearest the player has come to the route's first walk target, and where. */
+	private void trackNearestToFollowed(Route route)
 	{
 		WorldPoint end = firstWalkEnd(route);
-		WorldPoint at = start == null ? null : start.getTile();
+		WorldPoint at = startTile();
 		if (end == null || at == null)
 		{
-			return false;
+			return;
 		}
 		int distance = at.distanceTo2D(end);
 		if (distance < nearestToFollowed || nearestAt == null)
 		{
 			nearestToFollowed = distance;
 			nearestAt = at;
-			return false;
 		}
-		if (at.distanceTo2D(nearestAt) < LEFT_FOLLOWED_TILES)
-		{
-			return false;
-		}
-		nearestToFollowed = Integer.MAX_VALUE;
-		nearestAt = null;
-		return true;
+	}
+
+	/**
+	 * The player walks on without getting nearer the route's first walk target (south out of the Wilderness while it
+	 * leads to an obelisk): they have left it. Read after {@link #trackNearestToFollowed}.
+	 */
+	private boolean hasLeftFollowed(Route route)
+	{
+		WorldPoint at = startTile();
+		return firstWalkEnd(route) != null && at != null && nearestAt != null
+			&& at.distanceTo2D(nearestAt) >= LEFT_FOLLOWED_TILES;
 	}
 
 	/**
@@ -727,8 +764,7 @@ public class RoutePlanner
 	/** The player is still on the walk's way, not teleported off it. */
 	private boolean isAlong(Route walk)
 	{
-		PlanStart from = start;
-		WorldPoint at = from == null ? null : from.getTile();
+		WorldPoint at = startTile();
 		if (at == null || walk.getLegs().isEmpty())
 		{
 			return false;
@@ -745,9 +781,14 @@ public class RoutePlanner
 	private boolean landsWhereItStarts(Route route)
 	{
 		Leg first = route.getFirstTransport();
+		WorldPoint at = startTile();
+		return first != null && at != null && first.getTo() != null && first.getTo().distanceTo(at) <= LANDED_TILES;
+	}
+
+	private WorldPoint startTile()
+	{
 		PlanStart from = start;
-		return first != null && from != null && from.getTile() != null && first.getTo() != null
-			&& first.getTo().distanceTo(from.getTile()) <= LANDED_TILES;
+		return from == null ? null : from.getTile();
 	}
 
 	private static Route offered(Plan planned, String identity)

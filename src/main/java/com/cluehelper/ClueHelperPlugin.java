@@ -92,9 +92,6 @@ public class ClueHelperPlugin extends Plugin
 	ClientThread clientThread;
 
 	@Inject
-	Client client;
-
-	@Inject
 	ClueHelperConfig config;
 
 	@Inject
@@ -138,7 +135,7 @@ public class ClueHelperPlugin extends Plugin
 	WithdrawTab withdrawTab;
 
 	@Inject
-	FairyLogFilter fairyLogFilter;
+	FairyLogScroll fairyLogScroll;
 
 	@Inject
 	RouteReport routeReport;
@@ -176,8 +173,7 @@ public class ClueHelperPlugin extends Plugin
 		{
 			overlayManager.add(overlay);
 		}
-		clientThread.invokeLater(box::refresh);
-		clientThread.invokeLater(this::mergeCoreBox);
+		showBoxesLater();
 	}
 
 	@Override
@@ -191,7 +187,7 @@ public class ClueHelperPlugin extends Plugin
 		clientThread.invoke(() ->
 		{
 			coreBoxMerge.giveBack(coreActive);
-			menuLines.colourLines(null, null, false);
+			menuLines.restoreLines();
 		});
 		memory.saveHeld();
 		unregister.forEach(Runnable::run);
@@ -214,8 +210,7 @@ public class ClueHelperPlugin extends Plugin
 		easyTeleportsNames.onPluginChanged();
 		if (clueLink.onPluginChanged(event))
 		{
-			clientThread.invokeLater(box::refresh);
-			clientThread.invokeLater(this::mergeCoreBox);
+			showBoxesLater();
 		}
 	}
 
@@ -238,7 +233,7 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onGameTick();
 		guide.onGameTick();
 		withdrawTab.refresh();
-		fairyLogFilter.refresh();
+		fairyLogScroll.refresh();
 		box.refreshIfChanged();
 	}
 
@@ -273,7 +268,14 @@ public class ClueHelperPlugin extends Plugin
 
 	private void colourMenuLines()
 	{
-		menuLines.colourLines(guide.getHighlights().getMenuTarget(), guide.getHighlights().getScroll(), config.highlightMenus());
+		if (config.highlightMenus())
+		{
+			menuLines.colourLines(guide.getHighlights().getMenuTarget(), guide.getHighlights().getScroll());
+		}
+		else
+		{
+			menuLines.restoreLines();
+		}
 	}
 
 	/** Runs after Menu Entry Swapper's swaps, so the menu's top entry is the real left click. */
@@ -305,11 +307,15 @@ public class ClueHelperPlugin extends Plugin
 	@Subscribe(priority = -1)
 	public void onMenuOpened(MenuOpened event)
 	{
-		menuLines.colourMenu(guide.getHighlights().getMenuTarget(), config.highlightMenus());
-		menuLines.colourMenu(guide.getHighlights().getOptionTarget(), config.highlightMenus());
+		if (!config.highlightMenus())
+		{
+			return;
+		}
+		menuLines.colourMenu(guide.getHighlights().getMenuTarget());
+		menuLines.colourMenu(guide.getHighlights().getOptionTarget());
 		for (MenuTarget pathObject : sceneOverlay.pathObjectTargets())
 		{
-			menuLines.colourMenu(pathObject, config.highlightMenus());
+			menuLines.colourMenu(pathObject);
 		}
 	}
 
@@ -324,8 +330,8 @@ public class ClueHelperPlugin extends Plugin
 	public void onScriptPostFired(ScriptPostFired event)
 	{
 		withdrawTab.onScriptPostFired(event);
-		fairyLogFilter.onScriptPostFired(event);
-		if (event.getScriptId() == FairyLogFilter.BUILD_LOG_SCRIPT)
+		fairyLogScroll.onScriptPostFired(event);
+		if (event.getScriptId() == FairyLogScroll.BUILD_LOG_SCRIPT)
 		{
 			// The game can build the travel log again every frame, putting back its own colours before the frame is drawn.
 			colourMenuLines();
@@ -404,7 +410,7 @@ public class ClueHelperPlugin extends Plugin
 	public void onConfigChanged(ConfigChanged event)
 	{
 		easyTeleportsNames.onConfigChanged(event);
-		if (grownPatches.isOurs(event))
+		if (grownPatches.isTimeTrackingWrite(event))
 		{
 			playerModel.onGrownPatchChanged();
 		}
@@ -413,8 +419,7 @@ public class ClueHelperPlugin extends Plugin
 			return;
 		}
 		availability.onConfigChanged();
-		clientThread.invokeLater(box::refresh);
-		clientThread.invokeLater(this::mergeCoreBox);
+		showBoxesLater();
 		if (AVOID_WILDERNESS_KEY.equals(event.getKey()))
 		{
 			clientThread.invokeLater(() ->
@@ -446,6 +451,12 @@ public class ClueHelperPlugin extends Plugin
 			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.AVOID);
 		}
 		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY);
+	}
+
+	private void showBoxesLater()
+	{
+		clientThread.invokeLater(box::refresh);
+		clientThread.invokeLater(this::mergeCoreBox);
 	}
 
 	/** Reads core's state when it runs, so a call queued before shutDown finds core inactive and changes nothing. */

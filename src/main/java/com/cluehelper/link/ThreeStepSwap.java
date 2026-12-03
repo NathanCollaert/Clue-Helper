@@ -74,8 +74,8 @@ public class ThreeStepSwap
 	List<String> readParts;
 	List<String> comparedParts;
 	ThreeStepKeep comparedBy;
-	/** Whether {@link #readParts} are quicker than the kept clue's; null until compared. */
-	Boolean readQuicker;
+	/** Whether {@link #readParts} are quicker than the kept clue's. */
+	Speed readSpeed = Speed.UNCOMPARED;
 	/** This tick's master clues laid on the ground, by where they lie. */
 	final Map<TileItem, WorldPoint> spawned = new LinkedHashMap<>();
 	/** This tick's master clue gone from the ground, where it lay, and its time left; null for none. */
@@ -151,7 +151,14 @@ public class ThreeStepSwap
 		held = heldNow;
 		bankWasOpen = bankMemory.isBankOpen();
 		pieces = piecesNow;
-		piecesTile = piecesNow < PIECES.size() ? null : piecesTile != null ? piecesTile : playerTile();
+		if (piecesNow < PIECES.size())
+		{
+			piecesTile = null;
+		}
+		else if (piecesTile == null)
+		{
+			piecesTile = playerTile();
+		}
 		spawned.clear();
 		despawnedTile = null;
 	}
@@ -179,7 +186,7 @@ public class ThreeStepSwap
 	public String headline()
 	{
 		Clue kept = remembered.get().kept;
-		boolean readQuickerThanKept = config.threeStepSwaps() && Boolean.TRUE.equals(readQuicker) && kept != null
+		boolean readQuickerThanKept = config.threeStepSwaps() && readSpeed == Speed.QUICKER && kept != null
 			&& kept.place != Place.HELD;
 		return readQuickerThanKept ? "Quicker than your kept three-step" : null;
 	}
@@ -216,7 +223,7 @@ public class ThreeStepSwap
 	private boolean holdsQuickest()
 	{
 		Clue kept = remembered.get().kept;
-		return config.threeStepSwaps() && (kept != null && kept.place == Place.HELD || Boolean.TRUE.equals(readQuicker));
+		return config.threeStepSwaps() && (kept != null && kept.place == Place.HELD || readSpeed == Speed.QUICKER);
 	}
 
 	/**
@@ -228,42 +235,71 @@ public class ThreeStepSwap
 		boolean allPieces = done.size() == PIECES.size();
 		if (tracked == kept)
 		{
-			return onto == null ? null : allPieces ? at(onto, DROP) : keptParts(kept, done, coreStep);
+			if (onto == null)
+			{
+				return null;
+			}
+			return allPieces ? dropAt(onto) : keptParts(kept, done, coreStep);
 		}
 		if (tracked != null && tracked == onto)
 		{
-			return allPieces ? step(List.of(tracked.tile != null ? tracked.tile : playerTile()), COMBINE) : at(kept, DROP);
+			if (!allPieces)
+			{
+				return dropAt(kept);
+			}
+			WorldPoint combineAt = tracked.tile != null ? tracked.tile : playerTile();
+			return step(List.of(combineAt), COMBINE);
 		}
-		if (Boolean.FALSE.equals(readQuicker))
+		if (readSpeed == Speed.SLOWER)
 		{
-			return allPieces ? null : at(kept, DROP);
+			return allPieces ? null : dropAt(kept);
 		}
-		if (Boolean.TRUE.equals(readQuicker))
+		if (readSpeed == Speed.QUICKER)
 		{
-			return allPieces && piecesTile != null ? step(List.of(piecesTile), DROP.toBuilder().waypoint(piecesTile).build()) : null;
+			if (!allPieces || piecesTile == null)
+			{
+				return null;
+			}
+			return step(List.of(piecesTile), DROP.toBuilder().waypoint(piecesTile).build());
 		}
 		if (!held && onto != null)
 		{
-			return allPieces ? at(onto, take(onto)) : at(kept, take(kept));
+			return allPieces ? takeAt(onto) : takeAt(kept);
 		}
 		return null;
 	}
 
-	private static SubStep take(Clue clue)
-	{
-		return clue.place == Place.BANK ? WITHDRAW : PICK_UP;
-	}
-
 	/** Null for a clue held. A clue is dropped beside one on the floor, so each lies apart and is picked up on its own. */
-	private Step at(Clue clue, SubStep act)
+	private Step dropAt(Clue clue)
 	{
-		WalkData walk = bundledData.getWalk().getNow(null);
 		if (clue.place == Place.FLOOR)
 		{
-			WorldPoint tile = act == DROP && clue.beside != null ? clue.beside : clue.tile;
-			SubStep.SubStepBuilder there = act == PICK_UP ? act.toBuilder().groundItemTile(tile) : act.toBuilder();
-			return step(List.of(walk == null ? tile : walkNodeNear(walk.getTable(), tile)), there.waypoint(tile).build());
+			WorldPoint tile = clue.beside != null ? clue.beside : clue.tile;
+			return onFloor(tile, DROP.toBuilder());
 		}
+		return inBank(clue, DROP);
+	}
+
+	/** Null for a clue held: picked up where it lies, or withdrawn. */
+	private Step takeAt(Clue clue)
+	{
+		if (clue.place == Place.FLOOR)
+		{
+			return onFloor(clue.tile, PICK_UP.toBuilder().groundItemTile(clue.tile));
+		}
+		return inBank(clue, WITHDRAW);
+	}
+
+	private Step onFloor(WorldPoint tile, SubStep.SubStepBuilder act)
+	{
+		WalkData walk = bundledData.getWalk().getNow(null);
+		return step(List.of(walk == null ? tile : walkNodeNear(walk.getTable(), tile)), act.waypoint(tile).build());
+	}
+
+	/** Null unless the clue is in the bank and the walk data has loaded. */
+	private Step inBank(Clue clue, SubStep act)
+	{
+		WalkData walk = bundledData.getWalk().getNow(null);
 		return clue.place == Place.BANK && walk != null ? step(walk.getTable().bankTiles(), act) : null;
 	}
 
@@ -376,7 +412,7 @@ public class ThreeStepSwap
 			down = learn(clues, allPieces);
 		}
 		readParts = null;
-		readQuicker = null;
+		readSpeed = Speed.UNCOMPARED;
 		if (down == null)
 		{
 			return;
@@ -398,13 +434,13 @@ public class ThreeStepSwap
 	private Clue learn(Clues clues, boolean allPieces)
 	{
 		Clue learned = new Clue(readParts);
-		if (clues.kept == null || Boolean.TRUE.equals(readQuicker))
+		if (clues.kept == null || readSpeed == Speed.QUICKER)
 		{
 			clues.onto = allPieces && clues.kept != null ? clues.kept : clues.onto;
 			clues.kept = learned;
 			return learned;
 		}
-		if (Boolean.FALSE.equals(readQuicker))
+		if (readSpeed == Speed.SLOWER)
 		{
 			clues.onto = learned;
 			return learned;
@@ -537,8 +573,8 @@ public class ThreeStepSwap
 			return;
 		}
 		List<String> parts = readParts;
-		readQuicker = null;
-		if (scorer.compare(parts, clues.kept.parts, quicker -> readQuicker = parts.equals(readParts) ? quicker : readQuicker))
+		readSpeed = Speed.UNCOMPARED;
+		if (scorer.compare(parts, clues.kept.parts, quicker -> readSpeed = parts.equals(readParts) ? Speed.of(quicker) : readSpeed))
 		{
 			comparedParts = parts;
 			comparedBy = by;
@@ -617,6 +653,16 @@ public class ThreeStepSwap
 	{
 		Player local = client.getLocalPlayer();
 		return local == null ? null : local.getWorldLocation();
+	}
+
+	private enum Speed
+	{
+		UNCOMPARED, QUICKER, SLOWER;
+
+		static Speed of(boolean quicker)
+		{
+			return quicker ? QUICKER : SLOWER;
+		}
 	}
 
 	enum Place

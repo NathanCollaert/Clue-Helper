@@ -27,7 +27,6 @@ final class LabelSearch
 	private static final int MAX_LABELS = 4;
 	private static final int STATES_PER_NODE = 2 * BOOKS * 2;
 	private static final int SURFACE_WILDERNESS_MAX_Y = 3972;
-	private static final int[] NOTHING = new int[0];
 	private static final int CANNOT_CAST = -1;
 
 	final PlanContext ctx;
@@ -48,11 +47,12 @@ final class LabelSearch
 	/**
 	 * An exact tie goes to the route that uses nothing up, then to the one that stays on its book, then to the one without
 	 * a bank stop; all three only grow along a route, so a partial route that would win the tie is expanded first, and a
-	 * label never prunes one with fewer of them. After that the label with more real time carries fewer ranking-only
+	 * label never prunes one with fewer of them. Then the route with fewer steps wins, so two walks as fast as one never
+	 * swap with every step the player takes. After that the label with more real time carries fewer ranking-only
 	 * penalties (teleport ties, bank margins): a walk over two teleports a tick each faster.
 	 */
 	static final Comparator<Label> TIE_ORDER = Comparator.<Label>comparingInt(label -> label.fee).thenComparingInt(label -> label.changes)
-		.thenComparingInt(label -> label.b);
+		.thenComparingInt(label -> label.b).thenComparingInt(label -> label.steps);
 	static final Comparator<Label> RANK_ORDER = Comparator.<Label>comparingInt(label -> label.rank).thenComparing(TIE_ORDER);
 	final PriorityQueue<Label> queue = new PriorityQueue<>(Comparator.<Label>comparingInt(label -> label.f).thenComparing(TIE_ORDER)
 		.thenComparing(Comparator.<Label>comparingInt(label -> label.half).reversed()));
@@ -98,7 +98,7 @@ final class LabelSearch
 
 	void run()
 	{
-		offer(null, startNode(), startBankState(), startBook(), 0, 0, 0, 0, null, null, null, new int[0], NOTHING);
+		offer(null, startNode(), startBankState(), startBook(), 0, 0, 0, 0, null, IntList.EMPTY, IntList.EMPTY);
 		while (!queue.isEmpty())
 		{
 			Label label = queue.poll();
@@ -197,7 +197,7 @@ final class LabelSearch
 		if (!lastLeg)
 		{
 			int half = withdrawHalfTicks(from, staged);
-			offer(from, from.node, from.b, k, from.t, from.leg + 1, half, half, null, null, null, from.spent, staged);
+			offer(from, from.node, from.b, k, from.t, from.leg + 1, half, half, null, from.spent, staged);
 			return;
 		}
 		if (from.b == PlanContext.NOT_BANKED && !ctx.arrivesWithoutBank(from.node))
@@ -218,7 +218,7 @@ final class LabelSearch
 		}
 		if (!(requireTransport && from.t == 0))
 		{
-			offer(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, null, null, from.spent, withdrawn);
+			offer(from, ctx.goal, from.b, 0, 0, from.leg, area, area + strand, null, from.spent, withdrawn);
 		}
 	}
 
@@ -433,7 +433,7 @@ final class LabelSearch
 	 */
 	private void takeGateItems(Label from, int k, int bankHalfTicks)
 	{
-		takeAtStop(from, k, bankHalfTicks, new int[0]);
+		takeAtStop(from, k, bankHalfTicks, IntList.EMPTY);
 		for (int[] items : itemsOfRidesTowardTarget(from))
 		{
 			takeAtStop(from, k, bankHalfTicks, items);
@@ -584,7 +584,7 @@ final class LabelSearch
 			return false;
 		}
 		int withdrawLater = PlanContext.WITHDRAW_HALF_TICKS * countMissing(a.withdrawn, b.withdrawn);
-		return a.rank + withdrawLater <= b.rank && a.half + withdrawLater <= b.half && a.fee <= b.fee && a.changes <= b.changes
+		return a.rank + withdrawLater <= b.rank && a.half + withdrawLater <= b.half && a.fee <= b.fee && a.changes <= b.changes && a.steps <= b.steps
 			&& spendsNoMore(a.spent, b.spent);
 	}
 
@@ -609,7 +609,7 @@ final class LabelSearch
 	/** An edge on the label's own leg that keeps its bank state and transport, spends nothing and ranks as it takes. */
 	private void move(Label from, int node, int k, int half, Leg.Kind kind, int[] withdrawn)
 	{
-		offer(from, node, from.b, k, from.t, from.leg, half, half, kind, null, null, from.spent, withdrawn);
+		offer(from, node, from.b, k, from.t, from.leg, half, half, kind, from.spent, withdrawn);
 	}
 
 	private static int withdrawHalfTicks(Label from, int[] withdrawn)
@@ -617,11 +617,10 @@ final class LabelSearch
 		return PlanContext.WITHDRAW_HALF_TICKS * (withdrawn.length - from.withdrawn.length);
 	}
 
-	/** Returns null when dominated. */
-	private Label offer(Label from, int node, int b, int k, int t, int leg, int addHalf, int addRank, Leg.Kind kind,
-		TransportOptions.Edge ref, TransportOptions.Edge ref2, int[] spent, int[] withdrawn)
+	private void offer(Label from, int node, int b, int k, int t, int leg, int addHalf, int addRank, Leg.Kind kind,
+		int[] spent, int[] withdrawn)
 	{
-		return offer(label(from, node, b, k, t, leg, addHalf, addRank, kind, ref, ref2, spent, withdrawn));
+		offer(label(from, node, b, k, t, leg, addHalf, addRank, kind, null, null, spent, withdrawn));
 	}
 
 	/** A label not yet offered, so an edge can add its fee or spellbook change before it is weighed against the others. */
@@ -642,6 +641,7 @@ final class LabelSearch
 		label.choicePenalty = from == null ? 0 : from.choicePenalty;
 		label.fee = from == null ? 0 : from.fee;
 		label.changes = from == null ? 0 : from.changes;
+		label.steps = (from == null ? 0 : from.steps) + (kind == null ? 0 : 1);
 		label.kind = kind;
 		label.ref = ref;
 		label.ref2 = ref2;
@@ -649,18 +649,18 @@ final class LabelSearch
 		return label;
 	}
 
-	/** Returns null when dominated, or when its state is full of labels that rank or tie better. */
-	private Label offer(Label label)
+	/** Drops the label when dominated, or when its state is full of labels that rank or tie better. */
+	private void offer(Label label)
 	{
 		int bound = bounds[label.leg] == null ? 0 : bounds[label.leg].of(label.node);
 		if (bound >= LowerBound.UNREACHABLE)
 		{
-			return null;
+			return;
 		}
 		int base = firstSlot(label.leg, label.node, label.b, label.k, label.t);
 		if (dominatedAt(base, label))
 		{
-			return null;
+			return;
 		}
 		killDominated(base, label);
 		int free = -1;
@@ -681,7 +681,7 @@ final class LabelSearch
 		{
 			if (RANK_ORDER.compare(slots[worst], label) <= 0)
 			{
-				return null;
+				return;
 			}
 			slots[worst].dead = true;
 			free = worst;
@@ -690,7 +690,6 @@ final class LabelSearch
 		slots[free] = label;
 		queue.add(label);
 		labels++;
-		return label;
 	}
 
 	private boolean dominatedAt(int base, Label label)
@@ -852,9 +851,11 @@ final class LabelSearch
 		int fee;
 		/** Spellbook changes so far, a Spellbook Swap teleport included. */
 		int changes;
+		/** Edges taken so far: walks, transports and bank stops. */
+		int steps;
 		int[] spent;
 		/** Sorted; each id is charged its withdraw ticks once. */
-		int[] withdrawn = NOTHING;
+		int[] withdrawn = IntList.EMPTY;
 		Label parent;
 		Leg.Kind kind;
 		TransportOptions.Edge ref;

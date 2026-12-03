@@ -78,7 +78,7 @@ public final class DriftSteps
 		List<WorldPoint> places = targets.subList(0, targets.size() - 1);
 		Map<WorldPoint, String> grownOnly = entry == null ? Map.of() : entry.getStages().stream()
 			.filter(stage -> stage.getKind() == Stage.Kind.TASK).map(Stage::getGrownOnly).findFirst().orElse(Map.of());
-		Book book = entry == null || entry.getBook() == null ? null : Book.valueOf(entry.getBook());
+		Book book = entry == null ? null : entry.getBook();
 		return List.of(Stage.builder().kind(Stage.Kind.TASK).tiles(List.copyOf(places)).grownOnly(grownOnly).takesStepItems(true)
 				.book(book).build(),
 			Stage.builder().kind(Stage.Kind.FINAL).tiles(List.of(targets.get(targets.size() - 1))).build());

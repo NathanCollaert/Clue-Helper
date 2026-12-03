@@ -95,13 +95,13 @@ public class PlayerSnapshot
 	/** Whether an inventory item's name starts with {@code nameStart}, lower case. */
 	public boolean carriesItemNamed(String nameStart, IntFunction<String> names)
 	{
-		return inventory.keySet().stream().anyMatch(id -> names.apply(id).toLowerCase().startsWith(nameStart));
+		return inventory.keySet().stream().anyMatch(id -> names.apply(id).toLowerCase(Locale.ROOT).startsWith(nameStart));
 	}
 
 	/** Whether an item in the inventory or worn has a name starting with {@code nameStart}, lower case. */
 	public boolean holdsOrWearsItemNamed(String nameStart, IntFunction<String> names)
 	{
-		return carriedIds().stream().anyMatch(id -> names.apply(id).toLowerCase().startsWith(nameStart));
+		return carriedIds().stream().anyMatch(id -> names.apply(id).toLowerCase(Locale.ROOT).startsWith(nameStart));
 	}
 
 	public int count(Container container, int itemId)
@@ -179,6 +179,12 @@ public class PlayerSnapshot
 	public static Item[] oneOfEach(Set<Integer> itemIds)
 	{
 		return itemIds.stream().map(id -> new Item(id, 1)).toArray(Item[]::new);
+	}
+
+	/** A container slot that holds an item: an empty one reads as id -1 or quantity 0. */
+	public static boolean isRealItem(Item item)
+	{
+		return item.getId() > 0 && item.getQuantity() > 0;
 	}
 
 	/** A recording made before the tracks were read holds none, not an empty set. */

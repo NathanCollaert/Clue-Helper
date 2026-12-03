@@ -185,65 +185,66 @@ id	Skills	Quests	Varbits	VarPlayers	Items
 183	50 Firemaking				
 184	50 Thieving				
 185	51 Agility				
-186	52 Agility				
-187	54 Agility				
-188	55 Agility				
-189	56 Agility				
-190	56 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&WATER_RUNE=30
-191	57 Agility				
-192	58 Agility				
-193	58 Thieving				
-194	59 Agility				
-195	59 Agility	Shadows of Custodia			
-196	60 Agility				
-197	60 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&EARTH_RUNE=30
-198	60 Mining				
-199	60 Strength				
-200	60 Woodcutting				
-201	61 Agility				
-202	61 Thieving				
-203	62 Agility				
-204	63 Agility				
-205	63 Agility		10449=1		
-206	63 Agility		10450=1		
-207	63 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&FIRE_RUNE=30
-208	64 Agility				
-209	64 Agility	Shadows of Custodia			
-210	65 Agility				
-211	66 Agility				
-212	66 Magic				
-213	66 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&AIR_RUNE=30
-214	67 Agility				
-215	67 Agility		4464=1		
-216	68 Agility				
-217	68 Fishing				
-218	69 Agility				
-219	69 Agility		4441=2;5023=2		
-220	70 Agility				
-221	70 Hitpoints				
-222	71 Agility				
-223	71 Agility	Watchtower			
-224	72 Agility				
-225	73 Agility				
-226	74 Agility				
-227	76 Agility			328=15	
-228	77 Agility				
-229	78 Agility				
-230	79 Agility				
-231	79 Agility			139>49	
-232	80 Agility				
-233	81 Agility				
-234	81 Thieving				
-235	82 Agility				
-236	82 Agility	Cabin Fever			
-237	83 Agility				
-238	84 Agility				
-239	85 Agility				
-240	86 Agility				
-241	86 Agility		7255=138		
-242	87 Agility				
-243	91 Agility	Legends' Quest			24790=1|VARBIT_11799=1
-244	92 Slayer		10996=0	394>0;395=124	
-245	92 Slayer		10996=0	394>0;395=4	
-246	93 Agility;78 Mining	Darkness of Hallowvale			
-247	96 Agility	Legends' Quest			
+186	51 Slayer	Troubled Tortugans			
+187	52 Agility				
+188	54 Agility				
+189	55 Agility				
+190	56 Agility				
+191	56 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&WATER_RUNE=30
+192	57 Agility				
+193	58 Agility				
+194	58 Thieving				
+195	59 Agility				
+196	59 Agility	Shadows of Custodia			
+197	60 Agility				
+198	60 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&EARTH_RUNE=30
+199	60 Mining				
+200	60 Strength				
+201	60 Woodcutting				
+202	61 Agility				
+203	61 Thieving				
+204	62 Agility				
+205	63 Agility				
+206	63 Agility		10449=1		
+207	63 Agility		10450=1		
+208	63 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&FIRE_RUNE=30
+209	64 Agility				
+210	64 Agility	Shadows of Custodia			
+211	65 Agility				
+212	66 Agility				
+213	66 Magic				
+214	66 Magic	Legends' Quest			567=1&COSMIC_RUNE=3&AIR_RUNE=30
+215	67 Agility				
+216	67 Agility		4464=1		
+217	68 Agility				
+218	68 Fishing				
+219	69 Agility				
+220	69 Agility		4441=2;5023=2		
+221	70 Agility				
+222	70 Hitpoints				
+223	71 Agility				
+224	71 Agility	Watchtower			
+225	72 Agility				
+226	73 Agility				
+227	74 Agility				
+228	76 Agility			328=15	
+229	77 Agility				
+230	78 Agility				
+231	79 Agility				
+232	79 Agility			139>49	
+233	80 Agility				
+234	81 Agility				
+235	81 Thieving				
+236	82 Agility				
+237	82 Agility	Cabin Fever			
+238	83 Agility				
+239	84 Agility				
+240	85 Agility				
+241	86 Agility				
+242	86 Agility		7255=138		
+243	87 Agility				
+244	91 Agility	Legends' Quest			24790=1|VARBIT_11799=1
+245	92 Slayer		10996=0	394>0;395=124	
+246	92 Slayer		10996=0	394>0;395=4	
+247	93 Agility;78 Mining	Darkness of Hallowvale			
+248	96 Agility	Legends' Quest			

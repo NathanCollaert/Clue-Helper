@@ -1,7 +1,7 @@
 package com.cluehelper.route;
 
 import java.util.List;
-import lombok.Value;
+import lombok.*;
 import net.runelite.api.*;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import static java.util.stream.Collectors.*;
@@ -11,6 +11,7 @@ import static java.util.stream.Collectors.*;
  * made there (black d'hide on Entrana, which turns armour away) is met by its parts, and by itself only once the player is
  * there: one in the bank, or carried from elsewhere, is never taken.
  */
+@AllArgsConstructor
 final class AlternativeRequirement implements ItemRequirement
 {
 	@Value
@@ -25,14 +26,6 @@ final class AlternativeRequirement implements ItemRequirement
 	final boolean madeThere;
 	/** Where the step's needs were read, on the client thread: the planner never reads the player's tile itself. */
 	final boolean atThePlace;
-
-	AlternativeRequirement(ItemRequirement item, List<Part> parts, boolean madeThere, boolean atThePlace)
-	{
-		this.item = item;
-		this.parts = List.copyOf(parts);
-		this.madeThere = madeThere;
-		this.atThePlace = atThePlace;
-	}
 
 	@Override
 	public boolean fulfilledBy(int itemId)

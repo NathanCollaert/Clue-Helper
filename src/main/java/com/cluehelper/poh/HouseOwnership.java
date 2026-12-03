@@ -20,7 +20,7 @@ public final class HouseOwnership
 		OWNED, FOREIGN, UNCERTAIN
 	}
 
-	enum Entry
+	private enum Entry
 	{
 		OWN, FRIEND, UNKNOWN
 	}

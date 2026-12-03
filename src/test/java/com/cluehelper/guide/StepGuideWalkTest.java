@@ -689,7 +689,13 @@ public class StepGuideWalkTest
 				"getSizeX", b -> 2 * SCENE_HALF,
 				"getSizeY", b -> 2 * SCENE_HALF,
 				"getBaseX", b -> tile.getX() - SCENE_HALF,
-				"getBaseY", b -> tile.getY() - SCENE_HALF));
+				"getBaseY", b -> tile.getY() - SCENE_HALF,
+				"contains", b -> isInScene((WorldPoint) b[0])));
+		}
+
+		private boolean isInScene(WorldPoint point)
+		{
+			return Math.abs(point.getX() - tile.getX()) < SCENE_HALF && Math.abs(point.getY() - tile.getY()) < SCENE_HALF;
 		}
 
 		private int recorded(Map<Integer, Integer> values, String kind, Object id)

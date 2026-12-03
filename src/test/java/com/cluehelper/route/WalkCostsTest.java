@@ -38,8 +38,8 @@ public class WalkCostsTest
 			{
 				continue;
 			}
-			WalkSearch walk = new WalkSearch(ground, WALK_LIMIT, false);
-			walk.run(WalkTable.pack(table.placed(from)), (tile, cost) -> WalkSearch.UNREACHED);
+			WalkSearch walk = WalkSearch.through(ground, WALK_LIMIT);
+			walk.run(WalkTable.pack(table.placed(from)), WalkSearch.Stop.NEVER);
 			for (int e = table.entryStart[from]; e < table.entryStart[from + 1]; e++)
 			{
 				WorldPoint to = table.placed(table.entryTo[e]);

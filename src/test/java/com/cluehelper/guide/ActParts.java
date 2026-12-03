@@ -149,11 +149,11 @@ public final class ActParts
 				.npcIds(targetNpcs(step)).build();
 		}
 		// Core names some talking objects as NPCs (Juna, the Tears of Guthix's guardian): the cache's object wins
-		String object = talkedToObject(step);
+		String object = talkedToObject(step, source);
 		if (object != null)
 		{
 			Set<Integer> objects = new HashSet<>(step.getObjectIds());
-			step.getData().getTargets().forEach(target -> objects.addAll(target.getLocs()));
+			source.getTargets().forEach(target -> objects.addAll(target.getLocs()));
 			return act.text("Talk to " + (object.equals(npc) ? object : "the " + object.toLowerCase())).option(TALK_OPTION)
 				.objectIds(Set.copyOf(objects)).build();
 		}
@@ -161,11 +161,11 @@ public final class ActParts
 	}
 
 	/** The object the step's act talks to (the spirit tree); null for a step whose act is something else. */
-	private static String talkedToObject(Step step)
+	private static String talkedToObject(Step step, StepSource.Entry source)
 	{
 		boolean ownAct = TYPES_WITH_OWN_ACT.contains(step.getType());
-		return ownAct ? null : step.getData().getTargets().stream().map(StepIndex.Target::getTalkTo).filter(Objects::nonNull)
-			.findFirst().orElse(null);
+		return ownAct || step.getData().getTargets().isEmpty() ? null
+			: source.getTargets().stream().map(StepSource.Target::getTalkTo).filter(Objects::nonNull).findFirst().orElse(null);
 	}
 
 	/** By id too: a ghost goes by another name in the game than in the clue (Viggora is a Mysterious ghost). */

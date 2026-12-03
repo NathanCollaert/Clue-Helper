@@ -75,16 +75,36 @@ public class StepNeeds
 		}
 		for (ItemRequirement item : requirements.getItems())
 		{
-			boolean optional = isOptional(item.getCollectiveName(client), step.getData());
-			if (!EmptySlots.metByEmptySlots(item) && !optional)
+			String name = item.getCollectiveName(client);
+			if (!EmptySlots.metByEmptySlots(item) && !isOptional(name, step.getData()))
 			{
-				needs.add(new RequiredItems.Need(item.getCollectiveName(client), withAlternatives(item, step), true));
+				needs.add(new RequiredItems.Need(name, withAlternatives(item, step), true));
 			}
 		}
 		for (ItemRequirement item : requirements.getOwnItems())
 		{
 			needs.add(new RequiredItems.Need(item.getCollectiveName(client), item, false));
 		}
+		needs.addAll(wayInNeeds(step));
+		ItemRequirement key = ownedKey(step);
+		if (key != null)
+		{
+			needs.add(new RequiredItems.Need(key.getCollectiveName(client), key, false));
+		}
+		needs.addAll(gearNeeds(step));
+		return RequiredItems.builder()
+			.needs(List.copyOf(needs))
+			.stash(stash(requirements))
+			.preferred(step.getData().getRequires().stream().filter(StepIndex.Requires::isFirstPreferred)
+				.map(way -> way.getIds().get(0)).collect(toSet()))
+			.spadeAtLeprechaun(client.getVarbitValue(VarbitID.FARMING_TOOLS_SPADE) > 0)
+			.build();
+	}
+
+	/** The items the way in takes, less those waived, fetched on the way there or used up going in. */
+	private List<RequiredItems.Need> wayInNeeds(Step step)
+	{
+		List<RequiredItems.Need> needs = new ArrayList<>();
 		boolean gettingLeft = isGettingLeft(step);
 		for (StepIndex.Requires way : taskDone(step) ? List.<StepIndex.Requires>of() : step.getData().requiresFor(finishedQuests))
 		{
@@ -99,24 +119,19 @@ public class StepNeeds
 				needs.add(new RequiredItems.Need(way.getName(), item, false));
 			}
 		}
-		ItemRequirement key = ownedKey(step);
-		if (key != null)
-		{
-			needs.add(new RequiredItems.Need(key.getCollectiveName(client), key, false));
-		}
+		return needs;
+	}
+
+	private List<RequiredItems.Need> gearNeeds(Step step)
+	{
+		List<RequiredItems.Need> needs = new ArrayList<>();
 		Set<Integer> owned = step.getData().getGear().isEmpty() ? Set.of() : ownedItemIds.get();
 		for (StepIndex.Gear gear : step.getData().getGear())
 		{
 			GearRequirement worn = new GearRequirement(gear.getName(), gear.getAtLeast(), gearPieces.apply(gear.getBonus(), owned));
 			needs.add(new RequiredItems.Need(gear.getName(), worn, false));
 		}
-		return RequiredItems.builder()
-			.needs(List.copyOf(needs))
-			.stash(stash(requirements))
-			.preferred(step.getData().getRequires().stream().filter(StepIndex.Requires::isFirstPreferred)
-				.map(way -> way.getIds().get(0)).collect(toSet()))
-			.spadeAtLeprechaun(client.getVarbitValue(VarbitID.FARMING_TOOLS_SPADE) > 0)
-			.build();
+		return needs;
 	}
 
 	/** Any of the way's ids; one needing a level is left out until the player has it. */
@@ -157,16 +172,16 @@ public class StepNeeds
 	private ItemRequirement withAlternatives(ItemRequirement accepted, Step step)
 	{
 		StepIndex.Entry data = step.getData();
-		ItemRequirement item = data == null || data.getRejects().isEmpty() ? accepted : withoutRejected(accepted, data.getRejects());
-		StepIndex.Alternative other = data == null ? null
-			: data.getAlternatives().stream().filter(alternative -> item.fulfilledBy(alternative.getInstead())).findFirst().orElse(null);
+		ItemRequirement item = data.getRejects().isEmpty() ? accepted : withoutRejected(accepted, data.getRejects());
+		StepIndex.Alternative other = data.getAlternatives().stream()
+			.filter(alternative -> item.fulfilledBy(alternative.getInstead())).findFirst().orElse(null);
 		if (other == null)
 		{
 			return item;
 		}
 		boolean here = other.isMadeThere() && isAtThePlace(step);
 		return widened.computeIfAbsent(Map.entry(other, here), key -> new AlternativeRequirement(item, other.getAll().stream()
-			.map(ids -> part(ids, other.getCounts())).collect(toList()), other.isMadeThere(), here));
+			.map(ids -> part(ids, other.getCounts())).collect(toUnmodifiableList()), other.isMadeThere(), here));
 	}
 
 	/** Core's item less the ids the game doesn't take for it. */
@@ -219,7 +234,7 @@ public class StepNeeds
 	/** An item used on the way in (the rope tied to the Genie's crevice) is no longer needed once inside. */
 	private boolean usedUpGoingIn(StepIndex.Requires way, Step step)
 	{
-		StepIndex.WayIn wayIn = step.getData().getEntry();
+		StepIndex.WayIn wayIn = step.getData().getWayIn();
 		WorldPoint tile = playerTile.get();
 		return wayIn != null && tile != null && wayIn.isInside(tile) && way.getIds().stream().anyMatch(wayIn.getUse()::contains);
 	}
@@ -261,7 +276,7 @@ public class StepNeeds
 	{
 		return isGettingLeft(step) ? null : step.getData().getTargets().stream()
 			.filter(target -> target.getKind() == StepIndex.Target.Kind.KEY && target.getKeyTile() != null)
-			.findFirst().map(target -> keys.computeIfAbsent(target.getKey(), Stages::keyItem)).orElse(null);
+			.findFirst().map(target -> keys.computeIfAbsent(target.getKey(), ItemRequirements::item)).orElse(null);
 	}
 
 	/** Any one of the items, under one name. */

@@ -58,23 +58,24 @@ public final class MenuLabels
 	/** A prefix matches plurals ("Black chinchompas"), never a name inside another. */
 	private static boolean same(String line, String label)
 	{
-		String a = normalise(line);
-		String b = normalise(label);
-		if (a.isEmpty() || b.isEmpty())
+		String shown = normalise(line);
+		String wanted = normalise(label);
+		if (shown.isEmpty() || wanted.isEmpty())
 		{
 			return false;
 		}
-		String gameName = GAME_NAMES.get(b);
-		if (gameName != null && a.equals(gameName))
+		String gameName = GAME_NAMES.get(wanted);
+		if (gameName != null && shown.equals(gameName))
 		{
 			return true;
 		}
-		if (a.equals(b) || namesPlaceOf(a, b))
+		if (shown.equals(wanted) || namesPlaceOf(shown, wanted))
 		{
 			return true;
 		}
-		return Math.min(a.length(), b.length()) >= SHORTEST_PARTIAL && (a.startsWith(b) || b.startsWith(a))
-			|| startsWithWord(a, b) || startsWithWord(b, a);
+		return Math.min(shown.length(), wanted.length()) >= SHORTEST_PARTIAL
+			&& (shown.startsWith(wanted) || wanted.startsWith(shown))
+			|| startsWithWord(shown, wanted) || startsWithWord(wanted, shown);
 	}
 
 	/** A short name that is the label's first word. */

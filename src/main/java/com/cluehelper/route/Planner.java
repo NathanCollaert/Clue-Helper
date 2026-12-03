@@ -4,6 +4,7 @@ import com.cluehelper.player.*;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.*;
 import java.util.stream.*;
 import lombok.RequiredArgsConstructor;
@@ -91,8 +92,8 @@ public final class Planner
 			}
 		}
 		plan.best(best);
-		Map<WorldPoint, Integer> probeRanks = new LinkedHashMap<>();
-		plan.probeTicks(probes ? probeTicks(ctx, first, probeRanks) : Map.of()).probeRanks(probeRanks);
+		Map<WorldPoint, Route> probeRoutes = probes ? probeRoutes(ctx, first) : Map.of();
+		plan.probeTicks(perTile(probeRoutes, Route::getTicks)).probeRanks(perTile(probeRoutes, Planner::rankTicks));
 		plan.followed(probes || orders.size() > 1 ? null : followed(in, searches, orders, first.goal, best));
 		List<String> requirementNotes = requirementNotes(ctx);
 		boolean missingNamed = requirementNotes.contains(NOT_FOUND);
@@ -194,7 +195,7 @@ public final class Planner
 	}
 
 	/** The expected search: half the area's radius, run. */
-	static int areaHalfTicks(Step step)
+	private static int areaHalfTicks(Step step)
 	{
 		List<Integer> regions = step.getRegions();
 		if (regions == null || regions.isEmpty())
@@ -233,18 +234,29 @@ public final class Planner
 		return ticks >= Integer.MAX_VALUE / 2 ? Integer.MAX_VALUE : 2 * ticks + 1;
 	}
 
-	/** Fills {@code ranks} with each tile's ranking ticks, rounded up. */
-	private static Map<WorldPoint, Integer> probeTicks(PlanContext ctx, LabelSearch search, Map<WorldPoint, Integer> ranks)
+	/** Each probe's best route, keyed by the tile the probe stands on. */
+	private static Map<WorldPoint, Route> probeRoutes(PlanContext ctx, LabelSearch search)
 	{
-		Map<WorldPoint, Integer> ticks = new LinkedHashMap<>();
+		Map<WorldPoint, Route> routes = new LinkedHashMap<>();
 		search.probeBest.forEach((node, goal) ->
 		{
 			Route pick = RouteBuilder.build(ctx, goal);
-			WorldPoint tile = ctx.standTile(node);
-			ticks.put(tile, pick.getTicks());
-			ranks.put(tile, (pick.getRankHalfTicks() + 1) / 2);
+			routes.put(ctx.standTile(node), pick);
 		});
-		return ticks;
+		return routes;
+	}
+
+	private static Map<WorldPoint, Integer> perTile(Map<WorldPoint, Route> routes, Function<Route, Integer> ticks)
+	{
+		Map<WorldPoint, Integer> perTile = new LinkedHashMap<>();
+		routes.forEach((tile, route) -> perTile.put(tile, ticks.apply(route)));
+		return perTile;
+	}
+
+	/** The route's ranking ticks, rounded up. */
+	private static int rankTicks(Route route)
+	{
+		return (route.getRankHalfTicks() + 1) / 2;
 	}
 
 	/** One line per missing item; an item with another way to it lists that way's missing parts after an "or". */
@@ -342,7 +354,7 @@ public final class Planner
 		return Math.max(player.boosted(skill), player.getRealLevels().getOrDefault(skill, 1));
 	}
 
-	static List<String> requirementNotes(PlanContext ctx)
+	private static List<String> requirementNotes(PlanContext ctx)
 	{
 		List<RequiredItems.Verdict> verdicts = new ArrayList<>(List.of(ctx.required));
 		verdicts.addAll(ctx.stageVerdicts());
@@ -400,7 +412,7 @@ public final class Planner
 	{
 		PlayerSnapshot judged = ctx.owner();
 		Set<List<String>> missing = new LinkedHashSet<>();
-		shutWaysInto(ctx, ctx.gates[ctx.gates[PlanContext.BANKED] != null ? PlanContext.BANKED : PlanContext.NOT_BANKED], targets).flatMap(List::stream)
+		shutWaysInto(ctx, ctx.gates[ctx.widestBankState()], targets).flatMap(List::stream)
 			.map(gate -> ctx.judge("gate", gate, judged))
 			.filter(verdict -> !verdict.isAvailable() && verdict.getMissingItems().size() == verdict.getWhyNot().size())
 			.forEach(verdict -> missing.addAll(verdict.getMissingItems()));
@@ -642,7 +654,7 @@ public final class Planner
 			}
 			Map<Integer, ItemUse> byItem = new LinkedHashMap<>(routeWithdraw(goal));
 			ctx.required.getWithdraw().forEach(use -> byItem.putIfAbsent(use.getItemId(), use));
-			Set<Integer> unused = unusedGateTools(ctx, goal);
+			Set<Integer> unused = unusedTakes(ctx, goal);
 			for (int gateItem : goal.withdrawn)
 			{
 				if (!unused.contains(gateItem))
@@ -656,13 +668,16 @@ public final class Planner
 		/**
 		 * The gates' tools the route took at its bank stop but walks through none of their gates with (a web's sword on a
 		 * route with no web). The search lets a stop that took nothing go only straight to a bank item's use, so a teleport
-		 * used legs later (the headgear back to Sherlock) is reached by a stop that took some tool.
+		 * used legs later (the headgear back to Sherlock) is reached by a stop that took some tool. Likewise a stage's items
+		 * where the route does it elsewhere (the Arceuus blood altar's dark essence, on a route to the True Blood Altar).
 		 */
-		private static Set<Integer> unusedGateTools(PlanContext ctx, LabelSearch.Label goal)
+		private static Set<Integer> unusedTakes(PlanContext ctx, LabelSearch.Label goal)
 		{
 			Set<Integer> unused = ctx.gates[PlanContext.BANKED].storedGateTools().stream().flatMapToInt(IntStream::of).boxed()
 				.collect(toCollection(HashSet::new));
-			IntStream.of(ctx.stageWithdraw()).forEach(unused::remove);
+			IntStream.of(ctx.stageWithdraw()).forEach(unused::add);
+			goal.chain().stream().filter(label -> isArrival(ctx, label))
+				.forEach(label -> IntStream.of(ctx.stageWithdraw(label.parent.node, PlanContext.BANKED)).forEach(unused::remove));
 			WalkTable table = ctx.table;
 			for (LabelSearch.Label label : goal.chain())
 			{
@@ -674,6 +689,12 @@ public final class Planner
 				}
 			}
 			return unused;
+		}
+
+		/** A label reached by doing a stage where its parent stands: on to the next leg, or the goal. */
+		private static boolean isArrival(PlanContext ctx, LabelSearch.Label label)
+		{
+			return label.parent != null && (label.leg != label.parent.leg || label.node == ctx.goal);
 		}
 
 		private static Map<Integer, ItemUse> routeWithdraw(LabelSearch.Label goal)

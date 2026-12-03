@@ -106,20 +106,20 @@ public final class StepLoader
 		clues.forEach((key, clue) -> addActs(entryOf(index, key), resolver.resolve(clue, plugin()), sources.get(key)));
 		clues.forEach((key, clue) -> entryOf(index, key).add("amounts", GSON.toJsonTree(withHandAmounts(amounts(clue), entryOf(index, key)))));
 		StepIndex acted = SOURCE_GSON.fromJson(index, StepIndex.class);
-		clues.forEach((key, clue) -> addPart(entryOf(index, key), acted.entry(key), clue));
+		clues.forEach((key, clue) -> addPart(entryOf(index, key), acted.entry(key), sources.get(key), clue));
 		sources.forEach((key, source) -> addEntryFacts(entryOf(index, key), source));
 		clues.forEach((key, clue) -> entryOf(index, key).add("plantItems", GSON.toJsonTree(plantItems(shaped.entry(key), clue))));
 		return SOURCE_GSON.fromJson(index, StepIndex.class);
 	}
 
 	/** A master cryptic's stage as one part of a three-step, its NPC named as core names it unless a quest renames it. */
-	private static void addPart(JsonObject json, StepIndex.Entry entry, ClueScroll clue)
+	private static void addPart(JsonObject json, StepIndex.Entry entry, StepSource.Entry source, ClueScroll clue)
 	{
 		if (clue instanceof CrypticClue && "master".equals(entry.getTier()) && !entry.getTargets().isEmpty())
 		{
 			List<Integer> npcs = entry.getTargets().get(0).getNpcs();
 			boolean nameIsLive = !npcs.isEmpty() && NAMED_BY_QUEST.contains(npcs.get(0));
-			json.add("part", GSON.toJsonTree(StageParts.part(entry, ((CrypticClue) clue).getNpc(plugin()), nameIsLive)));
+			json.add("part", GSON.toJsonTree(StageParts.part(entry, source, ((CrypticClue) clue).getNpc(plugin()), nameIsLive)));
 		}
 	}
 

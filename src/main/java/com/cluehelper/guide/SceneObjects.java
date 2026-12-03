@@ -22,8 +22,12 @@ public final class SceneObjects
 
 	List<TileObject> banksNear(WorldPoint at, int radius)
 	{
+		if (at == null)
+		{
+			return List.of();
+		}
 		List<TileObject> found = new ArrayList<>();
-		for (Tile tile : at == null ? List.<Tile>of() : tilesOnFloor())
+		for (Tile tile : tilesOnFloor())
 		{
 			WorldPoint where = tile.getWorldLocation();
 			if (where.getPlane() != at.getPlane() || where.distanceTo2D(at) > radius)
@@ -113,7 +117,7 @@ public final class SceneObjects
 			return false;
 		}
 		ObjectComposition shown = LeftClicks.shownForm(composition);
-		boolean bankChest = shown.getName() != null && shown.getName().toLowerCase().startsWith("bank")
+		boolean bankChest = shown.getName() != null && shown.getName().toLowerCase(Locale.ROOT).startsWith("bank")
 			&& Widgets.hasAction(shown.getActions(), USE);
 		return Widgets.hasAction(shown.getActions(), BANK) || bankChest;
 	}
@@ -133,7 +137,11 @@ public final class SceneObjects
 			{
 				for (Tile tile : row)
 				{
-					for (TileObject object : tile == null ? List.<TileObject>of() : LoadedScene.objectsOn(tile))
+					if (tile == null)
+					{
+						continue;
+					}
+					for (TileObject object : LoadedScene.objectsOn(tile))
 					{
 						if (!found.contains(object) && isFormOf(object.getId(), ids))
 						{

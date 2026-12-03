@@ -13,6 +13,9 @@ import net.runelite.api.coords.WorldPoint;
 @Builder
 public class ProbeJob
 {
+	/** Ranking-only ticks on a feel in the Wilderness while the Wilderness is avoided. */
+	static final int WILDERNESS_PENALTY_TICKS = 20;
+
 	String stepKey;
 	HotColdTier tier;
 	List<Spot> spots;
@@ -23,15 +26,19 @@ public class ProbeJob
 	List<Probe> local;
 	/** A PROBES search over every landing tile; null when the route planner isn't ready. */
 	PlanInput landingSearch;
-	ProbePlanner.Costs costs;
 	boolean avoidWilderness;
 	/** No feel in the Wilderness, and no spot there is travelled to. */
 	boolean stopWildernessClues;
 
 	public HotColdPlan run()
 	{
-		HotColdPlan plan = decide(stepKey, spots, tier, readings, core, nearby(), this::landingsWithin, costs);
+		HotColdPlan plan = decide(stepKey, spots, tier, readings, core, nearby(), this::landingsWithin, wildernessPenaltyTicks());
 		return stopWildernessClues ? stoppedWhereOnlyWildernessIsLeft(plan) : plan;
+	}
+
+	public int wildernessPenaltyTicks()
+	{
+		return avoidWilderness ? WILDERNESS_PENALTY_TICKS : 0;
 	}
 
 	private HotColdPlan stoppedWhereOnlyWildernessIsLeft(HotColdPlan plan)
@@ -53,7 +60,7 @@ public class ProbeJob
 	 * @param landingsWithin landing probes whose ranking ticks are at most the given number
 	 */
 	public static HotColdPlan decide(String stepKey, List<Spot> spots, HotColdTier tier, List<Reading> readings, CoreSpots core,
-		List<Probe> nearby, IntFunction<List<Probe>> landingsWithin, ProbePlanner.Costs costs)
+		List<Probe> nearby, IntFunction<List<Probe>> landingsWithin, int wildernessPenaltyTicks)
 	{
 		Hypotheses grid = Hypotheses.fitting(spots, tier, readings, core.getNames());
 		Reading last = readings.isEmpty() ? null : readings.get(readings.size() - 1);
@@ -73,8 +80,8 @@ public class ProbeJob
 		{
 			return plan.action(HotColdPlan.Action.DIG_SPOT).tile(grid.digTile(kept.get(0).getName())).build();
 		}
-		List<Probe> probes = ProbePlanner.worthTrying(grid, tier, last, nearby, landingsWithin, costs);
-		ProbePlanner.Choice choice = ProbePlanner.choose(grid, tier, last, probes, costs);
+		List<Probe> probes = ProbePlanner.worthTrying(grid, tier, last, nearby, landingsWithin, wildernessPenaltyTicks);
+		ProbePlanner.Choice choice = ProbePlanner.choose(grid, tier, last, probes, wildernessPenaltyTicks);
 		if (choice == null)
 		{
 			return plan.action(HotColdPlan.Action.NONE).build();

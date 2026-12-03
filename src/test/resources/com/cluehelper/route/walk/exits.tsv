@@ -1184,16 +1184,16 @@ Origin	Destination	Option	Object	ObjectId	Chat	Closed
 3086 9334 1	3148 2938 0	Climb	Sand pile	10950		
 3087 3571 0	3087 9971 0	Climb-down	Ladder	16680		
 3087 9335 1	3148 2938 0	Climb	Sand pile	10950		
-3087 9971 0	3087 3571 0	Climb-down	Ladder	16680		
+3087 9971 0	3087 3571 0	Climb-up	Ladder	17385		
 3088 3120 0	3088 9520 0	Climb-down	Ladder	9726		
 3088 3570 0	3088 9970 0	Climb-down	Ladder	16680		
 3088 3572 0	3088 9972 0	Climb-down	Ladder	16680		
 3088 9335 1	3148 2938 0	Climb	Sand pile	10950		
 3088 9520 0	3088 3120 0	Climb-up	Ladder	9725		
-3088 9970 0	3088 3570 0	Climb-down	Ladder	16680		
-3088 9972 0	3088 3572 0	Climb-down	Ladder	16680		
+3088 9970 0	3088 3570 0	Climb-up	Ladder	17385		
+3088 9972 0	3088 3572 0	Climb-up	Ladder	17385		
 3089 3571 0	3089 9971 0	Climb-down	Ladder	16680		
-3089 9971 0	3089 3571 0	Climb-down	Ladder	16680		
+3089 9971 0	3089 3571 0	Climb-up	Ladder	17385		
 3092 3361 0	3117 9753 0	Climb-down	Ladder	133		
 3096 3468 0	3096 9867 0	Climb-down	Trapdoor	1581		1580
 3096 9867 0	3096 3468 0	Climb-up	Ladder	17385		
@@ -1271,6 +1271,7 @@ Origin	Destination	Option	Object	ObjectId	Chat	Closed
 3169 9571 0	3169 3171 0	Climb	Climbing rope	5946		
 3170 3172 0	3170 9572 0	Climb-down	Dark hole	5947		
 3170 9572 0	3170 3172 0	Climb	Climbing rope	5946		
+3176 2476 0	3169 8873 0	Enter	Cave entrance	58441		
 3185 4601 0	3149 4644 0	Enter	Passageway	20539		
 3186 3433 0	3190 9833 0	Climb-down	Staircase	11800		
 3186 3434 0	3190 9834 0	Climb-down	Staircase	11800		

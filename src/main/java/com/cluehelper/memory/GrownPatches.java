@@ -77,7 +77,7 @@ public class GrownPatches
 	 * Any of Time Tracking's writes, not only the patches read here: it rewrites each patch of the player's region every
 	 * five minutes, and the model drops a rebuild that changed nothing.
 	 */
-	public boolean isOurs(ConfigChanged event)
+	public boolean isTimeTrackingWrite(ConfigChanged event)
 	{
 		return TIME_TRACKING.equals(event.getGroup());
 	}
@@ -103,11 +103,18 @@ public class GrownPatches
 	{
 		WorldView view = client.getTopLevelWorldView();
 		boolean loaded = view != null && Arrays.stream(view.getMapRegions()).anyMatch(region -> region == place.getRegionID());
-		Seen seen = loaded ? null : tracked(allotmentKey(place, varbit));
-		int value = loaded ? client.getVarbitValue(varbit) : seen.value;
-		Integer stagesLeft = STAGES_LEFT.get(value);
-		// The stage the crop is in may only just have begun: one in its last (none left) still grows up to a stage more
-		return stagesLeft != null && (loaded || seen.seconds + (stagesLeft + 1) * ALLOTMENT_STAGE_SECONDS > Instant.now().getEpochSecond());
+		if (loaded)
+		{
+			return STAGES_LEFT.containsKey(client.getVarbitValue(varbit));
+		}
+		return canStillBeGrowing(tracked(allotmentKey(place, varbit)));
+	}
+
+	/** The stage the crop was seen in may only just have begun: one in its last (none left) still grows up to a stage more. */
+	private static boolean canStillBeGrowing(Seen seen)
+	{
+		Integer stagesLeft = STAGES_LEFT.get(seen.value);
+		return stagesLeft != null && seen.seconds + (stagesLeft + 1) * ALLOTMENT_STAGE_SECONDS > Instant.now().getEpochSecond();
 	}
 
 	private static String allotmentKey(WorldPoint place, int varbit)
@@ -131,7 +138,7 @@ public class GrownPatches
 			if (SPIRIT_TREE_PATCHES.containsKey(name))
 			{
 				Seen seen = new Seen();
-				seen.value = raw.toLowerCase().contains(GREYED) ? 0 : GROWN_TREE;
+				seen.value = raw.toLowerCase(Locale.ROOT).contains(GREYED) ? 0 : GROWN_TREE;
 				seen.seconds = Instant.now().getEpochSecond();
 				next.patches.put(name, seen);
 			}

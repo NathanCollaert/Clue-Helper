@@ -750,7 +750,7 @@ public class ClueHelperDevPlugin extends Plugin
 	{
 		StringBuilder line = new StringBuilder(LANDING_TAG).append(" t").append(client.getTickCount()).append(' ')
 			.append(text(from)).append(" -> ").append(text(to)).append(" (").append(kind).append(')');
-		service(AvailabilityService.class).getCatalog().stream()
+		service(AvailabilityService.class).getCatalog().getTeleports().stream()
 			.filter(row -> row.getDestination() != null && row.getDestination().getPlane() == to.getPlane())
 			.sorted(Comparator.comparingInt((CatalogRow row) -> row.getDestination().distanceTo2D(to)))
 			.map(row -> row.getName() + " [" + row.getCategory() + "] " + text(row.getDestination()) + " d=" + row.getDestination().distanceTo2D(to))

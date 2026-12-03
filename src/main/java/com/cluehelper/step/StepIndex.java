@@ -1,6 +1,7 @@
 package com.cluehelper.step;
 
 import com.cluehelper.BundledData;
+import com.cluehelper.player.Book;
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;
 import java.util.*;
@@ -12,8 +13,8 @@ import static java.util.stream.Collectors.*;
 
 /**
  * Gson fills this from {@code steps.json}, baked by the test source set's {@code StepLoader} from the step files
- * Clue-Helper-Tools/tools/steps/generate.py writes: field names are its JSON keys. Keys iterate in sorted order, which
- * the golden routes' sample depends on.
+ * Clue-Helper-Tools writes: field names are its JSON keys. Keys iterate in sorted order, which the golden routes' sample
+ * depends on.
  */
 public final class StepIndex
 {
@@ -61,10 +62,10 @@ public final class StepIndex
 		List<Gear> gear = List.of();
 		/** Hand data: where the step's NPC wanders far from core's tile (Wingstone across the desert); null for most. */
 		Wander wander;
-		WayIn entry;
+		@SerializedName("entry")
+		WayIn wayIn;
 		/** Hand data: how to get to a target no route reaches (a Sailing island); null for the rest. */
 		String reach;
-		List<Place> places;
 		/** Core's items the task can do without (a rake for a weeded patch), by core's names for them. */
 		List<String> optional = List.of();
 		/** Core's items the task does without from these skill levels on (a harpoon, fishing barehanded), by core's names. */
@@ -86,7 +87,7 @@ public final class StepIndex
 		/** The spell the task casts (Lvl-5 Enchant), or null. */
 		Cast cast;
 		/** The spellbook the task is done on, or null for any. */
-		String book;
+		Book book;
 		/** Quest steps: never guided. */
 		boolean hidden;
 		/** The skill levels the task itself needs; boosts count. */
@@ -146,7 +147,7 @@ public final class StepIndex
 		{
 			List<String> names = new ArrayList<>();
 			getGear().forEach(item -> names.add(item.getName()));
-			if (entry == null)
+			if (wayIn == null)
 			{
 				wornRequires().forEach(need -> names.add(need.getName()));
 			}
@@ -170,11 +171,6 @@ public final class StepIndex
 		{
 			return requiresFor(finished).stream().filter(need -> need.isWear() && !need.isCarriedInstead(carriedIds))
 				.collect(toList());
-		}
-
-		public List<Place> getPlaces()
-		{
-			return places == null ? List.of() : places;
 		}
 	}
 
@@ -204,10 +200,6 @@ public final class StepIndex
 		int key = -1;
 		/** Where the key's NPCs are killed. */
 		WorldPoint keyTile;
-		/** An object's name when talking is all it does (the spirit tree); null otherwise. */
-		String talkTo;
-		/** A loc target's object ids: its own and the cache's fallback form. */
-		Set<Integer> locs = Set.of();
 	}
 
 	@Getter
@@ -286,6 +278,10 @@ public final class StepIndex
 		Compare compare = Compare.EQUALS;
 		/** For {@link Compare#NOT_BETWEEN}: the first value that meets the need again. */
 		int until;
+		int varbit;
+		int value;
+		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
+		String text;
 
 		public enum Compare
 		{
@@ -309,10 +305,6 @@ public final class StepIndex
 			}
 			throw new IllegalStateException("unknown comparison " + compare);
 		}
-		int varbit;
-		int value;
-		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
-		String text;
 	}
 
 	@Getter
@@ -370,22 +362,16 @@ public final class StepIndex
 	@Getter
 	public static final class Gear
 	{
-		String bonus;
+		GearBonus bonus;
 		int atLeast;
 		String name;
-
-		public GearBonus getBonus()
-		{
-			return GearBonus.valueOf(bonus);
-		}
 	}
 
 	/** The quest that places the step's NPC at one of its targets for each player. */
 	@Getter
 	public static final class LearnPlace
 	{
-		/** A {@link net.runelite.api.Quest} name. */
-		String quest;
+		Quest quest;
 	}
 
 	/** An NPC's option that puts a worn requirement on, where the item has no Wear of its own (Larry's Tuxedo-time). */
@@ -418,7 +404,7 @@ public final class StepIndex
 		From from;
 		/** A quest whose finishing makes it unneeded (Monkey Madness II, for the Elder Guard's greegree); null for none. */
 		@Getter(AccessLevel.NONE)
-		String unlessQuest;
+		Quest unlessQuest;
 		/** Levels an id of the item needs, so a log is only asked for when the player can use it; null when no id needs one. */
 		ItemLevels itemLevels;
 		/** Of the ids the player owns more than one, the first listed is the one brought (a tinderbox over a bow). */
@@ -429,7 +415,7 @@ public final class StepIndex
 
 		public boolean isWaivedBy(Predicate<Quest> finished)
 		{
-			return unlessQuest != null && finished.test(Quest.valueOf(unlessQuest));
+			return unlessQuest != null && finished.test(unlessQuest);
 		}
 
 		public boolean isWaivedByVarbits(IntUnaryOperator varbit)
@@ -445,7 +431,7 @@ public final class StepIndex
 
 	/**
 	 * The way into a target's area: the object to use (-1 for none) and the box that counts as inside. The walk data
-	 * holds it as a walk row (Clue-Helper-Tools/tools/walk), so routes already pass through it.
+	 * holds it as a walk row (made in Clue-Helper-Tools), so routes already pass through it.
 	 */
 	@Getter
 	public static final class WayIn

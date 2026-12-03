@@ -10,9 +10,7 @@ public class Spend
 		RUNES, ITEM, CHARGE, COOLDOWN, DAILY, CAPE_USE
 	}
 
-	static final int NO_VAR = -1;
-
 	Kind kind;
-	/** The cooldown varp or the daily counter varbit; {@link #NO_VAR} for the other kinds. */
+	/** The cooldown varp or the daily counter varbit; -1 for the other kinds. */
 	int var;
 }

@@ -43,6 +43,8 @@ public final class SceneDoors
 	/** The Barrows tunnels' locked doors, in the form their door varbit gives them: a strange old lockpick opens one. */
 	private static final Set<Integer> BARROWS_LOCKED = Set.of(ObjectID.BARROWS_DOOR_LOCKED_R, ObjectID.BARROWS_DOOR_LOCKED_L);
 	private static final Set<Integer> LOCKPICKS = Set.of(ItemID.STRANGE_OLD_LOCKPICK, ItemID.STRANGE_OLD_LOCKPICK_FULL);
+	/** The use-up fee of a lockpick charge, in tiles of running (half-ticks). */
+	private static final int LOCKPICK_FEE = Tables.rows("lockpick use-up fee").get(0).id(0);
 
 	private static final String NONE = "";
 	/** The option that opens each object: Open, Slash, Squeeze-through, Walk-through, or NONE. */
@@ -53,8 +55,6 @@ public final class SceneDoors
 	/** From each new snapshot's walk gates: a web opens only to a player carrying or wielding something that slashes. */
 	@Setter
 	volatile boolean canSlash;
-	/** The use-up fee of a lockpick charge, in tiles of running (half-ticks). */
-	private static final int LOCKPICK_FEE = Tables.rows("lockpick use-up fee").get(0).id(0);
 	/** What picking a locked door costs a walk on top of opening it: the lockpick's fee unless Save consumables is off. */
 	volatile int lockedDoorTiles = LOCKPICK_FEE;
 	/** From each new snapshot: the strange old lockpick carried, or -1. */
@@ -148,7 +148,12 @@ public final class SceneDoors
 	/** Client thread only. A door, web, fence or doorway the path can go through with one click. */
 	public boolean opensOnClick(WallObject wall)
 	{
-		return opens(wall.getId()) && !locked.contains(new Door(wall.getId(), wall.getWorldLocation()));
+		return opensHere(wall);
+	}
+
+	private boolean opensHere(TileObject object)
+	{
+		return opens(object.getId()) && !locked.contains(new Door(object.getId(), object.getWorldLocation()));
 	}
 
 	/** Client thread only. The carried lockpick a locked Barrows door is opened with, used on it; -1 for any other object. */
@@ -166,8 +171,7 @@ public final class SceneDoors
 		}
 		for (GameObject object : tile.getGameObjects())
 		{
-			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opens(object.getId())
-				&& !locked.contains(new Door(object.getId(), object.getWorldLocation())))
+			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opensHere(object))
 			{
 				return object;
 			}

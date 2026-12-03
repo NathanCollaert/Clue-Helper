@@ -1,6 +1,6 @@
 package com.cluehelper.guide;
 
-import java.util.Arrays;
+import java.util.*;
 import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
@@ -21,19 +21,23 @@ public class FairyDials
 	boolean isDialled(String code)
 	{
 		String letters = letters(code);
-		for (int dial = 0; letters != null && dial < COUNT; dial++)
+		if (letters == null)
+		{
+			return false;
+		}
+		for (int dial = 0; dial < COUNT; dial++)
 		{
 			if (turnsToFront(dial, letters.charAt(dial)) != 0)
 			{
 				return false;
 			}
 		}
-		return letters != null;
+		return true;
 	}
 
 	static String letters(String code)
 	{
-		String letters = code == null ? "" : code.replaceAll("[^A-Za-z]", "").toUpperCase();
+		String letters = code == null ? "" : code.replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
 		if (letters.length() != COUNT)
 		{
 			return null;
@@ -72,6 +76,35 @@ public class FairyDials
 		}
 		return Arrays.stream(shown).filter(favourite -> letters.equals(letters(Text.removeTags(favourite.getName())))).findFirst()
 			.orElse(row);
+	}
+
+	/**
+	 * The game draws a row's code at the row's height: in the list as its dynamic children, among the favourites as a
+	 * text beside the row.
+	 */
+	static List<Widget> codeBeside(Widget row)
+	{
+		Widget parent = row.getParent();
+		if (parent == null)
+		{
+			return List.of();
+		}
+		List<Widget> beside = new ArrayList<>();
+		for (Widget drawn : Widgets.orNone(parent.getDynamicChildren()))
+		{
+			if (drawn.getOriginalY() == row.getOriginalY())
+			{
+				beside.add(drawn);
+			}
+		}
+		for (Widget laidOut : Widgets.orNone(parent.getStaticChildren()))
+		{
+			if (laidOut != row && laidOut.getOriginalY() == row.getOriginalY() && Widgets.hasText(laidOut))
+			{
+				beside.add(laidOut);
+			}
+		}
+		return beside;
 	}
 
 	/** The travel log row of a code: every code in alphabetical order from AIP, each followed by its favourite star. */

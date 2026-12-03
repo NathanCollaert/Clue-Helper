@@ -1,5 +1,8 @@
 package com.cluehelper;
 
+import lombok.RequiredArgsConstructor;
+
+@RequiredArgsConstructor
 public enum SpellbookChanges
 {
 	OFF("Off"),
@@ -7,11 +10,6 @@ public enum SpellbookChanges
 	ALL("All");
 
 	final String label;
-
-	SpellbookChanges(String label)
-	{
-		this.label = label;
-	}
 
 	@Override
 	public String toString()

@@ -71,7 +71,7 @@ final class FairyDialTrace extends Overlay
 	{
 		if (code != null)
 		{
-			lines.colourLines(target(), null, true);
+			lines.colourLines(target(), null);
 		}
 	}
 

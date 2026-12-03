@@ -21,13 +21,12 @@ public final class PositionRules
 	private static final List<int[]> WILDERNESS = boxes("wilderness");
 	/** Inside those but safe (Ferox Enclave, the south edge, the Slayer Tower basement): x, y, width, height. */
 	private static final List<int[]> NOT_WILDERNESS = boxes("not wilderness");
+	/** Farther than running moves in a tick: a teleport, a ladder, a boat. */
+	private static final int JUMP_TILES = 4;
 
 	private PositionRules()
 	{
 	}
-
-	/** Farther than running moves in a tick: a teleport, a ladder, a boat. */
-	private static final int JUMP_TILES = 4;
 
 	/** Whether getting from {@code from} to {@code to} within a tick took a teleport, a ladder or a boat; false while either is unknown. */
 	public static boolean teleported(WorldPoint from, WorldPoint to)

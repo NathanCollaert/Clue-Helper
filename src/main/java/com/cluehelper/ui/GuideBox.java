@@ -137,7 +137,7 @@ public class GuideBox
 		return next.getItems().isEmpty() ? text.substring(0, text.length() - 1) : text + " " + String.join(", ", next.getItems());
 	}
 
-	static String bookName(Book book)
+	private static String bookName(Book book)
 	{
 		return capitalise(book.name().toLowerCase(Locale.ROOT));
 	}

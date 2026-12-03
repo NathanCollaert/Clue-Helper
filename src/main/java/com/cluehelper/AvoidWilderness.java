@@ -1,5 +1,8 @@
 package com.cluehelper;
 
+import lombok.RequiredArgsConstructor;
+
+@RequiredArgsConstructor
 public enum AvoidWilderness
 {
 	NEVER("Never"),
@@ -9,11 +12,6 @@ public enum AvoidWilderness
 	ALWAYS("Always");
 
 	final String label;
-
-	AvoidWilderness(String label)
-	{
-		this.label = label;
-	}
 
 	@Override
 	public String toString()

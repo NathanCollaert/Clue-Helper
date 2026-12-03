@@ -83,7 +83,7 @@ public final class HotColdTrace
 	private void writeDecision(ProbeJob job, HotColdPlan plan)
 	{
 		Decision decision = new Decision(job.getStepKey(), job.getTier() == HotColdTier.BEGINNER, job.getReadings(), PlanInputs.probes(job),
-			job.getCosts().getWildernessPenaltyTicks(), plan.getAction().name(),
+			job.wildernessPenaltyTicks(), plan.getAction().name(),
 			plan.getTile() == null ? null : new int[]{plan.getTile().getX(), plan.getTile().getY(), plan.getTile().getPlane()});
 		try (Writer out = new FileWriter(DECISIONS, StandardCharsets.UTF_8, true))
 		{

@@ -29,7 +29,7 @@ public class UnlockMemoryTest
 		saved.put("dragontoothFreeTrips", "{\"learnedAt\":1764000000000}");
 		UnlockMemory memory = new UnlockMemory();
 		memory.init(profile.newStore());
-		memory.unlocks();
+		memory.saveMergedOldKeys();
 		return saved;
 	}
 

@@ -31,7 +31,7 @@ public class ClueLink
 	 * By the quest that places a clue's NPC, the varbit the game's own clue script reads for which of the step's targets
 	 * the NPC stands at, counting from 1 in the targets' order; 0 before the quest places it.
 	 */
-	private static final Map<String, Integer> PLACE_VARBITS = Map.of("CURSE_OF_THE_EMPTY_LORD", VarbitID.SECRET_GHOST_RANDOMISER);
+	private static final Map<Quest, Integer> PLACE_VARBITS = Map.of(Quest.CURSE_OF_THE_EMPTY_LORD, VarbitID.SECRET_GHOST_RANDOMISER);
 
 	@Inject
 	PluginManager pluginManager;
@@ -141,8 +141,8 @@ public class ClueLink
 	 */
 	public boolean onPluginChanged(PluginChanged event)
 	{
-		Plugin c = core;
-		return c != null && event.getPlugin() == c && state.onPluginChanged(event.isLoaded());
+		Plugin plugin = core;
+		return plugin != null && event.getPlugin() == plugin && state.onPluginChanged(event.isLoaded());
 	}
 
 	/**
@@ -240,7 +240,7 @@ public class ClueLink
 	{
 		PlayerSnapshot banked = availability.getBankedSnapshot();
 		return player.counts(itemId) && (holds(InventoryID.INV, itemId) || holds(InventoryID.WORN, itemId)
-			|| banked != null && (banked.getBank().containsKey(itemId) || banked.getGroupStorage().containsKey(itemId)));
+			|| banked != null && banked.stored(itemId) > 0);
 	}
 
 	private boolean holds(int containerId, int itemId)
@@ -257,8 +257,8 @@ public class ClueLink
 
 	private boolean isCoreActive()
 	{
-		Plugin c = core;
-		return c != null && pluginManager.isPluginActive(c);
+		Plugin plugin = core;
+		return plugin != null && pluginManager.isPluginActive(plugin);
 	}
 
 	/** Called on the client thread. */

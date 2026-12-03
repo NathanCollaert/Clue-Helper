@@ -9,7 +9,6 @@ import com.cluehelper.transport.Category;
 import com.cluehelper.transport.MenuLine;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
@@ -21,6 +20,7 @@ import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.util.Text;
 import com.cluehelper.step.SubStep.Kind;
+import static java.util.stream.Collectors.*;
 
 /**
  * Client thread only. While a teleport or book change is under way, a new route waits: the cast spends runes or starts
@@ -54,6 +54,7 @@ public class StepGuide
 	/** Part way in, the line leads on to where the way ends when that is this close on this floor (the cavern, not the pyramid's top). */
 	private static final int PART_WAY_LINE_TILES = 60;
 	static final String ATTACK = "Attack";
+	private static final String TALK_TO = "Talk to ";
 
 	@Inject
 	Client client;
@@ -85,8 +86,6 @@ public class StepGuide
 	SceneObjects sceneObjects;
 	@Inject
 	AbyssObstacles abyssObstacles;
-	final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-	private static final String TALK_TO = "Talk to ";
 	@Inject
 	LeftClicks leftClicks;
 	@Inject
@@ -96,6 +95,7 @@ public class StepGuide
 	@Inject
 	TravelWatcher travel;
 
+	final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 	Runnable unregister;
 	@Getter
 	Route route;
@@ -139,7 +139,7 @@ public class StepGuide
 	public void start()
 	{
 		unregister = routes.addListener(this::onPlan);
-		routes.holdWhile(() -> travel.isUnderway(getCurrent()) || isMidChain());
+		routes.holdWhile(() -> travel.isUnderway(getCurrent()) || isMidChain() || isTaskAwaitingClue());
 	}
 
 	public void stop()
@@ -219,8 +219,7 @@ public class StepGuide
 	/** The listed sub-step at {@code at}, or null past the end. */
 	private SubStep listedAt(int at)
 	{
-		List<SubStep> listed = steps;
-		return at < listed.size() ? listed.get(at) : null;
+		return at < steps.size() ? steps.get(at) : null;
 	}
 
 	/**
@@ -331,33 +330,24 @@ public class StepGuide
 		PlanStart start = routes.getStart();
 		Step step = routes.travelStep();
 		boolean noWalk = start != null && start.getKind() == PlanStart.Kind.TELEPORT_ONLY;
-		boolean partWay = start != null && step != null && step.getData().getEntry() != null
-			&& step.getData().getEntry().isPartWay(start.getTile());
+		boolean partWay = start != null && step != null && step.getData().getWayIn() != null
+			&& step.getData().getWayIn().isPartWay(start.getTile());
 		SubStep goIn = noWalk || partWay ? SubSteps.goingIn(step, start.getTile()) : null;
 		boolean inside = noWalk && goIn == null && isInsideWayIn(step, start.getTile());
 		if (goIn != null || inside)
 		{
-			// On a way in with no walk nodes (the Agility Pyramid's course and top): keep going, never teleport out
-			if (route != null || routeStep == null || !routeStep.getKey().equals(step.getKey()) || steps.isEmpty())
-			{
-				route = null;
-				beginStep(step);
-				actsListed = false;
-				steps = withRememberedWayIn(inWayIn(step, goIn), step);
-				index = 0;
-				updateHighlights();
-				refreshObjects();
-				notifyListeners();
-			}
-			return;
-		}
-		if (isPlannedBeforeJump(start) || isPlannedBeforeGoingIn(step, routes.getCommitted()))
-		{
+			listWayIn(step, goIn);
 			return;
 		}
 		Route committed = routes.getCommitted();
+		if (isPlannedBeforeJump(start) || isPlannedBeforeGoingIn(step, committed))
+		{
+			return;
+		}
 		boolean sameStep = step != null && routeStep != null && step.getKey().equals(routeStep.getKey());
-		if (committed != null && committed.isBanked() && sameStep && isTaskUnderway() || sameStep && step.getKey().equals(spentStepKey))
+		boolean bankedTaskUnderway = committed != null && committed.isBanked() && sameStep && isTaskUnderway();
+		boolean stepSpent = sameStep && step.getKey().equals(spentStepKey);
+		if (bankedTaskUnderway || stepSpent)
 		{
 			return;
 		}
@@ -367,6 +357,22 @@ public class StepGuide
 			return;
 		}
 		follow(committed);
+	}
+
+	/** On a way in with no walk nodes (the Agility Pyramid's course and top): keep going, never teleport out. */
+	private void listWayIn(Step step, SubStep goIn)
+	{
+		if (route != null || routeStep == null || !routeStep.getKey().equals(step.getKey()) || steps.isEmpty())
+		{
+			route = null;
+			beginStep(step);
+			actsListed = false;
+			steps = withRememberedWayIn(inWayIn(step, goIn), step);
+			index = 0;
+			updateHighlights();
+			refreshObjects();
+			notifyListeners();
+		}
 	}
 
 	/** The task's spell cast on one of its items (the ensouled head): the head is spent, the task goes on where it was cast. */
@@ -401,7 +407,7 @@ public class StepGuide
 			return objects;
 		}
 		return objects.stream().filter(object -> object.getWorldLocation().distanceTo(taskStartedAt) <= TASK_OBJECT_TILES)
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 	}
 
 	/**
@@ -415,13 +421,26 @@ public class StepGuide
 	}
 
 	/**
+	 * A task begun whose stage the clue still lists: its items are spent before the clue moves on, and a plan now would
+	 * send the player back to the bank for more.
+	 */
+	private boolean isTaskAwaitingClue()
+	{
+		Step clue = routes.travelStep();
+		return isTaskUnderway() && clue != null && clue.getKey().equals(taskStartedKey)
+			&& clue.getStages().stream().anyMatch(stage -> stage.getKind() == Stage.Kind.TASK);
+	}
+
+	/**
 	 * A plan searched while a teleport was cast, from where it started, lands after it: its start's items are spent
-	 * (the spell's runes) and its first leg is behind the player. The plan from the landing follows.
+	 * (the spell's runes) and its first leg is behind the player. The plan from the landing follows. A plan in before this
+	 * tick's jump is noted (a trapdoor) jumped from the last tile.
 	 */
 	private boolean isPlannedBeforeJump(PlanStart start)
 	{
 		WorldPoint here = player.getPosition().getTile();
-		return start != null && jumpedFrom != null && !PositionRules.teleported(start.getTile(), jumpedFrom)
+		WorldPoint from = PositionRules.teleported(lastTile, here) ? lastTile : jumpedFrom;
+		return start != null && from != null && !PositionRules.teleported(start.getTile(), from)
 			&& PositionRules.teleported(start.getTile(), here);
 	}
 
@@ -487,9 +506,14 @@ public class StepGuide
 		show(changed);
 	}
 
-	/** The current sub-step's rewrites, made in this order on every tick and on every new list. */
+	/**
+	 * The current sub-step's rewrites, made in this order on every tick and on every new list. The ground items to pick up
+	 * start out none, and the one rewrite that has some sets them.
+	 */
 	private boolean rewriteCurrent(WorldPoint tile)
 	{
+		pickUpTiles = List.of();
+		pickUpArea = null;
 		boolean changed = partWayIn(tile);
 		changed |= dropToPickUp();
 		changed |= pickUpForAct(tile);
@@ -552,6 +576,10 @@ public class StepGuide
 		if (scene.getFoundTick() == ActWatcher.NEVER || nothingYet || npcGone || tick - scene.getFoundTick() >= OBJECT_REFRESH_TICKS)
 		{
 			scene = searchScene(current, target, bank, tick);
+			if (!bank)
+			{
+				addCrewToMenuTarget(target, scene.getNpcs());
+			}
 		}
 		if (bank)
 		{
@@ -563,11 +591,11 @@ public class StepGuide
 	private MenuTarget bankOptions()
 	{
 		Set<Integer> chests = scene.getObjects().stream().filter(object -> !leftClicks.offers(object, StepHighlights.BANK_OPTION))
-			.map(TileObject::getId).collect(Collectors.toUnmodifiableSet());
+			.map(TileObject::getId).collect(toUnmodifiableSet());
 		MenuTarget useOnChests = MenuTarget.builder().path(List.of(Acts.USE_OPTION)).objectIds(chests).build();
 		return MenuTarget.builder().path(List.of(StepHighlights.BANK_OPTION))
-			.objectIds(scene.getObjects().stream().map(TileObject::getId).collect(Collectors.toUnmodifiableSet()))
-			.npcIds(scene.getNpcs().stream().map(NPC::getId).collect(Collectors.toUnmodifiableSet()))
+			.objectIds(scene.getObjects().stream().map(TileObject::getId).collect(toUnmodifiableSet()))
+			.npcIds(scene.getNpcs().stream().map(NPC::getId).collect(toUnmodifiableSet()))
 			.alternatives(List.of(useOnChests)).build();
 	}
 
@@ -594,7 +622,7 @@ public class StepGuide
 		{
 			return act;
 		}
-		Set<Integer> onTile = clueTileObjects().stream().map(TileObject::getId).collect(Collectors.toUnmodifiableSet());
+		Set<Integer> onTile = clueTileObjects().stream().map(TileObject::getId).collect(toUnmodifiableSet());
 		boolean coresForm = onTile.stream().anyMatch(routeStep.getObjectIds()::contains);
 		return onTile.isEmpty() || coresForm ? act : act.toBuilder().objectIds(onTile).build();
 	}
@@ -604,7 +632,7 @@ public class StepGuide
 	{
 		return routeStep.getTargets().stream().flatMap(tile -> sceneObjects.on(tile).stream())
 			.filter(object -> leftClicks.offers(object, StepHighlights.SEARCH_OPTION) || leftClicks.offers(object, StepHighlights.OPEN_OPTION))
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 	}
 
 	private static boolean isSearchAct(SubStep act)
@@ -668,18 +696,46 @@ public class StepGuide
 	/** The objects and NPCs found now, with the ones a left click uses filled. */
 	private SceneHighlights searchScene(SubStep current, MenuTarget target, boolean bank, int tick)
 	{
-		List<TileObject> objects = bank ? sceneObjects.banksNear(current.getWaypoint(), BANK_TILES)
-			: target.getObjectIds().stream().anyMatch(AbyssObstacles::isObstacle) ? abyssObstacle()
-			: whereTaskBegan(atExit(current, onClueTiles(target, offeringOption(sceneObjects.find(target.getObjectIds()), current.getOption()))));
-		List<NPC> npcs = bank ? sceneObjects.bankersNear(current.getWaypoint(), BANK_TILES) : npcsFor(target);
-		if (!bank)
-		{
-			colourCrewMenus(target, npcs);
-		}
+		List<TileObject> found = objectsFor(current, target, bank);
+		List<NPC> npcs = bank ? bankerIfNearer(current.getWaypoint(), found) : npcsFor(target);
+		List<TileObject> objects = bank && !npcs.isEmpty() ? List.of() : found;
 		String npcOption = bank || target.getPath().isEmpty() ? null : target.getPath().get(0);
 		return withFills(SceneHighlights.builder().foundTick(tick)
 			.emptySearches(scene.getFoundTick() == ActWatcher.NEVER ? 0 : scene.getEmptySearches() + 1)
 			.objects(objects).npcs(npcs).bank(bank).npcOption(npcOption).build());
+	}
+
+	/** The banker nearest the player, where one is nearer than every booth or chest: the bank is opened at what is nearest. */
+	private List<NPC> bankerIfNearer(WorldPoint bank, List<TileObject> booths)
+	{
+		Player self = client.getLocalPlayer();
+		if (self == null)
+		{
+			return List.of();
+		}
+		WorldPoint at = self.getWorldLocation();
+		int nearestBooth = booths.stream().mapToInt(booth -> booth.getWorldLocation().distanceTo2D(at)).min().orElse(Integer.MAX_VALUE);
+		return sceneObjects.bankersNear(bank, BANK_TILES).stream()
+			.filter(banker -> banker.getWorldLocation().distanceTo2D(at) < nearestBooth)
+			.min(Comparator.comparingInt(banker -> banker.getWorldLocation().distanceTo2D(at)))
+			.map(List::of).orElse(List.of());
+	}
+
+	private List<TileObject> objectsFor(SubStep current, MenuTarget target, boolean bank)
+	{
+		if (bank)
+		{
+			return sceneObjects.banksNear(current.getWaypoint(), BANK_TILES);
+		}
+		if (target.getObjectIds().stream().anyMatch(AbyssObstacles::isObstacle))
+		{
+			return abyssObstacle();
+		}
+		List<TileObject> objects = sceneObjects.find(target.getObjectIds());
+		objects = offeringOption(objects, current.getOption());
+		objects = onClueTiles(target, objects);
+		objects = atExit(current, objects);
+		return whereTaskBegan(objects);
 	}
 
 	/** A search outlines the object on the clue's tile, not every drawers of its id in town. */
@@ -690,7 +746,7 @@ public class StepGuide
 			return objects;
 		}
 		List<TileObject> there = objects.stream().filter(object -> routeStep.getTargets().contains(object.getWorldLocation()))
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 		return there.isEmpty() ? objects : there;
 	}
 
@@ -715,20 +771,32 @@ public class StepGuide
 
 	/**
 	 * An exit's own object, not another of the same id (the Mos Le'Harmless cave's two staircases): the one by the tile
-	 * the exit is taken from, or all of them when none stands there.
+	 * the exit is taken from, or all of them when none stands there. None while the ground around that tile is not all
+	 * loaded: another of the id in view (Prifddinas's west gate, landing far from the south one, whose gate stands just
+	 * past the scene's edge) would lead the line out the wrong way.
 	 */
-	private static List<TileObject> atExit(SubStep current, List<TileObject> objects)
+	private List<TileObject> atExit(SubStep current, List<TileObject> objects)
 	{
 		WorldPoint from = current != null && current.getKind() == Kind.EXIT ? current.getExit().getOrigin() : null;
-		List<TileObject> near = from == null ? List.of() : objects.stream()
-			.filter(object -> object.getWorldLocation().distanceTo(from) <= EXIT_OBJECT_TILES).collect(Collectors.toUnmodifiableList());
-		return near.isEmpty() ? objects : near;
+		if (from == null)
+		{
+			return objects;
+		}
+		List<TileObject> near = objects.stream()
+			.filter(object -> object.getWorldLocation().distanceTo(from) <= EXIT_OBJECT_TILES).collect(toUnmodifiableList());
+		return !near.isEmpty() ? near : isLoadedAround(from) ? objects : List.of();
+	}
+
+	private boolean isLoadedAround(WorldPoint tile)
+	{
+		WorldView view = client.getTopLevelWorldView();
+		return view.contains(tile.dx(-EXIT_OBJECT_TILES).dy(-EXIT_OBJECT_TILES)) && view.contains(tile.dx(EXIT_OBJECT_TILES).dy(EXIT_OBJECT_TILES));
 	}
 
 	private List<TileObject> offeringOption(List<TileObject> objects, String option)
 	{
 		return option == null ? objects
-			: objects.stream().filter(object -> !leftClicks.isShownWithout(object, option)).collect(Collectors.toUnmodifiableList());
+			: objects.stream().filter(object -> !leftClicks.isShownWithout(object, option)).collect(toUnmodifiableList());
 	}
 
 	/**
@@ -736,7 +804,8 @@ public class StepGuide
 	 * Path names one NPC per ride (a charter's Trader Crewmember), but a port's crew have several ids: when the named one
 	 * isn't there, an NPC of the same name near the boarding tile with the ride's option is it, else any NPC there with
 	 * that option (a boat's ride may be another NPC's than the one the row names), unless a ride the player can't take
-	 * names it.
+	 * names it. An exit through an NPC takes only one of the same name: a Vyrewatch still in flight leaves only
+	 * Meiyerditch's other NPCs offering Talk-to.
 	 */
 	private List<NPC> npcsFor(MenuTarget target)
 	{
@@ -752,17 +821,17 @@ public class StepGuide
 		}
 		String name = client.getNpcDefinition(target.getNpcIds().iterator().next()).getName();
 		List<NPC> offering = sceneObjects.npcsNear(boarding, RIDE_NPC_TILES, target.getPath().get(0)).stream()
-			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(Collectors.toUnmodifiableList());
+			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(toUnmodifiableList());
 		List<NPC> sameName = offering.stream().filter(npc -> npc.getName() != null && npc.getName().equalsIgnoreCase(name))
-			.collect(Collectors.toUnmodifiableList());
-		return sameName.isEmpty() ? offering : sameName;
+			.collect(toUnmodifiableList());
+		return sameName.isEmpty() && !isExit() ? offering : sameName;
 	}
 
 	/**
 	 * A ride's crew found by name rather than id stand in for its named NPC in its menu too: their ids join the target's.
 	 * A target that names its NPC only by name (Fycie) keeps its own option target instead.
 	 */
-	private void colourCrewMenus(MenuTarget target, List<NPC> npcs)
+	private void addCrewToMenuTarget(MenuTarget target, List<NPC> npcs)
 	{
 		MenuTarget menuTarget = highlights.getMenuTarget();
 		Set<Integer> ids = new HashSet<>(target.getNpcIds());
@@ -779,14 +848,14 @@ public class StepGuide
 	 */
 	private boolean isPlannedBeforeGoingIn(Step step, Route committed)
 	{
-		WorldPoint at = player.getPosition() == null ? null : player.getPosition().getTile();
+		WorldPoint at = player.getPosition().getTile();
 		WorldPoint plannedFrom = committed == null || committed.getLegs().isEmpty() ? null : committed.getLegs().get(0).getFrom();
 		return plannedFrom != null && at != null && isInsideWayIn(step, at) && !isInsideWayIn(step, plannedFrom);
 	}
 
 	private static StepIndex.WayIn wayInOf(Step step)
 	{
-		return step == null ? null : step.getData().getEntry();
+		return step == null ? null : step.getData().getWayIn();
 	}
 
 	/** A way in entered at one of several places leads to the one the player used last (the crypt with the tunnel). */
@@ -801,7 +870,7 @@ public class StepGuide
 		WorldPoint at = entered.getFrom();
 		return listed.stream().map(sub -> sub.getWayIn() == way && (sub.getKind() == Kind.ENTER || sub.getKind() == Kind.WALK)
 			? toRememberedPlace(sub, way, at) : sub)
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 	}
 
 	/** The walk to, and the dig into, the mound the player went in by last: its tile marked, the spade used on it. */
@@ -816,12 +885,12 @@ public class StepGuide
 	{
 		return listed.stream().map(sub -> sub.getWayIn() == way && sub.getKind() == Kind.ENTER
 			? sub.toBuilder().objectIds(Set.copyOf(way.getTried())).option(way.getOption()).build() : sub)
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 	}
 
 	private static boolean isInsideWayIn(Step step, WorldPoint at)
 	{
-		StepIndex.WayIn way = step == null ? null : step.getData().getEntry();
+		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
 		return way != null && way.isInside(at);
 	}
 
@@ -848,8 +917,6 @@ public class StepGuide
 		StepIndex.WayIn way = current != null && current.getKind() == Kind.ENTER && current.getWayIn().isPartWay(tile)
 			? current.getWayIn() : null;
 		StepIndex.PickUp pickUp = way == null ? null : way.getPickUp();
-		pickUpTiles = pickUp != null ? sceneObjects.groundItemTiles(pickUp.getId()) : List.of();
-		pickUpArea = null;
 		if (pickUp != null)
 		{
 			return pickUpOnTheWay(current, pickUp, tile);
@@ -859,8 +926,7 @@ public class StepGuide
 			return false;
 		}
 		WorldPoint to = way.getTo();
-		boolean toNearby = !way.isNoLine() && to != null && tile != null && to.getPlane() == tile.getPlane()
-			&& to.distanceTo2D(tile) <= PART_WAY_LINE_TILES;
+		boolean toNearby = !way.isNoLine() && PositionRules.near(to, tile, PART_WAY_LINE_TILES);
 		StepIndex.WrongPlace wrong = way.getWrongPlace();
 		if (wrong != null && wayInMemory.isInWrongPlace(way))
 		{
@@ -882,6 +948,7 @@ public class StepGuide
 		int counted = pickUp.getVarbit() < 0 ? 0 : client.getVarbitValue(pickUp.getVarbit());
 		int carried = Math.min(pickUp.getCount(), Math.max(counted, carriedCount(pickUp.getId())));
 		boolean done = carried >= pickUp.getCount();
+		pickUpTiles = sceneObjects.groundItemTiles(pickUp.getId());
 		pickUpArea = done ? null : pickUp.getArea();
 		return replaceCurrent(current.toBuilder()
 			.text(done ? KEEP_GOING + pickUp.getThen() : "Pick up " + pickUp.getCount() + " " + pickUp.getName() + " (" + carried + "/" + pickUp.getCount() + ")")
@@ -933,7 +1000,7 @@ public class StepGuide
 		}
 		WorldPoint only = current.getGroundItemTile();
 		pickUpTiles = sceneObjects.groundItemTiles(current.getGroundItem()).stream().filter(at -> only == null || only.equals(at))
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 		WorldPoint nearest = nearest(tile);
 		return replaceCurrent(current.toBuilder().waypoint(nearest != null ? nearest : only).build());
 	}
@@ -946,8 +1013,7 @@ public class StepGuide
 
 	private int carriedCount(int itemId)
 	{
-		PlayerSnapshot snapshot = player.getSnapshot();
-		return snapshot == null ? 0 : snapshot.count(Container.INVENTORY, itemId);
+		return player.now().count(Container.INVENTORY, itemId);
 	}
 
 	/**
@@ -1132,7 +1198,7 @@ public class StepGuide
 		return ended.getRequirements().getItems().stream()
 			.flatMap(need -> GearActs.meetingNeed(need, carried).stream())
 			.map(id -> client.getItemDefinition(id).getName())
-			.collect(Collectors.toUnmodifiableList());
+			.collect(toUnmodifiableList());
 	}
 
 	/** The box's left click is the place last taken from it, until a hover shows otherwise. */
@@ -1159,7 +1225,7 @@ public class StepGuide
 	 */
 	private boolean isMidChain()
 	{
-		WorldPoint at = player.getPosition() == null ? null : player.getPosition().getTile();
+		WorldPoint at = player.getPosition().getTile();
 		Step clueStep = routes.travelStep();
 		boolean sameStep = clueStep != null && routeStep != null && clueStep.getKey().equals(routeStep.getKey());
 		return chainLanding != null && sameStep && TravelWatcher.isRingStep(getCurrent()) && at != null && at.distanceTo2D(chainLanding) <= CHAIN_RING_TILES;
@@ -1200,7 +1266,7 @@ public class StepGuide
 	/** A planting place whose every patch still grows a crop: the plan has left it for another, and so does the guide. */
 	private boolean isAllGrowing(Step step, WorldPoint place)
 	{
-		return step.getData().isPlants() && player.growingAllotments().contains(place);
+		return step.getData().isPlants() && player.now().getGrowingAllotments().contains(place);
 	}
 
 	/**
@@ -1232,8 +1298,14 @@ public class StepGuide
 		{
 			return false;
 		}
+		boolean besideOtherTile = step.getOtherTiles().stream().anyMatch(other -> walk.costNear(other) <= ARRIVED_WALK_TILES);
+		return besideOtherTile || isNpcAShortWalkAway(step, walk);
+	}
+
+	private boolean isNpcAShortWalkAway(Step step, WalkCosts walk)
+	{
 		List<String> npcs = step.getNpcsAtStep();
-		return step.getOtherTiles().stream().anyMatch(other -> walk.costNear(other) <= ARRIVED_WALK_TILES) || !sceneObjects.npcs(npc -> npc.getName() != null && npcs.contains(npc.getName())
+		return !sceneObjects.npcs(npc -> npc.getName() != null && npcs.contains(npc.getName())
 			&& walk.costNear(npc.getWorldLocation()) <= ARRIVED_WALK_TILES).isEmpty();
 	}
 
@@ -1335,7 +1407,7 @@ public class StepGuide
 		WorldPoint goal = step.getKind() == Kind.WALK_TO_CLUE || leadsToKillForItem() ? null : step.getGoal();
 		return !step.getNpcIds().isEmpty() && tile != null && scene.getNpcs().stream()
 			.map(NPC::getWorldLocation)
-			.anyMatch(at -> at.getPlane() == tile.getPlane() && at.distanceTo2D(tile) <= SubSteps.AREA_ARRIVE_TILES
+			.anyMatch(at -> PositionRules.near(at, tile, SubSteps.AREA_ARRIVE_TILES)
 				&& (goal == null || at.distanceTo2D(goal) <= SubSteps.AREA_ARRIVE_TILES));
 	}
 
@@ -1381,9 +1453,7 @@ public class StepGuide
 		{
 			case WALK:
 			case WALK_TO_CLUE:
-				return step.getDone() == SubStep.Done.STASH_DEPOSITED && deposit.getAt() == null || PositionRules.near(tile, step.getGoal(), step.getRadius())
-					|| step.getSpans().stream().anyMatch(place -> place.spans(tile)) || stageNpcNearby(step, tile)
-					|| perPlayerObjectInSight(step) || besideStageObject(step, tile);
+				return isWalkDone(step, tile);
 			case WILDERNESS_EXIT:
 				return tile != null && tile.getY() <= step.getGoal().getY();
 			case FAIRY_RING:
@@ -1397,7 +1467,7 @@ public class StepGuide
 				return step.getWayIn().isInside(tile);
 			case SPELLBOOK_SWAP:
 			case CHANGE_BOOK:
-				return client.getVarbitValue(VarbitID.SPELLBOOK) == step.getBook().ordinal();
+				return Book.of(client.getVarbitValue(VarbitID.SPELLBOOK)) == step.getBook();
 			case BANK:
 				return bankMemory.isBankOpen();
 			case WITHDRAW:
@@ -1409,6 +1479,13 @@ public class StepGuide
 			default:
 				throw new IllegalArgumentException("unhandled sub-step kind " + step.getKind());
 		}
+	}
+
+	private boolean isWalkDone(SubStep walk, WorldPoint tile)
+	{
+		return walk.getDone() == SubStep.Done.STASH_DEPOSITED && deposit.getAt() == null || PositionRules.near(tile, walk.getGoal(), walk.getRadius())
+			|| walk.getSpans().stream().anyMatch(place -> place.spans(tile)) || stageNpcNearby(walk, tile)
+			|| perPlayerObjectInSight(walk) || besideStageObject(walk, tile);
 	}
 
 	private boolean isActDone(SubStep act)
@@ -1564,8 +1641,7 @@ public class StepGuide
 		 * Searches since the last that found something: a house's furniture appears a tick or two after the load, so empty
 		 * searches repeat every tick at first, then every few ticks.
 		 */
-		@Builder.Default
-		int emptySearches = 0;
+		int emptySearches;
 
 		boolean isEmpty()
 		{

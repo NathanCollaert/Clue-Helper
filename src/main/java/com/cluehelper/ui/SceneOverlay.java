@@ -118,8 +118,8 @@ public class SceneOverlay extends Overlay
 	}
 
 	/**
-	 * Drawn in the order the three were separate overlays, each part behind its own setting. The areas and the outlines
-	 * still show while the line is held back: talking to the NPC they mark, crossing an obstacle or entering a way in.
+	 * The guide line, then the areas over it, then the outlines on top, each part behind its own setting. The areas and
+	 * the outlines still show while the line is held back: talking to the NPC they mark, crossing an obstacle or entering a way in.
 	 */
 	@Override
 	public Dimension render(Graphics2D graphics)
@@ -150,20 +150,27 @@ public class SceneOverlay extends Overlay
 	{
 		shownLine = List.of();
 		lineLaid = false;
+		if (!drawGuide(graphics, view))
+		{
+			line = List.of();
+			lineTick = -1;
+		}
+	}
+
+	/** @return whether a path line was drawn */
+	private boolean drawGuide(Graphics2D graphics, WorldView view)
+	{
 		noteConversationStep();
 		if (!config.pathLine() || isTalkingOnThisStep())
 		{
-			return;
+			return false;
 		}
 		startCrossingOnArrival(view);
 		expireCrossing();
-		if (enteringFrom != NOT_CROSSING && isOver(enteringFrom, ENTERING_TICKS))
-		{
-			enteringFrom = NOT_CROSSING;
-		}
+		expireEntering();
 		if (view == null || enteringFrom != NOT_CROSSING)
 		{
-			return;
+			return false;
 		}
 		if (isCrossing())
 		{
@@ -174,15 +181,16 @@ public class SceneOverlay extends Overlay
 				line = walkLine.getAhead();
 			}
 			drawLine(graphics, view, line);
-			return;
+			return true;
 		}
 		guide.getPickUpTiles().stream().filter(tile -> tile.getPlane() == view.getPlane()).forEach(tile -> drawPickUp(graphics, view, tile));
 		Goal goal = goal(view, guide.getCurrent());
 		if (goal == null)
 		{
-			return;
+			return false;
 		}
-		if (goal.getHere() != null)
+		boolean walks = goal.getHere() != null;
+		if (walks)
 		{
 			drawPath(graphics, view, goal.getHere(), goal.getWalk(), goal.getEnd());
 		}
@@ -191,6 +199,7 @@ public class SceneOverlay extends Overlay
 			drawTile(graphics, view, goal.getWalk().getSouthWest());
 			drawItemUsedOn(graphics, view, goal.getWalk().getSouthWest());
 		}
+		return walks;
 	}
 
 	/**
@@ -318,9 +327,14 @@ public class SceneOverlay extends Overlay
 		Polygon tile = piece.getCanvasTilePoly();
 		if (tile != null)
 		{
-			Rectangle middle = tile.getBounds();
-			graphics.drawImage(icon, (int) middle.getCenterX() - icon.getWidth() / 2, (int) middle.getCenterY() - icon.getHeight() / 2, null);
+			drawCentred(graphics, icon, tile);
 		}
+	}
+
+	private static void drawCentred(Graphics2D graphics, BufferedImage image, Shape box)
+	{
+		Rectangle bounds = box.getBounds();
+		graphics.drawImage(image, (int) bounds.getCenterX() - image.getWidth() / 2, (int) bounds.getCenterY() - image.getHeight() / 2, null);
 	}
 
 	/** Where the line leads for the current sub-step; null when nothing is drawn. */
@@ -563,7 +577,7 @@ public class SceneOverlay extends Overlay
 		return nearestNpc(view, npc -> isNamed(npc, names), at);
 	}
 
-	static boolean isNamed(NPC npc, List<String> names)
+	private static boolean isNamed(NPC npc, List<String> names)
 	{
 		return npc.getName() != null && names.stream().anyMatch(name -> name.equalsIgnoreCase(npc.getName()));
 	}
@@ -631,11 +645,12 @@ public class SceneOverlay extends Overlay
 		SubStep current = guide.getCurrent();
 		boolean boarding = current != null && current.getKind() == SubStep.Kind.TELEPORT && current.getRow() != null
 			&& current.getRow().isLocated();
-		return (guide.isApproach() || boarding || guide.isExit()) && guide.getHighlightObjects().isEmpty()
+		boolean banker = current != null && current.getKind() == SubStep.Kind.BANK;
+		return (guide.isApproach() || boarding || banker || guide.isExit()) && guide.getHighlightObjects().isEmpty()
 			&& !guide.getHighlightNpcs().isEmpty();
 	}
 
-	/** Renu, NPCs that teleport and NPCs that are the way in or out (the Guardian mummy): the path leads to the NPC. */
+	/** Renu, NPCs that teleport, a bank's banker and NPCs that are the way in or out (the Guardian mummy): the path leads to the NPC. */
 	private Goal approach(NPC npc)
 	{
 		WorldPoint from = playerTile();
@@ -973,9 +988,7 @@ public class SceneOverlay extends Overlay
 		Shape box = itemId == -1 ? null : object.getClickbox();
 		if (box != null)
 		{
-			BufferedImage image = itemManager.getImage(itemId);
-			Rectangle bounds = box.getBounds();
-			graphics.drawImage(image, (int) bounds.getCenterX() - image.getWidth() / 2, (int) bounds.getCenterY() - image.getHeight() / 2, null);
+			drawCentred(graphics, itemManager.getImage(itemId), box);
 		}
 	}
 
@@ -995,6 +1008,14 @@ public class SceneOverlay extends Overlay
 		{
 			crossingFrom = NOT_CROSSING;
 			walkLine.forget();
+		}
+	}
+
+	private void expireEntering()
+	{
+		if (enteringFrom != NOT_CROSSING && isOver(enteringFrom, ENTERING_TICKS))
+		{
+			enteringFrom = NOT_CROSSING;
 		}
 	}
 
@@ -1092,7 +1113,7 @@ public class SceneOverlay extends Overlay
 	}
 
 	/** The segment from one canvas point to the next, where both are on screen; the point drawn to, for the next segment. */
-	static Point drawTo(Graphics2D graphics, Point from, Point to)
+	private static Point drawTo(Graphics2D graphics, Point from, Point to)
 	{
 		if (from != null && to != null)
 		{

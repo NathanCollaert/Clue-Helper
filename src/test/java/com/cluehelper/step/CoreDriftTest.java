@@ -164,7 +164,7 @@ public class CoreDriftTest
 					broken.add(key + ": kill target without an area or a reach note");
 				}
 			}
-			StepIndex.WayIn way = entry.getEntry();
+			StepIndex.WayIn way = entry.getWayIn();
 			if (way != null && (way.getTile() == null || way.getTo() == null || !way.isInside(way.getTo()) || way.isInside(way.getTile())))
 			{
 				broken.add(key + ": way in must start outside its box and land inside it");

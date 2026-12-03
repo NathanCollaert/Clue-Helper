@@ -83,7 +83,7 @@ final class ObeliskDestination
 		changed |= nowDestination != destination;
 		destination = nowDestination;
 		boolean obeliskStep = current != null && current.getRow() != null && current.getRow().getCategory() == Category.WILDERNESS_OBELISK;
-		watchPortal(obeliskStep ? current : null);
+		watchPortal(obeliskStep);
 		if (obeliskStep && isLitAround(current.getWaypoint()))
 		{
 			litTick = client.getTickCount();
@@ -96,10 +96,10 @@ final class ObeliskDestination
 	}
 
 	/** The portal opening on the obelisk step, until the landing is due. */
-	private void watchPortal(SubStep obeliskStep)
+	private void watchPortal(boolean onObeliskStep)
 	{
 		Player local = client.getLocalPlayer();
-		if (obeliskStep != null && portalTick == ActWatcher.NEVER && local != null && local.getAnimation() == AnimationID.HUMAN_WILDERNESS_PORTAL)
+		if (onObeliskStep && portalTick == ActWatcher.NEVER && local != null && local.getAnimation() == AnimationID.HUMAN_WILDERNESS_PORTAL)
 		{
 			portalTick = client.getTickCount();
 		}
@@ -111,7 +111,11 @@ final class ObeliskDestination
 
 	private boolean isLitAround(WorldPoint platform)
 	{
-		for (int dx = -PILLAR_TILES; platform != null && dx <= PILLAR_TILES; dx++)
+		if (platform == null)
+		{
+			return false;
+		}
+		for (int dx = -PILLAR_TILES; dx <= PILLAR_TILES; dx++)
 		{
 			for (int dy = -PILLAR_TILES; dy <= PILLAR_TILES; dy++)
 			{

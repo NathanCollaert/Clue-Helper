@@ -17,7 +17,7 @@ import net.runelite.api.widgets.*;
 @Singleton
 public final class LeftClicks
 {
-	static final String KEY = "leftClicks";
+	private static final String KEY = "leftClicks";
 	private static final String ITEM = "item:";
 	private static final String WORN = "worn:";
 	private static final String WORN_ID = "wornid:";

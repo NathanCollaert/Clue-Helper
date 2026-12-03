@@ -31,7 +31,7 @@ public class Highlighter
 {
 	/** Cyan, so nothing of ours can be mistaken for the Clue Scroll plugin's yellow arrow. */
 	static final Color COLOUR = new Color(64, 208, 255);
-	static final Color FILL = new Color(64, 208, 255, 40);
+	private static final Color FILL = new Color(64, 208, 255, 40);
 	static final Color ONE_CLICK_FILL = new Color(64, 208, 255, 90);
 	private static final int RIPPLE_ALPHA = 140;
 	private static final int RIPPLES = 2;
@@ -139,9 +139,8 @@ public class Highlighter
 
 	/**
 	 * A scenery or ground object (God Wars' ice bridge) with no model at all, a flat click spot or flat ground (an empty
-	 * farming patch), or one whose every
-	 * face is skipped by the outline renderer (see-through) or never drawn by the client. A wall or wall decoration (the
-	 * Ferox Enclave's barriers) is hidden when none of its models has a drawn face.
+	 * farming patch), or one whose every face is skipped by the outline renderer (see-through) or never drawn by the
+	 * client. A wall or wall decoration (the Ferox Enclave's barriers) is hidden when none of its models has a drawn face.
 	 */
 	private static boolean isHidden(TileObject object)
 	{
@@ -284,9 +283,7 @@ public class Highlighter
 	 */
 	public void ground(Graphics2D graphics, Shape outline)
 	{
-		graphics.setStroke(STROKE);
-		graphics.setColor(COLOUR);
-		graphics.draw(outline);
+		outline(graphics, outline);
 	}
 
 	/** {@code phase} runs from 0, the ring on the tile's outline, to 1, the ring spread out and faded away. */

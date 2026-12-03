@@ -64,20 +64,26 @@ public final class SubSteps
 		AvailabilityService availability)
 	{
 		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
-			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, availability::getCatalog);
+			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports());
 	}
-
-
 
 	/** Client thread only. The route's legs as sub-steps, then the step's own acts. */
 	public List<SubStep> of(Route route, Step step)
 	{
 		boolean takeFromStash = takeFromStash(step);
 		List<SubStep> legs = new RouteSteps(route, step, takeFromStash).build();
-		List<SubStep> wayIn = withWalkToWayIn(withWayInEquipped(legs, step.getData()), step.getData());
-		List<SubStep> steps = withRideItemsWorn(route, withEntranaDeposits(withGearOnArrival(wayIn)));
-		return withWalksNamedByWhatTheyLeadTo(withTrackPlayedOnTheWay(withBankTasksShown(scrollBookOutOfWilderness.getAsBoolean()
-			? ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step)) : steps)));
+		List<SubStep> steps = withWayInEquipped(legs, step.getData());
+		steps = withWalkToWayIn(steps, step.getData());
+		steps = withGearOnArrival(steps);
+		steps = withEntranaDeposits(steps);
+		steps = withRideItemsWorn(route, steps);
+		if (scrollBookOutOfWilderness.getAsBoolean())
+		{
+			steps = ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step));
+		}
+		steps = withBankTasksShown(steps);
+		steps = withTrackPlayedOnTheWay(steps);
+		return withWalksNamedByWhatTheyLeadTo(steps);
 	}
 
 	/**
@@ -98,12 +104,6 @@ public final class SubSteps
 			}
 		}
 		return List.copyOf(named);
-	}
-
-	/** The surface tile over a dungeon's: the game lays most dungeons out this far north of where they lie. */
-	private static WorldPoint aboveGround(WorldPoint tile)
-	{
-		return tile.getY() >= DUNGEON_SOUTH_EDGE ? new WorldPoint(tile.getX(), tile.getY() - DUNGEON_OFFSET, tile.getPlane()) : tile;
 	}
 
 	private static SubStep ledTo(List<SubStep> steps, int from)
@@ -134,19 +134,6 @@ public final class SubSteps
 		}
 		return steps.stream().map(sub -> sub.getKind() == Kind.WALK_TO_CLUE ? sub.toBuilder().text(play.getText()).tab(Tab.MUSIC).build() : sub)
 			.collect(toUnmodifiableList());
-	}
-
-	/**
-	 * From the spirit tree at this tile, the teleport to the first of the player's grown trees in the tree's list; null
-	 * when none is known grown.
-	 */
-	private CatalogRow plantedTreeTeleport(WorldPoint tree)
-	{
-		Set<String> grown = snapshot.get().getPlantedTrees();
-		return catalog.get().stream()
-			.filter(row -> row.getCategory() == Category.SPIRIT_TREE && tree.equals(row.getOrigin()))
-			.filter(row -> row.getRequirements().getPlantedTrees().stream().anyMatch(grown::contains))
-			.min(Comparator.comparing(row -> row.getClicks().toString())).orElse(null);
 	}
 
 	/** Where the route goes, or with no legs yet the step's targets: a step with spawns outside it (green dragons) may not. */
@@ -186,8 +173,7 @@ public final class SubSteps
 		}
 		else
 		{
-			out.addAll(0, List.of(SubStep.of(Kind.BANK, "Open the bank").build(), bankDeposit(banned),
-				SubStep.of(Kind.WITHDRAW, "Close the bank").build()));
+			out.addAll(0, List.of(LegSteps.openBank(null), bankDeposit(banned), LegSteps.closeBank()));
 		}
 		return List.copyOf(out);
 	}
@@ -276,7 +262,7 @@ public final class SubSteps
 
 	private SubStep bankDeposit(Set<Integer> banned)
 	{
-		return SubStep.of(Kind.ACT, "Deposit in the bank:").items(itemNames(banned)).actItems(banned)
+		return LegSteps.depositInBank().items(itemNames(banned)).actItems(banned)
 			.tab(Tab.INVENTORY).done(SubStep.Done.ITEMS_GONE).build();
 	}
 
@@ -295,10 +281,6 @@ public final class SubSteps
 	private List<String> handInItems(Step step)
 	{
 		StepRequirements requirements = step.getRequirements();
-		if (requirements == null)
-		{
-			return List.of();
-		}
 		List<ItemRequirement> handedIn = ClueTypes.FALO.equals(step.getType()) ? requirements.getItems() : requirements.getOwnItems();
 		return handedIn.stream().map(item -> item.getCollectiveName(client)).collect(toList());
 	}
@@ -326,14 +308,17 @@ public final class SubSteps
 	private List<Exit> exitsOf(Leg leg, StepIndex.WayIn way)
 	{
 		PlanStart from = start.get();
-		boolean fromHere = from != null && from.getTile() != null && leg.getFrom().getPlane() == from.getTile().getPlane()
-			&& leg.getFrom().distanceTo2D(from.getTile()) <= START_DRIFT_TILES;
+		boolean fromHere = from != null && PositionRules.near(leg.getFrom(), from.getTile(), START_DRIFT_TILES);
 		Exit seen = from != null && from.getKind() == PlanStart.Kind.SCENE && fromHere ? from.getWalk().firstExitTo(leg.getTo()) : null;
 		List<Exit> exits = new ArrayList<>(leg.getExits());
 		if (seen != null)
 		{
 			int at = exits.indexOf(seen);
 			exits = at >= 0 ? exits.subList(at, exits.size()) : List.of(seen);
+		}
+		else if (fromHere && from.getKind() == PlanStart.Kind.SCENE && !exits.isEmpty())
+		{
+			exits.set(0, Objects.requireNonNullElse(from.getWalk().cheapestAlike(exits.get(0)), exits.get(0)));
 		}
 		return exits.stream().filter(exit -> !isWayIn(exit, way)).collect(toUnmodifiableList());
 	}
@@ -367,6 +352,19 @@ public final class SubSteps
 		boolean unmet = stepNeeds.of(step).getNeeds().stream().map(RequiredItems.Need::getRequirement)
 			.anyMatch(requirement -> requirement.fulfilledBy(itemId) && !requirement.fulfilledBy(carriedNow));
 		return unmet ? step.getData().getAmounts().getOrDefault(itemId, 1) - carried.getOrDefault(itemId, 0) : 0;
+	}
+
+	/**
+	 * From the spirit tree at this tile, the teleport to the first of the player's grown trees in the tree's list; null
+	 * when none is known grown.
+	 */
+	private CatalogRow plantedTreeTeleport(WorldPoint tree)
+	{
+		Set<String> grown = snapshot.get().getPlantedTrees();
+		return catalog.get().stream()
+			.filter(row -> row.getCategory() == Category.SPIRIT_TREE && tree.equals(row.getOrigin()))
+			.filter(row -> row.getRequirements().getPlantedTrees().stream().anyMatch(grown::contains))
+			.min(Comparator.comparing(row -> row.getClicks().toString())).orElse(null);
 	}
 
 	/** The sub-steps of one route, built leg by leg: each stage's walk and act in turn, then the step's own acts. */
@@ -404,11 +402,11 @@ public final class SubSteps
 			{
 				Leg leg = legs.get(i);
 				Leg next = i + 1 < legs.size() ? legs.get(i + 1) : null;
-				List<Exit> exits = leg.getKind() == Leg.Kind.WALK ? exitsOf(leg, step.getData().getEntry()) : List.of();
+				List<Exit> exits = leg.getKind() == Leg.Kind.WALK ? exitsOf(leg, step.getData().getWayIn()) : List.of();
 				Stage reached = stage < stages.size() - 1 && stages.get(stage).getTiles().contains(leg.getTo()) ? stages.get(stage) : null;
-				if (reached != null && leg.getKind() == Leg.Kind.WALK && (exits.isEmpty() || walksOnPast(exits.get(exits.size() - 1), leg, step)))
+				if (reached != null && leg.getKind() == Leg.Kind.WALK && (exits.isEmpty() || walksOnToStage(exits.get(exits.size() - 1), leg, reached)))
 				{
-					exits.forEach(exit -> steps.add(LegSteps.jump(exit)));
+					exits.forEach(exit -> steps.add(LegSteps.exit(exit)));
 					if (entersStepArea(leg, step))
 					{
 						steps.add(LegSteps.enter(step.getData()));
@@ -472,7 +470,7 @@ public final class SubSteps
 					steps.add(LegSteps.change(leg));
 					break;
 				case BANK:
-					steps.add(SubStep.of(Kind.BANK, "Open the bank").waypoint(leg.getTo()).build());
+					steps.add(LegSteps.openBank(leg.getTo()));
 					steps.add(LegSteps.withdraw(route, use -> withdrawLine(step, use)));
 					break;
 				default:
@@ -489,7 +487,7 @@ public final class SubSteps
 		{
 			if (exits.size() > 1 || exits.size() == 1 && walksOnPast(exits.get(0), leg, step))
 			{
-				steps.add(LegSteps.jump(exits.get(0)));
+				steps.add(LegSteps.exit(exits.get(0)));
 				addWalk(leg, next, exits.subList(1, exits.size()));
 				return;
 			}
@@ -504,7 +502,7 @@ public final class SubSteps
 			}
 			if (!exits.isEmpty())
 			{
-				steps.add(LegSteps.exit(leg, exits.get(0)));
+				steps.add(LegSteps.exit(exits.get(0)));
 			}
 			else if (!boardedThere(next))
 			{
@@ -557,7 +555,7 @@ public final class SubSteps
 	/** The step's way in, when the player is on it: near its start, any floor, and not yet inside. */
 	public static SubStep goingIn(Step step, WorldPoint at)
 	{
-		StepIndex.WayIn way = step == null ? null : step.getData().getEntry();
+		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
 		boolean byStart = way != null && at != null && way.getTile() != null && at.distanceTo2D(way.getTile()) <= ON_WAY_IN_TILES;
 		boolean onIt = way != null && (byStart || way.isPartWay(at)) && !way.isInside(at);
 		return onIt ? LegSteps.enter(step.getData()) : null;
@@ -598,7 +596,7 @@ public final class SubSteps
 	private static boolean stashOutsideWayIn(Step step)
 	{
 		WorldPoint stash = stashTile(step);
-		StepIndex.WayIn way = step.getData().getEntry();
+		StepIndex.WayIn way = step.getData().getWayIn();
 		return stash != null && way != null && !way.isInside(stash);
 	}
 
@@ -606,6 +604,12 @@ public final class SubSteps
 	 * The walk lands from the exit far from where it ends, so it walks on past the landing. A dig's walk goes on unless the
 	 * landing is the spot: "Dig" reads as now.
 	 */
+	/** An exit that lands beyond the stage's own arrival distance (the Myths' Guild statue, 10 tiles from its rocks). */
+	private static boolean walksOnToStage(Exit exit, Leg leg, Stage stage)
+	{
+		return !PositionRules.near(exit.getDestination(), leg.getTo(), LegSteps.arrivalTiles(stage));
+	}
+
 	private static boolean walksOnPast(Exit exit, Leg leg, Step step)
 	{
 		int landingTiles = step.getRequirements().getSpade() == SpadeNeed.SPADE ? ARRIVE_TILES : LANDING_TILES;
@@ -630,7 +634,7 @@ public final class SubSteps
 	 */
 	private static boolean entersStepArea(Leg leg, Step step)
 	{
-		StepIndex.WayIn way = step.getData().getEntry();
+		StepIndex.WayIn way = step.getData().getWayIn();
 		boolean toTarget = step.getTargets().contains(leg.getTo()) && !hasPlacedStages(step);
 		return way != null && (toTarget || way.isInside(leg.getTo())) && !way.isInside(leg.getFrom()) && canPass(leg, way);
 	}
@@ -643,6 +647,12 @@ public final class SubSteps
 	private static boolean canPass(Leg leg, StepIndex.WayIn way)
 	{
 		return way.getTile() == null || aboveGround(leg.getFrom()).distanceTo2D(aboveGround(way.getTile())) <= leg.getHalfTicks();
+	}
+
+	/** The surface tile over a dungeon's: the game lays most dungeons out this far north of where they lie. */
+	private static WorldPoint aboveGround(WorldPoint tile)
+	{
+		return tile.getY() >= DUNGEON_SOUTH_EDGE ? new WorldPoint(tile.getX(), tile.getY() - DUNGEON_OFFSET, tile.getPlane()) : tile;
 	}
 
 	private static boolean hasPlacedStages(Step step)
@@ -719,7 +729,7 @@ public final class SubSteps
 	List<SubStep> withWayInEquipped(List<SubStep> steps, StepIndex.Entry data)
 	{
 		PlayerSnapshot player = snapshot.get();
-		List<StepIndex.Requires> worn = data == null ? List.of() : data.wornRequiresFor(player::finished, player.carriedIds());
+		List<StepIndex.Requires> worn = data.wornRequiresFor(player::finished, player.carriedIds());
 		if (worn.isEmpty())
 		{
 			return steps;
@@ -731,7 +741,7 @@ public final class SubSteps
 		{
 			equip.add(SubStep.of(Kind.ACT, "Equip the " + ownWear.stream().map(StepIndex.Requires::getName).collect(joining(" and ")))
 				.actItems(ownWear.stream().flatMap(need -> need.getIds().stream()).collect(toUnmodifiableSet()))
-				.wornWayIn(true).wayIn(data.getEntry()).done(SubStep.Done.WORN).tab(Tab.INVENTORY).build());
+				.wornWayIn(true).wayIn(data.getWayIn()).done(SubStep.Done.WORN).tab(Tab.INVENTORY).build());
 		}
 		return withBefore(steps, sub -> sub.getKind() == Kind.ENTER ? equip : List.of());
 	}
@@ -764,7 +774,7 @@ public final class SubSteps
 	 */
 	private static List<SubStep> withWalkToWayIn(List<SubStep> steps, StepIndex.Entry data)
 	{
-		StepIndex.WayIn way = data == null ? null : data.getEntry();
+		StepIndex.WayIn way = data.getWayIn();
 		Predicate<SubStep> equip = sub -> sub.getWayIn() != null && sub.getKind() == Kind.ACT;
 		if (way == null || steps.stream().noneMatch(equip))
 		{

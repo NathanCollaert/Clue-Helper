@@ -39,13 +39,6 @@ public final class ProbePlanner
 	}
 
 	@Value
-	@Builder
-	public static class Costs
-	{
-		int wildernessPenaltyTicks;
-	}
-
-	@Value
 	public static class Choice
 	{
 		Probe probe;
@@ -57,7 +50,7 @@ public final class ProbePlanner
 	 * @param previous the log's last reading, or null; the next reading is compared against it
 	 * @return null when no probe tells the spots apart
 	 */
-	public static Choice choose(Hypotheses grid, HotColdTier tier, Reading previous, List<Probe> probes, Costs costs)
+	public static Choice choose(Hypotheses grid, HotColdTier tier, Reading previous, List<Probe> probes, int wildernessPenaltyTicks)
 	{
 		WorldPoint before = previous == null ? null : previous.tiles().get(0);
 		double prior = entropy(grid.spotMasses());
@@ -76,7 +69,7 @@ public final class ProbePlanner
 			{
 				continue;
 			}
-			int cost = cost(probe, costs) + (digTicks == null ? 0 : onward(grid, digTicks, probe.getTile()));
+			int cost = cost(probe, wildernessPenaltyTicks) + (digTicks == null ? 0 : onward(grid, digTicks, probe.getTile()));
 			double score = bits / cost;
 			if (best == null || score > bestScore || score == bestScore && cost < bestCost)
 			{
@@ -101,7 +94,7 @@ public final class ProbePlanner
 	 * @param landingsWithin landing probes whose ranking ticks are at most the given number
 	 */
 	public static List<Probe> worthTrying(Hypotheses grid, HotColdTier tier, Reading previous, List<Probe> nearby,
-		IntFunction<List<Probe>> landingsWithin, Costs costs)
+		IntFunction<List<Probe>> landingsWithin, int wildernessPenaltyTicks)
 	{
 		List<Probe> probes = new ArrayList<>(nearby);
 		if (grid.spotCount() <= ONWARD_SPOTS)
@@ -110,11 +103,11 @@ public final class ProbePlanner
 			return probes;
 		}
 		double mostBits = mostBits(grid, previous);
-		int limit = rankTicksWorthTrying(mostBits, choose(grid, tier, previous, probes, costs));
+		int limit = rankTicksWorthTrying(mostBits, choose(grid, tier, previous, probes, wildernessPenaltyTicks));
 		if (limit > FIRST_LANDING_TICKS)
 		{
 			probes.addAll(landingsWithin.apply(FIRST_LANDING_TICKS));
-			limit = rankTicksWorthTrying(mostBits, choose(grid, tier, previous, probes, costs));
+			limit = rankTicksWorthTrying(mostBits, choose(grid, tier, previous, probes, wildernessPenaltyTicks));
 			if (limit <= FIRST_LANDING_TICKS)
 			{
 				return probes;
@@ -144,9 +137,9 @@ public final class ProbePlanner
 		return Math.min(entropy(grid.spotMasses()), Math.log(readings) / LOG2);
 	}
 
-	static int cost(Probe probe, Costs costs)
+	private static int cost(Probe probe, int wildernessPenaltyTicks)
 	{
-		return probe.getRankTicks() + FEEL_TICKS + FEEL_PENALTY_TICKS + (probe.isWilderness() ? costs.getWildernessPenaltyTicks() : 0);
+		return probe.getRankTicks() + FEEL_TICKS + FEEL_PENALTY_TICKS + (probe.isWilderness() ? wildernessPenaltyTicks : 0);
 	}
 
 	/**
@@ -237,7 +230,7 @@ public final class ProbePlanner
 		return sum / LOG2;
 	}
 
-	static int outcome(int hx, int hy, HotColdTier tier, WorldPoint before, WorldPoint at)
+	private static int outcome(int hx, int hy, HotColdTier tier, WorldPoint before, WorldPoint at)
 	{
 		int distance = Hypotheses.distance(at, hx, hy);
 		Band band = Band.of(distance, tier);

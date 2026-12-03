@@ -41,12 +41,7 @@ public class LoadedScene
 
 	public LoadedScene(int baseX, int baseY, int sizeX, int sizeY, int[][][] flags)
 	{
-		this(baseX, baseY, sizeX, sizeY, flags, null);
-	}
-
-	public LoadedScene(int baseX, int baseY, int sizeX, int sizeY, int[][][] flags, int[][][] doorSides)
-	{
-		this(baseX, baseY, sizeX, sizeY, flags, doorSides, 0);
+		this(baseX, baseY, sizeX, sizeY, flags, null, 0);
 	}
 
 	/** Client thread only. Null for an instanced scene or one without collision data. */
@@ -102,8 +97,6 @@ public class LoadedScene
 		return x >= BORDER_LOW && y >= BORDER_LOW && x < sizeX - BORDER_HIGH && y < sizeY - BORDER_HIGH
 			&& plane >= 0 && plane < flags.length && flags[plane] != null;
 	}
-
-
 
 	/** Scene coordinates, from here on. The game's movement rule; {@code d} indexes {@link Directions}. */
 	boolean canMove(int x, int y, int plane, int d)

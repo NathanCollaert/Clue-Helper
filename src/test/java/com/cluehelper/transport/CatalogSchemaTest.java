@@ -145,7 +145,7 @@ public class CatalogSchemaTest
 			{
 				fail.add(at + ref + " has no gameval name beside it");
 			}
-			if (ref.startsWith("item:") && CatalogRules.UNCHARGED.contains(Integer.parseInt(ref.substring(5))))
+			if (ref.startsWith("item:") && AvailabilityEngine.UNCHARGED.contains(Integer.parseInt(ref.substring(5))))
 			{
 				fail.add(at + "uncharged " + ref);
 			}

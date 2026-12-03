@@ -1,6 +1,8 @@
 package com.cluehelper.player;
 
-/** Declared in the order of varbit 4070's values: callers compare {@code ordinal()} with the varbit. */
+import java.util.Locale;
+
+/** Declared in the order of varbit 4070's values, which {@link #of} reads. */
 public enum Book
 {
 	STANDARD, ANCIENT, LUNAR, ARCEUUS;
@@ -13,6 +15,6 @@ public enum Book
 	/** As the game names it: "Ancient". */
 	public String label()
 	{
-		return name().charAt(0) + name().substring(1).toLowerCase();
+		return name().charAt(0) + name().substring(1).toLowerCase(Locale.ROOT);
 	}
 }

@@ -1,6 +1,6 @@
 package com.cluehelper.memory;
 
-import com.cluehelper.player.AccountType;
+import com.cluehelper.player.*;
 import java.util.*;
 import javax.inject.*;
 import lombok.Getter;
@@ -129,18 +129,18 @@ public class BankMemory
 			lateDeposits.onBankSeen(client.getTickCount());
 			storedBank.hold(seen(event.getItemContainer()));
 			pinDoneThisSession = true;
-			changed();
+			version++;
 		}
 		else if (event.getContainerId() == InventoryID.INV_GROUP_TEMP && AccountType.of(client.getVarbitValue(VarbitID.IRONMAN)).isGroup()
 			&& client.getVarbitValue(VarbitID.GIM_SHARED_BANK_HASEDITED) != 1)
 		{
 			storedGroup.hold(seen(event.getItemContainer()));
-			changed();
+			version++;
 		}
 		else if (event.getContainerId() == InventoryID.HUNTSMANS_KIT)
 		{
 			storedKit.hold(seen(event.getItemContainer()));
-			changed();
+			version++;
 			if (!bankOpen)
 			{
 				save();
@@ -186,7 +186,7 @@ public class BankMemory
 		updated.items = new HashMap<>(bank.items);
 		deposited.forEach((id, quantity) -> updated.items.merge(id, quantity, Integer::sum));
 		storedBank.hold(updated);
-		changed();
+		version++;
 		if (!bankOpen)
 		{
 			save();
@@ -232,12 +232,6 @@ public class BankMemory
 		storedKit.saveHeld();
 	}
 
-	/** The remembered contents changed: held until saved, and a plan made from them is stale. */
-	private void changed()
-	{
-		version++;
-	}
-
 	/** Placeholders arrive as quantity 1 under a placeholder id, so they are told apart by definition. */
 	private Seen seen(ItemContainer container)
 	{
@@ -246,7 +240,7 @@ public class BankMemory
 		{
 			for (Item item : container.getItems())
 			{
-				if (item.getId() > 0 && item.getQuantity() > 0 && !isPlaceholder(item.getId()))
+				if (PlayerSnapshot.isRealItem(item) && !isPlaceholder(item.getId()))
 				{
 					seen.items.merge(item.getId(), item.getQuantity(), Integer::sum);
 				}
@@ -268,7 +262,7 @@ public class BankMemory
 			}
 			for (Item item : container.getItems())
 			{
-				if (item.getId() > 0 && item.getQuantity() > 0)
+				if (PlayerSnapshot.isRealItem(item))
 				{
 					carried.merge(unnoted(item.getId()), item.getQuantity(), Integer::sum);
 				}
