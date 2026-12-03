@@ -7,10 +7,10 @@ public enum GuideBoxStyle
 	COMBINED("Combined"),
 	HELPER_ONLY("Helper only");
 
-	/** Whether the Clue Scroll plugin's own box is hidden. */
+	/** Whether the Clue Scroll plugin's own box is hidden: every style but Separate shows at most one box. */
 	public boolean hidesCoreBox()
 	{
-		return this == COMBINED || this == HELPER_ONLY;
+		return this != SEPARATE;
 	}
 
 	final String label;
