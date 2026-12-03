@@ -99,8 +99,9 @@ public class RoutePlanner
 	 * until it breaks or a route saves enough of its time. Until then a better route replaces it freely.
 	 */
 	boolean acted;
-	/** Where the committed route was planned from and what the player carried then, to tell when they act on it. */
+	/** Where the committed route was planned from, its walks and what the player carried then, to tell when they act on it. */
 	WorldPoint committedFrom;
+	WalkCosts committedWalk;
 	/** Since acting on the followed route: the nearest the player came to its first walk target, and where. */
 	int nearestToFollowed = Integer.MAX_VALUE;
 	WorldPoint nearestAt;
@@ -148,6 +149,7 @@ public class RoutePlanner
 		committedTargets = List.of();
 		acted = false;
 		committedFrom = null;
+		committedWalk = null;
 		committedWith = null;
 		nearestToFollowed = Integer.MAX_VALUE;
 		nearestAt = null;
@@ -285,7 +287,7 @@ public class RoutePlanner
 		PlanInput input = input(step, snapshot, runes, required);
 		Route followed = followed(step);
 		acted = acted || followed != null && isActedOn(followed, snapshot);
-		if (acted && followed != null && walkedAwayFrom(followed))
+		if (acted && followed != null && (walkedAwayFrom(followed) || isBackWhereCommitted(followed, snapshot)))
 		{
 			acted = false;
 		}
@@ -577,6 +579,7 @@ public class RoutePlanner
 		if (!acted)
 		{
 			committedFrom = input.getStart().getTile();
+			committedWalk = input.getStart().getWalk();
 			committedWith = input.getPlayer();
 		}
 		committedStep = planned.getStepKey();
@@ -641,8 +644,7 @@ public class RoutePlanner
 
 	private boolean walkedAlong(Route route, WorldPoint at)
 	{
-		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
-		WorldPoint end = first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		WorldPoint end = firstWalkEnd(route);
 		return end != null && committedFrom != null && !at.equals(committedFrom)
 			&& at.distanceTo2D(end) < committedFrom.distanceTo2D(end);
 	}
@@ -653,8 +655,7 @@ public class RoutePlanner
 	 */
 	private boolean walkedAwayFrom(Route route)
 	{
-		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
-		WorldPoint end = first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		WorldPoint end = firstWalkEnd(route);
 		WorldPoint at = start == null ? null : start.getTile();
 		if (end == null || at == null)
 		{
@@ -674,6 +675,31 @@ public class RoutePlanner
 		nearestToFollowed = Integer.MAX_VALUE;
 		nearestAt = null;
 		return true;
+	}
+
+	/**
+	 * The walk to the route's first walk target is no shorter than from where it was committed, and the player withdrew
+	 * nothing for it: a step toward it and back again leaves nothing to keep, so a slightly faster route can take over.
+	 * Walked ticks, not distance, so a walk around a wall still counts as getting nearer.
+	 */
+	private boolean isBackWhereCommitted(Route route, PlayerSnapshot now)
+	{
+		WorldPoint end = firstWalkEnd(route);
+		WalkCosts walkNow = start == null ? null : start.getWalk();
+		if (end == null || walkNow == null || committedWalk == null)
+		{
+			return false;
+		}
+		int before = committedWalk.costNear(end);
+		int after = walkNow.costNear(end);
+		return before != WalkCosts.UNREACHED && after != WalkCosts.UNREACHED && after >= before && !withdrewFor(route, now);
+	}
+
+	/** Where the route's first leg walks to; null when it starts with no walk. */
+	private static WorldPoint firstWalkEnd(Route route)
+	{
+		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
+		return first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
 	}
 
 	private boolean withdrewFor(Route route, PlayerSnapshot now)
