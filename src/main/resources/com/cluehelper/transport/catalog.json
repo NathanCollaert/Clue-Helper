@@ -25327,7 +25327,7 @@
       "singleLanding": false
     },
     {
-      "name": "Desert amulet 3: Teleport",
+      "name": "Desert amulet 2: Teleport",
       "category": "DIARY",
       "destination": {
         "x": 3420,
@@ -25351,7 +25351,68 @@
                   13134
                 ],
                 "quantity": 1
-              },
+              }
+            ],
+            "mustBeWorn": false
+          }
+        ],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4484,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4558,
+            "op": "EQUAL",
+            "value": 0
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": true,
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Desert amulet 2",
+      "pick": "Teleport",
+      "approach": "the marker",
+      "options": [
+        "Teleport"
+      ],
+      "objects": [],
+      "npcs": [],
+      "clicks": [],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": true
+    },
+    {
+      "name": "Desert amulet 3: Teleport",
+      "category": "DIARY",
+      "destination": {
+        "x": 3420,
+        "y": 2917,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [
+        {
+          "kind": "DAILY",
+          "var": 4558
+        }
+      ],
+      "requirements": {
+        "items": [
+          {
+            "branches": [
               {
                 "ids": [
                   13135
@@ -96693,6 +96754,171 @@
       "npcs": [],
       "clicks": [
         "Travel"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Boat: the Graveyard",
+      "category": "BOAT",
+      "origin": {
+        "x": 2632,
+        "y": 3703,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2757,
+        "y": 3970,
+        "plane": 0
+      },
+      "duration": 20,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 16952,
+            "op": "GREATER",
+            "value": 42
+          },
+          {
+            "kind": "VARBIT",
+            "id": 16952,
+            "op": "SMALLER",
+            "value": 61
+          }
+        ],
+        "maxWildernessLevel": 2147483647,
+        "members": true,
+        "spendsCharges": false,
+        "plantedTrees": []
+      },
+      "objectId": 16773,
+      "label": "Boat",
+      "pick": "the Graveyard",
+      "approach": "the outlined NPC",
+      "options": [
+        "the Graveyard"
+      ],
+      "objects": [],
+      "npcs": [
+        "16773"
+      ],
+      "clicks": [
+        "Talk-to"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Boat: the Graveyard",
+      "category": "BOAT",
+      "origin": {
+        "x": 2632,
+        "y": 3703,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2757,
+        "y": 3970,
+        "plane": 0
+      },
+      "duration": 20,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 16952,
+            "op": "EQUAL",
+            "value": 68
+          }
+        ],
+        "maxWildernessLevel": 2147483647,
+        "members": true,
+        "spendsCharges": false,
+        "plantedTrees": []
+      },
+      "objectId": 16773,
+      "label": "Boat",
+      "pick": "the Graveyard",
+      "approach": "the outlined NPC",
+      "options": [
+        "the Graveyard"
+      ],
+      "objects": [],
+      "npcs": [
+        "16773"
+      ],
+      "clicks": [
+        "Talk-to"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Boat: Rellekka",
+      "category": "BOAT",
+      "origin": {
+        "x": 2757,
+        "y": 3970,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2632,
+        "y": 3703,
+        "plane": 0
+      },
+      "duration": 20,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 16952,
+            "op": "EQUAL",
+            "value": 68
+          }
+        ],
+        "maxWildernessLevel": 2147483647,
+        "members": true,
+        "spendsCharges": false,
+        "plantedTrees": []
+      },
+      "objectId": 16943,
+      "label": "Boat",
+      "pick": "Rellekka",
+      "approach": "the outlined NPC",
+      "options": [
+        "Rellekka"
+      ],
+      "objects": [],
+      "npcs": [
+        "16943"
+      ],
+      "clicks": [
+        "Talk-to"
       ],
       "line": "LABEL",
       "lineId": 0,
@@ -235890,6 +236116,7 @@
     "16238",
     "16752",
     "16757",
+    "16952",
     "18321",
     "18351",
     "18355",
@@ -235948,6 +236175,7 @@
     "4478",
     "4480",
     "4482",
+    "4484",
     "4485",
     "4486",
     "4487",
