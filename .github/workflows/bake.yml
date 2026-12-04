@@ -80,7 +80,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+      # Falls back to the closest earlier cache when build.gradle changes, so a version bump doesn't download every
+      # dependency again (Maven Central answers that with 429). Written from dev, where the runs are: setup-gradle
+      # writes only on the default branch otherwise.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/dev' }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
