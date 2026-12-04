@@ -39,7 +39,7 @@ public class GrownPatches
 	private static final String GREYED = "<col=5f5f5f>";
 	private static final Seen UNTRACKED = new Seen();
 	/** Spirit tree patch name → its Time Tracking key. */
-	private static final Map<String, String> SPIRIT_TREE_PATCHES = Tables.byKey("spirit tree patches", row -> row.ids()[0] + "." + row.ids()[1]);
+	static final Map<String, String> SPIRIT_TREE_PATCHES = Tables.byKey("spirit tree patches", row -> row.ids()[0] + "." + row.ids()[1]);
 	/** A planting task's place to its allotments' varbits. */
 	private static final Map<WorldPoint, int[]> ALLOTMENTS = Tables.rows("allotment patches").stream().collect(toUnmodifiableMap(
 		row -> new WorldPoint(row.id(0), row.id(1), row.id(2)), row -> Arrays.copyOfRange(row.ids(), 3, row.getCells().size())));

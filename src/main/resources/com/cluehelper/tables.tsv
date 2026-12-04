@@ -148,7 +148,7 @@ minigame spells	ARCEUUS	InterfaceID.MagicSpellbook.TELEPORT_MINIGAME_ARCEUUS=142
 spirit tree patches	Port Sarim	12082	VarbitID.FARMING_TRANSMIT_A=4771
 spirit tree patches	Etceteria	10300	VarbitID.FARMING_TRANSMIT_B=4772
 spirit tree patches	Brimhaven	11058	VarbitID.FARMING_TRANSMIT_B=4772
-spirit tree patches	Hosidius	6711	VarbitID.FARMING_TRANSMIT_F=7904
+spirit tree patches	Hosidius	6967	VarbitID.FARMING_TRANSMIT_F=7904
 spirit tree patches	Farming Guild	4922	VarbitID.FARMING_TRANSMIT_A=4771
 scrolls	Ardeaglais teleport	InterfaceID.Bookofscrolls.TELEPORTSCROLL_ARDEAGLAIS=39125067	InterfaceID.Bookofscrolls.GFX_ARDEAGLAIS=39125074	InterfaceID.Bookofscrolls.TEXT_ARDEAGLAIS=39125075	InterfaceID.Bookofscrolls.TITLE_ARDEAGLAIS=39125076
 scrolls	Chasm teleport scroll	InterfaceID.Bookofscrolls.TELEPORTSCROLL_CHASMOFFIRE=39125066	InterfaceID.Bookofscrolls.GFX_CHASMOFFIRE=39125071	InterfaceID.Bookofscrolls.TEXT_CHASMOFFIRE=39125072	InterfaceID.Bookofscrolls.TITLE_CHASMOFFIRE=39125073
