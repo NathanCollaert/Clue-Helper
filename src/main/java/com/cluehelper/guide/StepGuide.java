@@ -325,6 +325,11 @@ public class StepGuide
 		return taskActs.choice(getCurrent(), routeStep);
 	}
 
+	Widget getListedTablet()
+	{
+		return taskActs.listedTablet(getCurrent(), routeStep);
+	}
+
 	private void onPlan(Plan plan)
 	{
 		PlanStart start = routes.getStart();

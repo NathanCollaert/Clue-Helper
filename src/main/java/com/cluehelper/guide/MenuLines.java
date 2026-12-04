@@ -460,6 +460,12 @@ public class MenuLines
 		return preferred.stream().mapToInt(wanted -> rowOf(entries, target, wanted)).filter(row -> row >= 0).findFirst().orElse(-1);
 	}
 
+	/** The target's line in the open nexus list, also while it is scrolled out of sight; null for none. */
+	Widget nexusLine(MenuTarget target)
+	{
+		return target.getLine() == MenuLine.NEXUS ? child(nexusLines.get(target.getLineId())) : null;
+	}
+
 	private void nexus(MenuTarget target, Found out)
 	{
 		int[] at = nexusLines.get(target.getLineId());
@@ -512,7 +518,11 @@ public class MenuLines
 	{
 		if (Widgets.visible(client.getWidget(InterfaceID.Minigames.MINIGAMES)))
 		{
-			minigameCard(target.getLineName(), out);
+			Widget card = minigameCard(target);
+			if (Widgets.visible(card))
+			{
+				out.addMapButton(card);
+			}
 			return;
 		}
 		labelled(target, out);
@@ -520,21 +530,27 @@ public class MenuLines
 
 	/**
 	 * The Minigame Teleport spell opens a grid of cards, one per minigame, each with the game's name and its places;
-	 * the card whose name is the row's game is boxed whole, icon and all. A row names the game before
-	 * its place.
+	 * the card whose name is the row's game is boxed whole, icon and all. A row names the game before its place.
+	 *
+	 * @return the card of the target's game, also while it is scrolled out of sight, or null when the target is no
+	 * minigame or its card isn't in the grid
 	 */
-	private void minigameCard(String name, Found out)
+	Widget minigameCard(MenuTarget target)
 	{
-		String game = name.split(": ")[0];
+		if (target.getLine() != MenuLine.MINIGAME)
+		{
+			return null;
+		}
+		String game = target.getLineName().split(": ")[0];
 		for (int card = InterfaceID.Minigames.MINIGAME_21; card <= InterfaceID.Minigames.MINIGAME_1; card++)
 		{
 			Widget widget = client.getWidget(card);
-			if (Widgets.visible(widget) && hasTextMatching(widget, game))
+			if (widget != null && !widget.isHidden() && hasTextMatching(widget, game))
 			{
-				out.addMapButton(widget);
-				return;
+				return widget;
 			}
 		}
+		return null;
 	}
 
 	private static boolean hasTextMatching(Widget widget, String label)

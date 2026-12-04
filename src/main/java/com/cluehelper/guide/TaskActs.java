@@ -135,6 +135,15 @@ final class TaskActs
 			.anyMatch(text -> Text.removeTags(text.getText()).startsWith(name + ":"));
 	}
 
+	/** The task's tablet in the lectern's list, also while it is scrolled out of sight; null for none. */
+	Widget listedTablet(SubStep current, Step step)
+	{
+		Set<Integer> products = products(current, step);
+		return Widgets.descendants(client.getWidget(InterfaceID.TeletabsCraftIf.TABLETS_SCROLL_LAYER)).stream()
+			.filter(shown -> !shown.isHidden() && products.contains(shown.getItemId())).findFirst()
+			.map(TaskActs::clicked).orElse(null);
+	}
+
 	/** The making step's product, else what the act makes: the item it is done once held (a black d'hide body). */
 	private Set<Integer> products(SubStep current, Step step)
 	{
