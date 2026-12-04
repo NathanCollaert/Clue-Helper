@@ -237110,8 +237110,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Spellbook Swap: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Spellbook Swap",
       "place": "the Spellbook Swap"
     },
     {
@@ -237167,8 +237166,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Magic cape: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Magic cape",
       "place": "the Magic cape"
     },
     {
@@ -237218,8 +237216,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Max cape: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Max cape",
       "place": "the Max cape"
     },
     {
@@ -237269,8 +237266,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Max cape: Spellbook",
-      "detail": "Right-click the worn cape in the equipment tab",
+      "text": "Max cape",
       "place": "the Max cape (worn)"
     },
     {
@@ -237299,7 +237295,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Astral altar: Pray",
+      "text": "Astral altar",
       "detail": "Aggressive suqahs nearby",
       "place": "the Astral altar"
     },
@@ -237329,7 +237325,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Ancient Pyramid altar: Pray-at",
+      "text": "Ancient Pyramid altar",
       "detail": "Drains your Prayer, and the way in crosses desert heat",
       "place": "the Ancient Pyramid altar"
     },
@@ -237357,8 +237353,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Tyss: Spellbook",
-      "detail": "Right-click Tyss: Spellbook",
+      "text": "Tyss",
       "place": "Tyss"
     },
     {
@@ -237415,7 +237410,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Ancient altar: Venerate",
+      "text": "POH Ancient altar",
       "place": "the POH Ancient altar"
     },
     {
@@ -237445,7 +237440,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Lunar altar: Venerate",
+      "text": "POH Lunar altar",
       "place": "the POH Lunar altar"
     },
     {
@@ -237480,7 +237475,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Dark altar: Venerate",
+      "text": "POH Dark altar",
       "place": "the POH Dark altar"
     },
     {
@@ -237519,7 +237514,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Magic cape: Spellbook",
+      "text": "Mounted Magic cape",
       "place": "the Mounted Magic cape"
     },
     {
@@ -237558,7 +237553,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Magic cape (t): Spellbook",
+      "text": "Mounted Magic cape (t)",
       "place": "the Mounted Magic cape (t)"
     },
     {
@@ -237597,7 +237592,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Max cape: Perks",
+      "text": "Mounted Max cape",
       "place": "the Mounted Max cape"
     }
   ],

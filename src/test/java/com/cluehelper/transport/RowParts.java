@@ -93,13 +93,13 @@ final class RowParts
 			.mapToInt(Spell::getWidget).findFirst().orElse(-1);
 	}
 
-	/** Spellbook changes: the line before the book, its detail, and the place a walk heads for. */
+	/**
+	 * Spellbook changes: what is clicked, which the line names before the book as a teleport names its item ("Max cape",
+	 * "Astral altar"), a warning the outline can't show, and the place a walk heads for.
+	 */
 	static SpellbookChange of(SpellbookChange change)
 	{
-		String text = change.isAnywhere() ? capeName(change) + ": Spellbook" : change.getName();
-		String detail = !change.isAnywhere() ? warning(change)
-			: change.getName().contains("(worn)") ? "Right-click the worn cape in the equipment tab" : "Right-click the cape: Spellbook";
-		return change.toBuilder().text(text).detail(detail).place(place(change)).build();
+		return change.toBuilder().text(capeName(change)).detail(warning(change)).place(place(change)).build();
 	}
 
 	/**

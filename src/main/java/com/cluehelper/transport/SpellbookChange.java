@@ -27,9 +27,9 @@ public class SpellbookChange
 	@Builder.Default
 	List<Spend> spends = List.of();
 	Requirements requirements;
-	/** The guide's line before the book it goes to: "Max cape: Spellbook", "Astral altar: Pray". */
+	/** What is clicked, the guide's line before the book it goes to: "Max cape", "Astral altar". */
 	String text;
-	/** The guide's second line, or null. */
+	/** A warning the guide shows under its line, or null. */
 	String detail;
 	/** What a walk to it heads for: "the Astral altar". */
 	String place;

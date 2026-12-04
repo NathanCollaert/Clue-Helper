@@ -175,7 +175,7 @@ final class LegSteps
 	static SubStep change(Leg leg)
 	{
 		SpellbookChange change = leg.getChange();
-		return SubStep.of(Kind.CHANGE_BOOK, change.getText() + " → " + leg.getBookAfter().label())
+		return SubStep.of(Kind.CHANGE_BOOK, change.getText() + ": " + MenuLines.pickColoured(leg.getBookAfter().label()))
 			.detail(change.getDetail()).waypoint(change.getTile()).book(leg.getBookAfter()).change(change).build();
 	}
 
