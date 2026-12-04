@@ -98,12 +98,21 @@ public final class Planner
 		List<String> requirementNotes = requirementNotes(ctx);
 		boolean missingNamed = requirementNotes.contains(NOT_FOUND);
 		List<String> noRoute = probes || best != null || missingNamed ? List.of() : noRouteNotes(ctx, orders);
-		plan.note(!noRoute.isEmpty() ? noRoute.get(0) : best != null && ctx.onlyInWilderness ? "Wilderness target" : null);
+		plan.note(!noRoute.isEmpty() ? noRoute.get(0) : wildernessNote(best));
 		plan.blocked(!noRoute.isEmpty() && step.getData().getReach() == null && !noRoute.get(0).equals(NO_WALK_DATA));
 		List<String> notes = new ArrayList<>(noRoute.subList(Math.min(1, noRoute.size()), noRoute.size()));
 		notes.addAll(requirementNotes);
 		plan.requirementNotes(List.copyOf(notes));
 		return plan.searchNanos(System.nanoTime() - started).labels(searches.labels).build();
+	}
+
+	/** "goes into level 31 Wilderness" when the route lands or ends there, at its deepest level; else null. */
+	private static String wildernessNote(Route best)
+	{
+		int deepest = best == null ? 0 : best.getLegs().stream()
+			.mapToInt(leg -> Math.max(PositionRules.wildernessLevel(leg.getFrom()), PositionRules.wildernessLevel(leg.getTo())))
+			.max().orElse(0);
+		return deepest > 0 ? "goes into level " + deepest + " Wilderness" : null;
 	}
 
 	/** Unless Wilderness clues are stopped, avoiding the Wilderness never hides the only way to a step outside it. */

@@ -27,6 +27,7 @@ public class Outcome
 	/** The best route's tick count: {@code best 26t: walk 26}. */
 	private static final Pattern BEST_TICKS = Pattern.compile("^best (\\d+)t");
 
+	private static final String NOTE = "note ";
 	private static final String FAILED = "replay failed: ";
 	/** Between where a replay failed and its message, so failures group by where they happened. */
 	private static final String FAILED_MESSAGE = " | ";
@@ -54,7 +55,7 @@ public class Outcome
 		route.add("best " + RouteText.describe(input, plan.getBest()));
 		if (plan.getNote() != null)
 		{
-			route.add("note " + plan.getNote());
+			route.add(NOTE + plan.getNote());
 		}
 		if (plan.getDanger() != null)
 		{
@@ -181,13 +182,18 @@ public class Outcome
 	}
 
 	/**
-	 * The same route, tick counts aside, and the same sub-steps, kinds and targets: only what the guide's lines say
-	 * differs.
+	 * The same route, tick counts aside, and the same sub-steps, kinds and targets: only what the guide's lines or the
+	 * box's note say differs.
 	 */
 	boolean isRewordingOf(Outcome now)
 	{
-		return withoutTicks(route).equals(withoutTicks(now.route)) && kinds(guide).equals(kinds(now.guide))
+		return withoutTicks(withoutNote(route)).equals(withoutTicks(withoutNote(now.route))) && kinds(guide).equals(kinds(now.guide))
 			&& (targets == null || targets.equals(now.targets));
+	}
+
+	private static List<String> withoutNote(List<String> route)
+	{
+		return route.stream().filter(line -> !line.startsWith(NOTE)).collect(Collectors.toList());
 	}
 
 	private static List<String> kinds(List<String> guide)
