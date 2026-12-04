@@ -1,9 +1,11 @@
 package com.cluehelper.dev;
 
 import com.cluehelper.route.Plan;
+import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RoutePlanner;
+import com.cluehelper.route.RouteSpends;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -52,8 +54,14 @@ final class RouteDump
 		if (route != null)
 		{
 			lines.add(label + " " + route.getTicks() + "t (rank " + (route.getRankHalfTicks() + 1) / 2
-				+ "): " + (route.isOpenBankStart() ? "(open bank) " : "") + route.describe() + " " + route.getSpent()
-				+ (route.getEndBook() != route.getStartBook() ? " leaves you on " + route.getEndBook() : "") + withdraw(route));
+				+ "): " + (route.isOpenBankStart() ? "(open bank) " : "") + route.describe() + withdraw(route));
 		}
+	}
+
+	/** What the best route spends and the book it ends on, which only the plan's input says. */
+	String spends(Plan plan, PlanInput input)
+	{
+		Route best = plan.getBest();
+		return best == null ? "" : "spends " + RouteSpends.spent(input, best) + ", ends on " + RouteSpends.endBook(input, best);
 	}
 }

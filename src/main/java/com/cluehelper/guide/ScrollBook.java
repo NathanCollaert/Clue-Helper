@@ -2,13 +2,12 @@ package com.cluehelper.guide;
 
 import com.cluehelper.Tables;
 import com.cluehelper.route.BookScrolls;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import java.util.*;
-import java.util.function.Function;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
-import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /** The master scroll book: its interface's widget per scroll, and the bank stops that keep it out of the Wilderness. */
 public final class ScrollBook
@@ -36,10 +35,8 @@ public final class ScrollBook
 		}
 	}
 
-	private static final List<Scroll> SCROLLS = Tables.rows("scrolls").stream()
-		.map(row -> new Scroll(row.getKey(), row.id(0), row.id(1), row.id(2), row.id(3))).collect(toUnmodifiableList());
-	private static final Map<String, Scroll> BY_NAME = SCROLLS.stream().collect(toUnmodifiableMap(Scroll::getName, Function.identity()));
-
+	private static final Map<String, Scroll> BY_NAME = Tables.byKey("scrolls",
+		row -> new Scroll(row.getKey(), row.id(0), row.id(1), row.id(2), row.id(3)));
 
 	private ScrollBook()
 	{
@@ -54,8 +51,9 @@ public final class ScrollBook
 	/**
 	 * The master scroll book stays out of the Wilderness. Its own teleport there reads the loose scroll, taken out with the
 	 * bank closed (a click in the bank interface deposits), then the book is deposited; any other teleport there banks a
-	 * carried book. Each sub-step is done by what is carried and whether the bank is open, so a new plan picks up where
-	 * the player is.
+	 * carried book. Walking in, the book goes at the route's own bank stop; a route with none (one that starts in the
+	 * Wilderness) keeps it. Each sub-step is done by what is carried and whether the bank is open, so a new plan picks up
+	 * where the player is.
 	 */
 	static List<SubStep> withBookBanked(List<SubStep> steps, boolean carriesBook, boolean wildernessTarget)
 	{
@@ -69,12 +67,14 @@ public final class ScrollBook
 				return bookBanked(steps, i, bookRow);
 			}
 		}
-		return carriesBook && wildernessTarget ? bookBanked(steps, steps.size(), false) : steps;
+		boolean banks = steps.stream().anyMatch(step -> step.getKind() == Kind.BANK);
+		return carriesBook && wildernessTarget && banks ? bookBanked(steps, steps.size(), false) : steps;
 	}
 
 	/**
 	 * The book banked before the teleport at {@code teleportAt}. Walking into the Wilderness, {@code teleportAt} is the
-	 * route's end: the plan's bank stop takes the book.
+	 * route's end and its bank stop takes the book. At an open bank the route starts with its withdraw, which is then
+	 * the stop: the book goes in before it, with no closing in between.
 	 */
 	private static List<SubStep> bookBanked(List<SubStep> steps, int teleportAt, boolean bookRow)
 	{
@@ -83,7 +83,7 @@ public final class ScrollBook
 		if (bookRow)
 		{
 			String scroll = row.getScroll();
-			out.set(teleportAt, out.get(teleportAt).toBuilder().text("Use: " + MenuLines.pickColoured(scroll + " scroll")).actItemNamed(scroll.toLowerCase())
+			out.set(teleportAt, out.get(teleportAt).toBuilder().text("Use: " + MenuLines.pickColoured(scroll + " scroll")).actItemNamed(scroll.toLowerCase(Locale.ROOT))
 				.actOption(READ_OPTION).build());
 		}
 		int bank = lastBefore(out, teleportAt, Kind.BANK);
@@ -92,12 +92,17 @@ public final class ScrollBook
 		WorldPoint bankTile = bank >= 0 ? out.get(bank).getWaypoint() : null;
 		if (bookRow && (bookFromBank || bank < 0))
 		{
-			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), closeBank()));
+			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), LegSteps.closeBank()));
+			return List.copyOf(out);
+		}
+		if (bank < 0 && withdraw >= 0)
+		{
+			out.addAll(withdraw, List.of(bankAgain(null), deposit()));
 			return List.copyOf(out);
 		}
 		if (bank < 0)
 		{
-			out.addAll(0, List.of(bankAgain(null), deposit(), closeBank()));
+			out.addAll(0, List.of(bankAgain(null), deposit(), LegSteps.closeBank()));
 			return List.copyOf(out);
 		}
 		out.add(bank + 1, deposit());
@@ -126,7 +131,7 @@ public final class ScrollBook
 		String scroll = row.getScroll();
 		return SubStep.of(Kind.ACT, "Take out of the master scroll book:").items(List.of(scroll))
 			.row(row).actItemNamed(BOOK_NAME).actOption(OPEN_OPTION)
-			.carriedWhenDone(scroll.toLowerCase()).done(SubStep.Done.ITEM_CARRIED).build();
+			.carriedWhenDone(scroll.toLowerCase(Locale.ROOT)).done(SubStep.Done.ITEM_CARRIED).build();
 	}
 
 	/** A book just withdrawn is opened beside the open bank, where a click on an inventory item deposits it. */
@@ -137,18 +142,12 @@ public final class ScrollBook
 
 	private static SubStep bankAgain(WorldPoint bank)
 	{
-		return SubStep.of(Kind.BANK, "Open the bank").detail("To deposit the master scroll book")
-			.waypoint(bank).build();
+		return LegSteps.openBank(bank).toBuilder().detail("To deposit the master scroll book").build();
 	}
 
 	private static SubStep deposit()
 	{
-		return SubStep.of(Kind.ACT, "Deposit in the bank:").items(List.of(BOOK_SHOWN))
+		return LegSteps.depositInBank().items(List.of(BOOK_SHOWN))
 			.actItemNamed(BOOK_NAME).done(SubStep.Done.ITEM_GONE).build();
-	}
-
-	private static SubStep closeBank()
-	{
-		return SubStep.of(Kind.WITHDRAW, "Close the bank").build();
 	}
 }

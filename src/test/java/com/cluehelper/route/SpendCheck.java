@@ -13,7 +13,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Tallied from the route's legs rather than the search's labels, so it checks the search independently. */
+/**
+ * Tallied from the route's legs rather than the search's labels, so it checks the search independently: every row used
+ * is available, and what it spends is owned.
+ */
 final class SpendCheck
 {
 	private SpendCheck()
@@ -23,7 +26,7 @@ final class SpendCheck
 	static void assertWithinMeans(PlanInput input, Route route)
 	{
 		Map<String, Integer> used = new HashMap<>();
-		PlayerSnapshot at = input.getPlayer();
+		PlayerSnapshot at = input.isAtOpenBank() && input.getBanked() != null ? input.getBanked() : input.getPlayer();
 		for (Leg leg : route.getLegs())
 		{
 			if (leg.getKind() == Leg.Kind.BANK)
@@ -49,6 +52,7 @@ final class SpendCheck
 	private static void tally(PlanInput input, CatalogRow row, List<Spend> spends, PlayerSnapshot player, Map<String, Integer> used)
 	{
 		RowAvailability judged = input.getEngine().judge(row, player.toBuilder().wildernessLevel(0).build(), input.getNowMinutes());
+		assertTrue(input.getStep().getKey() + ": uses " + row.getName() + ", which is unavailable: " + judged.getWhyNot(), judged.isAvailable());
 		for (Spend spend : spends)
 		{
 			switch (spend.getKind())

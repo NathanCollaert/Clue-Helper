@@ -60,12 +60,21 @@ public final class MemorySlot<T>
 		held = true;
 	}
 
+	/** A value held under another profile is dropped, never written into this one. */
 	public synchronized void saveHeld()
 	{
-		if (held)
+		if (!held)
 		{
-			held = false;
+			return;
+		}
+		held = false;
+		if (Objects.equals(loadedProfile, profile.profileKey()))
+		{
 			set(value);
+		}
+		else
+		{
+			loaded = false;
 		}
 	}
 

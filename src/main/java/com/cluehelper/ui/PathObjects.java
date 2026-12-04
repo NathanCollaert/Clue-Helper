@@ -2,13 +2,14 @@ package com.cluehelper.ui;
 
 import com.cluehelper.guide.*;
 import com.cluehelper.route.*;
+import com.cluehelper.transport.Exit;
 import java.util.*;
 import java.util.function.*;
-import java.util.stream.Collectors;
 import javax.inject.*;
 import lombok.Value;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
+import net.runelite.api.gameval.ObjectID;
 
 /** The objects a path line leads through: each walk row it takes (a ladder, stairs, a shortcut) and each closed door. */
 @Singleton
@@ -19,26 +20,14 @@ final class PathObjects
 	/** Outweighs any squared distance within reach, so the distance to the row's origin only breaks ties. */
 	private static final int TIE_BREAK = 100;
 	/** Row objects that open only after another is used each time, by id: Meiyerditch's barricade after its rocky surface. */
-	private static final Map<Integer, Prerequisite> FIRST = Map.of(18054, new Prerequisite(18056, "Search"));
-
-	static boolean isUsedFirst(int objectId)
-	{
-		return FIRST.values().stream().anyMatch(first -> first.getObjectId() == objectId);
-	}
-
-	@Value
-	private static class Prerequisite
-	{
-		int objectId;
-		String option;
-	}
+	private static final Map<Integer, Prerequisite> FIRST = Map.of(ObjectID.MYQ3_GHETTO_BARICADE_WALL_SECRETPASS,
+		new Prerequisite(ObjectID.MYQ3_SECRET_ROCK_BARRICADE_UNLOCK, "Search"));
 	private static final String OPEN = "Open";
+
 	@Inject
 	Client client;
 	@Inject
 	AbyssObstacles abyss;
-	@Inject
-	LeftClicks leftClicks;
 	@Inject
 	SceneDoors doors;
 
@@ -131,10 +120,9 @@ final class PathObjects
 	private void addAbyssObstacle(Map<TileObject, String> objects)
 	{
 		TileObject obstacle = abyss.choose();
-		String option = obstacle == null ? null : leftClicks.object(obstacle);
-		if (option != null)
+		if (obstacle != null)
 		{
-			objects.putIfAbsent(obstacle, option);
+			objects.putIfAbsent(obstacle, abyss.getOption());
 		}
 	}
 
@@ -173,14 +161,18 @@ final class PathObjects
 
 	/**
 	 * The object a row crosses. Across a short hop on one floor it stands between the row's ends: the Kharazi Jungle's
-	 * bushes share one id, and the one beside the origin is as near as the one in front of it.
+	 * bushes share one id, and the one beside the origin is as near as the one in front of it. A wall crossed between
+	 * neighbouring tiles stands on one of them: once it is gone (a web slashed), the one beside it is no way through.
 	 */
 	private TileObject rowObject(WorldView view, Exit row, WorldPoint origin)
 	{
 		WorldPoint end = row.getDestination();
 		boolean hop = end.getPlane() == origin.getPlane() && end.distanceTo2D(origin) <= ROW_OBJECT_TILES;
+		boolean step = hop && end.distanceTo2D(origin) <= 1;
+		Predicate<TileObject> crossed = object -> isObject(object, row.getObjectId()) && (!step || !(object instanceof WallObject)
+			|| object.getWorldLocation().equals(origin) || object.getWorldLocation().equals(end));
 		// Stepping stones put the same rock on both sides of the water: the near one is clicked to jump to the far one
-		return nearestAround(view, origin, object -> isObject(object, row.getObjectId()), (at, object) -> hop
+		return nearestAround(view, origin, crossed, (at, object) -> hop
 			? (squaredDistance(at, origin) + squaredDistance(at, end)) * TIE_BREAK + squaredDistance(at, origin)
 			: squaredDistance(at, origin));
 	}
@@ -204,8 +196,8 @@ final class PathObjects
 			for (int dy = -ROW_OBJECT_TILES; dy <= ROW_OBJECT_TILES; dy++)
 			{
 				WorldPoint at = origin.dx(dx).dy(dy);
-				Tile tile = tile(view, at);
-				for (TileObject object : tile == null ? List.<TileObject>of() : SceneObjects.objectsOn(tile))
+				Tile tile = LoadedScene.tile(view, at);
+				for (TileObject object : tile == null ? List.<TileObject>of() : LoadedScene.objectsOn(tile))
 				{
 					int toObject = wanted.test(object) ? distance.applyAsInt(at, object) : Integer.MAX_VALUE;
 					if (toObject < nearestDistance)
@@ -232,7 +224,7 @@ final class PathObjects
 		int fromSides = (dx > 0 ? SceneDoors.EAST : dx < 0 ? SceneDoors.WEST : 0) | (dy > 0 ? SceneDoors.NORTH : dy < 0 ? SceneDoors.SOUTH : 0);
 		int toSides = (dx > 0 ? SceneDoors.WEST : dx < 0 ? SceneDoors.EAST : 0) | (dy > 0 ? SceneDoors.SOUTH : dy < 0 ? SceneDoors.NORTH : 0);
 		for (TileObject door : new TileObject[]{closedDoorFacing(view, from, fromSides),
-			closedDoorFacing(view, to, toSides), doors.diagonalDoor(tile(view, to))})
+			closedDoorFacing(view, to, toSides), doors.diagonalDoor(LoadedScene.tile(view, to))})
 		{
 			if (door != null)
 			{
@@ -243,14 +235,20 @@ final class PathObjects
 
 	private WallObject closedDoorFacing(WorldView view, WorldPoint at, int sides)
 	{
-		Tile tile = tile(view, at);
+		Tile tile = LoadedScene.tile(view, at);
 		WallObject wall = tile == null ? null : tile.getWallObject();
 		return wall != null && (wall.getOrientationA() & sides) != 0 && doors.opensOnClick(wall) ? wall : null;
 	}
 
-	private static Tile tile(WorldView view, WorldPoint at)
+	static boolean isUsedFirst(int objectId)
 	{
-		LocalPoint local = LocalPoint.fromWorld(view, at);
-		return local == null ? null : view.getScene().getTiles()[at.getPlane()][local.getSceneX()][local.getSceneY()];
+		return FIRST.values().stream().anyMatch(first -> first.getObjectId() == objectId);
+	}
+
+	@Value
+	private static class Prerequisite
+	{
+		int objectId;
+		String option;
 	}
 }

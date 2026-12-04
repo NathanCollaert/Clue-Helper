@@ -1,0 +1,7 @@
+f2p: 117 steps, 47 routed, 0 banked
+fresh: 108 steps, 57 routed, 0 banked
+gim: 129 steps, 87 routed, 16 banked
+hcim: 130 steps, 89 routed, 15 banked
+maxed-main: 120 steps, 102 routed, 4 banked
+mid-ironman: 140 steps, 83 routed, 8 banked
+uim: 108 steps, 71 routed, 0 banked

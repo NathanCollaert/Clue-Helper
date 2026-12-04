@@ -19,12 +19,8 @@ public class AvailabilityService
 	BankMemory bankMemory;
 	@Inject
 	ClueHelperConfig config;
-	volatile Set<Integer> catalogItems = Set.of();
-	/** The catalog's items and the walk gates' (a long rope), for no-route notes. */
-	volatile Map<Integer, String> itemNames = Map.of();
-
 	@Getter
-	volatile List<CatalogRow> catalog = List.of();
+	volatile Catalog catalog = Catalog.EMPTY;
 	@Getter
 	volatile AvailabilitySet carried = AvailabilitySet.EMPTY;
 	/** Empty when no bank counts. */
@@ -58,9 +54,13 @@ public class AvailabilityService
 	public void setCatalog(Catalog loaded)
 	{
 		player.watch(loaded.getWatchedVarbits(), loaded.getWatchedVarps());
-		catalogItems = loaded.getItems();
-		itemNames = loaded.getItemNames();
-		catalog = loaded.getTeleports();
+		catalog = loaded;
+		stale = true;
+	}
+
+	/** Any thread: a setting changed (Use the bank), so the next tick judges again before the planner reads it. */
+	public void onConfigChanged()
+	{
 		stale = true;
 	}
 
@@ -80,9 +80,9 @@ public class AvailabilityService
 			stale = false;
 			judgedBankVersion = bankMemory.getVersion();
 			AvailabilityEngine engine = new AvailabilityEngine(runes, this::itemName);
-			carried = engine.carried(catalog, snapshot, now);
+			carried = engine.carried(catalog.getTeleports(), snapshot, now);
 			bankedSnapshot = withBank(snapshot);
-			banked = bankedSnapshot == null ? AvailabilitySet.EMPTY : engine.carried(catalog, bankedSnapshot, now);
+			banked = bankedSnapshot == null ? AvailabilitySet.EMPTY : engine.carried(catalog.getTeleports(), bankedSnapshot, now);
 		}
 	}
 
@@ -105,7 +105,7 @@ public class AvailabilityService
 		{
 			stored.addAll(group.items.keySet());
 		}
-		stored.retainAll(catalogItems);
+		stored.retainAll(catalog.getItems());
 		Map<Integer, Charge> charges = new HashMap<>(player.charges(stored));
 		charges.putAll(snapshot.getCharges());
 		return snapshot.toBuilder()
@@ -123,6 +123,6 @@ public class AvailabilityService
 	/** Any thread. */
 	public String itemName(int id)
 	{
-		return itemNames.getOrDefault(id, "item " + id);
+		return catalog.getItemNames().getOrDefault(id, "item " + id);
 	}
 }

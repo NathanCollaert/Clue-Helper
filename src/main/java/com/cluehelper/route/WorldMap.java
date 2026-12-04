@@ -1,5 +1,6 @@
 package com.cluehelper.route;
 
+import com.cluehelper.BundledData;
 import java.io.*;
 import java.util.BitSet;
 import java.util.zip.*;
@@ -32,7 +33,7 @@ public final class WorldMap
 	public static WorldMap load() throws IOException
 	{
 		WorldMap map = new WorldMap();
-		try (InputStream resource = WalkTable.open(RESOURCE))
+		try (InputStream resource = BundledData.open(WorldMap.class, RESOURCE))
 		{
 			ZipInputStream in = new ZipInputStream(resource);
 			ZipEntry entry;
@@ -81,7 +82,7 @@ public final class WorldMap
 		return flag(x + dx, y + dy, plane, dx < 0 ? WALL_EAST : WALL_NORTH);
 	}
 
-	boolean hasRegion(int x, int y)
+	private boolean hasRegion(int x, int y)
 	{
 		return x >= 0 && y >= 0 && x < MAX_COORDINATE && y < MAX_COORDINATE && regions[region(x, y)] != null;
 	}

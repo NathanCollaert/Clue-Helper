@@ -32,8 +32,6 @@ public class UnlockMemory
 {
 	/** Named when it held only the balloons' stored logs. */
 	static final String UNLOCKS_KEY = "balloonStoredLogs";
-	static final String XERICS_HONOUR_KEY = "xericsHonour";
-	static final String DRAGONTOOTH_KEY = "dragontoothFreeTrips";
 	private static final String XERICS_HONOUR = "XERICS_HONOUR";
 	private static final String DRAGONTOOTH = "DRAGONTOOTH";
 	private static final String FROM_BALLOON = "balloon";
@@ -49,8 +47,8 @@ public class UnlockMemory
 	@Inject
 	Client client;
 	MemorySlot<Learned> learned;
-	MemorySlot<Seen> legacyXericsHonour;
-	MemorySlot<Seen> legacyDragontooth;
+	MemorySlot<OldUnlock> oldXericsHonour;
+	MemorySlot<OldUnlock> oldDragontooth;
 	WorldPoint lastTile;
 	Map<Integer, Integer> lastFares = Map.of();
 	/**
@@ -64,48 +62,48 @@ public class UnlockMemory
 	void init(MemoryStore memory)
 	{
 		learned = memory.slot(UNLOCKS_KEY, Learned.class, Learned::new);
-		legacyXericsHonour = memory.slot(XERICS_HONOUR_KEY, Seen.class, Seen::new);
-		legacyDragontooth = memory.slot(DRAGONTOOTH_KEY, Seen.class, Seen::new);
-	}
-
-	/** Before version 1 every flight paid with a carried log was taken for one paid from storage, so those are forgotten. */
-	private Set<String> migratedUnlocks()
-	{
-		Learned saved = learned.get();
-		if (saved.version < Learned.VERSION)
-		{
-			saved = learnedAs(saved.unlocks.stream().filter(unlock -> LANDING_UNLOCKS.stream()
-				.noneMatch(landing -> landing.fromBalloon && landing.name.equals(unlock))).collect(Collectors.toSet()));
-		}
-		return saved.unlocks;
-	}
-
-	private Learned learnedAs(Set<String> unlocks)
-	{
-		Learned next = new Learned();
-		next.unlocks = unlocks;
-		next.version = Learned.VERSION;
-		learned.set(next);
-		return next;
+		oldXericsHonour = memory.slot("xericsHonour", OldUnlock.class, OldUnlock::new);
+		oldDragontooth = memory.slot("dragontoothFreeTrips", OldUnlock.class, OldUnlock::new);
 	}
 
 	public Set<String> unlocks()
 	{
-		Set<String> unlocks = new HashSet<>(migratedUnlocks());
-		if (legacyXericsHonour.get().learnedAt > 0)
+		return Set.copyOf(current());
+	}
+
+	/** Releases before 1.7.0 kept Xeric's Honour and Dragontooth under keys of their own: merged in until saved. */
+	private Set<String> current()
+	{
+		Learned saved = learned.get();
+		if (saved.version >= Learned.VERSION)
+		{
+			return saved.unlocks;
+		}
+		Set<String> unlocks = new HashSet<>(saved.unlocks);
+		if (oldXericsHonour.get().learnedAt > 0)
 		{
 			unlocks.add(XERICS_HONOUR);
 		}
-		if (legacyDragontooth.get().learnedAt > 0)
+		if (oldDragontooth.get().learnedAt > 0)
 		{
 			unlocks.add(DRAGONTOOTH);
 		}
 		return unlocks;
 	}
 
+	/** Saves the unlocks of a profile last written before 1.7.0, with its old keys merged in. */
+	void saveMergedOldKeys()
+	{
+		if (learned.get().version < Learned.VERSION)
+		{
+			save(current());
+		}
+	}
+
 	/** Call before the player model's GameTick handler, so its snapshot has fresh unlocks. */
 	public void onGameTick()
 	{
+		saveMergedOldKeys();
 		Player local = client.getLocalPlayer();
 		WorldPoint tile = local == null ? null : WorldPoint.fromLocalInstance(client, local.getLocalLocation());
 		Map<Integer, Integer> fares = carriedFares();
@@ -128,7 +126,7 @@ public class UnlockMemory
 	{
 		if (message.getType() == ChatMessageType.GAMEMESSAGE && Text.removeTags(message.getMessage()).startsWith(TABLET_USED))
 		{
-			setLearned(XERICS_HONOUR, true);
+			learn(XERICS_HONOUR);
 		}
 	}
 
@@ -150,7 +148,7 @@ public class UnlockMemory
 			boolean farePaidElsewhere = before.containsKey(unlock.fare) && fares.get(unlock.fare) >= before.get(unlock.fare);
 			if ((fromBalloon || !unlock.fromBalloon) && PositionRules.near(to, unlock.landing, LANDING_TILES) && farePaidElsewhere)
 			{
-				setLearned(unlock.name, true);
+				learn(unlock.name);
 			}
 		}
 	}
@@ -162,18 +160,35 @@ public class UnlockMemory
 		{
 			if (unlock.fromBalloon && unlock.landing.equals(row.getDestination()) && carriedFares().getOrDefault(unlock.fare, 0) == 0)
 			{
-				setLearned(unlock.name, false);
+				unlearn(unlock.name);
 			}
 		}
 	}
 
-	private void setLearned(String unlock, boolean known)
+	private void learn(String unlock)
 	{
-		Set<String> unlocks = new HashSet<>(migratedUnlocks());
-		if (known ? unlocks.add(unlock) : unlocks.remove(unlock))
+		Set<String> unlocks = new HashSet<>(current());
+		if (unlocks.add(unlock))
 		{
-			learnedAs(unlocks);
+			save(unlocks);
 		}
+	}
+
+	private void unlearn(String unlock)
+	{
+		Set<String> unlocks = new HashSet<>(current());
+		if (unlocks.remove(unlock))
+		{
+			save(unlocks);
+		}
+	}
+
+	private void save(Set<String> unlocks)
+	{
+		Learned next = new Learned();
+		next.unlocks = unlocks;
+		next.version = Learned.VERSION;
+		learned.set(next);
 	}
 
 	private Map<Integer, Integer> carriedFares()
@@ -205,14 +220,14 @@ public class UnlockMemory
 
 	static final class Learned
 	{
-		static final int VERSION = 1;
+		/** 1 since 1.9.0; 2 once the old keys are merged in. */
+		static final int VERSION = 2;
 
 		Set<String> unlocks = new HashSet<>();
 		int version;
 	}
 
-	/** Xeric's Honour's and Dragontooth's own keys before {@link #UNLOCKS_KEY} held every unlock. */
-	static final class Seen
+	static final class OldUnlock
 	{
 		long learnedAt;
 	}

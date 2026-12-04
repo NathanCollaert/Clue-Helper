@@ -41,9 +41,11 @@ public class PlayerSnapshot
 	Map<Skill, Integer> realLevels = Map.of();
 	int totalLevel;
 	int combatLevel;
-	int questPoints;
 	/** Tracks the Music cape still needs; 0 in a snapshot that never counted them. */
 	int lockedMusicTracks;
+	/** The display names of the tracks still locked; empty in a snapshot that never read them. */
+	@Builder.Default
+	Set<String> lockedTrackNames = Set.of();
 	/** Quest points the player lacks of all the game offers; 0 in a snapshot that never counted them. */
 	int missingQuestPoints;
 	boolean questsRead;
@@ -60,6 +62,8 @@ public class PlayerSnapshot
 	@Builder.Default
 	Map<Integer, Charge> charges = Map.of();
 	int freeInventorySlots;
+	/** Kg, as the game shows it: what is carried and worn, weight-reducing pieces taking off theirs. */
+	int weight;
 	/** Placeholders left out; empty except in a banked snapshot. */
 	@Builder.Default
 	Map<Integer, Integer> bank = Map.of();
@@ -93,13 +97,13 @@ public class PlayerSnapshot
 	/** Whether an inventory item's name starts with {@code nameStart}, lower case. */
 	public boolean carriesItemNamed(String nameStart, IntFunction<String> names)
 	{
-		return inventory.keySet().stream().anyMatch(id -> names.apply(id).toLowerCase().startsWith(nameStart));
+		return inventory.keySet().stream().anyMatch(id -> names.apply(id).toLowerCase(Locale.ROOT).startsWith(nameStart));
 	}
 
 	/** Whether an item in the inventory or worn has a name starting with {@code nameStart}, lower case. */
 	public boolean holdsOrWearsItemNamed(String nameStart, IntFunction<String> names)
 	{
-		return carriedIds().stream().anyMatch(id -> names.apply(id).toLowerCase().startsWith(nameStart));
+		return carriedIds().stream().anyMatch(id -> names.apply(id).toLowerCase(Locale.ROOT).startsWith(nameStart));
 	}
 
 	public int count(Container container, int itemId)
@@ -179,9 +183,33 @@ public class PlayerSnapshot
 		return itemIds.stream().map(id -> new Item(id, 1)).toArray(Item[]::new);
 	}
 
+	/** A container slot that holds an item: an empty one reads as id -1 or quantity 0. */
+	public static boolean isRealItem(Item item)
+	{
+		return item.getId() > 0 && item.getQuantity() > 0;
+	}
+
+	/** A recording made before the tracks were read holds none, not an empty set. */
+	public boolean isLocked(String track)
+	{
+		return lockedTrackNames != null && lockedTrackNames.contains(track);
+	}
+
+	/** The Warriors' Guild's combined level: Attack and Strength together, and any need is met by 99 in one. */
+	public int guildLevel()
+	{
+		return real(Skill.ATTACK) == Experience.MAX_REAL_LEVEL || real(Skill.STRENGTH) == Experience.MAX_REAL_LEVEL ? Integer.MAX_VALUE : real(Skill.ATTACK) + real(Skill.STRENGTH);
+	}
+
 	public boolean finished(Quest quest)
 	{
 		return quests.get(quest) == QuestState.FINISHED;
+	}
+
+	public boolean started(Quest quest)
+	{
+		QuestState state = quests.get(quest);
+		return state != null && state != QuestState.NOT_STARTED;
 	}
 
 	/** Null when the snapshot didn't read it. */

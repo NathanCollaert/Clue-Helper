@@ -4,14 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
+import com.cluehelper.Golden;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +42,6 @@ public class CoreDriftTest
 	private static final Path ACTUAL = Paths.get("build/drift/core-steps.tsv");
 	private static final Path VIEW_ROWS = Paths.get("build/drift/steps.json");
 	private static final String SPOT_PREFIX = "spot:";
-	private static final int MOST_DIFF_LINES = 40;
 
 	private static final Set<String> EXPECTED_WITHOUT_ROW = new TreeSet<>(List.of(
 		"cryptic:search a crate in the haymaker's arms.",
@@ -55,6 +51,7 @@ public class CoreDriftTest
 
 	private static StepIndex index;
 	private static Map<String, StepLoader.CacheSpot> cacheSpots;
+	private static Map<String, List<CacheRow>> cacheRows;
 	private static Map<String, ClueScroll> steps;
 	private static final Map<String, List<String>> SOURCES_BY_KEY = new TreeMap<>();
 	/** Step key → snapshot columns → the var states that resolve to them. */
@@ -67,6 +64,7 @@ public class CoreDriftTest
 	{
 		index = StepIndex.read(new Gson());
 		cacheSpots = StepLoader.cacheSpots();
+		cacheRows = StepLoader.cacheRows();
 		steps = CoreClues.steps();
 		ClueScrollPlugin plugin = CoreClues.plugin();
 		StepResolver resolver = new StepResolver(() -> index);
@@ -123,9 +121,9 @@ public class CoreDriftTest
 		assertEquals("hot/cold spots core no longer has", Set.of(), difference(cacheSpots.keySet(), spotNames));
 
 		Set<String> withoutRow = new TreeSet<>();
-		index.getSteps().forEach((key, entry) ->
+		index.getSteps().keySet().forEach(key ->
 		{
-			if (entry.getRows().isEmpty())
+			if (rowsOf(key).isEmpty())
 			{
 				withoutRow.add(key);
 			}
@@ -139,9 +137,8 @@ public class CoreDriftTest
 		}
 		assertEquals(EXPECTED_WITHOUT_ROW, withoutRow);
 
-		StepIndex.Entry nieveOrSteve = index.entry("anagram:12059");
 		assertEquals("I EVEN / VESTE owns one row per branch of varbit 5037", List.of("varbit 5037 = 0", "varbit 5037 != 0"),
-			nieveOrSteve.getRows().stream().map(row -> row.getWhen().toString()).collect(Collectors.toList()));
+			rowsOf("anagram:12059").stream().map(row -> row.getWhen().toString()).collect(Collectors.toList()));
 	}
 
 	/** The step files' contract with the guide: a broken row would only show as a step with no route or no stage. */
@@ -151,7 +148,7 @@ public class CoreDriftTest
 		List<String> broken = new ArrayList<>();
 		index.getSteps().forEach((key, entry) ->
 		{
-			boolean coreOnly = entry.getRows().isEmpty();
+			boolean coreOnly = rowsOf(key).isEmpty();
 			if (entry.getTier() == null && !coreOnly)
 			{
 				broken.add(key + ": no tier");
@@ -167,7 +164,7 @@ public class CoreDriftTest
 					broken.add(key + ": kill target without an area or a reach note");
 				}
 			}
-			StepIndex.WayIn way = entry.getEntry();
+			StepIndex.WayIn way = entry.getWayIn();
 			if (way != null && (way.getTile() == null || way.getTo() == null || !way.isInside(way.getTo()) || way.isInside(way.getTile())))
 			{
 				broken.add(key + ": way in must start outside its box and land inside it");
@@ -186,18 +183,13 @@ public class CoreDriftTest
 	{
 		List<String> actual = snapshotLines();
 		Files.createDirectories(ACTUAL.getParent());
-		Files.write(ACTUAL, actual, StandardCharsets.UTF_8);
 		writeViewRows();
-
-		List<String> golden = golden();
-		if (!golden.equals(actual))
-		{
-			fail("core's resolved steps differ from " + GOLDEN + " (actual in " + ACTUAL + "):\n" + diff(golden, actual));
-		}
+		Golden.assertMatches("core's resolved steps", Golden.resource(GOLDEN), actual, ACTUAL,
+			"read the diff, then copy " + ACTUAL + " over src/test/resources" + GOLDEN);
 	}
 
 	@Test
-	public void threeStepTakesItsPartsRowsAndShrinksAsPartsAreSolved() throws ReflectiveOperationException
+	public void threeStepShrinksAsPartsAreSolved() throws ReflectiveOperationException
 	{
 		CoreClues.setVarState(0);
 		List<Map.Entry<CrypticClue, Boolean>> parts = new ArrayList<>();
@@ -215,7 +207,6 @@ public class CoreDriftTest
 		assertEquals("master", whole.getTier());
 		assertNotSame(StepIndex.Entry.NONE, whole.getData());
 		assertEquals(TargetKind.SEQUENCE, whole.getKind());
-		assertEquals(3, whole.getCacheRows().size());
 		assertEquals(3, whole.getTargets().size());
 
 		parts.get(0).setValue(true);
@@ -253,9 +244,9 @@ public class CoreDriftTest
 			String.join("|", step.getNpcs()),
 			step.getRegions().stream().map(String::valueOf).collect(Collectors.joining("|")),
 			step.getObjectIds().stream().map(String::valueOf).collect(Collectors.joining("|")),
-			String.join("|", step.getObjectNames()),
+			String.join("|", ObjectNames.core(step.getKey())),
 			RequirementsText.describe(step.getRequirements()),
-			step.getCacheRows().stream().map(row -> String.valueOf(row.getId())).collect(Collectors.joining("|")),
+			rowsOf(step.getKey()).stream().map(row -> String.valueOf(row.getId())).collect(Collectors.joining("|")),
 			oneLine(step.getText()));
 	}
 
@@ -287,9 +278,9 @@ public class CoreDriftTest
 			row.put("targets", tiles(step.getTargets()));
 			row.put("targetCount", step.getTargets().size());
 			row.put("npcs", String.join(", ", step.getNpcs()));
-			row.put("objects", step.getObjectIds() + " " + step.getObjectNames());
+			row.put("objects", step.getObjectIds() + " " + ObjectNames.core(key));
 			row.put("needs", RequirementsText.describe(step.getRequirements()));
-			row.put("rows", step.getCacheRows().stream().map(CacheRow::getName).collect(Collectors.joining(", ")));
+			row.put("rows", rowsOf(key).stream().map(CacheRow::getName).collect(Collectors.joining(", ")));
 			row.put("branches", SNAPSHOT.get(key).size());
 			row.put("text", oneLine(step.getText()));
 			rows.add(row);
@@ -297,37 +288,9 @@ public class CoreDriftTest
 		Files.write(VIEW_ROWS, new GsonBuilder().disableHtmlEscaping().create().toJson(rows).getBytes(StandardCharsets.UTF_8));
 	}
 
-	private static List<String> golden() throws IOException
+	private static List<CacheRow> rowsOf(String key)
 	{
-		try (InputStream in = CoreDriftTest.class.getResourceAsStream(GOLDEN))
-		{
-			if (in == null)
-			{
-				return List.of();
-			}
-			try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)))
-			{
-				return reader.lines().collect(Collectors.toList());
-			}
-		}
-	}
-
-	private static String diff(List<String> golden, List<String> actual)
-	{
-		Set<String> goldenSet = new TreeSet<>(golden);
-		Set<String> actualSet = new TreeSet<>(actual);
-		List<String> out = new ArrayList<>();
-		for (String line : difference(goldenSet, actualSet))
-		{
-			out.add("- " + line);
-		}
-		for (String line : difference(actualSet, goldenSet))
-		{
-			out.add("+ " + line);
-		}
-		out.sort((a, b) -> a.substring(2).compareTo(b.substring(2)));
-		int shown = Math.min(out.size(), MOST_DIFF_LINES);
-		return String.join("\n", out.subList(0, shown)) + (out.size() > shown ? "\n… " + (out.size() - shown) + " more" : "");
+		return cacheRows.getOrDefault(key, List.of());
 	}
 
 	private static String tiles(List<WorldPoint> points)

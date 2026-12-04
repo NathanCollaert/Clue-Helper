@@ -1,10 +1,15 @@
 package com.cluehelper.route;
 
 import com.cluehelper.transport.*;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.stream.Collectors;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -18,6 +23,7 @@ public final class WalkLoader
 	public static final Path JSON = Paths.get("src/main/resources/com/cluehelper/route/walk", WalkTable.JSON);
 	public static final Path COLUMNS = Paths.get("src/main/resources/com/cluehelper/route/walk", WalkTable.COLUMNS);
 	private static final Path SOURCES = Paths.get("src/test/resources/com/cluehelper/route/walk");
+	private static final Path STEP_SOURCES = Paths.get("src/test/resources/com/cluehelper/step/steps");
 	private static final List<String> GATE_COLUMNS = List.of(RequirementParser.SKILLS, RequirementParser.QUESTS,
 		RequirementParser.VARBITS, RequirementParser.VARPS, RequirementParser.ITEMS);
 	private static final int FIRST_GATE_COLUMN = 1;
@@ -26,6 +32,7 @@ public final class WalkLoader
 	private static final int FIRST_BANK_COLUMN = 2;
 	/** The option of the webs' rows: their gate is the one {@link SceneDoors} opens webs by. */
 	private static final String SLASH = "Slash";
+	private static final String TALK_TO = "Talk to";
 
 	private final RequirementParser parser = new RequirementParser();
 	private WorldPoint[] tiles;
@@ -39,6 +46,7 @@ public final class WalkLoader
 	private int[] entryOpen;
 	private int[] entryAlternative;
 	private int[] entryAlternativeGateSet;
+	private int[] entryExit;
 	private int[] reverseStart;
 	private int[] reverseEntry;
 	private int[] entryFrom;
@@ -51,8 +59,13 @@ public final class WalkLoader
 	public static class Baked
 	{
 		Map<String, Object> json;
+		Map<String, int[]> columnsByField;
+
 		/** Uncompressed: each column its length, then its values, as big-endian ints. */
-		byte[] columns;
+		public byte[] getColumns() throws IOException
+		{
+			return columns(columnsByField.values());
+		}
 	}
 
 	private WalkLoader()
@@ -68,19 +81,28 @@ public final class WalkLoader
 	public static List<Requirements> gates() throws IOException
 	{
 		WalkLoader loader = new WalkLoader();
-		return loader.requirements(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS);
+		return loader.requirements(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS);
+	}
+
+	/** What the gates' and the banks' requirement cells hold that can't be read. */
+	public static List<String> requirementErrors() throws IOException
+	{
+		RequirementParser parser = new RequirementParser();
+		List<Map<String, String>> cells = new ArrayList<>(cellsByKey(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS));
+		cells.addAll(cellsByKey(rows(Table.BANKS), FIRST_BANK_COLUMN, BANK_COLUMNS));
+		return cells.stream().flatMap(row -> parser.errors(row).stream()).collect(Collectors.toList());
 	}
 
 	private Baked bake() throws IOException
 	{
-		readNodes(rows("nodes.tsv"));
+		readNodes(rows(Table.NODES));
 		readTable(new Varints(Files.readAllBytes(SOURCES.resolve("table.bin"))));
 		readRows(new Varints(Files.readAllBytes(SOURCES.resolve("rows.bin"))));
 		indexReverse();
-		List<Requirements> gates = requirements(rows("gates.tsv"), FIRST_GATE_COLUMN, GATE_COLUMNS);
-		Map<Long, Exit> exits = exits(rows("exits.tsv"));
-		Map<Long, List<Exit>> rowObjects = rowObjects(rows("row-objects.tsv"));
-		Map<Integer, List<Bank>> banks = banks(rows("banks.tsv"));
+		List<Requirements> gates = requirements(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS);
+		Map<Long, Exit> exits = exits(rows(Table.EXITS));
+		Map<Long, List<Exit>> rowObjects = rowObjects(rows(Table.ROW_OBJECTS));
+		Map<Integer, List<Bank>> banks = banks(rows(Table.BANKS));
 		List<Requirements> watchedRequirements = new ArrayList<>(gates);
 		banks.values().forEach(atNode -> atNode.forEach(bank -> watchedRequirements.add(bank.getRequirements())));
 
@@ -97,13 +119,36 @@ public final class WalkLoader
 		json.put("rowObjectsAt", rowObjectsAt(rowObjects));
 		json.put("slashGate", slashGate(rowObjects));
 		Map<VarCheck.Kind, Set<Integer>> watched = watchedVars(watchedRequirements);
+		watched.get(VarCheck.Kind.VARBIT).addAll(stepNeedVars("varbit"));
+		watched.get(VarCheck.Kind.VARP).addAll(stepNeedVars("varp"));
 		json.put("watchedVarbits", watched.get(VarCheck.Kind.VARBIT));
 		json.put("watchedVarps", watched.get(VarCheck.Kind.VARP));
-		return new Baked(json, columns(entryStart, entryTo, entryFull, entryGateSet, entryOpen, entryAlternative,
-			entryAlternativeGateSet, reverseStart, reverseEntry, entryFrom, rowOrigin, rowDest, rowCost, rowGate));
+		return new Baked(json, columnsByField());
 	}
 
-	private static byte[] columns(int[]... columns) throws IOException
+	/** In the order {@link WalkTable#load} reads them, by the name of the table's field each one fills. */
+	private Map<String, int[]> columnsByField()
+	{
+		Map<String, int[]> columns = new LinkedHashMap<>();
+		columns.put("entryStart", entryStart);
+		columns.put("entryTo", entryTo);
+		columns.put("entryFull", entryFull);
+		columns.put("entryGateSet", entryGateSet);
+		columns.put("entryOpen", entryOpen);
+		columns.put("entryAlternative", entryAlternative);
+		columns.put("entryAlternativeGateSet", entryAlternativeGateSet);
+		columns.put("entryExit", entryExit);
+		columns.put("reverseStart", reverseStart);
+		columns.put("reverseEntry", reverseEntry);
+		columns.put("entryFrom", entryFrom);
+		columns.put("rowOrigin", rowOrigin);
+		columns.put("rowDest", rowDest);
+		columns.put("rowCost", rowCost);
+		columns.put("rowGate", rowGate);
+		return columns;
+	}
+
+	private static byte[] columns(Collection<int[]> columns) throws IOException
 	{
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes))
@@ -179,6 +224,21 @@ public final class WalkLoader
 		entryOpen = open.toArray();
 		entryAlternative = alternative.toArray();
 		entryAlternativeGateSet = alternativeSet.toArray();
+		entryExit = new int[entryTo.length];
+		Arrays.fill(entryExit, -1);
+		for (int node = 0; node < nodes; node++)
+		{
+			for (int exits = in.next(); exits > 0; exits--)
+			{
+				int row = in.next();
+				int position = 0;
+				for (int crossing = in.next(); crossing > 0; crossing--)
+				{
+					position += in.next();
+					entryExit[entryStart[node] + position] = row;
+				}
+			}
+		}
 	}
 
 	private void readRows(Varints in)
@@ -276,8 +336,8 @@ public final class WalkLoader
 				}
 				Set<Integer> forms = new TreeSet<>(first.getOtherForms());
 				forms.add(later.getObjectId());
-				return new Exit(first.getOrigin(), first.getDestination(), first.getOption(), first.getTarget(),
-					first.getObjectId(), forms, first.getChat());
+				return new Exit(first.getOrigin(), first.getDestination(), first.getOption(), first.getTarget(), first.getText(),
+					first.getObjectId(), forms, first.getChat(), first.getClosed());
 			});
 		}
 		return byRow;
@@ -322,6 +382,35 @@ public final class WalkLoader
 	}
 
 	/** Every var a gate reads, directly or as an item clause's var branch, by kind. */
+	/**
+	 * The varbits or varps ({@code kind}) a step's needs read (an unlocked emote, a quest's stage). The plugin reads
+	 * only the vars it watches, and it watches this table's from the start, so a step need's var is listed here too.
+	 */
+	private static Set<Integer> stepNeedVars(String kind) throws IOException
+	{
+		Set<Integer> vars = new TreeSet<>();
+		try (DirectoryStream<Path> files = Files.newDirectoryStream(STEP_SOURCES, "*.json"))
+		{
+			for (Path file : files)
+			{
+				JsonObject steps = new Gson().fromJson(Files.readString(file, StandardCharsets.UTF_8), JsonObject.class).getAsJsonObject("steps");
+				for (Map.Entry<String, JsonElement> step : steps.entrySet())
+				{
+					JsonElement needs = step.getValue().getAsJsonObject().get("needs");
+					for (JsonElement need : needs == null ? new JsonArray() : needs.getAsJsonArray())
+					{
+						JsonElement var = need.getAsJsonObject().get(kind);
+						if (var != null)
+						{
+							vars.add(var.getAsInt());
+						}
+					}
+				}
+			}
+		}
+		return vars;
+	}
+
 	private static Map<VarCheck.Kind, Set<Integer>> watchedVars(List<Requirements> requirements)
 	{
 		Map<VarCheck.Kind, Set<Integer>> watched = new EnumMap<>(VarCheck.Kind.class);
@@ -347,7 +436,21 @@ public final class WalkLoader
 	private static Exit rowAction(String[] c, Set<Integer> otherForms)
 	{
 		int objectId = c[4].isEmpty() ? -1 : Integer.parseInt(c[4]);
-		return new Exit(parseTile(c[0]), parseTile(c[1]), c[2], c[3], objectId, otherForms, c.length > 5 ? c[5] : "");
+		int closed = c.length > 6 && !c[6].isEmpty() ? Integer.parseInt(c[6]) : -1;
+		return new Exit(parseTile(c[0]), parseTile(c[1]), c[2], c[3], exitText(c[2], c[3]), objectId, otherForms, c.length > 5 ? c[5] : "",
+			closed);
+	}
+
+	/** The guide's line for a row's option and its object or NPC name, which is empty when unknown. */
+	private static String exitText(String menuOption, String targetName)
+	{
+		String target = targetName.isEmpty() ? "exit" : targetName.toLowerCase();
+		String option = menuOption.replace('-', ' ');
+		if (option.equals(TALK_TO) && !targetName.isEmpty())
+		{
+			return TALK_TO + " " + targetName;
+		}
+		return option.isEmpty() ? "Take the " + target : option + (option.equals("Travel") ? " with the " : " the ") + target;
 	}
 
 	private static WorldPoint parseTile(String cell)
@@ -359,25 +462,30 @@ public final class WalkLoader
 	/** The requirement columns from {@code first} on, one per key; a short row leaves the rest empty. */
 	private List<Requirements> requirements(List<String[]> rows, int first, List<String> keys)
 	{
-		List<Requirements> parsed = new ArrayList<>();
+		return cellsByKey(rows, first, keys).stream().map(parser::parse).collect(Collectors.toList());
+	}
+
+	private static List<Map<String, String>> cellsByKey(List<String[]> rows, int first, List<String> keys)
+	{
+		List<Map<String, String>> byKey = new ArrayList<>();
 		for (String[] cells : rows)
 		{
-			Map<String, String> byKey = new HashMap<>();
+			Map<String, String> row = new HashMap<>();
 			for (int i = 0; i < keys.size(); i++)
 			{
-				byKey.put(keys.get(i), first + i < cells.length ? cells[first + i] : "");
+				row.put(keys.get(i), first + i < cells.length ? cells[first + i] : "");
 			}
-			parsed.add(parser.parse(byKey));
+			byKey.add(row);
 		}
-		return parsed;
+		return byKey;
 	}
 
 	/** The tab-separated rows after the header; blank and # lines left out. */
-	private static List<String[]> rows(String table) throws IOException
+	private static List<String[]> rows(Table table) throws IOException
 	{
 		List<String[]> rows = new ArrayList<>();
 		boolean header = true;
-		for (String line : Files.readAllLines(SOURCES.resolve(table), StandardCharsets.UTF_8))
+		for (String line : Files.readAllLines(SOURCES.resolve(table.file), StandardCharsets.UTF_8))
 		{
 			if (line.isEmpty() || line.startsWith("#"))
 			{
@@ -385,12 +493,44 @@ public final class WalkLoader
 			}
 			if (header)
 			{
+				table.checkHeader(line);
 				header = false;
 				continue;
 			}
 			rows.add(line.split("\t", -1));
 		}
 		return rows;
+	}
+
+	/** The generated tables, each with the header its generator writes: the loader reads their cells by position. */
+	private enum Table
+	{
+		GATES("gates.tsv", "id", RequirementParser.SKILLS, RequirementParser.QUESTS, RequirementParser.VARBITS,
+			RequirementParser.VARPS, RequirementParser.ITEMS),
+		BANKS("banks.tsv", "Tile", "Name", RequirementParser.MEMBERS, RequirementParser.SKILLS, RequirementParser.QUESTS,
+			RequirementParser.VARBITS, RequirementParser.VARPS, RequirementParser.ITEMS, "GroupStorage"),
+		EXITS("exits.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat", "Closed"),
+		ROW_OBJECTS("row-objects.tsv", "Origin", "Destination", "Option", "Object", "ObjectId", "Chat"),
+		NODES("nodes.tsv", "id", "x", "y", "z", "placedX", "placedY", "placedZ", "kinds");
+
+		private final String file;
+		private final List<String> columns;
+
+		Table(String file, String... columns)
+		{
+			this.file = file;
+			this.columns = List.of(columns);
+		}
+
+		private void checkHeader(String line)
+		{
+			List<String> found = List.of(line.split("\t", -1));
+			if (!found.equals(columns))
+			{
+				throw new IllegalStateException(file + " has the columns " + found + ", WalkLoader reads " + columns
+					+ ": the walk generator and the loader disagree");
+			}
+		}
 	}
 
 	private static final class Varints

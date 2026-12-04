@@ -1,9 +1,7 @@
 package com.cluehelper.player;
 
-import com.cluehelper.Tables;
-import com.cluehelper.guide.FairyDials;
+import com.cluehelper.*;
 import com.cluehelper.memory.*;
-import com.google.gson.Gson;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
@@ -24,6 +22,11 @@ import net.runelite.api.gameval.VarbitID;
 public class PlayerModel
 {
 	private static final PlayerSnapshot EMPTY = PlayerSnapshot.builder().build();
+	/**
+	 * Health and prayer points below the level come back on their own, and no requirement reads them: only a boost goes
+	 * into the snapshot, so a hit or a prayer drain plans nothing again.
+	 */
+	private static final Set<Skill> SPENT_LEVELS = EnumSet.of(Skill.HITPOINTS, Skill.PRAYER);
 	private static final Set<Integer> RUNE_POUCHES = Tables.idSet("rune pouches");
 	private static final int[] POUCH_TYPES = Tables.rows("rune pouch slots").stream().mapToInt(row -> row.id(0)).toArray();
 	private static final int[] POUCH_QUANTITIES = Tables.rows("rune pouch slots").stream().mapToInt(row -> row.id(1)).toArray();
@@ -56,7 +59,7 @@ public class PlayerModel
 	@Inject
 	MusicTracks musicTracks;
 	@Inject
-	Gson gson;
+	BundledData bundledData;
 	final List<Consumer<PlayerSnapshot>> listeners = new CopyOnWriteArrayList<>();
 	final Queue<Integer> pendingVarbits = new ConcurrentLinkedQueue<>();
 	final Queue<Integer> pendingVarps = new ConcurrentLinkedQueue<>();
@@ -67,16 +70,17 @@ public class PlayerModel
 	Map<Quest, QuestState> quests = Map.of();
 	boolean questsRead;
 	volatile boolean questsDirty;
-	int lockedMusicTracks;
+	Set<String> lockedTrackNames = Set.of();
 	int missingQuestPoints;
 	volatile boolean musicDirty;
 	volatile boolean dirty;
+	/** Between logging in or hopping and the scene: every scene load ends in LOGGED_IN, a teleport's too. */
+	boolean loginPending;
 	HouseState house = HouseState.NONE;
 	long memoryVersion = -1;
 	long version;
-	Map<Integer, Integer> fakeCarried = Map.of();
 
-	/** Null until the first tick after login. */
+	/** Null until the rune data has loaded, and for good when it is unreadable. */
 	@Getter
 	volatile RuneModel runeModel;
 	/** Null while logged out. */
@@ -106,8 +110,10 @@ public class PlayerModel
 		varbits.addAll(ChargeReader.chargeVarbits());
 		varbits.addAll(GrownPatches.allotmentVarbits());
 		watch(varbits, OWN_VARPS);
+		bundledData.getRunes().thenAccept(runes -> runeModel = runes);
 		dirty = true;
 		questsDirty = true;
+		musicDirty = true;
 	}
 
 	public void stop()
@@ -131,10 +137,15 @@ public class PlayerModel
 
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOGGED_IN)
+		if (event.getGameState() == GameState.LOGGING_IN || event.getGameState() == GameState.HOPPING)
 		{
-			questsDirty = true;
-			musicDirty = true;
+			loginPending = true;
+		}
+		else if (event.getGameState() == GameState.LOGGED_IN)
+		{
+			questsDirty |= loginPending;
+			musicDirty |= loginPending;
+			loginPending = false;
 			dirty = true;
 		}
 		else if (event.getGameState() == GameState.LOGIN_SCREEN)
@@ -227,14 +238,9 @@ public class PlayerModel
 
 	public void onGameTick()
 	{
-		if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null)
+		if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null || runeModel == null)
 		{
 			return;
-		}
-		if (runeModel == null)
-		{
-			runeModel = RuneModel.read(gson);
-			dirty = true;
 		}
 		resolveWatches();
 		Position now = readPosition();
@@ -261,7 +267,7 @@ public class PlayerModel
 		if (musicDirty)
 		{
 			musicDirty = false;
-			lockedMusicTracks = musicTracks.locked();
+			lockedTrackNames = musicTracks.locked();
 			dirty = true;
 		}
 		if (dirty)
@@ -300,13 +306,6 @@ public class PlayerModel
 		{
 			pendingRevertSinceTick = last == null ? UNKNOWN_TICK : client.getTickCount();
 		}
-	}
-
-	/** Client thread. Dev builds only: items to see in the inventory on top of the real ones; empty for none. */
-	public void fakeCarried(Map<Integer, Integer> items)
-	{
-		fakeCarried = Map.copyOf(items);
-		dirty = true;
 	}
 
 	private void resolveWatches()
@@ -372,23 +371,8 @@ public class PlayerModel
 	private PlayerSnapshot build(Position now)
 	{
 		Map<Integer, Integer> inventory = counted(contents(InventoryID.INV));
-		fakeCarried.forEach((id, quantity) -> inventory.merge(id, quantity, Integer::sum));
-		ItemContainer inventoryContainer = client.getItemContainer(InventoryID.INV);
-		int usedSlots = inventoryContainer == null ? 0 : (int) Arrays.stream(inventoryContainer.getItems())
-			.filter(item -> item.getId() > 0 && item.getQuantity() > 0).count();
 		Map<Integer, Integer> worn = counted(contents(InventoryID.WORN));
 		boolean pouchHeld = inventory.keySet().stream().anyMatch(RUNE_POUCHES::contains);
-		Map<Integer, Integer> varbits = new HashMap<>();
-		watchedVarbits.forEach(id -> varbits.put(id, client.getVarbitValue(id)));
-		Map<Integer, Integer> varps = new HashMap<>();
-		watchedVarps.forEach(id -> varps.put(id, client.getVarpValue(id)));
-		Map<Skill, Integer> boosted = new EnumMap<>(Skill.class);
-		Map<Skill, Integer> real = new EnumMap<>(Skill.class);
-		for (Skill skill : Skill.values())
-		{
-			boosted.put(skill, client.getBoostedSkillLevel(skill));
-			real.put(skill, client.getRealSkillLevel(skill));
-		}
 		Set<Integer> held = new HashSet<>(inventory.keySet());
 		held.addAll(worn.keySet());
 		Set<WorldType> worldTypes = client.getWorldType();
@@ -402,21 +386,21 @@ public class PlayerModel
 			.inventory(bankMemory.withKit(inventory))
 			.worn(worn)
 			.pouch(pouchHeld ? pouch() : Map.of())
-			.boostedLevels(boosted)
-			.realLevels(real)
+			.boostedLevels(boostedLevels())
+			.realLevels(realLevels())
 			.totalLevel(client.getTotalLevel())
 			.combatLevel(client.getLocalPlayer().getCombatLevel())
-			.questPoints(client.getVarpValue(VarPlayerID.QP))
-			.lockedMusicTracks(lockedMusicTracks)
+			.lockedMusicTracks(lockedTrackNames.size())
+			.lockedTrackNames(lockedTrackNames)
 			.missingQuestPoints(missingQuestPoints)
 			.questsRead(questsRead)
 			.quests(quests)
-			.varbits(varbits)
-			.varps(varps)
-			.unknownVars(PlayerSnapshot.UnknownVars.UNREAD)
+			.varbits(watched(watchedVarbits, client::getVarbitValue))
+			.varps(watched(watchedVarps, client::getVarpValue))
 			.spellbook(spellbook())
 			.charges(charges(held))
-			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - usedSlots))
+			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - usedInventorySlots()))
+			.weight(client.getWeight())
 			.house(house)
 			.plantedTrees(grownPatches.grown())
 			.growingAllotments(grownPatches.growingAllotments())
@@ -425,10 +409,44 @@ public class PlayerModel
 			.build();
 	}
 
+	private int usedInventorySlots()
+	{
+		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		return inventory == null ? 0 : (int) Arrays.stream(inventory.getItems()).filter(PlayerSnapshot::isRealItem).count();
+	}
+
+	private static Map<Integer, Integer> watched(Set<Integer> ids, IntUnaryOperator read)
+	{
+		Map<Integer, Integer> values = new HashMap<>();
+		ids.forEach(id -> values.put(id, read.applyAsInt(id)));
+		return values;
+	}
+
+	private Map<Skill, Integer> boostedLevels()
+	{
+		Map<Skill, Integer> boosted = new EnumMap<>(Skill.class);
+		for (Skill skill : Skill.values())
+		{
+			int current = client.getBoostedSkillLevel(skill);
+			boosted.put(skill, SPENT_LEVELS.contains(skill) ? Math.max(current, client.getRealSkillLevel(skill)) : current);
+		}
+		return boosted;
+	}
+
+	private Map<Skill, Integer> realLevels()
+	{
+		Map<Skill, Integer> real = new EnumMap<>(Skill.class);
+		for (Skill skill : Skill.values())
+		{
+			real.put(skill, client.getRealSkillLevel(skill));
+		}
+		return real;
+	}
+
 	/** The code the rings' Last-destination goes to, or null before the player's first ring teleport. */
 	private String lastFairyRing()
 	{
-		return client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) == 0 ? null : FairyDials.code(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC));
+		return client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) == 0 ? null : FairyCode.of(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC));
 	}
 
 	private Map<Integer, Integer> contents(int containerId)
@@ -439,7 +457,7 @@ public class PlayerModel
 		{
 			for (Item item : container.getItems())
 			{
-				if (item.getId() > 0 && item.getQuantity() > 0)
+				if (PlayerSnapshot.isRealItem(item))
 				{
 					contents.merge(item.getId(), item.getQuantity(), Integer::sum);
 				}
@@ -471,14 +489,13 @@ public class PlayerModel
 			Math.max(0, SpellbookState.CAPE_CHANGES_PER_DAY - client.getVarbitValue(VarbitID.SB_SWAP_CHECK)),
 			client.getVarbitValue(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED) == 1,
 			quests.get(Quest.DESERT_TREASURE_I) == QuestState.FINISHED,
-			quests.get(Quest.LUNAR_DIPLOMACY) == QuestState.FINISHED,
-			quests.get(Quest.DREAM_MENTOR) == QuestState.FINISHED);
+			quests.get(Quest.LUNAR_DIPLOMACY) == QuestState.FINISHED);
 	}
 
 	private static String dormantReason(Set<WorldType> worldTypes)
 	{
 		return worldTypes.stream().filter(DORMANT_WORLDS::contains).findFirst()
-			.map(type -> type.name().toLowerCase().replace('_', ' ') + " world").orElse(null);
+			.map(type -> type.name().toLowerCase(Locale.ROOT).replace('_', ' ') + " world").orElse(null);
 	}
 
 	/** Client thread. Whether an inventory item's name starts with {@code nameStart}, lower case. */
@@ -491,12 +508,6 @@ public class PlayerModel
 	public boolean holdsOrWearsItemNamed(String nameStart)
 	{
 		return now().holdsOrWearsItemNamed(nameStart, id -> client.getItemDefinition(id).getName());
-	}
-
-	/** The planting places whose every allotment still grows a crop. */
-	public Set<WorldPoint> growingAllotments()
-	{
-		return now().getGrowingAllotments();
 	}
 
 	/** How many the inventory and worn hold together; 0 while logged out. */
@@ -534,7 +545,7 @@ public class PlayerModel
 	}
 
 	/** The snapshot, or an empty one while logged out. */
-	private PlayerSnapshot now()
+	public PlayerSnapshot now()
 	{
 		PlayerSnapshot snapshot = getSnapshot();
 		return snapshot == null ? EMPTY : snapshot;

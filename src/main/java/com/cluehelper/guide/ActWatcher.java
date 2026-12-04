@@ -39,8 +39,9 @@ public class ActWatcher
 	int uriTick = NEVER;
 	int challengeTick = NEVER;
 	int enemyTick = NEVER;
+	/** The double agent, wizard or guard attacking now; null when none is near. */
+	@Getter(AccessLevel.PACKAGE)
 	NPC enemy;
-	boolean inventoryChanged = true;
 	boolean challengeCarried;
 	/** The puzzle or light box carried, by name; null for none. */
 	@Getter(AccessLevel.PACKAGE)
@@ -68,29 +69,17 @@ public class ActWatcher
 		}
 	}
 
-	public void onItemContainerChanged(ItemContainerChanged event)
-	{
-		if (event.getContainerId() == InventoryID.INV)
-		{
-			inventoryChanged = true;
-		}
-	}
-
 	/** Call once per tick with the step being guided. */
 	void onGameTick(Step step)
 	{
 		int tick = client.getTickCount();
-		if (inventoryChanged)
+		boolean carried = CHALLENGE_ITEMS.stream().anyMatch(player::carriesItemNamed);
+		if (carried && !challengeCarried)
 		{
-			inventoryChanged = false;
-			boolean carried = CHALLENGE_ITEMS.stream().anyMatch(player::carriesItemNamed);
-			if (carried && !challengeCarried)
-			{
-				challengeTick = tick;
-			}
-			challengeCarried = carried;
-			box = BOXES.stream().filter(player::carriesItemNamed).findFirst().orElse(null);
+			challengeTick = tick;
 		}
+		challengeCarried = carried;
+		box = BOXES.stream().filter(player::carriesItemNamed).findFirst().orElse(null);
 		watchBox();
 		Player local = client.getLocalPlayer();
 		WorldPoint at = local == null ? null : local.getWorldLocation();
@@ -165,7 +154,7 @@ public class ActWatcher
 		switch (done)
 		{
 			case STASH_WITHDRAWN:
-				return withdrawTick >= since;
+				return holdsStashItems(since);
 			case STASH_DEPOSITED:
 				return depositTick >= since;
 			case URI_HERE:
@@ -180,16 +169,11 @@ public class ActWatcher
 			case SLOTS_EMPTY:
 			case ITEM_HELD:
 			case TRACK_PLAYING:
+			case UNDER_WEIGHT:
 				return false;
 			default:
 				throw new IllegalArgumentException("unhandled act end " + done);
 		}
-	}
-
-	/** The double agent, wizard or guard attacking now; null when none is near. */
-	NPC getEnemy()
-	{
-		return enemy;
 	}
 
 	boolean foughtSince(int tick)
@@ -199,13 +183,6 @@ public class ActWatcher
 
 	private static Set<Integer> enemyIds(Step step)
 	{
-		StepIndex.Entry data = step == null ? null : step.getData();
-		if (data == null)
-		{
-			return Set.of();
-		}
-		Set<Integer> ids = new HashSet<>();
-		data.getCombat().forEach(combat -> ids.addAll(combat.getNpcs()));
-		return ids;
+		return step == null ? Set.of() : step.getData().getEnemies();
 	}
 }

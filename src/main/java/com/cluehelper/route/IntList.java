@@ -8,6 +8,8 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PACKAGE)
 final class IntList
 {
+	static final int[] EMPTY = {};
+
 	int[] data = new int[256];
 	int size;
 

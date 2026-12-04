@@ -37,10 +37,18 @@ public class PlannerRunner
 	public <T> void submit(Supplier<T> job, Consumer<T> onResult)
 	{
 		long id = generation.incrementAndGet();
-		background.execute(() -> run(id, job, onResult));
+		try
+		{
+			background.execute(() -> run(id, job, onResult));
+		}
+		catch (RejectedExecutionException e)
+		{
+			finishIfLatest(id);
+			throw e;
+		}
 	}
 
-	public void cancelAll()
+	public synchronized void cancelAll()
 	{
 		finishedGeneration = generation.incrementAndGet();
 	}
@@ -66,6 +74,11 @@ public class PlannerRunner
 			log.warn("planner job failed", e);
 			finishIfLatest(id);
 			return;
+		}
+		catch (Error e)
+		{
+			finishIfLatest(id);
+			throw e;
 		}
 		if (isSuperseded(id))
 		{

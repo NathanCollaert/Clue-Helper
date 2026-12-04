@@ -1,6 +1,7 @@
 {
   "name": "uim",
   "description": "Ultimate Ironman: the mid-level Ironman with no bank; carries a few more teleports.",
+  "accountType": "ULTIMATE_IRONMAN",
   "members": true,
   "bank": false,
   "walkTier": "open",
@@ -37,8 +38,10 @@
   ],
   "vars": {
     "default": "fail",
-    "values": {
-      "4070": 0,
+    "varbits": {
+      "4070": 0
+    },
+    "varps": {
       "4560": 0
     }
   },
@@ -59,6 +62,7 @@
   ],
   "banked": [],
   "poh": "none",
+  "stash": "*",
   "types": [
     "FAIRY_RING",
     "SPIRIT_TREE",

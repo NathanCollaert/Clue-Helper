@@ -2,6 +2,7 @@ package com.cluehelper.ui;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.*;
+import com.cluehelper.step.SubStep;
 import java.awt.Graphics2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -21,6 +22,8 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	Highlighter highlighter;
 	@Inject
 	LeftClicks leftClicks;
+	@Inject
+	SceneOverlay sceneOverlay;
 
 	ItemHighlightOverlay()
 	{
@@ -33,12 +36,14 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem item)
 	{
 		boolean inBank = item.getWidget() != null && WidgetUtil.componentToInterface(item.getWidget().getId()) == InterfaceID.BANKMAIN;
-		if (!config.highlightItems() || !(inBank ? guide.getHighlights().getBankItems() : guide.getHighlights().getItems()).contains(itemId)
-			|| !inBank && (guide.isTravelling() || isUsedAfterTheBank()))
+		boolean usedOnPath = !inBank && sceneOverlay.pathItems().contains(itemId);
+		boolean marked = inBank ? guide.getHighlights().getBankItems().contains(itemId)
+			: guide.getHighlights().getItems().contains(itemId) || usedOnPath;
+		if (!config.highlightItems() || !marked || !inBank && (guide.isTravelling() || isUsedAfterTheBank()))
 		{
 			return;
 		}
-		boolean leftClick = inBank ? leftClicks.withdraws(itemId) : guide.getHighlights().getFillItems().contains(itemId);
+		boolean leftClick = inBank ? leftClicks.withdraws(itemId) : usedOnPath || guide.getHighlights().getFillItems().contains(itemId);
 		highlighter.item(graphics, itemId, item.getQuantity(), item.getCanvasBounds(), leftClick);
 	}
 

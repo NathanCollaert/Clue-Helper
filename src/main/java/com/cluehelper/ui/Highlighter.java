@@ -5,8 +5,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.RoundRectangle2D;
+import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.stream.IntStream;
@@ -17,8 +16,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
-import net.runelite.client.util.ColorUtil;
-import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.*;
 
 /**
  * How every Clue Helper highlight looks, so an overlay only decides what to highlight. Whatever is clicked is outlined
@@ -33,16 +31,14 @@ public class Highlighter
 {
 	/** Cyan, so nothing of ours can be mistaken for the Clue Scroll plugin's yellow arrow. */
 	static final Color COLOUR = new Color(64, 208, 255);
-	static final Color FILL = new Color(64, 208, 255, 40);
+	private static final Color FILL = new Color(64, 208, 255, 40);
 	static final Color ONE_CLICK_FILL = new Color(64, 208, 255, 90);
-	/** Where to stand: pale ice, close to the cyan of the line that leads there but apart from it. */
-	private static final Color TARGET = new Color(170, 235, 255, 230);
 	private static final int RIPPLE_ALPHA = 140;
 	private static final int RIPPLES = 2;
 	private static final long RIPPLE_MILLIS = 3200;
 	/** How much bigger than the tile a ring is when it has faded away. */
 	private static final double RIPPLE_GROWTH = 0.3;
-	/** A ring spreads no further than this past a larger shape (a whole patch): about as far as past one tile up close. */
+	/** A ring spreads no further than this past a tile seen up close. */
 	private static final double RIPPLE_MAX_SPREAD_PIXELS = 12;
 	private static final BasicStroke RIPPLE_STROKE = new BasicStroke(1.5f);
 	private static final int OUTLINE_WIDTH = 2;
@@ -87,7 +83,8 @@ public class Highlighter
 		}
 		try
 		{
-			Shape hiddenShape = isHidden(object) ? hiddenShape(object) : null;
+			// A ring's hub is only its flying butterflies, often too low or few to count as drawn: its mushrooms always are
+			Shape hiddenShape = !FAIRY_RINGS.contains(object.getId()) && isHidden(object) ? hiddenShape(object) : null;
 			if (hiddenShape != null)
 			{
 				box(graphics, hiddenShape);
@@ -142,9 +139,8 @@ public class Highlighter
 
 	/**
 	 * A scenery or ground object (God Wars' ice bridge) with no model at all, a flat click spot or flat ground (an empty
-	 * farming patch), or one whose every
-	 * face is skipped by the outline renderer (see-through) or never drawn by the client. A wall or wall decoration (the
-	 * Ferox Enclave's barriers) is hidden when none of its models has a drawn face.
+	 * farming patch), or one whose every face is skipped by the outline renderer (see-through) or never drawn by the
+	 * client. A wall or wall decoration (the Ferox Enclave's barriers) is hidden when none of its models has a drawn face.
 	 */
 	private static boolean isHidden(TileObject object)
 	{
@@ -212,24 +208,17 @@ public class Highlighter
 		return view != null && plane == view.getPlane();
 	}
 
+	/**
+	 * An item's outline fitted into {@code bounds}: the inventory icon's own size, or a larger picture (a scroll book
+	 * entry).
+	 */
 	public void item(Graphics2D graphics, int itemId, int quantity, Rectangle bounds, boolean leftClick)
 	{
 		if (leftClick)
 		{
-			BufferedImage image = itemManager.getImage(itemId, quantity, false);
-			graphics.drawImage(ImageUtil.fillImage(image, ONE_CLICK_FILL), bounds.x, bounds.y, null);
+			drawScaled(graphics, ImageUtil.fillImage(itemManager.getImage(itemId, quantity, false), ONE_CLICK_FILL), bounds);
 		}
-		graphics.drawImage(itemManager.getItemOutline(itemId, quantity, COLOUR), bounds.x, bounds.y, null);
-	}
-
-	/** An item's outline scaled into {@code bounds}, for a picture larger than the inventory icon (a scroll book entry). */
-	public void itemScaled(Graphics2D graphics, int itemId, Rectangle bounds, boolean leftClick)
-	{
-		if (leftClick)
-		{
-			drawScaled(graphics, ImageUtil.fillImage(itemManager.getImage(itemId, 1, false), ONE_CLICK_FILL), bounds);
-		}
-		drawScaled(graphics, itemManager.getItemOutline(itemId, 1, COLOUR), bounds);
+		drawScaled(graphics, itemManager.getItemOutline(itemId, quantity, COLOUR), bounds);
 	}
 
 	private static void drawScaled(Graphics2D graphics, BufferedImage image, Rectangle bounds)
@@ -280,14 +269,21 @@ public class Highlighter
 	/** A spot to walk to with nothing on it to outline: a steady outline, with rings slowly spreading from it. */
 	public void tile(Graphics2D graphics, Shape tile)
 	{
-		graphics.setStroke(STROKE);
-		graphics.setColor(TARGET);
-		graphics.draw(tile);
+		ground(graphics, tile);
 		double start = System.currentTimeMillis() % RIPPLE_MILLIS / (double) RIPPLE_MILLIS;
 		for (int ring = 0; ring < RIPPLES; ring++)
 		{
 			ripple(graphics, tile, (start + (double) ring / RIPPLES) % 1);
 		}
+	}
+
+	/**
+	 * Ground several tiles cover (a patch, the crevice), steady: rings spread from its middle would move a notch's sides
+	 * inward.
+	 */
+	public void ground(Graphics2D graphics, Shape outline)
+	{
+		outline(graphics, outline);
 	}
 
 	/** {@code phase} runs from 0, the ring on the tile's outline, to 1, the ring spread out and faded away. */
@@ -301,7 +297,7 @@ public class Highlighter
 		spread.scale(scale, scale);
 		spread.translate(-bounds.getCenterX(), -bounds.getCenterY());
 		graphics.setStroke(RIPPLE_STROKE);
-		graphics.setColor(ColorUtil.colorWithAlpha(TARGET, (int) (RIPPLE_ALPHA * (1 - phase))));
+		graphics.setColor(ColorUtil.colorWithAlpha(COLOUR, (int) (RIPPLE_ALPHA * (1 - phase))));
 		graphics.draw(spread.createTransformedShape(tile));
 	}
 }

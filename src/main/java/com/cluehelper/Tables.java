@@ -90,12 +90,8 @@ public final class Tables
 
 	private static Map<String, List<Row>> load()
 	{
-		try (InputStream in = Tables.class.getResourceAsStream(FILE))
+		try (InputStream in = BundledData.open(Tables.class, FILE))
 		{
-			if (in == null)
-			{
-				throw new IllegalStateException(FILE + " is missing");
-			}
 			return new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines()
 				.filter(line -> !line.isEmpty() && !line.startsWith("#"))
 				.map(line -> line.split("\t", -1))

@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,7 +44,7 @@ public final class Campaign
 	private static final String NOTE_FILE = "note.txt";
 	private static final String GUIDE_FILE = "guide-now.txt";
 	private static final String CHECK_FILE = "replay-check.txt";
-	private static final String SCREENSHOT_FILE = "screenshot.png";
+	private static final String SCREENSHOT_FILE = "screenshot.jpg";
 
 	/** Hands the Clue Scroll plugin a step's clue, or takes it away; client thread. */
 	public interface Clues
@@ -367,13 +366,8 @@ public final class Campaign
 				say("Not saved: the replay differs (" + change + "), see the log");
 				return;
 			}
+			Goldens.open().add(recording, STAGING);
 			Path golden = CampaignFiles.goldenFile(recording.tier, recording.key);
-			Files.createDirectories(golden.getParent());
-			Files.move(STAGING.resolve(golden.getFileName()), golden, StandardCopyOption.REPLACE_EXISTING);
-			if (recording.sceneFile != null)
-			{
-				Files.move(STAGING.resolve(recording.sceneFile), golden.resolveSibling(recording.sceneFile), StandardCopyOption.REPLACE_EXISTING);
-			}
 			log.info("{} {} finished: {}", TAG, recording.key, golden);
 			clientThread.invokeLater(() ->
 			{
@@ -496,7 +490,7 @@ public final class Campaign
 			for (String line : Files.readAllLines(CampaignFiles.CHANGED, StandardCharsets.UTF_8))
 			{
 				String[] parts = line.split("\t");
-				if (parts.length == 3 && parts[0].equals("route") && progress.status(parts[1]) == CampaignProgress.Status.FINISHED)
+				if (parts.length >= 3 && !parts[0].equals(ChangeReport.kind(Outcome.Change.TICKS)) && progress.status(parts[1]) == CampaignProgress.Status.FINISHED)
 				{
 					progress.statuses.put(parts[1], CampaignProgress.Status.RETEST);
 					log.info("{} {} changed: retest", TAG, parts[1]);

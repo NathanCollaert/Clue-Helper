@@ -69,7 +69,7 @@ final class GearActs
 			.distinct().collect(toList());
 		if (!off.isEmpty())
 		{
-			return act.toBuilder().text(TAKE_OFF_TEXT).items(names(off)).actItems(Set.copyOf(off)).tab(StepGuide.Tab.EQUIPMENT).build();
+			return act.toBuilder().text(TAKE_OFF_TEXT).items(names(off)).actItems(Set.copyOf(off)).tab(SubStep.Tab.EQUIPMENT).build();
 		}
 		List<ItemRequirement> unmet = unmet(act, step).stream().filter(requirement -> !EmptySlots.metByEmptySlots(requirement))
 			.collect(toList());
@@ -84,42 +84,20 @@ final class GearActs
 		{
 			return equipping(act, List.of(carriedCover), names(List.of(carriedCover)));
 		}
-		Map<ItemRequirement, List<Integer>> carried = new LinkedHashMap<>();
-		unmet.forEach(requirement -> carried.put(requirement, toEquip(requirement, worn, inventory)));
-		long notCarried = carried.values().stream().filter(List::isEmpty).count();
-		Integer cover = notCarried > 1 ? wayInCover(act, step) : null;
-		if (cover != null)
-		{
-			return equipping(act, List.of(), names(List.of(cover)));
-		}
 		List<Integer> chosen = new ArrayList<>();
 		List<String> names = new ArrayList<>();
-		carried.forEach((requirement, pieces) ->
+		for (ItemRequirement requirement : unmet)
 		{
+			List<Integer> pieces = toEquip(requirement, worn, inventory);
 			chosen.addAll(pieces);
 			names.addAll(pieces.isEmpty() ? List.of(requirement.getCollectiveName(client)) : names(pieces));
-		});
+		}
 		return equipping(act, chosen, names);
 	}
 
 	private static SubStep equipping(SubStep act, List<Integer> chosen, List<String> names)
 	{
 		return act.toBuilder().text(EQUIP_TEXT).items(names.stream().distinct().collect(toList())).actItems(Set.copyOf(chosen)).build();
-	}
-
-	/**
-	 * One item that is every one of the way in's needs at once (the Medallion of the Deep for the diving helmet and
-	 * apparatus); null for none. The fewest items to fetch when the player has two or more of the set to find.
-	 */
-	private Integer wayInCover(SubStep act, Step step)
-	{
-		if (!act.isWornWayIn())
-		{
-			return null;
-		}
-		List<StepIndex.Requires> needs = step.getData().wornRequiresFor(player::finished, player.carriedIds());
-		return needs.size() < 2 ? null : needs.get(0).getIds().stream().sorted()
-			.filter(id -> needs.stream().allMatch(need -> need.getIds().contains(id))).findFirst().orElse(null);
 	}
 
 	/** The worn items an act wants off, refreshed as each comes off. */
@@ -171,10 +149,15 @@ final class GearActs
 			.anyMatch(id -> requirement.fulfilledBy(id) && leftClicks.wearOption(id) == null);
 	}
 
-	/** The act's own requirements, then the way in's and the step's needs it names, as judged now. */
+	/**
+	 * The act's own requirements, then the way in's and the step's needs it names, as judged now. Core's items the step can
+	 * do without are left out (the Trollweiss sled, used on the slope down and not at the emote).
+	 */
 	private List<ItemRequirement> wanted(SubStep act, Step step)
 	{
-		List<ItemRequirement> wanted = new ArrayList<>(act.getWorn());
+		List<String> optional = step.getData().getOptional();
+		List<ItemRequirement> wanted = act.getWorn().stream()
+			.filter(requirement -> !optional.contains(requirement.getCollectiveName(client))).collect(toCollection(ArrayList::new));
 		if (act.isWornWayIn())
 		{
 			step.getData().wornRequiresFor(player::finished, player.carriedIds())

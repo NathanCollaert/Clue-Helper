@@ -102,9 +102,8 @@ final class TransportOptions
 	 */
 	private int scrollBookHalfTicks(CatalogRow row, boolean carriesBook, int bankState)
 	{
-		boolean bookStaysOut = ctx.in.getSettings().isScrollBookOutOfWilderness();
-		boolean takenOut = BookScrolls.isTakenOutAtBank(row, bookStaysOut);
-		boolean bankedFirst = !takenOut && bookStaysOut && carriesBook && BookScrolls.intoWilderness(row);
+		boolean takenOut = BookScrolls.isTakenOutAtBank(row, ctx.bookStaysOut);
+		boolean bankedFirst = !takenOut && ctx.bookStaysOut && carriesBook && BookScrolls.intoWilderness(row);
 		if ((takenOut || bankedFirst) && bankState != PlanContext.BANKED)
 		{
 			return AFTER_BANK_ONLY;
@@ -169,7 +168,7 @@ final class TransportOptions
 		}
 	}
 
-	/** Prefers e.g. the Max cape over a Construction cape that gives the same teleport. */
+	/** Of the same teleport, prefers the one that uses less up (the eternal glory), then e.g. the Max cape over a Construction cape. */
 	private void keepMostVersatileWithdraws(List<Teleport> all)
 	{
 		Map<String, Teleport> kept = new HashMap<>();
@@ -177,7 +176,8 @@ final class TransportOptions
 		{
 			if (tele.withdraw.length > 0)
 			{
-				kept.merge(sameTeleportKey(tele), tele, (a, b) -> ctx.versatility(b.withdraw) > ctx.versatility(a.withdraw) ? b : a);
+				kept.merge(sameTeleportKey(tele), tele, (a, b) -> b.priceHalfTicks < a.priceHalfTicks
+					|| b.priceHalfTicks == a.priceHalfTicks && ctx.versatility(b.withdraw) > ctx.versatility(a.withdraw) ? b : a);
 			}
 		}
 		all.removeIf(tele -> tele.withdraw.length > 0 && kept.get(sameTeleportKey(tele)) != tele);

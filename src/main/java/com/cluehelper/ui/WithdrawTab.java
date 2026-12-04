@@ -2,6 +2,7 @@ package com.cluehelper.ui;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.StepGuide;
+import com.cluehelper.memory.BankMemory;
 import java.util.*;
 import javax.inject.*;
 import net.runelite.api.*;
@@ -38,6 +39,8 @@ public class WithdrawTab
 	LayoutManager layoutManager;
 	@Inject
 	ClientThread clientThread;
+	@Inject
+	BankMemory bankMemory;
 
 	/** In the order they joined, which is their place in the layout. */
 	List<Integer> shownItems = List.of();
@@ -46,6 +49,7 @@ public class WithdrawTab
 	public void start()
 	{
 		tagManager.registerTag(TAG, itemId -> shownItems.contains(itemId));
+		clientThread.invoke(() -> bankOpen = bankMemory.isBankOpen());
 	}
 
 	public void stop()
@@ -67,14 +71,17 @@ public class WithdrawTab
 		}
 	}
 
-	/** Bank Tags reopens its remembered tab as the bank initialises, over ours, so ours opens again straight after. */
+	/**
+	 * Bank Tags reopens its remembered tab as the bank initialises, over ours, so ours opens again once the init is over:
+	 * opening a tab runs a script, which can't run inside another.
+	 */
 	public void onScriptPostFired(ScriptPostFired event)
 	{
 		if (event.getScriptId() == ScriptID.BANKMAIN_INIT)
 		{
 			bankOpen = true;
 			forgetItems();
-			refresh();
+			clientThread.invokeLater(this::refresh);
 		}
 	}
 

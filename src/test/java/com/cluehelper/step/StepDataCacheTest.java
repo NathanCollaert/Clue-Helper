@@ -3,6 +3,7 @@ package com.cluehelper.step;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import com.cluehelper.Siblings;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,15 +26,19 @@ import org.junit.Test;
 /**
  * Hand-written click targets and walk row objects against the cache's names and options. A copied id can be
  * silently wrong (an ivy that is a corpse, a ladder top that is its bottom). Needs a local cache dump, which
- * isn't committed: without one the test is skipped. It reads the newest, as the generators do.
+ * isn't committed: without one the test is skipped, except in the daily bake once it has fetched one. It reads the newest, as the generators do.
  */
 public class StepDataCacheTest
 {
-	private static final Path DUMPS = Path.of("Clue-Helper-Tools/tools/cache/dump");
+	private static final Path DUMPS = Siblings.TOOLS.resolve("tools/cache/dump");
 	private static final String DATED = "\\d{4}-\\d{2}-\\d{2}";
 	private static final Path SKILL_STEPS = Path.of("src/test/resources/com/cluehelper/step/steps/skill.json");
 	private static final Path ROW_OBJECTS = Path.of("src/test/resources/com/cluehelper/route/walk/row-objects.tsv");
 	private static final String SHERLOCK = "skill:SHERLOCK:";
+	/** Set by the daily bake once it has fetched a dump, so a lost dump fails there instead of skipping. */
+	private static final String EXPECT_DUMP = "CLUE_HELPER_CACHE_DUMP";
+	/** Today's count: fewer means the step file lost tasks. */
+	private static final int LEAST_SHERLOCK_TASKS = 51;
 	/** An item used on the object ("Use Rope -> Rock") is no option of the object's own. */
 	private static final String USE_ITEM_ON = "Use";
 
@@ -44,6 +49,9 @@ public class StepDataCacheTest
 	public static void loadDump() throws IOException
 	{
 		Optional<Path> dump = newestDump();
+		boolean expected = !System.getenv().getOrDefault(EXPECT_DUMP, "").isEmpty();
+		assertTrue("no cache dump under " + DUMPS.toAbsolutePath() + ", though " + EXPECT_DUMP + " says one was fetched",
+			dump.isPresent() || !expected);
 		assumeTrue("no cache dump under " + DUMPS.toAbsolutePath(), dump.isPresent());
 		objects = byId(dump.get().resolve("objects.json"));
 		npcs = byId(dump.get().resolve("npcs.json"));
@@ -83,6 +91,8 @@ public class StepDataCacheTest
 				checkPlace(step.getKey(), place.getAsJsonObject(), failures);
 			}
 		}
+		long tasks = steps.keySet().stream().filter(key -> key.startsWith(SHERLOCK)).count();
+		assertTrue(tasks + " Sherlock tasks", tasks >= LEAST_SHERLOCK_TASKS);
 		assertTrue(String.join("\n", failures), failures.isEmpty());
 	}
 

@@ -2,13 +2,13 @@ package com.cluehelper.dev;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.HotColdTrace;
-import com.cluehelper.guide.FairyDials;
 import com.cluehelper.guide.StepGuide;
 import com.cluehelper.hotcold.FeelLogs;
 import com.cluehelper.hotcold.HotColdPlan;
 import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.hotcold.Reading;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.player.FairyCode;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.link.StepChange;
 import com.cluehelper.memory.MemorySlot;
@@ -18,6 +18,7 @@ import com.cluehelper.player.HouseState;
 import com.cluehelper.player.PlayerModel;
 import com.cluehelper.poh.PohService;
 import com.cluehelper.route.Plan;
+import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RoutePlanner;
 import com.cluehelper.step.ClueTypes;
 import com.cluehelper.step.Step;
@@ -68,6 +69,7 @@ public class DevHarness
 	private AvailabilitySet lastJudged;
 	private final RoutePlanner routes;
 	private final RouteDump routeDump;
+	private Plan lastDumped;
 	private final StepGuide guide;
 	private final PohService poh;
 	/** PohService's memory key. */
@@ -135,6 +137,7 @@ public class DevHarness
 		stepLogger.setEnabled(true);
 		unregister.add(clueLink.addListener(this::onStepChange));
 		unregister.add(routes.addListener(this::onPlanned));
+		unregister.add(routes.addInputListener(this::onPlannedFrom));
 		unregister.add(guide.addListener(this::onGuideChanged));
 		commands = c;
 		log.info("developer mode: ::ch-help lists the dev commands");
@@ -209,7 +212,7 @@ public class DevHarness
 			"QP " + client.getVarpValue(VarPlayerID.QP) + ", QP_MAX " + client.getVarbitValue(VarbitID.QP_MAX)
 				+ ", quest table sum " + questTablePoints(),
 			"FAIRYRING_LASTLOC " + client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC) + ", _SET "
-				+ client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) + " = " + FairyDials.code(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC))
+				+ client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC_SET) + " = " + FairyCode.of(client.getVarbitValue(VarbitID.FAIRYRING_LASTLOC))
 				+ ", learned " + configManager.getRSProfileConfiguration(ClueHelperConfig.GROUP, "fairyRing"),
 			"SECRET_GHOST_RANDOMISER " + ghost + " = " + (ghost >= 1 && ghost <= VIGGORA_PLACES.length ? VIGGORA_PLACES[ghost - 1] : "unplaced")
 				+ ", learned " + configManager.getRSProfileConfiguration(ClueHelperConfig.GROUP, "npcPlaces")};
@@ -272,6 +275,16 @@ public class DevHarness
 	{
 		log.info("{} {}", RouteDump.TAG, routeDump.header(plan));
 		routeDump.summary(plan).forEach(line -> log.info("{}   {}", RouteDump.TAG, line));
+		lastDumped = plan;
+	}
+
+	/** Told right after {@link #onPlanned} for the same plan, and of plans made ahead, which aren't dumped. */
+	private void onPlannedFrom(Plan plan, PlanInput input)
+	{
+		if (plan == lastDumped)
+		{
+			log.info("{}   {}", RouteDump.TAG, routeDump.spends(plan, input));
+		}
 	}
 
 	/** Client thread. The guide line again every tick: a change the guide doesn't announce (a highlight) shows too. */
@@ -400,11 +413,9 @@ public class DevHarness
 			poh.onProfileChanged();
 		}
 		HouseState house = poh.getHouse();
-		reply("house: " + house.getSource() + (house.getScannedAt() == 0 ? ", never scanned" : ", scanned " + age(System.currentTimeMillis() - house.getScannedAt()))
-			+ "; in a house: " + poh.isInHouse() + " (" + poh.getOwnership() + ")");
+		reply("house: " + house.getSource() + "; in a house: " + poh.isInHouse() + " (" + poh.getOwnership() + ")");
 		reply("furniture " + house.getFurniture() + "; walks " + house.getWalkTicks());
-		reply(house.getNexusKeys().size() + " nexus destinations; left-click Xeric " + house.getXericLeftClick() + ", digsite "
-			+ house.getDigsiteLeftClick() + ", box line " + house.getBoxLeftClick());
+		reply(house.getNexusKeys().size() + " nexus destinations");
 	}
 
 	private void reply(String message)
@@ -418,16 +429,5 @@ public class DevHarness
 				client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 			}
 		});
-	}
-
-	private static String age(long millis)
-	{
-		long minutes = millis / 60_000;
-		if (minutes < 60)
-		{
-			return minutes + " min ago";
-		}
-		long hours = minutes / 60;
-		return hours < 24 ? hours + " h ago" : hours / 24 + " d ago";
 	}
 }

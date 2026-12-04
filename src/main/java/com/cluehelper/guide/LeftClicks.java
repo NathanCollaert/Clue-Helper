@@ -11,13 +11,13 @@ import net.runelite.api.widgets.*;
 
 /**
  * What a left click on an item, object or NPC does, Menu Entry Swapper's swaps included. Learned from the hover menu's
- * top entry once the mouse has been over it; before that, read from Menu Entry Swapper's config, else the first action.
+ * top entry once the mouse has been over it; before that, the first action.
  * Client thread only.
  */
 @Singleton
 public final class LeftClicks
 {
-	static final String KEY = "leftClicks";
+	private static final String KEY = "leftClicks";
 	private static final String ITEM = "item:";
 	private static final String WORN = "worn:";
 	private static final String WORN_ID = "wornid:";
@@ -40,9 +40,7 @@ public final class LeftClicks
 
 	@Inject
 	Client client;
-	@Inject
-	SwapperClicks swapperClicks;
-	/** Kept in the profile, so a hover once is enough for every later session. */
+	/** Kept in the profile, so a hover once is enough for every later session; held until logout, a hop or shutdown. */
 	MemorySlot<Learned> remembered;
 
 	@Inject
@@ -56,7 +54,34 @@ public final class LeftClicks
 	{
 		String key = key(hoverMenuTop);
 		String option = hoverMenuTop.getOption();
-		return key != null && option != null && remember(key, option);
+		if (key == null || option == null)
+		{
+			return false;
+		}
+		return isAssumed(hoverMenuTop, key, option) ? rememberAssumed(key) : remember(key, option);
+	}
+
+	/** The click a reader assumes before a hover, which need not be stored. Worn items have none. */
+	private boolean isAssumed(MenuEntry entry, String key, String option)
+	{
+		if (key.startsWith(BANK))
+		{
+			return option.startsWith(WITHDRAW_OPTION);
+		}
+		if (key.startsWith(SPELL))
+		{
+			return option.equals(CAST_OPTION);
+		}
+		if (key.startsWith(ITEM))
+		{
+			return option.equals(firstAction(client.getItemDefinition(entry.getItemId()).getInventoryActions()));
+		}
+		if (key.startsWith(NPC))
+		{
+			NPCComposition shown = entry.getNpc().getTransformedComposition();
+			return shown != null && option.equals(firstAction(shown.getActions()));
+		}
+		return key.startsWith(OBJECT) && option.equals(firstAction(objectLeftClickActions(shown(entry.getIdentifier()).getActions())));
 	}
 
 	String swappedOrLearned(ItemUse use)
@@ -125,8 +150,7 @@ public final class LeftClicks
 		{
 			return known;
 		}
-		String swapped = swapperClicks.object(shown);
-		return swapped != null ? swapped : firstAction(objectLeftClickActions(shown.getActions()));
+		return firstAction(objectLeftClickActions(shown.getActions()));
 	}
 
 	/** An ornate jewellery box's left click becomes the place it just sent the player to. */
@@ -138,12 +162,13 @@ public final class LeftClicks
 	/** Its left click was seen on a hover, not guessed from its definition. */
 	boolean isLearned(TileObject object)
 	{
-		return learned().containsKey(OBJECT + shown(object.getId()).getId());
+		int shownId = shown(object.getId()).getId();
+		return learned().containsKey(OBJECT + shownId) || remembered.get().assumedObjects.contains(shownId);
 	}
 
 	boolean isLearned(NPC npc)
 	{
-		return learned().containsKey(NPC + npc.getId());
+		return learned().containsKey(NPC + npc.getId()) || remembered.get().assumedNpcs.contains(npc.getId());
 	}
 
 	/** Whether its shown form lists the option at all: an open trapdoor no longer offers "Open". */
@@ -184,8 +209,7 @@ public final class LeftClicks
 
 	private String carried(int itemId)
 	{
-		String known = learned().get(ITEM + itemId);
-		return known != null ? known : swapperClicks.item(itemId);
+		return learned().get(ITEM + itemId);
 	}
 
 	/**
@@ -195,8 +219,7 @@ public final class LeftClicks
 	private String worn(int itemId)
 	{
 		String byName = learned().get(WORN + MenuLabels.normalise(client.getItemDefinition(itemId).getName()));
-		String known = byName != null ? byName : learned().get(WORN_ID + itemId);
-		return known != null ? known : swapperClicks.worn(itemId);
+		return byName != null ? byName : learned().get(WORN_ID + itemId);
 	}
 
 	/**
@@ -289,15 +312,64 @@ public final class LeftClicks
 		{
 			return false;
 		}
-		Learned next = new Learned();
-		next.clicks = new HashMap<>(learned());
+		Learned next = remembered.get().copy();
 		next.clicks.put(key, option);
-		remembered.set(next);
+		Integer id = id(key);
+		if (id != null)
+		{
+			assumedIds(next, key).remove(id);
+		}
+		remembered.hold(next);
 		return true;
 	}
 
+	/** @return whether the left click is new: a stored one gone, or an object or NPC now known to click as assumed */
+	private boolean rememberAssumed(String key)
+	{
+		Learned now = remembered.get();
+		Integer id = id(key);
+		boolean newlyKnown = id != null && !assumedIds(now, key).contains(id);
+		if (!now.clicks.containsKey(key) && !newlyKnown)
+		{
+			return false;
+		}
+		Learned next = now.copy();
+		next.clicks.remove(key);
+		if (id != null)
+		{
+			assumedIds(next, key).add(id);
+		}
+		remembered.hold(next);
+		return true;
+	}
+
+	/** Where an object or NPC whose click is the assumed one is kept. */
+	private static Set<Integer> assumedIds(Learned learned, String key)
+	{
+		return key.startsWith(OBJECT) ? learned.assumedObjects : learned.assumedNpcs;
+	}
+
+	/** An object's or NPC's id; null for any other kind. */
+	private static Integer id(String key)
+	{
+		return key.startsWith(OBJECT) || key.startsWith(NPC) ? Integer.valueOf(key.substring(key.indexOf(':') + 1)) : null;
+	}
+
+	/** Only clicks other than the assumed one are stored in full: a profile keeps every hover. */
 	static final class Learned
 	{
 		Map<String, String> clicks = new HashMap<>();
+		/** Hovered, and clicking their first option: known, unlike one never hovered. */
+		Set<Integer> assumedObjects = new HashSet<>();
+		Set<Integer> assumedNpcs = new HashSet<>();
+
+		Learned copy()
+		{
+			Learned copy = new Learned();
+			copy.clicks = new HashMap<>(clicks);
+			copy.assumedObjects = new HashSet<>(assumedObjects);
+			copy.assumedNpcs = new HashSet<>(assumedNpcs);
+			return copy;
+		}
 	}
 }

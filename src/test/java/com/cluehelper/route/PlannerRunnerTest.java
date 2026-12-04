@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import org.junit.Test;
 
 public class PlannerRunnerTest
@@ -119,5 +120,41 @@ public class PlannerRunnerTest
 	{
 		ran.add(name);
 		return name;
+	}
+
+	@Test
+	public void aJobThrowingAnErrorLeavesTheRunnerIdle()
+	{
+		runner.<String>submit(() ->
+		{
+			throw new StackOverflowError("deep search");
+		}, delivered::add);
+		try
+		{
+			background.runAll();
+		}
+		catch (StackOverflowError e)
+		{
+			assertEquals("deep search", e.getMessage());
+		}
+		assertFalse(runner.isWorking());
+	}
+
+	@Test
+	public void aRejectedSubmitLeavesTheRunnerIdle()
+	{
+		PlannerRunner stopped = new PlannerRunner(task ->
+		{
+			throw new RejectedExecutionException("stopped");
+		}, clientThread);
+		try
+		{
+			stopped.submit(() -> "only", delivered::add);
+		}
+		catch (RejectedExecutionException e)
+		{
+			assertEquals("stopped", e.getMessage());
+		}
+		assertFalse(stopped.isWorking());
 	}
 }

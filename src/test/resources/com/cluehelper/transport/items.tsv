@@ -1,4 +1,4 @@
-# Seeded by tools/catalog/seed.py from Shortest Path 9c83c97 (BSD-2, see NOTICE). Don't edit: fix in tools/catalog/fixes.tsv.
+# Seeded by tools/catalog/seed.py in Clue-Helper-Tools from Shortest Path 0855bfb (BSD-2, see NOTICE). Don't edit: fix in that repo's tools/catalog/fixes.tsv.
 Category	Display info	Origin	Destination	Code	menuOption menuTarget objectID	Items	Skills	Quests	Varbits	VarPlayers	Wilderness level	Duration	Menu ticks	Consumable	Spends	Book	Members	House	Menu	Planted	Gameval
 diary	Ardougne cloak: Kandarin Monastery		2607 3221 0			13121=1|13122=1|13123=1|13124=1|20760=1			4458=1		20	4	1	F	none	any	Y				item:13121=ARDY_CAPE_EASY item:13122=ARDY_CAPE_MEDIUM item:13123=ARDY_CAPE_HARD item:13124=ARDY_CAPE_ELITE item:20760=SKILLCAPE_MAX_ARDY varbit:4458=ARDOUGNE_DIARY_EASY_COMPLETE
 diary	Ardougne cloak: Ardougne Farm		2665 3374 0			13122=1			4459=1;6069<3		20	4	1	T	daily:6069	any	Y				item:13122=ARDY_CAPE_MEDIUM varbit:4459=ARDOUGNE_DIARY_MEDIUM_COMPLETE varbit:6069=ARDOUGNE_CLOAK_LOWBITS
@@ -6,7 +6,8 @@ diary	Ardougne cloak: Ardougne Farm		2665 3374 0			13123=1			4460=1;6069<5		20	4
 diary	Ardougne cloak: Ardougne Farm		2665 3374 0			13124=1|20760=1			4461=1		20	4	1	F	none	any	Y				item:13124=ARDY_CAPE_ELITE item:20760=SKILLCAPE_MAX_ARDY varbit:4461=ARDOUGNE_DIARY_ELITE_COMPLETE
 diary	Karamja gloves: Gem Mine		2840 9387 0			11140=1|13103=1			3611=2		20	6	1	F	none	any	Y				item:11140=ATJUN_GLOVES_HARD item:13103=ATJUN_GLOVES_ELITE varbit:3611=ATJUN_HARD_DONE
 diary	Karamja gloves 4: Slayer Master		2869 2982 1			13103=1			4566=1		20	4	1	F	none	any	Y				item:13103=ATJUN_GLOVES_ELITE varbit:4566=KARAMJA_DIARY_ELITE_COMPLETE
-diary	Desert amulet 3: Teleport		3420 2917 0			13134=1|13135=1			4485=1;4558=0		20	4	1	T	daily:4558	any	Y				item:13134=DESERT_AMULET_MEDIUM item:13135=DESERT_AMULET_HARD varbit:4485=DESERT_DIARY_HARD_COMPLETE varbit:4558=DESERT_NARDAH_TELEPORT
+diary	Desert amulet 2: Teleport		3420 2917 0			13134=1			4484=1;4558=0		20	4	1	T	daily:4558	any	Y				item:13134=DESERT_AMULET_MEDIUM varbit:4484=DESERT_DIARY_MEDIUM_COMPLETE varbit:4558=DESERT_NARDAH_TELEPORT
+diary	Desert amulet 3: Teleport		3420 2917 0			13135=1			4485=1;4558=0		20	4	1	T	daily:4558	any	Y				item:13135=DESERT_AMULET_HARD varbit:4485=DESERT_DIARY_HARD_COMPLETE varbit:4558=DESERT_NARDAH_TELEPORT
 diary	Desert amulet 4: Nardah		3426 2927 0			13136=1			4486=1		20	4	1	F	none	any	Y				item:13136=DESERT_AMULET_ELITE varbit:4486=DESERT_DIARY_ELITE_COMPLETE
 diary	Desert amulet 4: Kalphite cave		3322 3122 0			13136=1			4486=1		20	4	1	F	none	any	Y				item:13136=DESERT_AMULET_ELITE varbit:4486=DESERT_DIARY_ELITE_COMPLETE
 diary	Morytania legs: Slime Pit		3683 9888 0			13112=1			4487=1;4542<2		20	4	1	T	daily:4542	any	Y				item:13112=MORYTANIA_LEGS_EASY varbit:4487=MORYTANIA_DIARY_EASY_COMPLETE varbit:4542=MORYTANIA_LEGS_LAST_TELEPORT

@@ -1,11 +1,14 @@
 package com.cluehelper.guide;
 
 import com.cluehelper.Tables;
+import com.cluehelper.player.PlayerModel;
 import java.util.*;
+import java.util.stream.IntStream;
 import javax.inject.*;
+import lombok.Getter;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.gameval.InventoryID;
+import static java.util.stream.Collectors.*;
 
 /**
  * The Abyss's outer ring: one obstacle a spot, its form (passage, gap, eyes, rock, tendrils, boil) set per visit, while
@@ -18,18 +21,26 @@ public class AbyssObstacles
 	private static final Set<Integer> IDS = Tables.idSet("abyss obstacles");
 	/** The forms crossed without a pickaxe, an axe or a tinderbox. */
 	private static final Set<String> WITHOUT_TOOLS = Set.of("Passage", "Gap", "Eyes");
-	/** The tools each other form takes, as the last word of the tool's name: a rune pickaxe mines, an Imcando hatchet chops. */
-	private static final Map<String, Set<String>> TOOLS = Map.of("Rock", Set.of("pickaxe"), "Tendrils", Set.of("axe", "hatchet"),
-		"Boil", Set.of("tinderbox"));
-	/** A variant's suffix: "Dragon pickaxe (or)", "Crystal axe (inactive)". */
-	private static final String VARIANT_SUFFIX = " \\(.*\\)$";
+	/** The tools each other form takes: every pickaxe for a rock, every axe and hatchet for tendrils. */
+	private static final Map<String, Set<Integer>> TOOLS = Tables.byKey("abyss tools",
+		row -> IntStream.of(row.ids()).boxed().collect(toUnmodifiableSet()));
 
 	@Inject
 	Client client;
 	@Inject
 	SceneObjects sceneObjects;
-	/** Kept while it stays in sight and passable, so the pick doesn't flip to another as the player runs past. */
+	@Inject
+	PlayerModel player;
+	@Inject
+	LeftClicks leftClicks;
+	/**
+	 * Kept while it stays in sight and passable, so the pick doesn't flip to another as the player runs past, and while
+	 * the player goes through it.
+	 */
 	TileObject chosen;
+	/** The chosen obstacle's option; kept while the player goes through it and its form shows none. */
+	@Getter
+	String option;
 
 	public static boolean isObstacle(int objectId)
 	{
@@ -45,45 +56,27 @@ public class AbyssObstacles
 		{
 			return null;
 		}
-		Set<String> tools = carriedToolWords();
-		if (chosen != null && obstacles.contains(chosen) && canPass(chosen, tools))
+		Set<Integer> carried = player.carriedIds();
+		if (chosen != null && obstacles.contains(chosen) && (canPass(chosen, carried) || isInUse(chosen)))
 		{
 			return chosen;
 		}
 		WorldPoint from = local.getWorldLocation();
-		chosen = obstacles.stream().filter(obstacle -> canPass(obstacle, tools))
+		chosen = obstacles.stream().filter(obstacle -> canPass(obstacle, carried) && !isInUse(obstacle))
 			.min(Comparator.comparingInt(obstacle -> obstacle.getWorldLocation().distanceTo2D(from))).orElse(null);
+		option = chosen == null ? null : leftClicks.object(chosen);
 		return chosen;
 	}
 
-	private boolean canPass(TileObject obstacle, Set<String> tools)
+	/** Once the player starts through it (the eyes distracted, the rock mined), it shows a form with no option. */
+	private boolean isInUse(TileObject obstacle)
+	{
+		return leftClicks.object(obstacle) == null;
+	}
+
+	private boolean canPass(TileObject obstacle, Set<Integer> carried)
 	{
 		String form = LeftClicks.shownForm(client.getObjectDefinition(obstacle.getId())).getName();
-		return WITHOUT_TOOLS.contains(form) || TOOLS.getOrDefault(form, Set.of()).stream().anyMatch(tools::contains);
-	}
-
-	/** The tool word of every item carried or worn. */
-	private Set<String> carriedToolWords()
-	{
-		Set<String> words = new HashSet<>();
-		for (int container : new int[]{InventoryID.INV, InventoryID.WORN})
-		{
-			ItemContainer items = client.getItemContainer(container);
-			for (Item item : items == null ? new Item[0] : items.getItems())
-			{
-				if (item.getId() >= 0)
-				{
-					words.add(toolWord(client.getItemDefinition(item.getId()).getName()));
-				}
-			}
-		}
-		return words;
-	}
-
-	/** The last word of an item's name, past any variant suffix: "pickaxe" for a dragon pickaxe (or). */
-	static String toolWord(String itemName)
-	{
-		String[] words = itemName.replaceFirst(VARIANT_SUFFIX, "").toLowerCase(Locale.ROOT).split(" ");
-		return words[words.length - 1];
+		return WITHOUT_TOOLS.contains(form) || !Collections.disjoint(TOOLS.getOrDefault(form, Set.of()), carried);
 	}
 }

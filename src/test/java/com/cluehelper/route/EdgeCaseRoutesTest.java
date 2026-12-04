@@ -3,7 +3,9 @@ package com.cluehelper.route;
 import com.cluehelper.memory.StashMemory;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
+import com.cluehelper.Golden;
 import com.cluehelper.SaveConsumables;
 import com.cluehelper.SpellbookChanges;
 import com.cluehelper.player.Book;
@@ -21,12 +23,7 @@ import com.cluehelper.step.TargetKind;
 import com.cluehelper.transport.AvailabilityEngine;
 import com.cluehelper.transport.Catalog;
 import com.google.gson.Gson;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -46,6 +43,8 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirements;
+import lombok.Value;
+import org.junit.After;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import net.runelite.http.api.RuneLiteAPI;
@@ -53,7 +52,7 @@ import net.runelite.http.api.RuneLiteAPI;
 /**
  * Hand-built cases that fail quietly: consumption, spellbook changes, Wilderness starts, bank tipping points, the house,
  * rides and start legs, apart from the campaign's played steps. On a change the test writes build/edge-cases.txt and
- * fails with the first changed line; once the diff is read, copy it over src/test/resources/edge-cases.txt.
+ * fails with every changed line; once the diff is read, copy it over src/test/resources/edge-cases.txt.
  */
 public class EdgeCaseRoutesTest
 {
@@ -68,6 +67,8 @@ public class EdgeCaseRoutesTest
 	private static final int LEDGE_SOUTH_Y = 2940;
 	private static final int VINE_X = 2899;
 	private static final int GREATER_TELEPORT_FOCUS = 2;
+	/** The ledge's standable starting tiles inside the four scenes, times the two goals. */
+	private static final int LEDGE_LINES = 120;
 
 	/** Mid-ironman steps where a bank stop wins or loses by a few ticks either side of the margin. */
 	private static final List<String> TIPPING_POINTS = List.of("coordinate:3556", "map:3599", "spot:MISTHALIN_VARROCK_STONE_CIRCLE");
@@ -78,6 +79,7 @@ public class EdgeCaseRoutesTest
 	private static Catalog catalog;
 	private static RuneModel runes;
 	private static Map<String, Step> steps;
+	private static final List<String> propertyFailures = new ArrayList<>();
 
 	@BeforeClass
 	public static void load() throws IOException
@@ -96,8 +98,8 @@ public class EdgeCaseRoutesTest
 		LoadedScene scene = SceneFiles.resource("2504_2864_0").getScene();
 		WorldPoint partway = new WorldPoint(2538, 2940, 0);
 		PlanStart start = PlanStart.scene(partway, WalkCosts.from(Ground.world(map, scene, table, row -> true), partway));
-		PlayerSnapshot maxed = ready(Loadouts.load("maxed-main").getCarried());
-		Route best = checked(input(maxed, step("coordinate:3548"), start, PlannerSettings.builder().build()).build()).getBest();
+		PlayerSnapshot maxed = Loadouts.ready(Loadouts.load("maxed-main").getCarried());
+		Route best = checked(input(maxed, step("coordinate:3548"), start, PlannerSettings.builder().build()).build()).getPlan().getBest();
 		assertTrue("walks on: " + best.describe(), best.getLegs().stream().allMatch(leg -> leg.getKind() == Leg.Kind.WALK));
 	}
 
@@ -116,6 +118,7 @@ public class EdgeCaseRoutesTest
 	public void lineLeadsTheWholeWay() throws IOException
 	{
 		WorldWalk walk = new WorldWalk();
+		int linesChecked = 0;
 		for (String name : List.of("2824_2896_0", "2848_2896_0", "2808_2904_0", "2848_2888_0"))
 		{
 			LoadedScene scene = SceneFiles.resource(name).getScene();
@@ -125,12 +128,19 @@ public class EdgeCaseRoutesTest
 				WorldPoint from = new WorldPoint(x, 2942, 0);
 				for (WorldPoint goal : List.of(KHARAZI_CLUE, KHARAZI_STASH))
 				{
-					List<WorldPoint> line = scene.contains(from) ? walk.path(ground, from, WalkGoal.tile(goal)) : List.of();
+					if (!scene.contains(from) || ground.isBlocked(from.getX(), from.getY(), from.getPlane()))
+					{
+						continue;
+					}
+					List<WorldPoint> line = walk.path(ground, from, WalkGoal.tile(goal));
+					assertFalse(name + ": no line from " + from + " to " + goal, line.isEmpty());
+					linesChecked++;
 					assertTrue(name + ": the line from " + from + " to " + goal + " heads into the ledge's dead end: " + line,
 						line.stream().noneMatch(tile -> tile.getY() >= LEDGE_SOUTH_Y && tile.getX() > Math.max(VINE_X, from.getX())));
 				}
 			}
 		}
+		assertEquals("ledge lines checked", LEDGE_LINES, linesChecked);
 		WorldPoint at = new WorldPoint(2509, 2954, 0);
 		WorldPoint caveEntrance = new WorldPoint(2500, 2988, 0);
 		List<WorldPoint> line = walk.path(Ground.world(map, SceneFiles.resource("2488_2872_0").getScene(), table, row -> true), at, WalkGoal.tile(new WorldPoint(2581, 3030, 0)));
@@ -145,7 +155,7 @@ public class EdgeCaseRoutesTest
 
 	private static boolean needsNoTool(int row)
 	{
-		int gate = table.rowGate(row);
+		int gate = table.rowGate[row];
 		return gate == 0 || table.getGates().get(gate - 1).getItems().isEmpty();
 	}
 
@@ -157,11 +167,11 @@ public class EdgeCaseRoutesTest
 	public void followedRouteWithoutTheBankIsKeptWithinTheMargin()
 	{
 		PlannerSettings bankOn = PlannerSettings.builder().bankEdge(true).saveConsumables(SaveConsumables.OFF).build();
-		PlayerSnapshot mid = ready(Loadouts.load("mid-ironman").getCarried());
+		PlayerSnapshot mid = Loadouts.ready(Loadouts.load("mid-ironman").getCarried());
 		Step digsite = step("cryptic:search the bush at the digsite centre.");
 		Route plain = Planner.plan(input(mid, digsite, PlanStart.teleportOnly(ANYWHERE), bankOn).build()).getBest();
 		PlanInput withBank = input(mid, digsite, PlanStart.teleportOnly(ANYWHERE), bankOn)
-			.banked(ready(Loadouts.load("mid-ironman").getBankedSnapshot()))
+			.banked(Loadouts.ready(Loadouts.load("mid-ironman").getBankedSnapshot()))
 			.followedFirstTransport(plain.getFirstTransportKey()).followedIdentity(plain.getIdentity()).build();
 		Plan plan = Planner.plan(withBank);
 		assertTrue("the banked route is the faster", plan.getBest().isBanked() && plan.getBest().getTicks() < plain.getTicks());
@@ -174,8 +184,8 @@ public class EdgeCaseRoutesTest
 		List<String> lines = new ArrayList<>();
 		PlannerSettings plain = PlannerSettings.builder().build();
 		PlannerSettings bankOn = plain.toBuilder().bankEdge(true).build();
-		PlayerSnapshot maxed = ready(Loadouts.load("maxed-main").getCarried());
-		PlayerSnapshot mid = ready(Loadouts.load("mid-ironman").getCarried());
+		PlayerSnapshot maxed = Loadouts.ready(Loadouts.load("maxed-main").getCarried());
+		PlayerSnapshot mid = Loadouts.ready(Loadouts.load("mid-ironman").getCarried());
 		Step varrock = step("cryptic:search the crates in a bank in varrock.");
 		Step draynor = step("map:w348");
 		Step senntisten = step("map:w347");
@@ -231,7 +241,7 @@ public class EdgeCaseRoutesTest
 		PlayerSnapshot f2pAncient = onBook(maxed, Book.ANCIENT, false).toBuilder().membersWorld(false).build();
 		lines.add(line("member on an F2P world on Ancient: Edgeville Home Teleport",
 			checked(input(f2pAncient, edgeville, PlanStart.teleportOnly(ANYWHERE), plain).build())));
-		PlayerSnapshot hcim = ready(Loadouts.load("hcim").getCarried());
+		PlayerSnapshot hcim = Loadouts.ready(Loadouts.load("hcim").getCarried());
 		Step wildTarget = step("coordinate:23168");
 		lines.add(line("avoidWilderness with a Wilderness target",
 			checked(input(hcim, wildTarget, PlanStart.teleportOnly(ANYWHERE), plain.toBuilder().avoidWilderness(true).build()).build())));
@@ -251,11 +261,18 @@ public class EdgeCaseRoutesTest
 			checked(input(hcim, wildTarget, PlanStart.teleportOnly(ANYWHERE), stopped).build())));
 		lines.add(line("stopWildernessClues, targets in and out of it: to the one outside",
 			checked(input(hcim, inAndOut, PlanStart.teleportOnly(ANYWHERE), stopped).build())));
+		PlayerSnapshot fresh = Loadouts.ready(Loadouts.load("fresh").getCarried());
+		RequiredItems scimitar = RequiredItems.builder().needs(List.of(new RequiredItems.Need("Dragon scimitar",
+			ItemRequirements.item(ItemID.DRAGON_SCIMITAR), true))).build();
+		String scimitarKey = "skill:SHERLOCK:equip a dragon scimitar.";
+		Step scimitarStep = step(scimitarKey).toBuilder().data(StepIndex.read(new Gson()).entry(scimitarKey)).build();
+		lines.add(line("fresh, short of the level, the quest and the item: every reason named, the step blocked",
+			checked(input(fresh, scimitarStep, PlanStart.teleportOnly(ANYWHERE), plain).required(scimitar).build())));
 		lines.add(line("stopWildernessClues, King Black Dragon's lair: only reachable through it, stopped",
 			checked(input(maxed, step("emote:dance in the king black dragon's lair. beware of double agents! equip a black dragonhide body, black dragonhide vambraces and a black dragon mask."),
 				PlanStart.teleportOnly(ANYWHERE), stopped).build())));
 
-		PlayerSnapshot midBank = ready(Loadouts.load("mid-ironman").getBankedSnapshot());
+		PlayerSnapshot midBank = Loadouts.ready(Loadouts.load("mid-ironman").getBankedSnapshot());
 		lines.add(line("bank tipping point: mid-ironman, bank on, to Varrock bank crates",
 			checked(input(mid, varrock, PlanStart.teleportOnly(ANYWHERE), bankOn).banked(midBank).build())));
 		bankCases(lines, maxed, mid, midBank, bankOn);
@@ -275,9 +292,8 @@ public class EdgeCaseRoutesTest
 		lines.add(line("SEQUENCE three-step (6 orders)", checked(input(maxed, threeStep(), PlanStart.teleportOnly(ANYWHERE), plain).build())));
 		lines.add(probeLine(checked(input(mid, probes(), PlanStart.teleportOnly(ANYWHERE), plain).build())));
 
-		List<String> failures = new ArrayList<>();
-		compare(lines, failures);
-		assertTrue(String.join("\n", failures), failures.isEmpty());
+		Golden.assertMatches("edge-case routes", Golden.resource(GOLDEN), lines.stream().flatMap(String::lines).collect(Collectors.toList()), ACTUAL,
+			"read the diff, then copy " + ACTUAL + " over src/test/resources" + GOLDEN);
 	}
 
 	private static void bankCases(List<String> lines, PlayerSnapshot maxed, PlayerSnapshot mid, PlayerSnapshot midBank,
@@ -334,6 +350,15 @@ public class EdgeCaseRoutesTest
 		lines.add(line("scroll book kept out of the Wilderness: banked, to the Lava Maze",
 			checked(input(bookBanked, lavaMaze, PlanStart.teleportOnly(ANYWHERE), bookOut)
 				.banked(bookBanked.toBuilder().bank(merged(bookBanked.getBank(), BookScrolls.BOOK)).build()).build())));
+		PlayerSnapshot uim = alsoCarrying(Loadouts.ready(Loadouts.load("uim").getCarried()), BookScrolls.BOOK);
+		PlayerSnapshot uimWithBurning = alsoCarrying(uim, ItemID.BURNING_AMULET_5).toBuilder()
+			.charges(Map.of(ItemID.BURNING_AMULET_5, new Charge(5))).build();
+		lines.add(line("scroll book and a burning amulet carried by a UIM (or a bank never seen), to the Lava Maze's lake",
+			keepsTheBook(checked(input(uimWithBurning, step("cryptic:guthix left his mark in a fiery lake, dig at the tip of it."),
+				PlanStart.teleportOnly(ANYWHERE), bookOut).build()))));
+		lines.add(line("scroll book carried with Use the bank off, to the Lava Maze",
+			keepsTheBook(checked(input(maxed, lavaMaze, PlanStart.teleportOnly(ANYWHERE), bookOut.toBuilder().bankEdge(false).build())
+				.build()))));
 
 		int geBank = table.node(new WorldPoint(3162, 3489, 0));
 		lines.add(line("at the open Grand Exchange bank: mid-ironman, to Varrock bank crates, spade required",
@@ -359,7 +384,7 @@ public class EdgeCaseRoutesTest
 				.house(full.toBuilder().nexusKeys(Set.of()).furniture(Set.of(ObjectID.POH_ALTAR_OCCULT)).build()).build(),
 				fountain, PlanStart.teleportOnly(ANYWHERE), plain).build())));
 		HouseState varbitsOnly = full.toBuilder().furniture(Set.of(ObjectID.POH_AMULET_XERIC_INFERNO, ObjectID.POH_AMULET_DIG_FOSSIL,
-			ObjectID.POH_JEWELLERY_BOX_3)).source(HouseState.Source.VARBITS).scannedAt(0).build();
+			ObjectID.POH_JEWELLERY_BOX_3)).source(HouseState.Source.VARBITS).build();
 		lines.add(line("house: Fountain of Rune 12101 on Arceuus, known from varbits only (no visit yet: no obelisk)",
 			checked(input(arceuus.toBuilder().house(varbitsOnly).build(), fountain, PlanStart.teleportOnly(ANYWHERE), plain).build())));
 		PlanStart inside = PlanStart.atNode(table, table.node(PositionRules.POH_NODE));
@@ -501,7 +526,7 @@ public class EdgeCaseRoutesTest
 
 	private static RequiredItems.Need need(String name, ItemRequirement requirement, boolean stepItem)
 	{
-		return new RequiredItems.Need(name, requirement, stepItem, false);
+		return new RequiredItems.Need(name, requirement, stepItem);
 	}
 
 	private static RequiredItems required(StashMemory.State stash, RequiredItems.Need... needs)
@@ -514,6 +539,17 @@ public class EdgeCaseRoutesTest
 		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
 		inventory.put(itemId, 1);
 		return player.toBuilder().inventory(inventory).build();
+	}
+
+	/** Without a bank that counts, "Bank the scroll book" plans no bank stop and keeps every Wilderness teleport. */
+	private static Planned keepsTheBook(Planned planned)
+	{
+		Route best = planned.getPlan().getBest();
+		assertTrue("a route: " + planned.getPlan().getNote(), best != null);
+		assertTrue("no bank stop: " + best.describe(), best.getLegs().stream().noneMatch(leg -> leg.getKind() == Leg.Kind.BANK));
+		assertTrue("teleports into the Wilderness: " + best.describe(),
+			best.getLegs().stream().anyMatch(leg -> leg.getRow() != null && BookScrolls.intoWilderness(leg.getRow())));
+		return planned;
 	}
 
 	private static PlayerSnapshot withoutAll(PlayerSnapshot player, Set<Integer> itemIds)
@@ -534,7 +570,41 @@ public class EdgeCaseRoutesTest
 		return out;
 	}
 
-	private static Plan checked(PlanInput input)
+	/** Every route a case planned keeps to the player's means and gets no faster with fewer options. */
+	@After
+	public void everyCheckedPlanHeld()
+	{
+		List<String> failed = List.copyOf(propertyFailures);
+		propertyFailures.clear();
+		assertEquals(List.of(), failed);
+	}
+
+	/**
+	 * Plans and checks the plan's properties; a property that fails is kept for {@link #everyCheckedPlanHeld}, so the
+	 * golden file is still written and compared.
+	 */
+	/** A case's plan with what it was planned from, which its golden line needs to say what the route spends. */
+	@Value
+	private static class Planned
+	{
+		PlanInput input;
+		Plan plan;
+	}
+
+	private static Planned checked(PlanInput input)
+	{
+		try
+		{
+			return new Planned(input, checkedOrThrow(input));
+		}
+		catch (AssertionError e)
+		{
+			propertyFailures.add(e.getMessage());
+			return new Planned(input, Planner.plan(input));
+		}
+	}
+
+	private static Plan checkedOrThrow(PlanInput input)
 	{
 		Plan plan = Planner.plan(input);
 		List<Route> routes = new ArrayList<>();
@@ -570,17 +640,20 @@ public class EdgeCaseRoutesTest
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().spellbookChanges(SpellbookChanges.OFF).build()).build());
 		}
-		if (input.getSettings().isBankEdge() && input.getBanked() != null && input.getRequired().isEmpty())
+		boolean bankKeepsBookOut = BookScrolls.staysOut(input.getSettings(), input.getBanked())
+			&& input.getPlayer().carried(BookScrolls.BOOK) > 0;
+		if (input.getSettings().isBankEdge() && input.getBanked() != null && input.getRequired().getNeeds().isEmpty() && !bankKeepsBookOut)
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().bankEdge(false).build()).build());
 		}
 		return fewer;
 	}
 
-	private static String line(String name, Plan plan)
+	private static String line(String name, Planned planned)
 	{
+		Plan plan = planned.getPlan();
 		StringBuilder out = new StringBuilder(name);
-		out.append("\n  best      ").append(RouteText.describe(plan.getBest()));
+		out.append("\n  best      ").append(RouteText.describe(planned.getInput(), plan.getBest()));
 		if (plan.getNote() != null)
 		{
 			out.append("\n  note      ").append(plan.getNote());
@@ -590,51 +663,17 @@ public class EdgeCaseRoutesTest
 			out.append("\n  danger    ").append(plan.getDanger());
 		}
 		plan.getRequirementNotes().forEach(note -> out.append("\n  needs     ").append(note));
+		if (plan.isBlocked())
+		{
+			out.append("\n  blocked");
+		}
 		return out.toString();
 	}
 
-	private static String probeLine(Plan plan)
+	private static String probeLine(Planned planned)
 	{
-		return "PROBES (hot/cold spots): " + new TreeMap<>(plan.getProbeTicks().entrySet().stream().collect(Collectors.toMap(
+		return "PROBES (hot/cold spots): " + new TreeMap<>(planned.getPlan().getProbeTicks().entrySet().stream().collect(Collectors.toMap(
 			e -> e.getKey().getX() + "," + e.getKey().getY() + "," + e.getKey().getPlane(), Map.Entry::getValue)));
-	}
-
-	private static void compare(List<String> lines, List<String> failures) throws IOException
-	{
-		Files.createDirectories(ACTUAL.getParent());
-		Files.write(ACTUAL, lines, StandardCharsets.UTF_8);
-		List<String> golden = golden();
-		List<String> actual = Files.readAllLines(ACTUAL, StandardCharsets.UTF_8);
-		if (!actual.equals(golden))
-		{
-			failures.add("routes differ from " + GOLDEN + " (actual in " + ACTUAL + "), first difference: " + firstDifference(golden, actual));
-		}
-	}
-
-	private static String firstDifference(List<String> golden, List<String> actual)
-	{
-		for (int i = 0; i < Math.max(golden.size(), actual.size()); i++)
-		{
-			String g = i < golden.size() ? golden.get(i) : "<none>";
-			String a = i < actual.size() ? actual.get(i) : "<none>";
-			if (!g.equals(a))
-			{
-				return "line " + (i + 1) + "\n    golden: " + g + "\n    actual: " + a;
-			}
-		}
-		return "none";
-	}
-
-	private static List<String> golden() throws IOException
-	{
-		try (InputStream in = EdgeCaseRoutesTest.class.getResourceAsStream(GOLDEN))
-		{
-			if (in == null)
-			{
-				return List.of();
-			}
-			return new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines().collect(Collectors.toList());
-		}
 	}
 
 	static PlanInput.PlanInputBuilder input(PlayerSnapshot player, Step step, PlanStart start, PlannerSettings settings)
@@ -650,22 +689,13 @@ public class EdgeCaseRoutesTest
 			.settings(settings);
 	}
 
-	/** Fixtures leave the teleport timers unread. */
-	private static PlayerSnapshot ready(PlayerSnapshot player)
-	{
-		Map<Integer, Integer> varps = new HashMap<>(player.getVarps());
-		varps.put(HOME_TELEPORT_TIMER_VARP, 0);
-		varps.put(MINIGAME_TELEPORT_TIMER_VARP, 0);
-		return player.toBuilder().varps(varps).build();
-	}
-
 	private static PlayerSnapshot onBook(PlayerSnapshot player, Book book, boolean pending)
 	{
 		SpellbookState s = player.getSpellbook();
 		Map<Integer, Integer> varbits = new HashMap<>(player.getVarbits());
-		varbits.put(4070, book.ordinal());
+		varbits.put(VarbitID.SPELLBOOK, book.ordinal());
 		return player.toBuilder().varbits(varbits).spellbook(new SpellbookState(book, pending, s.getCapeChangesLeft(),
-			s.isArceuusUnlocked(), s.isAncientAccess(), s.isLunarAccess(), s.isSwapAccess())).build();
+			s.isArceuusUnlocked(), s.isAncientAccess(), s.isLunarAccess())).build();
 	}
 
 	private static PlayerSnapshot without(PlayerSnapshot player, int itemId)
@@ -679,9 +709,9 @@ public class EdgeCaseRoutesTest
 	{
 		SpellbookState s = player.getSpellbook();
 		Map<Integer, Integer> varbits = new HashMap<>(player.getVarbits());
-		varbits.put(4816, SpellbookState.CAPE_CHANGES_PER_DAY - left);
+		varbits.put(VarbitID.SB_SWAP_CHECK, SpellbookState.CAPE_CHANGES_PER_DAY - left);
 		return player.toBuilder().varbits(varbits).spellbook(new SpellbookState(s.getBook(), s.isPendingRevert(), left,
-			s.isArceuusUnlocked(), s.isAncientAccess(), s.isLunarAccess(), s.isSwapAccess())).build();
+			s.isArceuusUnlocked(), s.isAncientAccess(), s.isLunarAccess())).build();
 	}
 
 	private static PlayerSnapshot withoutSwapRunes(PlayerSnapshot player)
@@ -711,7 +741,12 @@ public class EdgeCaseRoutesTest
 
 	private static Step step(String key)
 	{
-		return steps.get(key);
+		Step step = steps.get(key);
+		if (step == null)
+		{
+			throw new IllegalArgumentException("no step " + key + ": core reworded it, so the case needs its new key");
+		}
+		return step;
 	}
 
 	private static Step firstOf(TargetKind kind)

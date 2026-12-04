@@ -15,7 +15,7 @@ public final class FeelLogs
 
 	public List<Reading> get(String stepKey)
 	{
-		List<Reading> readings = steps == null ? null : steps.get(stepKey);
+		List<Reading> readings = steps.get(stepKey);
 		return readings == null ? List.of() : List.copyOf(readings);
 	}
 
@@ -52,19 +52,15 @@ public final class FeelLogs
 		return next;
 	}
 
-	/** Readings of the step, anchors left out. */
 	/** The most recent step of the tier with a log, or null. */
 	public String latestKey(String tierPrefix)
 	{
 		String latest = null;
-		if (steps != null)
+		for (String key : steps.keySet())
 		{
-			for (String key : steps.keySet())
+			if (key.startsWith(tierPrefix))
 			{
-				if (key.startsWith(tierPrefix))
-				{
-					latest = key;
-				}
+				latest = key;
 			}
 		}
 		return latest;
@@ -73,10 +69,7 @@ public final class FeelLogs
 	private FeelLogs copy()
 	{
 		FeelLogs next = new FeelLogs();
-		if (steps != null)
-		{
-			steps.forEach((key, readings) -> next.steps.put(key, new ArrayList<>(readings)));
-		}
+		steps.forEach((key, readings) -> next.steps.put(key, new ArrayList<>(readings)));
 		return next;
 	}
 }

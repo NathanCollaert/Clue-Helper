@@ -13,8 +13,9 @@ public final class ReplayRecording
 
 	public static void main(String[] args) throws IOException
 	{
-		Path file = Paths.get(args[0]);
-		CampaignRecording recording = CampaignFiles.read(file);
+		Path file = Paths.get(args[0]).toAbsolutePath().normalize();
+		boolean golden = file.startsWith(CampaignFiles.GOLDENS.toAbsolutePath().normalize());
+		CampaignRecording recording = golden ? Goldens.open().read(file) : CampaignFiles.read(file);
 		Outcome now = CampaignReplay.load().replay(recording, file.getParent());
 		System.out.println(recording.key + " (" + recording.coreClue + "), recorded " + recording.recordedOn);
 		print("recorded", recording.expected);

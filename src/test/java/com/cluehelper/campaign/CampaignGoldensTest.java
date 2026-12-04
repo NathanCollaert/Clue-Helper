@@ -1,7 +1,6 @@
 package com.cluehelper.campaign;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,15 +18,17 @@ public class CampaignGoldensTest
 	@Test
 	public void finishedStepsReplayTheirSignedOffOutcome() throws IOException
 	{
-		assertTrue(CampaignFiles.GOLDENS + " is missing: the campaign's recordings must be there, even before the first",
-			Files.isDirectory(CampaignFiles.GOLDENS));
-		List<Path> files = CampaignFiles.goldenFiles();
+		Goldens goldens = Goldens.openForTest();
+		List<Path> files = goldens.files();
 		List<ChangeReport.Changed> changed = new ArrayList<>();
 		CampaignReplay replay = files.isEmpty() ? null : CampaignReplay.load();
+		ReplayProgress progress = new ReplayProgress("campaign replay", files.size());
+		int replayed = 0;
 		for (Path file : files)
 		{
-			CampaignRecording recording = CampaignFiles.read(file);
+			CampaignRecording recording = goldens.read(file);
 			Outcome now = replay.replay(recording, file.getParent());
+			progress.done(++replayed);
 			Outcome.Change change = recording.expected.changeTo(now);
 			if (change != Outcome.Change.NONE)
 			{
@@ -36,8 +37,11 @@ public class CampaignGoldensTest
 		}
 		ChangeReport.write(changed);
 		System.out.println(files.size() + " campaign steps replayed, " + changed.size() + " changed");
-		assertTrue(changed.size() + " of " + files.size() + " finished steps changed (see " + CampaignFiles.CHANGED_PAGE + "):\n"
-			+ changed.stream().map(step -> step.getChange() + " " + step.getRecording().key).collect(Collectors.joining("\n")),
+		long failed = changed.stream().filter(step -> step.getChange() == Outcome.Change.FAILED).count();
+		assertTrue(changed.size() + " of " + files.size() + " finished steps changed, " + failed + " of them failed to replay (see "
+			+ CampaignFiles.CHANGED_PAGE + " for each group and what to do):\n"
+			+ changed.stream().map(step -> step.getChange() + " " + step.getRecording().key
+				+ (step.getNow().isFailed() ? ": " + step.getNow().getRoute().get(0) : "")).collect(Collectors.joining("\n")),
 			changed.isEmpty());
 	}
 }

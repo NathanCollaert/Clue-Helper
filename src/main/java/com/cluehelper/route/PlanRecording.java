@@ -2,8 +2,10 @@ package com.cluehelper.route;
 
 import com.cluehelper.player.PlayerSnapshot;
 import com.cluehelper.step.*;
+import com.cluehelper.transport.LevelNeed;
 import java.util.*;
 import lombok.Getter;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import static java.util.stream.Collectors.*;
 
@@ -14,8 +16,13 @@ import static java.util.stream.Collectors.*;
 @Getter
 public final class PlanRecording
 {
+	/** Raised when a field changes meaning, so an older reader refuses the block rather than misreading it. */
+	public static final int FORMAT = 1;
 	private static final long NANOS_PER_MILLI = 1_000_000;
+	/** No route or need spends more of an item: a larger count would only tell how rich the player is. */
+	private static final int MOST_COUNTED = 10_000;
 
+	int format;
 	String stepKey;
 	String stepType;
 	String tier;
@@ -29,8 +36,6 @@ public final class PlanRecording
 	long nowMinutes;
 	String startKind;
 	int[] startTile;
-	/** Null when no scene was saved beside the recording. */
-	String sceneFile;
 	PlannerSettings settings;
 	int revertTicksLeft;
 	Set<String> refusedChanges;
@@ -46,10 +51,11 @@ public final class PlanRecording
 	{
 	}
 
-	public static PlanRecording of(Plan plan, PlanInput input, String sceneFile)
+	public static PlanRecording of(Plan plan, PlanInput input)
 	{
 		Step step = input.getStep();
 		PlanRecording r = new PlanRecording();
+		r.format = FORMAT;
 		r.stepKey = step.getKey();
 		r.stepType = step.getType();
 		r.tier = step.getTier();
@@ -63,7 +69,6 @@ public final class PlanRecording
 		r.nowMinutes = input.getNowMinutes();
 		r.startKind = input.getStart().getKind().name();
 		r.startTile = xyz(input.getStart().getTile());
-		r.sceneFile = sceneFile;
 		r.settings = input.getSettings();
 		r.revertTicksLeft = input.getRevertTicksLeft();
 		r.refusedChanges = input.getRefusedChanges();
@@ -77,15 +82,57 @@ public final class PlanRecording
 		return r;
 	}
 
-	/** For a route report, which a player posts in public: the bank holds only the items a route could use. */
+	/**
+	 * For a route report, which a player posts in public, told only what no plan tells apart: the bank holds only the
+	 * items a route could use, counts stop at {@link #MOST_COUNTED}, and each level is snapped down to the nearest one
+	 * the data tests, so the levels can't be looked up on the hiscores.
+	 */
 	public static PlanRecording forReport(Plan plan, PlanInput input)
 	{
 		Set<Integer> usable = UsableItems.of(input, input.getEngine().getRunes(), input.getRequired(), input.getStep());
+		Map<String, List<Integer>> levelSteps = input.getCatalog().getLevelSteps();
 		PlanInput cut = input.toBuilder()
-			.player(UsableItems.cutDown(input.getPlayer(), usable))
-			.banked(UsableItems.cutDown(input.getBanked(), usable))
+			.player(reduced(UsableItems.cutDown(input.getPlayer(), usable), levelSteps))
+			.banked(reduced(UsableItems.cutDown(input.getBanked(), usable), levelSteps))
 			.build();
-		return of(plan, cut, null);
+		return of(plan, cut);
+	}
+
+	private static PlayerSnapshot reduced(PlayerSnapshot snapshot, Map<String, List<Integer>> levelSteps)
+	{
+		if (snapshot == null)
+		{
+			return null;
+		}
+		return snapshot.toBuilder()
+			.inventory(capped(snapshot.getInventory()))
+			.worn(capped(snapshot.getWorn()))
+			.pouch(capped(snapshot.getPouch()))
+			.bank(capped(snapshot.getBank()))
+			.groupStorage(capped(snapshot.getGroupStorage()))
+			.realLevels(snapped(snapshot.getRealLevels(), levelSteps))
+			.boostedLevels(snapped(snapshot.getBoostedLevels(), levelSteps))
+			.totalLevel(snapped(levelSteps.get(LevelNeed.Aggregate.TOTAL.name()), snapshot.getTotalLevel()))
+			.combatLevel(snapped(levelSteps.get(LevelNeed.Aggregate.COMBAT.name()), snapshot.getCombatLevel()))
+			.build();
+	}
+
+	private static Map<Integer, Integer> capped(Map<Integer, Integer> counts)
+	{
+		return counts.entrySet().stream().collect(toMap(Map.Entry::getKey, count -> Math.min(count.getValue(), MOST_COUNTED)));
+	}
+
+	private static Map<Skill, Integer> snapped(Map<Skill, Integer> levels, Map<String, List<Integer>> levelSteps)
+	{
+		Map<Skill, Integer> snapped = new EnumMap<>(Skill.class);
+		levels.forEach((skill, level) -> snapped.put(skill, snapped(levelSteps.get(skill.name()), level)));
+		return snapped;
+	}
+
+	/** The highest of {@code steps} at or below {@code level}; 1 when none is. */
+	private static int snapped(List<Integer> steps, int level)
+	{
+		return steps == null ? 1 : steps.stream().filter(step -> step <= level).max(Integer::compare).orElse(1);
 	}
 
 	/** A need as the owned items that count for it: its "all of" sets are kept as "any of". */
@@ -128,7 +175,6 @@ public final class PlanRecording
 	{
 		String name;
 		boolean stepItem;
-		boolean blocksRoute;
 		List<Integer> ids;
 		/** Gear needs only: the bonus total and each owned piece. */
 		int gearAtLeast;
@@ -143,7 +189,6 @@ public final class PlanRecording
 			RecordedNeed recorded = new RecordedNeed();
 			recorded.name = need.getName();
 			recorded.stepItem = need.isStepItem();
-			recorded.blocksRoute = need.isBlocksRoute();
 			recorded.ids = owned.stream().filter(need.getRequirement()::fulfilledBy).sorted().collect(toList());
 			if (need.getRequirement() instanceof GearRequirement)
 			{

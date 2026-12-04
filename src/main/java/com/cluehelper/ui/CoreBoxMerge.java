@@ -7,7 +7,7 @@ import net.runelite.client.ui.overlay.*;
 
 /**
  * Takes the Clue Scroll plugin's box out of the overlay manager while the Overlay setting hides it: Combined shows its
- * text in the Clue Helper box, Helper only shows none of it. Core adds its box back each time it starts, so this runs
+ * text in the Clue Helper box, Helper only and None show none of it. Core adds its box back each time it starts, so this runs
  * again whenever core's state changes. Client thread.
  */
 @Singleton

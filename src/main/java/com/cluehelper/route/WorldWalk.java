@@ -21,7 +21,7 @@ public final class WorldWalk
 	 */
 	public List<WorldPoint> path(Ground ground, WorldPoint start, WalkGoal goal)
 	{
-		WalkSearch search = new WalkSearch(ground, WalkSearch.UNREACHED, false);
+		WalkSearch search = WalkSearch.through(ground, WalkSearch.UNREACHED);
 		End end = new End(ground, goal);
 		search.run(WalkTable.pack(start), end);
 		int tile = end.tile(search);
@@ -52,16 +52,16 @@ public final class WorldWalk
 			if (goal.isObject())
 			{
 				boolean uses = usedFrom == WalkSearch.NONE
-					&& goal.isUsedFrom(ground, WalkSearch.x(tile), WalkSearch.y(tile), WalkSearch.plane(tile));
+					&& goal.isUsedFrom(ground, WalkTable.x(tile), WalkTable.y(tile), WalkTable.plane(tile));
 				usedFrom = uses ? tile : usedFrom;
 				return uses ? cost : WalkSearch.UNREACHED;
 			}
-			if (goal.contains(WalkSearch.x(tile), WalkSearch.y(tile), WalkSearch.plane(tile)))
+			if (goal.contains(WalkTable.x(tile), WalkTable.y(tile), WalkTable.plane(tile)))
 			{
 				reached = reached == WalkSearch.NONE ? tile : reached;
 				return cost;
 			}
-			boolean opensOnto = ground.opensOnto(WalkSearch.x(tile), WalkSearch.y(tile), WalkSearch.plane(tile), goalTile);
+			boolean opensOnto = ground.opensOnto(WalkTable.x(tile), WalkTable.y(tile), WalkTable.plane(tile), goalTile);
 			return opensOnto ? cost + BESIDE_GOAL_SLACK : WalkSearch.UNREACHED;
 		}
 
@@ -125,7 +125,7 @@ public final class WorldWalk
 				return current + 1;
 			}
 			WalkSearch clicked = WalkSearch.clicked(ground, last - current);
-			clicked.run(path[current], (tile, cost) -> WalkSearch.UNREACHED);
+			clicked.run(path[current], WalkSearch.Stop.NEVER);
 			for (int i = last; i > current; i--)
 			{
 				if (clicked.cost(path[i]) == i - current && fitsCheckpoints(clicked, path[i], i - current))
@@ -155,14 +155,13 @@ public final class WorldWalk
 
 		private static boolean isStep(int from, int to)
 		{
-			return WalkSearch.plane(from) == WalkSearch.plane(to)
-				&& Math.max(Math.abs(WalkSearch.x(from) - WalkSearch.x(to)), Math.abs(WalkSearch.y(from) - WalkSearch.y(to))) == 1;
+			return WalkTable.tilesApart(from, to) == 1;
 		}
 
 		private static boolean withinReach(int from, int to)
 		{
-			int dx = WalkSearch.x(to) - WalkSearch.x(from);
-			int dy = WalkSearch.y(to) - WalkSearch.y(from);
+			int dx = WalkTable.x(to) - WalkTable.x(from);
+			int dy = WalkTable.y(to) - WalkTable.y(from);
 			return dx * dx + dy * dy <= CLICK_TILES * CLICK_TILES;
 		}
 	}

@@ -1,6 +1,5 @@
 package com.cluehelper.campaign;
 
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.guide.SubSteps;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.memory.StashMemory;
@@ -11,14 +10,15 @@ import com.cluehelper.route.LoadedScene;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RequiredItems;
+import com.cluehelper.route.StageTarget;
 import com.cluehelper.route.StepNeeds;
 import com.cluehelper.route.UsableItems;
 import com.cluehelper.route.WalkCosts;
 import com.cluehelper.step.CoreClues;
-import com.cluehelper.step.StageTarget;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;
 import com.cluehelper.step.StepResolver;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import com.cluehelper.transport.ItemClause;
 import com.cluehelper.transport.Requirements;
@@ -90,8 +90,7 @@ public final class CampaignRecorder
 		RequiredItems required = needs.of(travel);
 		SubSteps subSteps = new SubSteps(tape.client(), input::getPlayer, id -> recordKit(recording, id), needs, input::getStart,
 			input.getSettings()::isScrollBookOutOfWilderness, id -> false,
-			() -> input.getCatalog() == null ? List.of() : input.getCatalog().getTeleports(),
-			(leg, tiles) -> input.getTable().exitBetween(leg.getFrom(), leg.getTo(), tiles));
+			() -> input.getCatalog() == null ? List.of() : input.getCatalog().getTeleports(), id -> null);
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
 		// A replay that plans another route asks about other items: every owned one is on the recording
 		StepNeeds.ownedItemIds(input.getPlayer(), input.getBanked()).forEach(id ->
@@ -123,7 +122,7 @@ public final class CampaignRecorder
 		recording.foreignHouseStart = input.isForeignHouseStart();
 		recordNamesInNotes(tape, plan, input);
 		recording.client = tape.answers();
-		recording.expected = Outcome.of(plan, guide);
+		recording.expected = Outcome.of(input, plan, guide);
 		WalkCosts walk = input.getStart().getWalk();
 		return new Capture(recording, walk == null ? null : walk.getScene(), tile, problems(tape, travel, input.getStep()));
 	}

@@ -51,6 +51,12 @@ public class MemoryStore
 		version.incrementAndGet();
 	}
 
+	/** Writes every held value: call before the plugin or the client stops. */
+	public void saveHeld()
+	{
+		slots.forEach(MemorySlot::saveHeld);
+	}
+
 	/** Moves on whenever a slot is set or the profile's slots are reloaded. */
 	public long getVersion()
 	{

@@ -1,7 +1,6 @@
 package com.cluehelper.link;
 
 import com.cluehelper.*;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.memory.*;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
@@ -27,8 +26,11 @@ import static java.util.stream.Collectors.toList;
 public class ThreeStepSwap
 {
 	static final String KEY = "threeStepSwap";
-	/** A dropped item lasts 61 minutes of logged-in time. */
-	private static final int FLOOR_TICKS = 6100;
+	/**
+	 * The game's time left on a ground item moves by a few ticks on each scene load or relog, so a clue picked up is
+	 * matched to the remembered one on its tile with the nearest time left, within this much.
+	 */
+	private static final int DESPAWN_DRIFT_TICKS = 100;
 	private static final int REMIND_TICKS = 500;
 	private static final int TICKS_PER_MINUTE = 100;
 	/** A drop's ground item can show a tick after the clue leaves the inventory. */
@@ -47,6 +49,8 @@ public class ThreeStepSwap
 	private static final SubStep WITHDRAW = act("Withdraw the master clue").bankItems(Set.of(CLUE)).build();
 	private static final SubStep COMBINE = act("Combine the torn clue scrolls").actItems(Set.copyOf(PIECES))
 		.actOption(COMBINE_OPTION).build();
+	private static final SubStep KEEP = act("Keep this clue: save its torn pieces for your next master clue").build();
+	private static final SubStep WITHDRAW_PIECES = act("Withdraw the torn clue scrolls").bankItems(Set.copyOf(PIECES)).build();
 
 	@Inject
 	Client client;
@@ -59,20 +63,24 @@ public class ThreeStepSwap
 	@Inject
 	ThreeStepScorer scorer;
 	@Inject
-	RoutePlanner routes;
+	BundledData bundledData;
 	MemorySlot<Clues> remembered;
 	/** Whether a master clue was in the inventory at the last tick, and how many pieces. */
 	boolean held;
 	int pieces;
+	/** Whether the bank was open at the last tick. */
+	boolean bankWasOpen;
 	/** The parts of the three-step held, as core read them, when it is neither tracked clue; null for none. */
 	List<String> readParts;
 	List<String> comparedParts;
 	ThreeStepKeep comparedBy;
-	/** Whether {@link #readParts} are quicker than the kept clue's; null until compared. */
-	Boolean readQuicker;
+	/** Whether {@link #readParts} are quicker than the kept clue's. */
+	Speed readSpeed = Speed.UNCOMPARED;
 	/** This tick's master clues laid on the ground, by where they lie. */
 	final Map<TileItem, WorldPoint> spawned = new LinkedHashMap<>();
-	TileItem despawned;
+	/** This tick's master clue gone from the ground, where it lay, and its time left; null for none. */
+	WorldPoint despawnedTile;
+	int despawnedTicksLeft;
 	Clue dropping;
 	int droppedTick;
 	/** Where the player stood once all three pieces were held: the read clue is dropped there. */
@@ -96,18 +104,15 @@ public class ThreeStepSwap
 	{
 		if (event.getItem().getId() == CLUE)
 		{
-			despawned = event.getItem();
+			despawnedTile = event.getTile().getWorldLocation();
+			despawnedTicksLeft = ticksLeft(event.getItem());
 		}
 	}
 
-	/** Logging out pauses the floor's timer, and a scene load lays every ground item anew. */
+	/** Logging out pauses the floor's timer. */
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOADING)
-		{
-			tracked(remembered.get()).forEach(clue -> clue.item = null);
-		}
-		else if (event.getGameState() != GameState.LOGGED_IN)
+		if (event.getGameState() != GameState.LOGGED_IN && event.getGameState() != GameState.LOADING)
 		{
 			held = false;
 			pieces = 0;
@@ -126,7 +131,7 @@ public class ThreeStepSwap
 		Clues clues = remembered.get();
 		boolean heldNow = inventory.contains(CLUE);
 		int piecesNow = piecesHeld().size();
-		boolean piecesUsed = held && pieces > 0 && piecesNow == 0 && !bankMemory.isBankOpen();
+		boolean piecesUsed = held && pieces > 0 && piecesNow == 0 && !isAtBank();
 		if (piecesUsed)
 		{
 			combined(clues);
@@ -140,21 +145,33 @@ public class ThreeStepSwap
 			putDown(clues, piecesNow == PIECES.size());
 		}
 		confirmDrop(clues);
-		attachSpawned(clues);
 		read(clues, coreClue, coreStep);
 		countDown(clues);
 		compare(clues);
 		held = heldNow;
+		bankWasOpen = bankMemory.isBankOpen();
 		pieces = piecesNow;
-		piecesTile = piecesNow < PIECES.size() ? null : piecesTile != null ? piecesTile : playerTile();
+		if (piecesNow < PIECES.size())
+		{
+			piecesTile = null;
+		}
+		else if (piecesTile == null)
+		{
+			piecesTile = playerTile();
+		}
 		spawned.clear();
-		despawned = null;
+		despawnedTile = null;
 	}
 
 	/** The step to guide: the swap's while one is under way, else core's. */
 	public Step guided(Step coreStep)
 	{
 		Clues clues = remembered.get();
+		if (isEveryPartSolved(coreStep))
+		{
+			boolean keptHeld = config.threeStepSwaps() && clues.kept != null && clues.kept.place == Place.HELD;
+			return keptHeld ? keep(coreStep) : combinePieces(coreStep);
+		}
 		Clue kept = clues.kept;
 		if (!config.threeStepSwaps() || kept == null || kept.place == null)
 		{
@@ -169,7 +186,7 @@ public class ThreeStepSwap
 	public String headline()
 	{
 		Clue kept = remembered.get().kept;
-		boolean readQuickerThanKept = config.threeStepSwaps() && Boolean.TRUE.equals(readQuicker) && kept != null
+		boolean readQuickerThanKept = config.threeStepSwaps() && readSpeed == Speed.QUICKER && kept != null
 			&& kept.place != Place.HELD;
 		return readQuickerThanKept ? "Quicker than your kept three-step" : null;
 	}
@@ -191,28 +208,22 @@ public class ThreeStepSwap
 	}
 
 	/**
-	 * Call from a PostMenuSort handler after the guide's. Pieces meant for a slower three-step must not go onto the kept
-	 * clue by a left click, so their next option takes Combine's place on top; Combine stays in the menu.
+	 * Pieces meant for a slower three-step must not go onto the kept clue by a left click, so the client sorts their
+	 * Combine below the other options, after Menu Entry Swapper too; Combine stays in the menu.
 	 */
-	public void onPostMenuSort()
+	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
-		MenuEntry[] entries = client.getMenu().getMenuEntries();
-		int top = entries.length - 1;
-		if (client.isMenuOpen() || top < 1 || !holdsQuickest() || !COMBINE_OPTION.equals(entries[top].getOption())
-			|| !PIECES.contains(entries[top].getItemId()) || entries[top - 1].getItemId() != entries[top].getItemId())
+		MenuEntry entry = event.getMenuEntry();
+		if (COMBINE_OPTION.equals(entry.getOption()) && PIECES.contains(entry.getItemId()) && holdsQuickest())
 		{
-			return;
+			entry.setDeprioritized(true);
 		}
-		MenuEntry combine = entries[top];
-		entries[top] = entries[top - 1];
-		entries[top - 1] = combine;
-		client.getMenu().setMenuEntries(entries);
 	}
 
 	private boolean holdsQuickest()
 	{
 		Clue kept = remembered.get().kept;
-		return config.threeStepSwaps() && (kept != null && kept.place == Place.HELD || Boolean.TRUE.equals(readQuicker));
+		return config.threeStepSwaps() && (kept != null && kept.place == Place.HELD || readSpeed == Speed.QUICKER);
 	}
 
 	/**
@@ -224,42 +235,71 @@ public class ThreeStepSwap
 		boolean allPieces = done.size() == PIECES.size();
 		if (tracked == kept)
 		{
-			return onto == null ? null : allPieces ? at(onto, DROP) : keptParts(kept, done, coreStep);
+			if (onto == null)
+			{
+				return null;
+			}
+			return allPieces ? dropAt(onto) : keptParts(kept, done, coreStep);
 		}
 		if (tracked != null && tracked == onto)
 		{
-			return allPieces ? step(List.of(tracked.tile != null ? tracked.tile : playerTile()), COMBINE) : at(kept, DROP);
+			if (!allPieces)
+			{
+				return dropAt(kept);
+			}
+			WorldPoint combineAt = tracked.tile != null ? tracked.tile : playerTile();
+			return step(List.of(combineAt), COMBINE);
 		}
-		if (Boolean.FALSE.equals(readQuicker))
+		if (readSpeed == Speed.SLOWER)
 		{
-			return allPieces ? null : at(kept, DROP);
+			return allPieces ? null : dropAt(kept);
 		}
-		if (Boolean.TRUE.equals(readQuicker))
+		if (readSpeed == Speed.QUICKER)
 		{
-			return allPieces && piecesTile != null ? step(List.of(piecesTile), DROP) : null;
+			if (!allPieces || piecesTile == null)
+			{
+				return null;
+			}
+			return step(List.of(piecesTile), DROP.toBuilder().waypoint(piecesTile).build());
 		}
 		if (!held && onto != null)
 		{
-			return allPieces ? at(onto, take(onto)) : at(kept, take(kept));
+			return allPieces ? takeAt(onto) : takeAt(kept);
 		}
 		return null;
 	}
 
-	private static SubStep take(Clue clue)
-	{
-		return clue.place == Place.BANK ? WITHDRAW : PICK_UP;
-	}
-
 	/** Null for a clue held. A clue is dropped beside one on the floor, so each lies apart and is picked up on its own. */
-	private Step at(Clue clue, SubStep act)
+	private Step dropAt(Clue clue)
 	{
-		WalkData walk = routes.getWalk();
 		if (clue.place == Place.FLOOR)
 		{
-			WorldPoint tile = act == DROP && clue.beside != null ? clue.beside : clue.tile;
-			SubStep.SubStepBuilder there = act == PICK_UP ? act.toBuilder().groundItemTile(tile) : act.toBuilder();
-			return step(List.of(walk == null ? tile : walkNodeNear(walk.getTable(), tile)), there.waypoint(tile).build());
+			WorldPoint tile = clue.beside != null ? clue.beside : clue.tile;
+			return onFloor(tile, DROP.toBuilder());
 		}
+		return inBank(clue, DROP);
+	}
+
+	/** Null for a clue held: picked up where it lies, or withdrawn. */
+	private Step takeAt(Clue clue)
+	{
+		if (clue.place == Place.FLOOR)
+		{
+			return onFloor(clue.tile, PICK_UP.toBuilder().groundItemTile(clue.tile));
+		}
+		return inBank(clue, WITHDRAW);
+	}
+
+	private Step onFloor(WorldPoint tile, SubStep.SubStepBuilder act)
+	{
+		WalkData walk = bundledData.getWalk().getNow(null);
+		return step(List.of(walk == null ? tile : walkNodeNear(walk.getTable(), tile)), act.waypoint(tile).build());
+	}
+
+	/** Null unless the clue is in the bank and the walk data has loaded. */
+	private Step inBank(Clue clue, SubStep act)
+	{
+		WalkData walk = bundledData.getWalk().getNow(null);
 		return clue.place == Place.BANK && walk != null ? step(walk.getTable().bankTiles(), act) : null;
 	}
 
@@ -286,13 +326,41 @@ public class ThreeStepSwap
 		return tile;
 	}
 
-	/** A drop or pick-up's tile is marked; at a bank, any bank's will do, and the pieces combine anywhere. */
 	private static Step step(List<WorldPoint> targets, SubStep act)
 	{
-		boolean marked = targets.size() == 1 && act != COMBINE && act.getWaypoint() == null;
-		SubStep there = marked ? act.toBuilder().waypoint(targets.get(0)).build() : act;
 		return Step.builder().key(ClueTypes.THREE_STEP + ":" + act.getText()).type(ClueTypes.THREE_STEP).tier(MASTER)
-			.text(act.getText()).kind(TargetKind.ANY_OF).targets(targets).data(StepIndex.Entry.ofActs(List.of(there))).build();
+			.text(act.getText()).kind(TargetKind.ANY_OF).targets(targets).data(StepIndex.Entry.ofActs(List.of(act))).build();
+	}
+
+	/**
+	 * Core strikes out each part once it is solved: with none left, the torn pieces are combined. A three-step whose
+	 * parts the data doesn't hold is not taken for one.
+	 */
+	private static boolean isEveryPartSolved(Step coreStep)
+	{
+		return coreStep != null && ClueTypes.THREE_STEP.equals(coreStep.getType()) && coreStep.getData() != StepIndex.Entry.NONE
+			&& coreStep.getTargets().isEmpty();
+	}
+
+	/** The kept clue is the quickest: its pieces are for the next master clue, never combined onto it. */
+	private Step keep(Step coreStep)
+	{
+		WorldPoint here = playerTile();
+		return here == null ? coreStep : step(List.of(here), KEEP);
+	}
+
+	/** Where the pieces are combined: here when all three are carried, else from the bank, if they are there. */
+	private Step combinePieces(Step coreStep)
+	{
+		WorldPoint here = playerTile();
+		if (piecesHeld().size() == PIECES.size())
+		{
+			return here == null ? coreStep : step(List.of(here), COMBINE);
+		}
+		BankMemory.Seen bank = bankMemory.getBank();
+		WalkData walk = bundledData.getWalk().getNow(null);
+		boolean banked = bank != null && PIECES.stream().anyMatch(bank.items::containsKey);
+		return banked && walk != null ? step(walk.getTable().bankTiles(), WITHDRAW_PIECES) : coreStep;
 	}
 
 	private static SubStep.SubStepBuilder act(String text)
@@ -303,16 +371,37 @@ public class ThreeStepSwap
 	/** From the bank if one of the clues is in it, else by the ground item that went; any other master clue is new. */
 	private void taken(Clues clues)
 	{
-		Clue taken = tracked(clues).filter(clue -> bankMemory.isBankOpen() ? clue.place == Place.BANK
-			: clue.item != null && clue.item == despawned).findFirst().orElse(null);
+		Clue taken = isAtBank()
+			? tracked(clues).filter(clue -> clue.place == Place.BANK).findFirst().orElse(null)
+			: pickedUp(tracked(clues), despawnedTile, despawnedTicksLeft);
 		readParts = null;
 		if (taken != null)
 		{
 			taken.place = Place.HELD;
 			taken.tile = playerTile();
-			taken.item = null;
 			remembered.set(clues);
 		}
+	}
+
+	/**
+	 * The clue on the floor at the tile a master clue went from. Alone there, it is that clue, however far the remembered
+	 * time left drifted (a crash loses up to a minute of counting). Two on one tile are told apart by the time left nearest
+	 * the ground item's; null when none lay there.
+	 */
+	static Clue pickedUp(Stream<Clue> clues, WorldPoint tile, int ticksLeft)
+	{
+		List<Clue> there = clues.filter(clue -> clue.place == Place.FLOOR && tile != null && tile.equals(clue.tile)).collect(toList());
+		if (there.size() == 1)
+		{
+			return there.get(0);
+		}
+		return there.stream().filter(clue -> Math.abs(clue.ticksLeft - ticksLeft) <= DESPAWN_DRIFT_TICKS)
+			.min(comparingInt(clue -> Math.abs(clue.ticksLeft - ticksLeft))).orElse(null);
+	}
+
+	private int ticksLeft(TileItem item)
+	{
+		return item.getDespawnTime() - client.getTickCount();
 	}
 
 	private void putDown(Clues clues, boolean allPieces)
@@ -323,12 +412,12 @@ public class ThreeStepSwap
 			down = learn(clues, allPieces);
 		}
 		readParts = null;
-		readQuicker = null;
+		readSpeed = Speed.UNCOMPARED;
 		if (down == null)
 		{
 			return;
 		}
-		if (bankMemory.isBankOpen())
+		if (isAtBank())
 		{
 			down.place = Place.BANK;
 			remembered.set(clues);
@@ -345,13 +434,13 @@ public class ThreeStepSwap
 	private Clue learn(Clues clues, boolean allPieces)
 	{
 		Clue learned = new Clue(readParts);
-		if (clues.kept == null || Boolean.TRUE.equals(readQuicker))
+		if (clues.kept == null || readSpeed == Speed.QUICKER)
 		{
 			clues.onto = allPieces && clues.kept != null ? clues.kept : clues.onto;
 			clues.kept = learned;
 			return learned;
 		}
-		if (Boolean.FALSE.equals(readQuicker))
+		if (readSpeed == Speed.SLOWER)
 		{
 			clues.onto = learned;
 			return learned;
@@ -386,8 +475,7 @@ public class ThreeStepSwap
 			dropping.place = Place.FLOOR;
 			dropping.tile = spawned.remove(item);
 			dropping.beside = besideTile(dropping.tile, clues);
-			dropping.ticksLeft = FLOOR_TICKS;
-			dropping.item = item;
+			dropping.ticksLeft = ticksLeft(item);
 		}
 		else if (client.getTickCount() - droppedTick < DROP_TICKS)
 		{
@@ -417,25 +505,6 @@ public class ThreeStepSwap
 	}
 
 	/**
-	 * A loaded scene's ground items, matched to the clues remembered on their tiles. Two on one tile pair by age: the clue
-	 * with less time left is the item that despawns first.
-	 */
-	private void attachSpawned(Clues clues)
-	{
-		List<TileItem> items = spawned.keySet().stream().sorted(comparingInt(TileItem::getDespawnTime)).collect(toList());
-		List<Clue> waiting = tracked(clues).filter(clue -> clue.place == Place.FLOOR && clue.item == null)
-			.sorted(comparingInt(clue -> clue.ticksLeft)).collect(toList());
-		for (Clue clue : waiting)
-		{
-			items.stream().filter(item -> spawned.get(item).equals(clue.tile)).findFirst().ifPresent(item ->
-			{
-				clue.item = item;
-				items.remove(item);
-			});
-		}
-	}
-
-	/**
 	 * A read tells which clue is held: a tracked one by its parts, or another three-step. A clue thought held that reads
 	 * as something else was never there: its place is no longer known.
 	 */
@@ -450,9 +519,10 @@ public class ThreeStepSwap
 		{
 			clues.kept = new Clue(parts);
 		}
-		Clue known = tracked(clues).filter(clue -> clue.parts.equals(parts)).findFirst().orElse(null);
+		Clue known = tracked(clues).filter(clue -> clue.parts.equals(parts) && !isPutDown(clue)).findFirst().orElse(null);
+		boolean twinPutDown = tracked(clues).anyMatch(clue -> clue.parts.equals(parts) && isPutDown(clue));
 		Clue thought = heldClue(clues);
-		List<String> other = known == null && !parts.isEmpty() ? parts : null;
+		List<String> other = known == null && !twinPutDown && !parts.isEmpty() ? parts : null;
 		if (thought == known && Objects.equals(other, readParts))
 		{
 			return;
@@ -503,12 +573,30 @@ public class ThreeStepSwap
 			return;
 		}
 		List<String> parts = readParts;
-		readQuicker = null;
-		if (scorer.compare(parts, clues.kept.parts, quicker -> readQuicker = parts.equals(readParts) ? quicker : readQuicker))
+		readSpeed = Speed.UNCOMPARED;
+		if (scorer.compare(parts, clues.kept.parts, quicker -> readSpeed = parts.equals(readParts) ? Speed.of(quicker) : readSpeed))
 		{
 			comparedParts = parts;
 			comparedBy = by;
 		}
+	}
+
+	/**
+	 * A clue read with the same parts as one lying on the floor or in the bank is its twin, as quick: it is done as it is,
+	 * never swapped, and the clue put down stays where it lies.
+	 */
+	private static boolean isPutDown(Clue clue)
+	{
+		return clue.place == Place.FLOOR || clue.place == Place.BANK;
+	}
+
+	/**
+	 * The bank is open, or closed this tick: an item withdrawn or deposited as it closes moves on the tick the close is
+	 * already seen.
+	 */
+	private boolean isAtBank()
+	{
+		return bankMemory.isBankOpen() || bankWasOpen;
 	}
 
 	private static Clue heldClue(Clues clues)
@@ -567,6 +655,16 @@ public class ThreeStepSwap
 		return local == null ? null : local.getWorldLocation();
 	}
 
+	private enum Speed
+	{
+		UNCOMPARED, QUICKER, SLOWER;
+
+		static Speed of(boolean quicker)
+		{
+			return quicker ? QUICKER : SLOWER;
+		}
+	}
+
 	enum Place
 	{
 		HELD,
@@ -593,8 +691,6 @@ public class ThreeStepSwap
 		WorldPoint beside;
 		/** On the floor: the logged-in ticks until it vanishes. */
 		int ticksLeft;
-		/** Its ground item while the scene holds it. */
-		transient TileItem item;
 
 		Clue()
 		{

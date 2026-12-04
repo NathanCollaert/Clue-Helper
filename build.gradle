@@ -15,11 +15,11 @@ def runeLiteVersion = project.findProperty('runeliteVersion') ?: 'latest.release
 dependencies {
 	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
 
-	compileOnly 'org.projectlombok:lombok:1.18.20'
-	annotationProcessor 'org.projectlombok:lombok:1.18.20'
+	compileOnly 'org.projectlombok:lombok:1.18.30'
+	annotationProcessor 'org.projectlombok:lombok:1.18.30'
 
-	testCompileOnly 'org.projectlombok:lombok:1.18.20'
-	testAnnotationProcessor 'org.projectlombok:lombok:1.18.20'
+	testCompileOnly 'org.projectlombok:lombok:1.18.30'
+	testAnnotationProcessor 'org.projectlombok:lombok:1.18.30'
 
 	testImplementation 'junit:junit:4.12'
 	testImplementation group: 'net.runelite', name: 'client', version: runeLiteVersion
@@ -27,15 +27,81 @@ dependencies {
 }
 
 group = 'com.cluehelper'
-version = '1.9.0'
-sourceCompatibility = '11'
+version = '1.10.0'
 
-tasks.withType(JavaCompile) {
+// The Plugin Hub compiles on JDK 11: release, not sourceCompatibility, also refuses the newer JDK's APIs here.
+tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
+	options.release = 11
+}
+
+// Clue-Helper-Tools and Clue-Helper-Recordings sit beside the main checkout; a session worktree finds them through git.
+def git(File folder, String command) {
+	return ("git -C ${folder} " + command).execute().text.trim()
+}
+def siblings = file(git(projectDir, 'rev-parse --path-format=absolute --git-common-dir')).parentFile.parentFile
+def recordings = new File(siblings, 'Clue-Helper-Recordings')
+def recordingsPin = file('recordings.pin')
+
+tasks.withType(JavaForkOptions).configureEach {
+	systemProperty 'cluehelper.siblings', siblings
+}
+
+tasks.withType(Test).configureEach {
+	// A ceiling on purpose: the campaign loads the walk table, the collision map and every recording, and a jump in
+	// what they hold should fail here rather than pass unnoticed.
+	maxHeapSize = '256m'
+	testLogging {
+		events 'passed', 'failed', 'skipped'
+		exceptionFormat 'full'
+	}
+	// The long replays print "[progress]" lines; the rest of a test's output stays out of the console.
+	onOutput { descriptor, event ->
+		if (event.message.startsWith('[progress]')) {
+			logger.lifecycle(event.message.trim())
+		}
+	}
+	afterSuite { descriptor, result ->
+		if (descriptor.className && result.testCount > 0) {
+			logger.lifecycle("${descriptor.className.tokenize('.').last()}: ${result.testCount} tests, ${result.failedTestCount} failed, ${(result.endTime - result.startTime).intdiv(1000)}s")
+		} else if (!descriptor.parent) {
+			logger.lifecycle("Tests: ${result.testCount} run, ${result.successfulTestCount} passed, ${result.failedTestCount} failed, ${result.skippedTestCount} skipped")
+		}
+	}
 }
 
 test {
-	maxHeapSize = '256m'
+	doFirst {
+		def checkedOut = recordings.isDirectory() ? git(recordings, 'rev-parse HEAD') : ''
+		def pinned = recordingsPin.exists() ? recordingsPin.text.trim() : ''
+		if (checkedOut && checkedOut != pinned) {
+			logger.warn("Clue-Helper-Recordings is at ${checkedOut.take(7)}, not at the pin ${pinned.take(7)}: gradlew pinRecordings once it is pushed")
+		}
+	}
+}
+
+tasks.register('fastTest', Test) {
+	group = 'verification'
+	description = 'Every test but the five slowest (the campaign and its variants, the gear acts, the guide walk, the hot/cold simulation), while working: gradlew fastTest'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	exclude '**/CampaignGoldensTest*', '**/CampaignVariantsTest*', '**/GearActsGoldenTest*', '**/StepGuideWalkTest*', '**/HotColdSimulationTest*'
+}
+
+tasks.register('fullTest', Test) {
+	group = 'verification'
+	description = 'Every test, with each campaign recording planned for every loadout and setting variant, not one of each: gradlew fullTest'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	systemProperty 'cluehelper.fullTest', 'true'
+}
+
+tasks.register('pinRecordings') {
+	group = 'tools'
+	description = 'Pin the campaign to the commit Clue-Helper-Recordings has checked out, for CI to replay: gradlew pinRecordings'
+	doLast {
+		recordingsPin.text = git(recordings, 'rev-parse HEAD') + '\n'
+	}
 }
 
 tasks.register('dev', JavaExec) {
@@ -56,15 +122,16 @@ tasks.register('coreClues', JavaExec) {
 	description = "Export core's clue data from the client jar to Clue-Helper-Tools/tools/cache/out/core-clues.json"
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.step.CoreClueExport'
-	args 'Clue-Helper-Tools/tools/cache/out/core-clues.json'
+	args new File(siblings, 'Clue-Helper-Tools/tools/cache/out/core-clues.json')
 }
 
 tasks.register('planReplay', JavaExec) {
 	group = 'tools'
-	description = 'Plan the slow-plan recordings of the dev client again and print their times: gradlew planReplay [-Pplans=<folder>]'
+	description = 'Plan the slow-plan recordings and pasted route reports again, print their times and each report\'s step, player and nearby teleports: gradlew planReplay [-Pplans=<folder>] [-Pfaster="<the player\'s faster way>"]'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.PlanReplay'
 	args project.findProperty('plans') ?: 'build/plans'
+	systemProperty 'faster', project.findProperty('faster') ?: ''
 }
 
 tasks.register('spellbookTimings', JavaExec) {
@@ -77,22 +144,22 @@ tasks.register('spellbookTimings', JavaExec) {
 
 tasks.register('bakeData', JavaExec) {
 	group = 'tools'
-	description = 'Parse the catalog and walk requirement tables into the JSON the plugin loads: gradlew bakeData'
+	description = 'Bake the catalog, walk, step and rune tables into the JSON the plugin loads, and the gameval values into tables.tsv: gradlew bakeData'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.transport.DataBake'
 }
 
 tasks.register('acceptTickChanges', JavaExec) {
 	group = 'tools'
-	description = "Take the new tick counts of the campaign steps the last test run marked ticks-only, after reading build/campaign/changed.html; -Pwording also takes steps whose guide lines were only reworded; -Ptargets steps whose outlines and clicks only changed, and fills them into older recordings"
+	description = "Take the new tick counts of the campaign steps the last test run marked ticks-only, after reading build/campaign/changed.html; -Pwording also takes steps whose guide lines were only reworded; -Ptargets steps whose outlines and clicks only changed; -PlargeTicks a best route whose ticks moved by more than half"
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.campaign.AcceptTickChanges'
-	args(['wording', 'targets'].findAll { project.hasProperty(it) })
+	args(['wording', 'targets', 'largeTicks'].findAll { project.hasProperty(it) })
 }
 
 tasks.register('campaignReplay', JavaExec) {
 	group = 'tools'
-	description = 'Replay one campaign recording beside what was recorded: gradlew campaignReplay -Pfile=<recording .json.gz>'
+	description = 'Replay one campaign recording beside what was recorded: gradlew campaignReplay -Pfile=<recording .json>'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.campaign.ReplayRecording'
 	args project.findProperty('file') ?: ''

@@ -1,8 +1,9 @@
 package com.cluehelper.route;
 
+import java.util.*;
 import lombok.*;
 import net.runelite.api.*;
-import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.coords.*;
 
 /** The loaded scene's collision flags as captured, and the closed doors on it a walk may open at a cost. */
 @Value
@@ -22,6 +23,8 @@ public class LoadedScene
 	private static final int BORDER_HIGH = 5;
 	/** Opening a door on the way: the click and the stop it costs, in tiles of running. */
 	private static final int DOOR_TILES = 3;
+	/** A locked door's tile (the Barrows tunnels'), beside its open sides: picking it uses a lockpick charge. */
+	static final int LOCKED_DOOR = 1 << 30;
 	private static final int[] FROM_SIDES = {W, E, S, N, W | S, E | S, W | N, E | N};
 	private static final int[] TO_SIDES = {E, W, N, S, E | N, W | N, E | S, W | S};
 
@@ -33,10 +36,12 @@ public class LoadedScene
 	int[][][] flags;
 	/** [plane][x][y]: the sides (wall flags) of each tile that a closed door opens through; null when none are known. */
 	int[][][] doorSides;
+	/** What a locked door's charge costs on top of opening it, by the Save consumables setting: an unlocked door a little farther wins. */
+	int lockedDoorTiles;
 
 	public LoadedScene(int baseX, int baseY, int sizeX, int sizeY, int[][][] flags)
 	{
-		this(baseX, baseY, sizeX, sizeY, flags, null);
+		this(baseX, baseY, sizeX, sizeY, flags, null, 0);
 	}
 
 	/** Client thread only. Null for an instanced scene or one without collision data. */
@@ -93,8 +98,6 @@ public class LoadedScene
 			&& plane >= 0 && plane < flags.length && flags[plane] != null;
 	}
 
-
-
 	/** Scene coordinates, from here on. The game's movement rule; {@code d} indexes {@link Directions}. */
 	boolean canMove(int x, int y, int plane, int d)
 	{
@@ -128,8 +131,13 @@ public class LoadedScene
 		{
 			return 1;
 		}
-		boolean throughDoor = (sides[x][y] & FROM_SIDES[d]) != 0 || (sides[x + Directions.DX[d]][y + Directions.DY[d]] & TO_SIDES[d]) != 0;
-		return throughDoor ? 1 + DOOR_TILES : 1;
+		int to = sides[x + Directions.DX[d]][y + Directions.DY[d]];
+		boolean throughDoor = (sides[x][y] & FROM_SIDES[d]) != 0 || (to & TO_SIDES[d]) != 0;
+		if (!throughDoor)
+		{
+			return 1;
+		}
+		return 1 + DOOR_TILES + (((sides[x][y] | to) & LOCKED_DOOR) != 0 ? lockedDoorTiles : 0);
 	}
 
 	boolean isBlocked(int x, int y, int plane)
@@ -148,5 +156,34 @@ public class LoadedScene
 	private static boolean free(int[][] f, int x, int y, int sides)
 	{
 		return x >= 0 && y >= 0 && x < f.length && y < f[x].length && (f[x][y] & (FULL | sides)) == 0;
+	}
+
+	/** The loaded scene's tile at a world point; null outside it. */
+	public static Tile tile(WorldView view, WorldPoint at)
+	{
+		LocalPoint local = view == null ? null : LocalPoint.fromWorld(view, at);
+		return local == null ? null : view.getScene().getTiles()[at.getPlane()][local.getSceneX()][local.getSceneY()];
+	}
+
+	/** The tile's game objects, then its wall, ground and decorative object: a large object is on each tile it covers. */
+	public static List<TileObject> objectsOn(Tile tile)
+	{
+		List<TileObject> objects = new ArrayList<>(0);
+		for (GameObject object : tile.getGameObjects())
+		{
+			addPresent(objects, object);
+		}
+		addPresent(objects, tile.getWallObject());
+		addPresent(objects, tile.getGroundObject());
+		addPresent(objects, tile.getDecorativeObject());
+		return objects;
+	}
+
+	private static void addPresent(List<TileObject> objects, TileObject object)
+	{
+		if (object != null)
+		{
+			objects.add(object);
+		}
 	}
 }

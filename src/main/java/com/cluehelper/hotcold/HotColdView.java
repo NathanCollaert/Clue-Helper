@@ -1,6 +1,6 @@
 package com.cluehelper.hotcold;
 
-import com.cluehelper.step.HotColdTier;
+import com.cluehelper.step.*;
 import java.util.*;
 import lombok.Value;
 
@@ -18,28 +18,18 @@ public class HotColdView
 	String title;
 	List<String> warnings;
 
-	@Value
-	public static class Inputs
-	{
-		HotColdPlan plan;
-		List<Spot> spots;
-		HotColdTier tier;
-		int hitpoints;
-	}
-
 	/** @return null when the route says it all */
-	public static HotColdView of(Inputs in)
+	public static HotColdView of(HotColdPlan plan, List<Spot> spots, int hitpoints)
 	{
-		HotColdPlan plan = in.getPlan();
 		if (plan == null)
 		{
 			return null;
 		}
-		Spot dug = plan.getAction() == HotColdPlan.Action.DIG_SPOT ? spot(in.getSpots(), plan) : null;
+		Spot dug = plan.getAction() == HotColdPlan.Action.DIG_SPOT ? spot(spots, plan) : null;
 		List<String> warnings = new ArrayList<>();
-		if (in.getTier() == HotColdTier.MASTER && plan.getAction() == HotColdPlan.Action.FEEL && in.getHitpoints() <= MOST_FEEL_DAMAGE)
+		if (plan.getTier() == HotColdTier.MASTER && plan.getAction() == HotColdPlan.Action.FEEL && hitpoints <= MOST_FEEL_DAMAGE)
 		{
-			warnings.add("HP " + in.getHitpoints() + ": the next feel can kill you");
+			warnings.add("HP " + hitpoints + ": the next feel can kill you");
 		}
 		if (dug != null && dug.isBorder())
 		{

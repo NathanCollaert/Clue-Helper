@@ -1,12 +1,14 @@
 package com.cluehelper.campaign;
 
-import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
 import com.cluehelper.route.Plan;
+import com.cluehelper.route.PlanInput;
 import com.cluehelper.route.RouteText;
+import com.cluehelper.step.SubStep;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.Value;
@@ -22,6 +24,13 @@ public class Outcome
 	/** A route line's ranking note, which only says how rank and ticks differ, so its showing up is no route change. */
 	private static final Pattern RANK_NOTE = Pattern.compile(" \\(rank \\d+\\)");
 
+	/** The best route's tick count: {@code best 26t: walk 26}. */
+	private static final Pattern BEST_TICKS = Pattern.compile("^best (\\d+)t");
+
+	private static final String FAILED = "replay failed: ";
+	/** Between where a replay failed and its message, so failures group by where they happened. */
+	private static final String FAILED_MESSAGE = " | ";
+
 	List<String> route;
 	List<String> guide;
 	/** Per guide line, what it outlines and clicks; null in a recording made before these were kept. */
@@ -34,19 +43,61 @@ public class Outcome
 		TICKS,
 		/** The same route and guide lines; what a line outlines or clicks changed. */
 		TARGETS,
-		ROUTE
+		ROUTE,
+		/** The replay threw: a tape or harness problem, not a route the planner chose. */
+		FAILED
 	}
 
-	static Outcome of(Plan plan, List<SubStep> guide)
+	static Outcome of(PlanInput input, Plan plan, List<SubStep> guide)
 	{
 		List<String> route = new ArrayList<>();
-		route.add("best " + RouteText.describe(plan.getBest()));
+		route.add("best " + RouteText.describe(input, plan.getBest()));
 		if (plan.getNote() != null)
 		{
 			route.add("note " + plan.getNote());
 		}
+		if (plan.getDanger() != null)
+		{
+			route.add("danger " + plan.getDanger());
+		}
 		plan.getRequirementNotes().forEach(note -> route.add("needs " + note));
 		return new Outcome(List.copyOf(route), guideLines(guide), targetLines(guide));
+	}
+
+	/** A replay that threw, by the exception and the plugin or harness method it was thrown from. */
+	static Outcome failed(RuntimeException e)
+	{
+		String at = Arrays.stream(e.getStackTrace()).filter(frame -> frame.getClassName().startsWith("com.cluehelper."))
+			.findFirst().map(frame -> " at " + frame.getClassName().substring(frame.getClassName().lastIndexOf('.') + 1) + "." + frame.getMethodName())
+			.orElse("");
+		return new Outcome(List.of(FAILED + e.getClass().getSimpleName() + at + FAILED_MESSAGE + e.getMessage()), List.of(), List.of());
+	}
+
+	boolean isFailed()
+	{
+		return route.size() == 1 && route.get(0).startsWith(FAILED);
+	}
+
+	/** Where a failed replay threw, without the message, which names the step's own items and ticks. */
+	String failedWhere()
+	{
+		String line = route.get(0);
+		int message = line.indexOf(FAILED_MESSAGE);
+		return message < 0 ? line : line.substring(0, message);
+	}
+
+	/** Changes whenever any line does: the report and the accept compare it to take only what was read. */
+	String fingerprint()
+	{
+		return Integer.toHexString(String.join("\n", route).hashCode() * 31 * 31 + String.join("\n", guide).hashCode() * 31
+			+ (targets == null ? 0 : String.join("\n", targets).hashCode()));
+	}
+
+	/** The best route's ticks, or -1 when there is none. */
+	int bestTicks()
+	{
+		Matcher best = route.isEmpty() ? null : BEST_TICKS.matcher(route.get(0));
+		return best != null && best.find() ? Integer.parseInt(best.group(1)) : -1;
 	}
 
 	public static List<String> guideLines(List<SubStep> guide)
@@ -55,7 +106,10 @@ public class Outcome
 			.collect(Collectors.toList());
 	}
 
-	/** Each sub-step's objects, NPCs, option, tab, tiles, items, way in and teleport row, as the overlays take them. */
+	/**
+	 * Each sub-step's objects, NPCs, option, tab, tiles, items, way in, teleport row, book, exit, the lines it shows and
+	 * what it asks to wear, as the overlays and the box take them.
+	 */
 	public static List<String> targetLines(List<SubStep> guide)
 	{
 		return guide.stream().map(Outcome::targets).collect(Collectors.toList());
@@ -68,7 +122,7 @@ public class Outcome
 		addIds(parts, "npcs", step.getNpcIds());
 		addIds(parts, "npc names", step.getNpcNames());
 		addText(parts, "option", step.getOption());
-		addText(parts, "tab", step.getTab() == StepGuide.Tab.NONE ? null : step.getTab().name());
+		addText(parts, "tab", step.getTab() == SubStep.Tab.NONE ? null : step.getTab().name());
 		addText(parts, "to", tile(step.getWaypoint()));
 		addText(parts, "goal", step.getGoal() == null ? null : tile(step.getGoal()) + " r" + step.getRadius());
 		addIds(parts, "act items", step.getActItems());
@@ -78,6 +132,13 @@ public class Outcome
 		addText(parts, "way in", step.getWayIn() == null ? null : step.getWayIn().getObject() + " " + step.getWayIn().getOption());
 		addText(parts, "stage", step.getStage() == null ? null : step.getStage().getKind() + " at " + step.getStage().getTiles().size());
 		addText(parts, "track", step.getTrack());
+		addText(parts, "book", step.getBook() == null ? null : step.getBook().name());
+		addText(parts, "change", step.getChange() == null ? null : step.getChange().getName());
+		addText(parts, "exit", step.getExit() == null ? null : step.getExit().getObjectId() + " " + step.getExit().getOption());
+		addText(parts, "act option", step.getActOption());
+		addText(parts, "fights", step.isFights() ? "yes" : null);
+		addIds(parts, "withdraw lines", step.getItems());
+		addIds(parts, "wear", step.getWornNeeds());
 		addText(parts, "done", step.getDone().name());
 		return String.join("; ", parts);
 	}
@@ -106,6 +167,10 @@ public class Outcome
 	/** How {@code now} differs from this, the signed-off outcome; targets count only once the recording has them. */
 	Change changeTo(Outcome now)
 	{
+		if (now.isFailed())
+		{
+			return Change.FAILED;
+		}
 		boolean sameLines = guide.equals(now.guide) && withoutTicks(route).equals(withoutTicks(now.route));
 		boolean sameTargets = targets == null || targets.equals(now.targets);
 		if (sameLines && sameTargets)
@@ -115,16 +180,19 @@ public class Outcome
 		return sameLines ? Change.TARGETS : Change.ROUTE;
 	}
 
-	/** A recording from before targets were kept, whose route and guide still replay as they were. */
-	boolean lacksTargetsOf(Outcome now)
+	/**
+	 * The same route, tick counts aside, and the same sub-steps, kinds and targets: only what the guide's lines say
+	 * differs.
+	 */
+	boolean isRewordingOf(Outcome now)
 	{
-		return targets == null && route.equals(now.route) && guide.equals(now.guide);
+		return withoutTicks(route).equals(withoutTicks(now.route)) && kinds(guide).equals(kinds(now.guide))
+			&& (targets == null || targets.equals(now.targets));
 	}
 
-	/** The same route, tick counts aside, whatever the guide's lines say now. */
-	boolean isSameRouteAs(Outcome now)
+	private static List<String> kinds(List<String> guide)
 	{
-		return withoutTicks(route).equals(withoutTicks(now.route));
+		return guide.stream().map(line -> line.substring(0, Math.max(0, line.indexOf(':')))).collect(Collectors.toList());
 	}
 
 	private static List<String> withoutTicks(List<String> lines)

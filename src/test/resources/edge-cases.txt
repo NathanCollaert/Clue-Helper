@@ -47,6 +47,15 @@ stopWildernessClues with a Wilderness target: stopped
   danger    No guide: this clue step is in the Wilderness
 stopWildernessClues, targets in and out of it: to the one outside
   best      4t (rank 6): Varrock Teleport {item:556=3, item:554=1, item:563=1}
+fresh, short of the level, the quest and the item: every reason named, the step blocked
+  best      none
+  needs     Levels too low:
+  needs     - 60 Attack (has 1; boosts count)
+  needs     Quests not finished:
+  needs     - Monkey Madness I
+  needs     Required but not found:
+  needs     - Dragon scimitar
+  blocked
 stopWildernessClues, King Black Dragon's lair: only reachable through it, stopped
   best      none
   danger    No guide: this clue step is only reachable through the Wilderness
@@ -74,10 +83,11 @@ required spade: glory(1) carried, a spade in the bank, to Draynor (dig)
 required spade: carried, to Draynor (dig)
   best      22t (rank 23): Amulet of glory: Draynor Village → walk 17 {charge:1712=1}
 required spade: nowhere, at a tool leprechaun
-  best      22t (rank 23): Amulet of glory: Draynor Village → walk 17 {charge:1712=1}
+  best      none
   needs     Required but not found:
   needs     - Spade
   needs     Your spade is with a tool leprechaun
+  blocked
 emote item in the bank, STASH filled
   best      57t (rank 59): Necklace of passage: Wizards' Tower → walk 52 {charge:21146=1}
 Max cape and Construction cape banked, at the Crafting Guild bank, to Taverley shop boxes
@@ -88,12 +98,18 @@ scroll book kept out of the Wilderness: carried, to the Lava Maze
 scroll book kept out of the Wilderness: banked, to the Lava Maze
   best      94t (rank 100): Crafting cape: Teleport → walk 4 → bank → Master scroll book: Revenant cave teleport: Northern entrance → walk 66 {charge:21389=1} withdraw [21389] deposit first
   note      Wilderness target
+scroll book and a burning amulet carried by a UIM (or a bank never seen), to the Lava Maze's lake
+  best      137t (rank 139): Burning amulet: Lava Maze → walk 132 {charge:21166=1}
+  note      Wilderness target
+scroll book carried with Use the bank off, to the Lava Maze
+  best      72t (rank 78): Master scroll book: Revenant cave teleport: Northern entrance → walk 66 {charge:21389=1}
+  note      Wilderness target
 at the open Grand Exchange bank: mid-ironman, to Varrock bank crates, spade required
   best      34t (rank 35): (at the open bank) Varrock Teleport → walk 28 {item:556=3, item:554=1, item:563=1} withdraw [952]
 house: Burthorpe castle steps (Eohric), no games necklace, a fully built house
   best      28t: Construction cape: Tele to POH → Jewellery box: 5. Burthorpe → walk 13
 house: Burthorpe castle steps (Eohric), no games necklace, no house
-  best      39t: Max cape: Warriors' Guild → walk 34
+  best      39t (rank 40): Burthorpe Games Room Minigame Teleport → walk 13 {cooldown:888=1}
 house: Fountain of Rune 12101 on Arceuus, no cape uses left, a fully built house
   best      74t: Construction cape: Tele to POH → House obelisk: Level 50 Wilderness → walk 58
   note      Wilderness target
@@ -178,10 +194,12 @@ quest gate: maxed without Song of the Elves, to Prifddinas: no route, the quest 
   best      none
   note      Quests not finished:
   needs     - Song of the Elves
+  blocked
 skill level: maxed at 70 Fishing, Sherlock's anglerfish: no route, the level named
   best      none
   needs     Levels too low:
   needs     - 82 Fishing (has 70; boosts count)
+  blocked
 start on a node: standing at the Varrock Teleport landing, to Varrock bank crates
   best      28t: walk 28
 Dramen staff in the inventory, not worn, at the Tower of Life ring: dials AIQ there

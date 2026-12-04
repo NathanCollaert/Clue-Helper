@@ -6,10 +6,9 @@ import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 import net.runelite.api.coords.WorldPoint;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /** The sub-step for each kind of route leg: what it says, where it leads and where it lands. */
 final class LegSteps
@@ -17,17 +16,9 @@ final class LegSteps
 	/** A feel's information depends on its exact tile, so the walk ends on the marker. */
 	private static final int PROBE_ARRIVE_TILES = 0;
 	private static final String CODE_SEPARATOR = "-";
-	private static final int CODE_LENGTH = 3;
-	private static final String TALK_TO = "Talk to";
 	/** Teleports that land anywhere in a place, by name: how far from the catalog's landing tile a landing still counts. */
 	private static final Map<String, Integer> SCATTERED_LANDING_TILES = Map.of("Dorgesh-kaan sphere", 120);
-	/** A task's place that reads as the walk's end ("The nearest anvil"), else what the stage is done on ("the nearest black warlock"). */
-	private static final Pattern SHORT_PLACE = Pattern.compile("(The|An?) [^:,(.]+");
-
-	private static boolean isPlaceName(String place)
-	{
-		return place != null && SHORT_PLACE.matcher(place).matches();
-	}
+	static final String WITHDRAW = "Withdraw from the bank:";
 
 	private LegSteps()
 	{
@@ -35,19 +26,19 @@ final class LegSteps
 
 	static SubStep walkToStage(Leg leg, Stage stage, StepIndex.Entry data)
 	{
-		int radius = stage.getRadius() > 0 ? stage.getRadius() : SubSteps.ARRIVE_TILES;
+		int radius = arrivalTiles(stage);
 		if (!stage.isOurMarker())
 		{
 			return walkToClue(leg.getTo(), radius, data);
 		}
-		String text = !stage.getNpcIds().isEmpty() ? "Walk to the outlined NPC"
-			: !stage.getObjectIds().isEmpty() ? "Walk to the outlined object" : "Walk to the marker";
-		String place = stage.getKind() == Stage.Kind.TASK ? stage.atPlace(leg.getTo()).getDetail() : null;
-		boolean placeNamed = isPlaceName(place);
-		String walk = placeNamed ? "Walk to " + Character.toLowerCase(place.charAt(0)) + place.substring(1)
-			: stage.getTargetName() != null ? "Walk to the nearest " + stage.getTargetName() : text;
-		return walkTo(walk, leg.getTo(), radius)
+		return walkTo(stage.getWalk(), leg.getTo(), radius)
 			.npcIds(stage.getNpcIds()).objectIds(stage.getObjectIds()).option(stage.getOption()).spans(stage.getSpans()).build();
+	}
+
+	/** How near the stage's walk must end. */
+	static int arrivalTiles(Stage stage)
+	{
+		return stage.getRadius() > 0 ? stage.getRadius() : SubSteps.ARRIVE_TILES;
 	}
 
 	/** A walk that ends within {@code radius} of {@code to}, with the line leading there. */
@@ -72,13 +63,30 @@ final class LegSteps
 	{
 		if (route.getWithdraw().isEmpty())
 		{
-			return SubStep.of(Kind.WITHDRAW, "Close the bank").build();
+			return closeBank();
 		}
 		List<String> items = route.getWithdraw().stream().map(use -> itemLine(use, itemLines)).collect(toList());
-		String text = route.isDepositFirst() ? "Deposit to free slots, then withdraw:" : "Withdraw from the bank:";
+		String text = route.isDepositFirst() ? "Deposit to free slots, then withdraw:" : WITHDRAW;
 		return SubStep.of(Kind.WITHDRAW, text).items(List.copyOf(items))
 			.bankItems(route.getWithdraw().stream().map(ItemUse::getItemId).collect(toUnmodifiableSet()))
 			.carriedAfterBank(route.getCarriedAfterBank()).build();
+	}
+
+	/** The bank to open, at {@code bank}; null for the one the player is at. */
+	static SubStep openBank(WorldPoint bank)
+	{
+		return SubStep.of(Kind.BANK, "Open the bank").waypoint(bank).build();
+	}
+
+	static SubStep closeBank()
+	{
+		return SubStep.of(Kind.WITHDRAW, "Close the bank").build();
+	}
+
+	/** The items, and when the deposit is done, are the caller's. */
+	static SubStep.SubStepBuilder depositInBank()
+	{
+		return SubStep.of(Kind.ACT, "Deposit in the bank:");
 	}
 
 	static SubStep walk(Leg leg, Leg next, Step step, boolean takeFromStash)
@@ -106,20 +114,14 @@ final class LegSteps
 
 	static SubStep enter(StepIndex.Entry data)
 	{
-		StepIndex.WayIn way = data.getEntry();
+		StepIndex.WayIn way = data.getWayIn();
 		return SubStep.of(Kind.ENTER, way.getAct()).waypoint(way.getTile()).wayIn(way).build();
 	}
 
-	static SubStep exit(Leg leg, Exit exit)
+	/** Through an exit: done on landing by its far side. */
+	static SubStep exit(Exit exit)
 	{
-		return SubStep.of(Kind.EXIT, exitText(exit))
-			.waypoint(exit.getOrigin()).goal(leg.getTo()).radius(SubSteps.LANDING_TILES).exit(exit).build();
-	}
-
-	/** Through an exit whose far side isn't loaded yet: done on landing. */
-	static SubStep jump(Exit exit)
-	{
-		return SubStep.of(Kind.EXIT, exitText(exit))
+		return SubStep.of(Kind.EXIT, exit.getText())
 			.waypoint(exit.getOrigin()).goal(exit.getDestination()).radius(SubSteps.LANDING_TILES).exit(exit).build();
 	}
 
@@ -157,7 +159,7 @@ final class LegSteps
 			steps.add(SubStep.of(Kind.FAIRY_RING, travelLine(landing, hops[i]))
 				.detail("Code " + (i + 1) + " of " + hops.length + (last ? "" : ", then dial the next where you land"))
 				.waypoint(i == 0 ? leg.getFrom() : null).goal(last ? leg.getTo() : null).radius(SubSteps.LANDING_TILES)
-				.row(landing.toBuilder().code(hops[i]).build()).build());
+				.row(landing.toBuilder().code(hops[i]).lineName(code).build()).build());
 		}
 		return List.copyOf(steps);
 	}
@@ -165,7 +167,7 @@ final class LegSteps
 	private static SubStep oneRing(Leg leg)
 	{
 		CatalogRow landing = leg.getLanding();
-		boolean coded = landing.getCode() != null && landing.getCode().length() == CODE_LENGTH;
+		boolean coded = landing.getCode() != null && landing.getCode().length() == FairyCode.COUNT;
 		return SubStep.of(Kind.FAIRY_RING, travelLine(landing, coded ? landing.getCode() : null))
 			.waypoint(leg.getFrom()).goal(leg.getTo()).radius(SubSteps.LANDING_TILES).row(landing).build();
 	}
@@ -201,17 +203,6 @@ final class LegSteps
 		return itemLines.apply(use) + storage;
 	}
 
-	private static String exitText(Exit exit)
-	{
-		String target = exit.getTarget().isEmpty() ? "exit" : exit.getTarget().toLowerCase();
-		String option = exit.getOption().replace('-', ' ');
-		if (option.equals(TALK_TO) && !exit.getTarget().isEmpty())
-		{
-			return TALK_TO + " " + exit.getTarget();
-		}
-		return option.isEmpty() ? "Take the " + target : option + (option.equals("Travel") ? " with the " : " the ") + target;
-	}
-
 	private static String walkGoal(Leg next)
 	{
 		if (next == null)
@@ -220,12 +211,8 @@ final class LegSteps
 		}
 		switch (next.getKind())
 		{
-			case FAIRY_RING:
-				return "the fairy ring";
 			case SPELLBOOK_CHANGE:
 				return next.getChange().getPlace();
-			case BANK:
-				return "the bank";
 			case TELEPORT:
 				return next.getRow().getApproach();
 			default:

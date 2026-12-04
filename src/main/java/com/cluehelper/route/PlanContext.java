@@ -62,8 +62,11 @@ final class PlanContext
 	/** Every target of the step, or of one of its stages, is in the Wilderness: avoiding it would leave no way there. */
 	final boolean onlyInWilderness;
 	final boolean avoidsWilderness;
+	final boolean bookStaysOut;
 	/** The master scroll book is carried and stays out of the Wilderness, where the target is: a bank stop comes first. */
 	private final boolean depositsBookFirst;
+	/** Already too heavy for the step's way in: a bank stop comes first, where the guide says what to leave. */
+	private final boolean tooHeavy;
 	final int bankStopHalfTicks;
 	final RequiredItems.Verdict required;
 	final int[] requiredWithdraw;
@@ -78,7 +81,6 @@ final class PlanContext
 	private byte[] bankUsable;
 	private boolean[] bankItemUses;
 	private List<TransportOptions.Teleport> storedItemRides;
-	private Map<Integer, Integer> rowsPerItem;
 
 	PlanContext(PlanInput in)
 	{
@@ -97,9 +99,11 @@ final class PlanContext
 		onlyInWilderness = allInWilderness(in.getStep().getTargets())
 			|| in.getStep().getStages().stream().anyMatch(stage -> allInWilderness(stage.getTiles()));
 		avoidsWilderness = in.getSettings().isAvoidWilderness() && !onlyInWilderness && !startsInWilderness(in.getStart());
-		depositsBookFirst = in.getSettings().isScrollBookOutOfWilderness() && targetInWilderness
-			&& in.getPlayer().carried(BookScrolls.BOOK) > 0;
+		bookStaysOut = BookScrolls.staysOut(in.getSettings(), in.getBanked());
+		depositsBookFirst = bookStaysOut && targetInWilderness
+			&& in.getPlayer().carried(BookScrolls.BOOK) > 0 && !startsInWilderness(in.getStart());
 		options[NOT_BANKED] = new TransportOptions(this, in.getPlayer(), NOT_BANKED);
+		tooHeavy = in.getSettings().isBankEdge() && in.getBanked() != null && tooHeavyToGoIn(in);
 		if (in.getSettings().isBankEdge() && in.getBanked() != null)
 		{
 			options[BANKED] = new TransportOptions(this, in.getBanked(), BANKED);
@@ -108,7 +112,7 @@ final class PlanContext
 		gates[NOT_BANKED] = new WalkGates(table, in.getPlayer(), in.getEngine(), in.getNowMinutes());
 		bankStopHalfTicks = BANK_STOP_HALF_TICKS + (in.isPinPending() ? PIN_HALF_TICKS : 0);
 		PlayerSnapshot bankedPlayer = options[BANKED] == null ? null : in.getBanked();
-		Set<RequiredItems.Need> atStages = judgeStageNeeds(bankedPlayer);
+		Set<RequiredItems.Need> atStages = placeBooksAndJudgeStageNeeds(bankedPlayer);
 		required = in.getRequired().toBuilder()
 			.needs(in.getRequired().getNeeds().stream().filter(need -> !atStages.contains(need)).collect(toList()))
 			.staves(in.getEngine().getRunes().staves())
@@ -130,19 +134,16 @@ final class PlanContext
 	}
 
 	/**
-	 * The needs some stage wants on arrival (a part's worn gear, Sherlock's task items); each such stage's verdict is kept
-	 * by its target nodes. A stage done anywhere has no node, so its needs stay the step's, carried from the start.
+	 * Places each stage's book, and returns the needs some stage wants on arrival (a part's worn gear, Sherlock's task
+	 * items); each such stage's verdict is kept by its target nodes. A stage done anywhere has no node, so its needs stay
+	 * the step's, carried from the start. Stage by stage, books first, as extra nodes are numbered in the order asked.
 	 */
-	private Set<RequiredItems.Need> judgeStageNeeds(PlayerSnapshot bankedPlayer)
+	private Set<RequiredItems.Need> placeBooksAndJudgeStageNeeds(PlayerSnapshot bankedPlayer)
 	{
 		Set<RequiredItems.Need> atStages = new HashSet<>();
 		for (Stage stage : in.getStep().getStages())
 		{
-			if (stage.getBook() != null)
-			{
-				stage.getTiles().forEach(tile -> stageBooks.put(nodeAt(tile), stage.getBook()));
-				anywhereBook = stage.getTiles().isEmpty() ? stage.getBook() : anywhereBook;
-			}
+			placeBook(stage);
 			List<RequiredItems.Need> wanted = in.getRequired().getNeeds().stream()
 				.filter(need -> stage.getWorn().contains(need.getName()) || stage.isTakesStepItems() && need.isStepItem())
 				.collect(toList());
@@ -169,6 +170,15 @@ final class PlanContext
 		return atStages;
 	}
 
+	private void placeBook(Stage stage)
+	{
+		if (stage.getBook() != null)
+		{
+			stage.getTiles().forEach(tile -> stageBooks.put(nodeAt(tile), stage.getBook()));
+			anywhereBook = stage.getTiles().isEmpty() ? stage.getBook() : anywhereBook;
+		}
+	}
+
 	/** A need a place takes another item for is that item there (pure essence for fragments). */
 	private static List<RequiredItems.Need> withPlaceUses(List<RequiredItems.Need> wanted, List<StepIndex.Alternative> uses)
 	{
@@ -184,8 +194,7 @@ final class PlanContext
 			ItemRequirement[] groups = use.getAll().stream()
 				.map(ids -> StepNeeds.anyOf(use.getName(), ids))
 				.toArray(ItemRequirement[]::new);
-			here.add(new RequiredItems.Need(use.getName(), ItemRequirements.all(use.getName(), groups), need.isStepItem(),
-				need.isBlocksRoute()));
+			here.add(new RequiredItems.Need(use.getName(), ItemRequirements.all(use.getName(), groups), need.isStepItem()));
 		}
 		return here;
 	}
@@ -224,7 +233,7 @@ final class PlanContext
 	int[] stageWithdraw(int node, int bankState)
 	{
 		RequiredItems.Verdict verdict = stageNeeds.get(node);
-		return verdict == null || verdict.isCarried() || bankState != BANKED ? new int[0] : TransportOptions.ids(verdict.getWithdraw());
+		return verdict == null || verdict.isCarried() || bankState != BANKED ? IntList.EMPTY : TransportOptions.ids(verdict.getWithdraw());
 	}
 
 	/** Every stage's bank items, taken at the bank stop as a web's knife is. */
@@ -235,17 +244,24 @@ final class PlanContext
 
 	boolean arrivesWithoutBank()
 	{
-		boolean depositsBook = depositsBookFirst && options[BANKED] != null;
-		return !depositsBook && !required.isFromBank();
+		return !depositsBookFirst && !tooHeavy && !required.isFromBank();
 	}
 
 	/** Arriving at this target: the book is deposited first only where the target is in the Wilderness. */
 	boolean arrivesWithoutBank(int node)
 	{
 		WorldPoint at = tile(node);
-		boolean depositsBook = depositsBookFirst && options[BANKED] != null
-			&& (at == null || isWilderness(at));
-		return !depositsBook && !required.isFromBank();
+		boolean depositsBook = depositsBookFirst && (at == null || isWilderness(at));
+		return !depositsBook && !tooHeavy && !required.isFromBank();
+	}
+
+	/** Not yet in or on the way in, whose weight limit the player is at or over. */
+	private static boolean tooHeavyToGoIn(PlanInput in)
+	{
+		StepIndex.WayIn way = in.getStep().getData().getWayIn();
+		WorldPoint at = in.getStart() == null ? null : in.getStart().getTile();
+		return way != null && way.getMaxWeight() > 0 && in.getPlayer().getWeight() >= way.getMaxWeight()
+			&& at != null && !way.isInside(at) && !way.isPartWay(at);
 	}
 
 	/** After a bank stop with nothing withdrawn yet, these are the only nodes worth walking or teleporting to. */
@@ -359,6 +375,12 @@ final class PlanContext
 	}
 
 	/** Where the player stands at the node: a table node's own tile can be an NPC's or an object's, off the walkable floor. */
+	/** The bank state that sees the most: banked when the bank is planned with, else what is carried. */
+	int widestBankState()
+	{
+		return options[BANKED] != null ? BANKED : NOT_BANKED;
+	}
+
 	WorldPoint standTile(int node)
 	{
 		WorldPoint placed = isTableNode(node) ? table.placed(node) : null;
@@ -419,11 +441,12 @@ final class PlanContext
 		return node != pohNode || hasTransport == 1 || !in.isForeignHouseStart();
 	}
 
-	/** The ring's Last-destination option goes there in one click, with no dialling. */
-	boolean isLastFairyRing(CatalogRow landing)
+	/** The half-ticks of dialling saved on the ring's Last-destination option, which goes there in one click. */
+	int lastRingDiscount(CatalogRow landing)
 	{
 		String last = in.getPlayer().getLastFairyRing();
-		return last != null && landing.getCode() != null && last.equals(landing.getCode().replace("-", ""));
+		boolean lastDialled = last != null && landing.getCode() != null && last.equals(landing.getCode().replace("-", ""));
+		return lastDialled ? 2 * landing.getMenuTicks() : 0;
 	}
 
 	/**
@@ -515,7 +538,7 @@ final class PlanContext
 		{
 			return;
 		}
-		TransportOptions widest = options[options[BANKED] != null ? BANKED : NOT_BANKED];
+		TransportOptions widest = options[widestBankState()];
 		Set<Book> reachable = EnumSet.noneOf(Book.class);
 		SpellbookState state = in.getPlayer().getSpellbook();
 		for (TransportOptions o : options)
@@ -556,21 +579,8 @@ final class PlanContext
 	/** How many catalog teleports use the items. */
 	int versatility(int[] itemIds)
 	{
-		if (rowsPerItem == null)
-		{
-			rowsPerItem = new HashMap<>();
-			for (CatalogRow row : in.getCatalog().getTeleports())
-			{
-				row.getRequirements().getItems().forEach(clause -> clause.getBranches().forEach(branch ->
-					branch.getIds().forEach(id -> rowsPerItem.merge(id, 1, Integer::sum))));
-			}
-		}
-		int rows = 0;
-		for (int id : itemIds)
-		{
-			rows += rowsPerItem.getOrDefault(id, 0);
-		}
-		return rows;
+		Map<Integer, Integer> rowsPerItem = in.getCatalog().getRowsPerItem();
+		return Arrays.stream(itemIds).map(id -> rowsPerItem.getOrDefault(id, 0)).sum();
 	}
 
 	/** What a route spends: items, charges, cooldowns and cape uses, each with the units available before and after a bank stop. */
@@ -638,11 +648,6 @@ final class PlanContext
 		{
 			int most = Math.max(available.get(resource)[0], available.get(resource)[1]);
 			return resource == cape || most < MOST_USES_PER_ROUTE * mostPerUse.get(resource);
-		}
-
-		String name(int resource)
-		{
-			return new ArrayList<>(ids.keySet()).get(resource);
 		}
 
 		private int set(String key, int bankState, int units)

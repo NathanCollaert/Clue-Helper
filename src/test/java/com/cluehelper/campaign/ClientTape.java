@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.runelite.api.Client;
 
@@ -24,25 +25,37 @@ public final class ClientTape
 
 	private final Client real;
 	private final Map<String, Object> answers;
+	/** Replaying, the tape form of a value the tape lacks, or null to fail. */
+	private final Function<String, Object> fallback;
 	private final Set<String> unreplayable = new TreeSet<>();
 	private final Client client;
 
-	private ClientTape(Client real, Map<String, Object> answers)
+	private ClientTape(Client real, Map<String, Object> answers, Function<String, Object> fallback)
 	{
 		this.real = real;
 		this.answers = answers;
+		this.fallback = fallback;
 		this.client = (Client) proxy(Client.class, real, "");
 	}
 
 	/** Client thread: the calls reach the real client. */
 	public static ClientTape recording(Client real)
 	{
-		return new ClientTape(real, new TreeMap<>());
+		return new ClientTape(real, new TreeMap<>(), key -> null);
 	}
 
 	public static ClientTape replaying(Map<String, Object> answers)
 	{
-		return new ClientTape(null, new TreeMap<>(answers));
+		return new ClientTape(null, new TreeMap<>(answers), key -> null);
+	}
+
+	/**
+	 * Replaying, with the values the tape lacks given by {@code fallback} by their tape key
+	 * ({@code getVarbitValue(4070)}); where it gives null the replay fails as a strict one does.
+	 */
+	public static ClientTape replaying(Map<String, Object> answers, Function<String, Object> fallback)
+	{
+		return new ClientTape(null, new TreeMap<>(answers), fallback);
 	}
 
 	public Client client()
@@ -90,11 +103,12 @@ public final class ClientTape
 		}
 		if (real == null)
 		{
-			if (!answers.containsKey(key))
+			Object taped = answers.containsKey(key) ? answers.get(key) : fallback.apply(key);
+			if (taped == null)
 			{
 				throw new IllegalStateException("not on the tape: " + key);
 			}
-			return fromTape(answers.get(key), type);
+			return fromTape(taped, type);
 		}
 		Object value = invoke(method, target, args);
 		answers.put(key, toTape(value));

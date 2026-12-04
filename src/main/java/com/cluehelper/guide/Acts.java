@@ -3,9 +3,10 @@ package com.cluehelper.guide;
 import com.cluehelper.step.*;
 import java.util.*;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
+import com.cluehelper.step.SubStep.Kind;
 
 /**
  * What to do once at the step: the sub-steps after the travel. The step data holds them baked, by type (the test source
@@ -17,6 +18,9 @@ final class Acts
 	static final String USE_OPTION = "Use";
 	/** A step the data lacks: core shows what to do. */
 	private static final SubStep DO_THE_STEP = SubStep.of(Kind.ACT, "Do the clue step").build();
+	static final String DIG_OPTION = "Dig";
+	/** The strange device's option: a hot/cold marker's act with the device is a feel, with the spade a dig. */
+	private static final String FEEL_OPTION = "Feel";
 
 	private Acts()
 	{
@@ -50,10 +54,19 @@ final class Acts
 			return SubStep.of(Kind.ACT, step.getWaypointAct())
 				.waypoint(step.getTargets().get(0))
 				.fights(fought != null).again(fought == null ? null : fought.getAgain())
-				.actItems(step.getActItems()).build();
+				.actItems(step.getActItems()).actOption(markerOption(step.getActItems())).build();
 		}
 		SubStep main = step.getData().getMainAct();
 		return main == null ? DO_THE_STEP : named(step, main);
+	}
+
+	private static String markerOption(Set<Integer> actItems)
+	{
+		if (actItems.isEmpty())
+		{
+			return null;
+		}
+		return actItems.contains(ItemID.SPADE) ? DIG_OPTION : FEEL_OPTION;
 	}
 
 	private static List<SubStep> actsOf(Step step, boolean takeFromStash, List<String> handInItems)
@@ -77,17 +90,9 @@ final class Acts
 		}
 	}
 
-	/**
-	 * The baked act with core's name for the step's NPC, which can change with a quest or come from the client, or the
-	 * game's name for an object the bake knows only by id, with its Search option to colour.
-	 */
+	/** The baked act with core's name for the step's NPC, which can change with a quest or come from the client. */
 	private static SubStep named(Step step, SubStep act)
 	{
-		if (Stages.SEARCH_IT.equals(act.getText()))
-		{
-			return act.toBuilder().text(Stages.search(step.getObjectNames())).objectIds(Set.copyOf(step.getObjectIds()))
-				.option(StepHighlights.SEARCH_OPTION).build();
-		}
 		if (step.getNpcs().isEmpty())
 		{
 			return act;
@@ -106,18 +111,33 @@ final class Acts
 	private static List<SubStep> emote(Step step, boolean takeFromStash, List<SubStep> baked)
 	{
 		List<SubStep> acts = new ArrayList<>();
-		WorldPoint stash = takeFromStash ? SubSteps.stashTile(step) : null;
 		boolean items = !step.getRequirements().getItems().isEmpty();
-		acts.addAll(items ? SubSteps.remove(EmptySlots.of(step.getRequirements().getItems())) : List.of());
-		acts.addAll(takeFromStash ? List.of(takeOutOfStash()) : List.of());
-		WorldPoint spot = step.getTargets().isEmpty() ? null : step.getTargets().get(0);
-		if (stash != null && spot != null)
+		if (items)
 		{
-			acts.add(LegSteps.walkToClue(spot, SubSteps.ARRIVE_TILES, step.getData()));
+			acts.addAll(SubSteps.remove(EmptySlots.of(step.getRequirements().getItems())));
 		}
-		acts.addAll(takeFromStash ? List.of() : step.getData().getBefore().stream().map(SubSteps::beforeAct).collect(toList()));
-		acts.addAll(items ? List.of(equip(takeFromStash ? itemsToPutOn(step) : step.getRequirements().getItems())) : List.of());
-		acts.addAll(items ? withItemsBackOnForUri(step, baked) : baked);
+		if (takeFromStash)
+		{
+			acts.add(takeOutOfStash());
+			WorldPoint spot = step.getTargets().isEmpty() ? null : step.getTargets().get(0);
+			if (SubSteps.stashTile(step) != null && spot != null)
+			{
+				acts.add(LegSteps.walkToClue(spot, SubSteps.ARRIVE_TILES, step.getData()));
+			}
+		}
+		else
+		{
+			acts.addAll(step.getData().getBeforeActs());
+		}
+		if (items)
+		{
+			acts.add(equip(takeFromStash ? itemsToPutOn(step) : step.getRequirements().getItems()));
+			acts.addAll(withItemsBackOnForUri(step, baked));
+		}
+		else
+		{
+			acts.addAll(baked);
+		}
 		return List.copyOf(acts);
 	}
 
@@ -166,7 +186,7 @@ final class Acts
 	private static SubStep equip(List<ItemRequirement> items)
 	{
 		return SubStep.of(Kind.ACT, "Equip the items").worn(items).unwearableCarried(true)
-			.done(SubStep.Done.WORN).tab(StepGuide.Tab.INVENTORY).build();
+			.done(SubStep.Done.WORN).tab(SubStep.Tab.INVENTORY).build();
 	}
 
 	/** Charlie's item is listed by name, as the withdraw and equip steps list theirs. */
@@ -174,9 +194,9 @@ final class Acts
 	{
 		if (!"beginner".equals(step.getTier()))
 		{
-			return act("Talk to Sherlock", null);
+			return SubStep.of(Kind.ACT, "Talk to Sherlock").build();
 		}
-		return handInItems.isEmpty() ? act("Give Charlie the item", null)
+		return handInItems.isEmpty() ? SubStep.of(Kind.ACT, "Give Charlie the item").build()
 			: SubStep.of(Kind.ACT, "Give Charlie:").items(handInItems).build();
 	}
 
@@ -192,10 +212,5 @@ final class Acts
 		}
 		return open ? SubStep.of(Kind.ACT, "Solve the " + box).build()
 			: talk.toBuilder().text("Open the " + box).actItemNamed(box).option(null).npcNames(Set.of()).npcIds(Set.of()).build();
-	}
-
-	private static SubStep act(String text, String detail)
-	{
-		return SubStep.of(Kind.ACT, text).detail(detail).build();
 	}
 }

@@ -1,7 +1,6 @@
 package com.cluehelper.poh;
 
 import com.cluehelper.*;
-import com.cluehelper.guide.SceneObjects;
 import com.cluehelper.memory.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
@@ -23,12 +22,7 @@ public class PohService
 	private static final String PROFILE_KEY = "poh";
 	/** Every piece has loaded two ticks after entering; later scans never found more. */
 	private static final int SCAN_DELAY_TICKS = 2;
-	static final int[] NEXUS_SLOTS = Tables.ids("nexus slots");
-	private static final int NEXUS_LINE_SCRIPT = 2675;
-	/** The script's int arguments: [index, 10, y, struct id, line number, 1, parity, component]. */
-	private static final int NEXUS_LINE_ARGS = 8;
-	private static final int NEXUS_ARG_STRUCT = 3;
-	private static final int NEXUS_ARG_LINE_NUMBER = 4;
+	private static final int[] NEXUS_SLOTS = Tables.ids("nexus slots");
 	private static final int[] SETTINGS = Tables.ids("house settings");
 	private static final int[] HOUSE_VARBITS = IntStream.concat(Arrays.stream(NEXUS_SLOTS), Arrays.stream(SETTINGS)).toArray();
 	/** The varbits a house is read from. */
@@ -56,6 +50,7 @@ public class PohService
 	volatile HouseState house = HouseState.NONE;
 	boolean seenATick;
 	boolean wasInside;
+	boolean wasBuildMode;
 	int scanAtTick = -1;
 	boolean varsDirty = true;
 	boolean houseDirty = true;
@@ -95,17 +90,9 @@ public class PohService
 		ownership.observeClick(event.getMenuOption(), event.getMenuTarget());
 	}
 
-	/** Script 2675 draws each nexus line with its struct id and line number, which is its hotkey. */
-	public void onScriptPreFired(ScriptPreFired event)
+	/** A nexus line drawn, with its struct id and line number, which is its hotkey. */
+	public void onNexusLine(int struct, int line)
 	{
-		if (event.getScriptId() != NEXUS_LINE_SCRIPT || client.getIntStackSize() < NEXUS_LINE_ARGS)
-		{
-			return;
-		}
-		int[] stack = client.getIntStack();
-		int base = client.getIntStackSize() - NEXUS_LINE_ARGS;
-		int struct = stack[base + NEXUS_ARG_STRUCT];
-		int line = stack[base + NEXUS_ARG_LINE_NUMBER];
 		Profile profile = stored.get();
 		if (!Integer.valueOf(line).equals(profile.nexusLines.get(struct)))
 		{
@@ -156,7 +143,10 @@ public class PohService
 		publish();
 	}
 
-	/** Whose house the player is in follows the entry, the exit and build mode. */
+	/**
+	 * Whose house the player is in follows the entry, the exit and build mode. The house is scanned on the way in, and
+	 * again as build mode ends, which reloads it with the player inside and whatever was built.
+	 */
 	private void followHouseEntry()
 	{
 		boolean buildMode = client.getVarbitValue(VarbitID.POH_BUILDING_MODE) == 1;
@@ -182,7 +172,12 @@ public class PohService
 		{
 			ownership.buildModeSeen();
 		}
+		else if (inside && wasBuildMode && !buildMode)
+		{
+			scanAtTick = client.getTickCount() + SCAN_DELAY_TICKS;
+		}
 		wasInside = inside;
+		wasBuildMode = buildMode;
 		seenATick = true;
 	}
 
@@ -251,6 +246,7 @@ public class PohService
 		{
 			profile.vars = values;
 			stored.set(profile);
+			houseDirty = true;
 		}
 	}
 
@@ -265,22 +261,37 @@ public class PohService
 		Map<Integer, List<WorldPoint>> found = findPieces(view);
 		LoadedScene scene = LoadedScene.captureLoaded(view);
 		WalkCosts walk = scene == null ? null : WalkCosts.from(Ground.sceneOnly(scene), local.getWorldLocation());
-		Map<Integer, Integer> ticks = new HashMap<>();
-		found.forEach((id, cells) ->
-		{
-			int tiles = cells.stream().mapToInt(cell -> walk == null ? WalkCosts.UNREACHED : walk.costNear(cell)).min()
-				.orElse(WalkCosts.UNREACHED);
-			if (tiles != WalkCosts.UNREACHED)
-			{
-				ticks.put(id, (tiles + 1) / 2);
-			}
-		});
 		Profile profile = stored.get();
 		profile.furniture = new ArrayList<>(found.keySet());
-		profile.walkTicks = ticks;
+		profile.walkTicks = walkTicks(found, walk);
 		profile.scannedAt = System.currentTimeMillis();
 		stored.set(profile);
 		houseDirty = true;
+	}
+
+	/** By piece, the run ticks to its nearest tile; a piece the walk can't reach is left out. */
+	private static Map<Integer, Integer> walkTicks(Map<Integer, List<WorldPoint>> found, WalkCosts walk)
+	{
+		Map<Integer, Integer> ticks = new HashMap<>();
+		if (walk == null)
+		{
+			return ticks;
+		}
+		found.forEach((id, cells) ->
+		{
+			int tiles = cells.stream().mapToInt(walk::costNear).min().orElse(WalkCosts.UNREACHED);
+			if (tiles != WalkCosts.UNREACHED)
+			{
+				ticks.put(id, runTicks(tiles));
+			}
+		});
+		return ticks;
+	}
+
+	/** Running covers two tiles a tick. */
+	private static int runTicks(int tiles)
+	{
+		return (tiles + 1) / 2;
 	}
 
 	/** By piece, its tiles: a large piece is on each tile it covers. */
@@ -295,7 +306,7 @@ public class PohService
 				for (int y = 0; y < tiles[z][x].length; y++)
 				{
 					Tile tile = tiles[z][x][y];
-					for (TileObject object : tile == null ? List.<TileObject>of() : SceneObjects.objectsOn(tile))
+					for (TileObject object : tile == null ? List.<TileObject>of() : LoadedScene.objectsOn(tile))
 					{
 						if (pieces.contains(object.getId()))
 						{
@@ -310,7 +321,7 @@ public class PohService
 
 	private void publish()
 	{
-		if (!houseDirty && house.getNexusKeys().equals(nexusKeys(stored.get())))
+		if (!houseDirty)
 		{
 			return;
 		}
@@ -325,12 +336,7 @@ public class PohService
 
 	private HouseState compose(Profile profile)
 	{
-		Map<Integer, Integer> vars = profile.vars;
-		int xeric = vars.getOrDefault(VarbitID.POH_NEXUS_XERIC, 0);
-		int digsite = vars.getOrDefault(VarbitID.POH_NEXUS_DIGSITE, 0);
-		int box = vars.getOrDefault(VarbitID.POH_JEWELLERYBOX_MULTI, 0);
-		HouseState.HouseStateBuilder state = HouseState.builder().xericLeftClick(xeric).digsiteLeftClick(digsite).boxLeftClick(box)
-			.walkTicks(Map.copyOf(profile.walkTicks)).scannedAt(profile.scannedAt);
+		HouseState.HouseStateBuilder state = HouseState.builder().walkTicks(Map.copyOf(profile.walkTicks));
 		Set<Integer> furniture;
 		if (profile.scannedAt > 0)
 		{
@@ -339,12 +345,11 @@ public class PohService
 		}
 		else
 		{
-			furniture = fromVarbits(xeric, digsite, box);
+			furniture = fromVarbits(profile.vars);
 			state.source(HouseState.Source.VARBITS);
 		}
-		Set<Integer> keys = nexusKeys(profile);
 		boolean scannedWithoutNexus = profile.scannedAt > 0 && HouseState.NEXUS_OBJECTS.stream().noneMatch(furniture::contains);
-		return state.furniture(Set.copyOf(furniture)).nexusKeys(scannedWithoutNexus ? Set.of() : keys)
+		return state.furniture(Set.copyOf(furniture)).nexusKeys(scannedWithoutNexus ? Set.of() : nexusKeys(profile))
 			.nexusLines(Map.copyOf(profile.nexusLines)).build();
 	}
 
@@ -352,8 +357,11 @@ public class PohService
 	 * The mounted Xeric's talisman and digsite pendant follow from their left-click settings, and the jewellery box from
 	 * its left-click line, which needs at least the tier that has that line.
 	 */
-	private static Set<Integer> fromVarbits(int xeric, int digsite, int boxLine)
+	private static Set<Integer> fromVarbits(Map<Integer, Integer> vars)
 	{
+		int xeric = vars.getOrDefault(VarbitID.POH_NEXUS_XERIC, 0);
+		int digsite = vars.getOrDefault(VarbitID.POH_NEXUS_DIGSITE, 0);
+		int boxLine = vars.getOrDefault(VarbitID.POH_JEWELLERYBOX_MULTI, 0);
 		Set<Integer> ids = new HashSet<>();
 		if (xeric > 0)
 		{

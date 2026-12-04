@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.Tables;
 import com.cluehelper.memory.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
@@ -17,8 +18,8 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.game.*;
 import net.runelite.client.plugins.cluescrolls.clues.item.*;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.SubStep.Kind;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Kind;
+import com.cluehelper.step.SubStep.Tab;
 
 @Singleton
 @RequiredArgsConstructor
@@ -46,6 +47,7 @@ public final class SubSteps
 	private static final String DIG = "Dig";
 	private static final String WALK_TO_DIG = "Walk to the dig spot";
 	private static final String DEPOSIT = "Deposit";
+	private static final Map<String, Double> WORN_WEIGHTS = Tables.byKey("worn weight", row -> Double.parseDouble(row.text()));
 
 	/** For item names. */
 	final Client client;
@@ -58,32 +60,36 @@ public final class SubSteps
 	final IntPredicate weaponOrArmour;
 	/** The teleports, for the spirit tree a planted-tree task travels to. */
 	final Supplier<List<CatalogRow>> catalog;
-	/** The walk table's exit a leg goes through within so many tiles of walking, or null. */
-	final BiFunction<Leg, Integer, Exit> exitBetween;
+	/** For an item's weight and slot; null for one with no stats. */
+	final IntFunction<ItemStats> itemStats;
 
 	@Inject
 	SubSteps(Client client, PlayerModel player, BankMemory bankMemory, StepNeeds stepNeeds, RoutePlanner routes, CombatGear gear,
-		AvailabilityService availability)
+		AvailabilityService availability, ItemManager itemManager)
 	{
-		this(client, player::getSnapshot, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
-			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, availability::getCatalog, routes::exitBetween);
+		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
+			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports(),
+			itemManager::getItemStats);
 	}
-
-
 
 	/** Client thread only. The route's legs as sub-steps, then the step's own acts. */
 	public List<SubStep> of(Route route, Step step)
 	{
 		boolean takeFromStash = takeFromStash(step);
-		List<SubStep> legs = new RouteSteps(route, step, use -> withdrawLine(step, use), house(), takeFromStash, handInItems(step))
-			.build(this::exitOf, this::jumpedBy, this::plantedTreeTeleport);
-		Set<Integer> onHand = new HashSet<>(carriedIds());
-		onHand.addAll(withdrawnIds(route));
-		List<SubStep> wayIn = withWalkToWayIn(withWayInEquipped(legs, step.getData(), this::finished, carriedIds(), onHand,
-			id -> client.getItemDefinition(id).getName()), step.getData());
-		List<SubStep> steps = withRideItemsWorn(route, withEntranaDeposits(withGearOnArrival(wayIn)));
-		return withWalksNamedByWhatTheyLeadTo(withTrackPlayedOnTheWay(withBankTasksShown(scrollBookOutOfWilderness.getAsBoolean()
-			? ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step)) : steps)));
+		List<SubStep> legs = new RouteSteps(route, step, takeFromStash).build();
+		List<SubStep> steps = withWayInEquipped(legs, step.getData());
+		steps = withWalkToWayIn(steps, step.getData());
+		steps = withGearOnArrival(steps);
+		steps = withEntranaDeposits(steps);
+		steps = withRideItemsWorn(route, steps);
+		steps = withWeightCut(route, steps, step);
+		if (scrollBookOutOfWilderness.getAsBoolean())
+		{
+			steps = ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step));
+		}
+		steps = withBankTasksShown(steps);
+		steps = withTrackPlayedOnTheWay(steps);
+		return withWalksNamedByWhatTheyLeadTo(steps);
 	}
 
 	/**
@@ -106,23 +112,6 @@ public final class SubSteps
 		return List.copyOf(named);
 	}
 
-	/**
-	 * The exit a walk to a kill jumps through, farther than the walk's time covers (the whirlpool down to the Ancient
-	 * Cavern), a dungeon counted where it lies under the surface; null for a plain walk. Its far side isn't loaded, so
-	 * the player's own walk search doesn't know it yet.
-	 */
-	private Exit jumpedBy(Leg leg)
-	{
-		boolean jumps = aboveGround(leg.getFrom()).distanceTo2D(aboveGround(leg.getTo())) > leg.getHalfTicks();
-		return jumps ? exitBetween.apply(leg, leg.getHalfTicks()) : null;
-	}
-
-	/** The surface tile over a dungeon's: the game lays most dungeons out this far north of where they lie. */
-	private static WorldPoint aboveGround(WorldPoint tile)
-	{
-		return tile.getY() >= DUNGEON_SOUTH_EDGE ? new WorldPoint(tile.getX(), tile.getY() - DUNGEON_OFFSET, tile.getPlane()) : tile;
-	}
-
 	private static SubStep ledTo(List<SubStep> steps, int from)
 	{
 		for (int i = from; i < steps.size(); i++)
@@ -136,15 +125,9 @@ public final class SubSteps
 		return null;
 	}
 
-	private static boolean isWalk(SubStep sub)
+	static boolean isWalk(SubStep sub)
 	{
 		return sub.getKind() == Kind.WALK || sub.getKind() == Kind.WALK_TO_CLUE;
-	}
-
-	/** Played in the music tab; done once it is the track playing. */
-	static SubStep playTrack(String track)
-	{
-		return SubStep.of(Kind.ACT, "Play " + track).track(track).done(SubStep.Done.TRACK_PLAYING).tab(Tab.MUSIC).build();
 	}
 
 	/** The walk to Cecilia asks for the track already: it can be picked while running there. */
@@ -157,32 +140,6 @@ public final class SubSteps
 		}
 		return steps.stream().map(sub -> sub.getKind() == Kind.WALK_TO_CLUE ? sub.toBuilder().text(play.getText()).tab(Tab.MUSIC).build() : sub)
 			.collect(toUnmodifiableList());
-	}
-
-	/**
-	 * From the spirit tree at this tile, the teleport to the first of the player's grown trees in the tree's list; null
-	 * when none is known grown.
-	 */
-	private CatalogRow plantedTreeTeleport(WorldPoint tree)
-	{
-		PlayerSnapshot player = snapshot.get();
-		Set<String> grown = player == null ? Set.of() : player.getPlantedTrees();
-		return catalog.get().stream()
-			.filter(row -> row.getCategory() == Category.SPIRIT_TREE && tree.equals(row.getOrigin()))
-			.filter(row -> row.getRequirements().getPlantedTrees().stream().anyMatch(grown::contains))
-			.min(Comparator.comparing(row -> row.getClicks().toString())).orElse(null);
-	}
-
-	private Set<Integer> carriedIds()
-	{
-		PlayerSnapshot carrier = snapshot.get();
-		return carrier == null ? Set.of() : carrier.carriedIds();
-	}
-
-	private boolean finished(Quest quest)
-	{
-		PlayerSnapshot carrier = snapshot.get();
-		return carrier != null && carrier.finished(quest);
 	}
 
 	/** Where the route goes, or with no legs yet the step's targets: a step with spawns outside it (green dragons) may not. */
@@ -201,12 +158,11 @@ public final class SubSteps
 	private List<SubStep> withEntranaDeposits(List<SubStep> steps)
 	{
 		int crossing = IntStream.range(0, steps.size()).filter(i -> isEntranaCrossing(steps.get(i))).findFirst().orElse(-1);
-		PlayerSnapshot carrier = snapshot.get();
-		if (crossing < 0 || carrier == null)
+		if (crossing < 0)
 		{
 			return steps;
 		}
-		Set<Integer> banned = carrier.carriedIds().stream().filter(weaponOrArmour::test).collect(toUnmodifiableSet());
+		Set<Integer> banned = snapshot.get().carriedIds().stream().filter(weaponOrArmour::test).collect(toUnmodifiableSet());
 		if (banned.isEmpty())
 		{
 			return steps;
@@ -223,10 +179,193 @@ public final class SubSteps
 		}
 		else
 		{
-			out.addAll(0, List.of(SubStep.of(Kind.BANK, "Open the bank").build(), bankDeposit(banned),
-				SubStep.of(Kind.WITHDRAW, "Close the bank").build()));
+			out.addAll(0, List.of(LegSteps.openBank(null), bankDeposit(banned), LegSteps.closeBank()));
 		}
 		return List.copyOf(out);
+	}
+
+	/**
+	 * A way in with a weight limit (the dive to the Mogre Camp): when the player would weigh too much after the bank, the
+	 * fewest changes that get them under are made there, at a bank first if the route has none. The line to get under
+	 * stays before the way in while they weigh too much, as the bank may not be enough.
+	 */
+	private List<SubStep> withWeightCut(Route route, List<SubStep> steps, Step step)
+	{
+		StepIndex.WayIn way = step.getData().getWayIn();
+		int wayIn = IntStream.range(0, steps.size()).filter(i -> steps.get(i).getWayIn() != null).findFirst().orElse(-1);
+		if (way == null || way.getMaxWeight() == 0 || wayIn < 0)
+		{
+			return steps;
+		}
+		double over = snapshot.get().getWeight() + withdrawnWeight(route) - way.getMaxWeight();
+		if (over < 0)
+		{
+			return steps;
+		}
+		List<SubStep> out = new ArrayList<>(steps);
+		out.add(wayIn, SubStep.of(Kind.ACT, "Get under " + way.getMaxWeight() + " kg").done(SubStep.Done.UNDER_WEIGHT).build());
+		weightCut(over, step, steps).ifPresent(cut -> cutAtBank(out, wayIn, cut));
+		return List.copyOf(out);
+	}
+
+	private double withdrawnWeight(Route route)
+	{
+		return route == null ? 0 : route.getWithdraw().stream().mapToDouble(use -> carriedWeight(use.getItemId(), use.getQuantity())).sum();
+	}
+
+	/** Teleport items and gear go only when nothing else is enough. */
+	private Optional<WeightCut.Cut> weightCut(double over, Step step, List<SubStep> steps)
+	{
+		Set<Integer> needed = neededIds(step, steps);
+		Set<Integer> putOnSlots = steps.stream().filter(sub -> sub.getDone() == SubStep.Done.WORN)
+			.flatMap(sub -> sub.getActItems().stream()).map(this::slot).filter(OptionalInt::isPresent).map(OptionalInt::getAsInt)
+			.collect(toUnmodifiableSet());
+		Set<Integer> neededAndTeleports = new HashSet<>(needed);
+		catalog.get().forEach(row -> row.getRequirements().getItems().forEach(clause -> clause.ids().forEach(neededAndTeleports::add)));
+		return weightCut(over, neededAndTeleports, putOnSlots).or(() -> weightCut(over, needed, putOnSlots));
+	}
+
+	/** Nothing {@code kept} deposited, and no piece put on in a slot something is put on in already or kept worn in. */
+	private Optional<WeightCut.Cut> weightCut(double over, Set<Integer> kept, Set<Integer> putOnSlots)
+	{
+		PlayerSnapshot player = snapshot.get();
+		List<WeightCut.Item> carried = player.getInventory().entrySet().stream()
+			.filter(item -> !kept.contains(item.getKey()) && !isClue(item.getKey()))
+			.map(item -> new WeightCut.Item(item.getKey(), carriedWeight(item.getKey(), item.getValue())))
+			.filter(item -> item.getWeight() > 0).collect(toList());
+		Map<Integer, WeightCut.Item> worn = new HashMap<>();
+		Set<Integer> lockedSlots = new HashSet<>(putOnSlots);
+		for (int itemId : player.getWorn().keySet())
+		{
+			double weight = wornWeight(itemId);
+			if (kept.contains(itemId) || weight <= 0)
+			{
+				slot(itemId).ifPresent(lockedSlots::add);
+			}
+			else
+			{
+				slot(itemId).ifPresent(slot -> worn.put(slot, new WeightCut.Item(itemId, weight)));
+			}
+		}
+		return WeightCut.pick(over, carried, worn, weightReducingPieces(player, lockedSlots));
+	}
+
+	/** The owned piece taking off the most in each slot not locked, the bank's only while banking counts. */
+	private Map<Integer, WeightCut.Piece> weightReducingPieces(PlayerSnapshot player, Set<Integer> lockedSlots)
+	{
+		Map<Integer, WeightCut.Piece> best = new HashMap<>();
+		for (int itemId : new TreeSet<>(stepNeeds.getOwnedItemIds().get()))
+		{
+			Double worn = WORN_WEIGHTS.get(client.getItemDefinition(itemId).getName());
+			OptionalInt slot = slot(itemId);
+			if (worn != null && slot.isPresent() && !lockedSlots.contains(slot.getAsInt()))
+			{
+				double saving = player.getInventory().containsKey(itemId) ? carriedWeight(itemId, 1) - worn : -worn;
+				best.merge(slot.getAsInt(), new WeightCut.Piece(itemId, saving), (a, b) -> b.getSaving() > a.getSaving() ? b : a);
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * What the route and the step use: each sub-step's items, each teleport's, and what the step needs carried or worn,
+	 * its way in's gear included.
+	 */
+	private Set<Integer> neededIds(Step step, List<SubStep> steps)
+	{
+		Set<Integer> needed = new HashSet<>();
+		for (SubStep sub : steps)
+		{
+			needed.addAll(sub.getActItems());
+			needed.addAll(sub.getBankItems());
+			if (sub.getRow() != null)
+			{
+				sub.getRow().getRequirements().getItems().forEach(clause -> clause.ids().forEach(needed::add));
+			}
+		}
+		snapshot.get().carriedIds().stream().filter(itemId -> isStepNeed(step, itemId)).forEach(needed::add);
+		return needed;
+	}
+
+	private boolean isClue(int itemId)
+	{
+		return client.getItemDefinition(itemId).getName().startsWith("Clue scroll");
+	}
+
+	/** A stack weighs as one item. */
+	private double carriedWeight(int itemId, int count)
+	{
+		ItemStats stats = itemStats.apply(itemId);
+		if (stats == null)
+		{
+			return 0;
+		}
+		return stats.getWeight() * (client.getItemDefinition(itemId).isStackable() ? 1 : count);
+	}
+
+	private double wornWeight(int itemId)
+	{
+		Double reduced = WORN_WEIGHTS.get(client.getItemDefinition(itemId).getName());
+		return reduced != null ? reduced : carriedWeight(itemId, 1);
+	}
+
+	private OptionalInt slot(int itemId)
+	{
+		ItemStats stats = itemStats.apply(itemId);
+		return stats == null || !stats.isEquipable() ? OptionalInt.empty() : OptionalInt.of(stats.getEquipment().getSlot());
+	}
+
+	/**
+	 * At the route's last withdraw before the way in, or at a bank opened first: the deposits, then the pieces not carried
+	 * withdrawn with the rest, then put on. Worn items to deposit come off before the bank opens, which hides the
+	 * equipment tab.
+	 */
+	private void cutAtBank(List<SubStep> out, int wayIn, WeightCut.Cut cut)
+	{
+		int withdraw = IntStream.range(0, wayIn).filter(i -> out.get(i).getKind() == Kind.WITHDRAW).reduce((first, last) -> last).orElse(-1);
+		if (withdraw < 0)
+		{
+			out.addAll(0, List.of(LegSteps.openBank(null), LegSteps.closeBank()));
+			withdraw = 1;
+		}
+		Set<Integer> carried = snapshot.get().carriedIds();
+		Set<Integer> fromBank = cut.getEquip().stream().filter(itemId -> !carried.contains(itemId)).collect(toCollection(TreeSet::new));
+		out.set(withdraw, withAlsoWithdrawn(out.get(withdraw), fromBank));
+		int putOn = withdraw;
+		for (int piece : cut.getEquip())
+		{
+			out.add(++putOn, equip(Set.of(piece), fromBank));
+		}
+		int bank = withdraw > 0 && out.get(withdraw - 1).getKind() == Kind.BANK ? withdraw - 1 : withdraw;
+		if (!cut.getDeposit().isEmpty())
+		{
+			out.add(withdraw, bankDeposit(Set.copyOf(cut.getDeposit())));
+		}
+		Set<Integer> offSlots = cut.getDeposit().stream().filter(snapshot.get().getWorn()::containsKey).map(this::slot)
+			.filter(OptionalInt::isPresent).map(OptionalInt::getAsInt).collect(toSet());
+		EquipmentInventorySlot[] off = Arrays.stream(EquipmentInventorySlot.values()).filter(slot -> offSlots.contains(slot.getSlotIdx()))
+			.toArray(EquipmentInventorySlot[]::new);
+		if (off.length > 0)
+		{
+			out.add(bank, takeOff(List.of(new SlotLimitationRequirement("Too heavy", off))).build());
+		}
+	}
+
+	private SubStep withAlsoWithdrawn(SubStep withdraw, Set<Integer> itemIds)
+	{
+		if (itemIds.isEmpty())
+		{
+			return withdraw;
+		}
+		Set<Integer> bankItems = new HashSet<>(withdraw.getBankItems());
+		bankItems.addAll(itemIds);
+		List<String> items = new ArrayList<>(withdraw.getItems());
+		items.addAll(itemNames(itemIds));
+		Map<Integer, Integer> carriedAfter = new HashMap<>(withdraw.getCarriedAfterBank());
+		itemIds.forEach(itemId -> carriedAfter.put(itemId, 1));
+		String text = withdraw.getItems().isEmpty() ? LegSteps.WITHDRAW : withdraw.getText();
+		return withdraw.toBuilder().text(text).bankItems(Set.copyOf(bankItems)).items(List.copyOf(items))
+			.carriedAfterBank(Map.copyOf(carriedAfter)).build();
 	}
 
 	/**
@@ -259,7 +398,7 @@ public final class SubSteps
 	 */
 	private static List<Set<Integer>> toWear(CatalogRow row, PlayerSnapshot player)
 	{
-		if (row == null || player == null)
+		if (row == null)
 		{
 			return List.of();
 		}
@@ -291,8 +430,8 @@ public final class SubSteps
 	/** Named by the piece the player has on them or the route withdraws, else by the lowest id of {@code gear}. */
 	private SubStep equip(Set<Integer> gear, Set<Integer> withdrawn)
 	{
-		PlayerSnapshot carrier = snapshot.get();
-		int piece = gear.stream().filter(id -> carrier != null && carrier.carriedIds().contains(id) || withdrawn.contains(id))
+		Set<Integer> carried = snapshot.get().carriedIds();
+		int piece = gear.stream().filter(id -> carried.contains(id) || withdrawn.contains(id))
 			.findFirst().orElse(gear.stream().sorted().findFirst().orElseThrow());
 		return SubStep.of(Kind.ACT, "Equip the " + client.getItemDefinition(piece).getName()).actItems(gear)
 			.worn(List.of(anyOf(client.getItemDefinition(piece).getName(), gear))).done(SubStep.Done.WORN).tab(Tab.INVENTORY).build();
@@ -313,7 +452,7 @@ public final class SubSteps
 
 	private SubStep bankDeposit(Set<Integer> banned)
 	{
-		return SubStep.of(Kind.ACT, "Deposit in the bank:").items(itemNames(banned)).actItems(banned)
+		return LegSteps.depositInBank().items(itemNames(banned)).actItems(banned)
 			.tab(Tab.INVENTORY).done(SubStep.Done.ITEMS_GONE).build();
 	}
 
@@ -332,10 +471,6 @@ public final class SubSteps
 	private List<String> handInItems(Step step)
 	{
 		StepRequirements requirements = step.getRequirements();
-		if (requirements == null)
-		{
-			return List.of();
-		}
 		List<ItemRequirement> handedIn = ClueTypes.FALO.equals(step.getType()) ? requirements.getItems() : requirements.getOwnItems();
 		return handedIn.stream().map(item -> item.getCollectiveName(client)).collect(toList());
 	}
@@ -348,38 +483,34 @@ public final class SubSteps
 			return false;
 		}
 		return stepNeeds.of(step).getStash() == StashMemory.State.FILLED
-			&& !step.getRequirements().itemsFulfilledBy(PlayerSnapshot.items(carriedItems()));
-	}
-
-	private HouseState house()
-	{
-		PlayerSnapshot player = snapshot.get();
-		return player == null ? HouseState.NONE : player.getHouse();
-	}
-
-	private Map<Integer, Integer> carriedItems()
-	{
-		PlayerSnapshot player = snapshot.get();
-		return player == null ? Map.of() : player.carriedItems();
+			&& !step.getRequirements().itemsFulfilledBy(PlayerSnapshot.items(snapshot.get().carriedItems()));
 	}
 
 	private boolean carriesScrollBook()
 	{
-		PlayerSnapshot player = snapshot.get();
-		return player != null && player.carriesItemNamed(ScrollBook.BOOK_NAME, id -> client.getItemDefinition(id).getName());
+		return snapshot.get().carriesItemNamed(ScrollBook.BOOK_NAME, id -> client.getItemDefinition(id).getName());
 	}
 
-	/** The exit a start leg leaves by, or null for any other walk. */
-	private Exit exitOf(Leg leg)
+	/**
+	 * The exits a walk goes through, in order: the walk data's, starting on a start leg from the one the walk from the
+	 * player's tile takes first. The step's way in has lines of its own, so it isn't one.
+	 */
+	private List<Exit> exitsOf(Leg leg, StepIndex.WayIn way)
 	{
 		PlanStart from = start.get();
-		boolean fromHere = from != null && from.getTile() != null && leg.getFrom().getPlane() == from.getTile().getPlane()
-			&& leg.getFrom().distanceTo2D(from.getTile()) <= START_DRIFT_TILES;
-		if (from == null || from.getKind() != PlanStart.Kind.SCENE || !fromHere)
+		boolean fromHere = from != null && PositionRules.near(leg.getFrom(), from.getTile(), START_DRIFT_TILES);
+		Exit seen = from != null && from.getKind() == PlanStart.Kind.SCENE && fromHere ? from.getWalk().firstExitTo(leg.getTo()) : null;
+		List<Exit> exits = new ArrayList<>(leg.getExits());
+		if (seen != null)
 		{
-			return null;
+			int at = exits.indexOf(seen);
+			exits = at >= 0 ? exits.subList(at, exits.size()) : List.of(seen);
 		}
-		return from.getWalk().exitTo(leg.getTo());
+		else if (fromHere && from.getKind() == PlanStart.Kind.SCENE && !exits.isEmpty())
+		{
+			exits.set(0, Objects.requireNonNullElse(from.getWalk().cheapestAlike(exits.get(0)), exits.get(0)));
+		}
+		return exits.stream().filter(exit -> !isWayIn(exit, way)).collect(toUnmodifiableList());
 	}
 
 	/**
@@ -406,24 +537,35 @@ public final class SubSteps
 	/** What the step data says core asks for, less what is carried, while a step need it counts towards is unmet. */
 	private int stillToTake(Step step, int itemId)
 	{
-		Map<Integer, Integer> carried = carriedItems();
+		Map<Integer, Integer> carried = snapshot.get().carriedItems();
 		Item[] carriedNow = PlayerSnapshot.items(carried);
 		boolean unmet = stepNeeds.of(step).getNeeds().stream().map(RequiredItems.Need::getRequirement)
 			.anyMatch(requirement -> requirement.fulfilledBy(itemId) && !requirement.fulfilledBy(carriedNow));
 		return unmet ? step.getData().getAmounts().getOrDefault(itemId, 1) - carried.getOrDefault(itemId, 0) : 0;
 	}
 
+	/**
+	 * From the spirit tree at this tile, the teleport to the first of the player's grown trees in the tree's list; null
+	 * when none is known grown.
+	 */
+	private CatalogRow plantedTreeTeleport(WorldPoint tree)
+	{
+		Set<String> grown = snapshot.get().getPlantedTrees();
+		return catalog.get().stream()
+			.filter(row -> row.getCategory() == Category.SPIRIT_TREE && tree.equals(row.getOrigin()))
+			.filter(row -> row.getRequirements().getPlantedTrees().stream().anyMatch(grown::contains))
+			.min(Comparator.comparing(row -> row.getClicks().toString())).orElse(null);
+	}
+
 	/** The sub-steps of one route, built leg by leg: each stage's walk and act in turn, then the step's own acts. */
 	@RequiredArgsConstructor
-	private static final class RouteSteps
+	private final class RouteSteps
 	{
 		final List<SubStep> steps = new ArrayList<>();
+		final HouseState house = snapshot.get().getHouse();
 		final Route route;
 		final Step step;
-		final Function<ItemUse, String> itemLines;
-		final HouseState house;
 		final boolean takeFromStash;
-		final List<String> handInItems;
 
 		/** The STASH unit stands outside the step's way in: its items come before going in. */
 		private boolean stashFirst()
@@ -431,11 +573,11 @@ public final class SubSteps
 			return takeFromStash && stashOutsideWayIn(step);
 		}
 
-		List<SubStep> build(Function<Leg, Exit> exits, Function<Leg, Exit> jumps, Function<WorldPoint, CatalogRow> plantedTreeTeleport)
+		List<SubStep> build()
 		{
 			if (route.isOpenBankStart() && !route.getWithdraw().isEmpty())
 			{
-				steps.add(LegSteps.withdraw(route, itemLines));
+				steps.add(LegSteps.withdraw(route, use -> withdrawLine(step, use)));
 			}
 			List<Stage> stages = step.getStages().stream().filter(stage -> !stage.getTiles().isEmpty()).collect(toList());
 			List<Leg> legs = route.getLegs();
@@ -443,35 +585,31 @@ public final class SubSteps
 			WorldPoint start = legs.isEmpty() ? null : legs.get(0).getFrom();
 			if (start != null && stages.size() > 1 && stages.get(0).getTiles().contains(start))
 			{
-				addStageReached(start, stages.get(0), route.getStartBook(), plantedTreeTeleport);
+				addStageReached(start, stages.get(0), route.getStartBook());
 				stage++;
 			}
 			for (int i = 0; i < legs.size(); i++)
 			{
 				Leg leg = legs.get(i);
 				Leg next = i + 1 < legs.size() ? legs.get(i + 1) : null;
-				Exit exit = leg.getKind() == Leg.Kind.WALK ? exits.apply(leg) : null;
+				List<Exit> exits = leg.getKind() == Leg.Kind.WALK ? exitsOf(leg, step.getData().getWayIn()) : List.of();
 				Stage reached = stage < stages.size() - 1 && stages.get(stage).getTiles().contains(leg.getTo()) ? stages.get(stage) : null;
-				if (reached != null && leg.getKind() == Leg.Kind.WALK && exit == null)
+				if (reached != null && leg.getKind() == Leg.Kind.WALK && (exits.isEmpty() || walksOnToStage(exits.get(exits.size() - 1), leg, reached)))
 				{
+					exits.forEach(exit -> steps.add(LegSteps.exit(exit)));
 					if (entersStepArea(leg, step))
 					{
 						steps.add(LegSteps.enter(step.getData()));
-					}
-					Exit jump = reached.getKind() == Stage.Kind.KEY ? jumps.apply(leg) : null;
-					if (jump != null)
-					{
-						steps.add(LegSteps.jump(jump));
 					}
 					steps.add(LegSteps.walkToStage(leg, reached, step.getData()));
 				}
 				else
 				{
-					addLeg(leg, next, exit);
+					addLeg(leg, next, exits);
 				}
 				if (reached != null)
 				{
-					addStageReached(leg.getTo(), reached, leg.getBookAfter(), plantedTreeTeleport);
+					addStageReached(leg.getTo(), reached, leg.getBookAfter());
 					stage++;
 				}
 			}
@@ -484,9 +622,9 @@ public final class SubSteps
 		 * The stage's act where the route reaches it; a route can also start on it (planned again on arriving in the house
 		 * whose spirit tree is the stage).
 		 */
-		private void addStageReached(WorldPoint at, Stage reached, Book book, Function<WorldPoint, CatalogRow> plantedTreeTeleport)
+		private void addStageReached(WorldPoint at, Stage reached, Book book)
 		{
-			CatalogRow toPlanted = step.getData().isToPlantedTree() ? plantedTreeTeleport.apply(at) : null;
+			CatalogRow toPlanted = step.getData().isToPlantedTree() ? plantedTreeTeleport(at) : null;
 			if (toPlanted != null)
 			{
 				steps.add(LegSteps.teleport(Leg.teleport(at, toPlanted, toPlanted.getDuration(), book), house));
@@ -497,12 +635,12 @@ public final class SubSteps
 			}
 		}
 
-		private void addLeg(Leg leg, Leg next, Exit exit)
+		private void addLeg(Leg leg, Leg next, List<Exit> exits)
 		{
 			switch (leg.getKind())
 			{
 				case WALK:
-					addWalk(leg, next, exit);
+					addWalk(leg, next, exits);
 					break;
 				case WILDERNESS_EXIT:
 					steps.add(SubStep.of(Kind.WILDERNESS_EXIT, "Walk south out of deep Wilderness")
@@ -522,19 +660,28 @@ public final class SubSteps
 					steps.add(LegSteps.change(leg));
 					break;
 				case BANK:
-					steps.add(SubStep.of(Kind.BANK, "Open the bank").waypoint(leg.getTo()).build());
-					steps.add(LegSteps.withdraw(route, itemLines));
+					steps.add(LegSteps.openBank(leg.getTo()));
+					steps.add(LegSteps.withdraw(route, use -> withdrawLine(step, use)));
 					break;
 				default:
 					throw new IllegalArgumentException("unhandled leg kind " + leg.getKind());
 			}
 		}
 
-		/** A walk into the step's area goes in by its way in, with the STASH items first when the unit stands outside. */
-		private void addWalk(Leg leg, Leg next, Exit exit)
+		/**
+		 * A walk into the step's area goes in by its way in, with the STASH items first when the unit stands outside. A
+		 * walk that goes on past an exit takes it first, then walks on as any walk does; the last exit of one that ends
+		 * by its landing is the walk's own line.
+		 */
+		private void addWalk(Leg leg, Leg next, List<Exit> exits)
 		{
-			boolean wayIn = exit != null && isWayIn(exit, step.getData().getEntry());
-			if ((exit == null || wayIn) && entersStepArea(leg, step))
+			if (exits.size() > 1 || exits.size() == 1 && walksOnPast(exits.get(0), leg, step))
+			{
+				steps.add(LegSteps.exit(exits.get(0)));
+				addWalk(leg, next, exits.subList(1, exits.size()));
+				return;
+			}
+			if (exits.isEmpty() && entersStepArea(leg, step))
 			{
 				if (stashFirst())
 				{
@@ -543,9 +690,13 @@ public final class SubSteps
 				}
 				steps.add(LegSteps.enter(step.getData()));
 			}
-			if (exit != null || wayIn || !boardedThere(next))
+			if (!exits.isEmpty())
 			{
-				steps.add(exit != null && !wayIn ? LegSteps.exit(leg, exit) : LegSteps.walk(leg, next, step, takeFromStash && !stashFirst()));
+				steps.add(LegSteps.exit(exits.get(0)));
+			}
+			else if (!boardedThere(next))
+			{
+				steps.add(LegSteps.walk(leg, next, step, takeFromStash && !stashFirst()));
 			}
 		}
 
@@ -559,7 +710,7 @@ public final class SubSteps
 			}
 			else
 			{
-				steps.addAll(Acts.of(step, takeFromStash && !stashFirst(), handInItems));
+				steps.addAll(Acts.of(step, takeFromStash && !stashFirst(), handInItems(step)));
 			}
 		}
 	}
@@ -594,7 +745,7 @@ public final class SubSteps
 	/** The step's way in, when the player is on it: near its start, any floor, and not yet inside. */
 	public static SubStep goingIn(Step step, WorldPoint at)
 	{
-		StepIndex.WayIn way = step == null ? null : step.getData().getEntry();
+		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
 		boolean byStart = way != null && at != null && way.getTile() != null && at.distanceTo2D(way.getTile()) <= ON_WAY_IN_TILES;
 		boolean onIt = way != null && (byStart || way.isPartWay(at)) && !way.isInside(at);
 		return onIt ? LegSteps.enter(step.getData()) : null;
@@ -635,8 +786,24 @@ public final class SubSteps
 	private static boolean stashOutsideWayIn(Step step)
 	{
 		WorldPoint stash = stashTile(step);
-		StepIndex.WayIn way = step.getData().getEntry();
+		StepIndex.WayIn way = step.getData().getWayIn();
 		return stash != null && way != null && !way.isInside(stash);
+	}
+
+	/**
+	 * The walk lands from the exit far from where it ends, so it walks on past the landing. A dig's walk goes on unless the
+	 * landing is the spot: "Dig" reads as now.
+	 */
+	/** An exit that lands beyond the stage's own arrival distance (the Myths' Guild statue, 10 tiles from its rocks). */
+	private static boolean walksOnToStage(Exit exit, Leg leg, Stage stage)
+	{
+		return !PositionRules.near(exit.getDestination(), leg.getTo(), LegSteps.arrivalTiles(stage));
+	}
+
+	private static boolean walksOnPast(Exit exit, Leg leg, Step step)
+	{
+		int landingTiles = step.getRequirements().getSpade() == SpadeNeed.SPADE ? ARRIVE_TILES : LANDING_TILES;
+		return !PositionRules.near(exit.getDestination(), leg.getTo(), landingTiles);
 	}
 
 	/** The way in's own row, or another row through its object to where it lands (the crevice's rows from each tile round it). */
@@ -657,7 +824,7 @@ public final class SubSteps
 	 */
 	private static boolean entersStepArea(Leg leg, Step step)
 	{
-		StepIndex.WayIn way = step.getData().getEntry();
+		StepIndex.WayIn way = step.getData().getWayIn();
 		boolean toTarget = step.getTargets().contains(leg.getTo()) && !hasPlacedStages(step);
 		return way != null && (toTarget || way.isInside(leg.getTo())) && !way.isInside(leg.getFrom()) && canPass(leg, way);
 	}
@@ -670,6 +837,12 @@ public final class SubSteps
 	private static boolean canPass(Leg leg, StepIndex.WayIn way)
 	{
 		return way.getTile() == null || aboveGround(leg.getFrom()).distanceTo2D(aboveGround(way.getTile())) <= leg.getHalfTicks();
+	}
+
+	/** The surface tile over a dungeon's: the game lays most dungeons out this far north of where they lie. */
+	private static WorldPoint aboveGround(WorldPoint tile)
+	{
+		return tile.getY() >= DUNGEON_SOUTH_EDGE ? new WorldPoint(tile.getX(), tile.getY() - DUNGEON_OFFSET, tile.getPlane()) : tile;
 	}
 
 	private static boolean hasPlacedStages(Step step)
@@ -685,7 +858,7 @@ public final class SubSteps
 		{
 			walk--;
 		}
-		steps.addAll(walk, stage.getBefore().stream().filter(StepIndex.Before::isAnywhere).map(SubSteps::beforeAct).collect(toList()));
+		steps.addAll(walk, stage.getBeforeAnywhere());
 		steps.addAll(stageActs(stage));
 	}
 
@@ -693,20 +866,10 @@ public final class SubSteps
 	static List<SubStep> stageActs(Stage stage)
 	{
 		List<SubStep> acts = new ArrayList<>(remove(stage.getEmptied()));
-		stage.getBefore().stream().filter(before -> !before.isAnywhere()).forEach(before -> acts.add(beforeAct(before)));
+		acts.addAll(stage.getBeforeThere());
 		acts.addAll(stage.getWorn().isEmpty() ? List.of() : equip(stage.getWorn()));
 		acts.add(stageAct(stage));
 		return List.copyOf(acts);
-	}
-
-	static SubStep beforeAct(StepIndex.Before before)
-	{
-		SubStep.SubStepBuilder act = SubStep.of(Kind.ACT, before.getText()).npcIds(Set.copyOf(before.getNpcs()))
-			.objectIds(Set.copyOf(before.getObjects())).option(before.getOption()).groundItem(before.getGroundItem());
-		return before.getGone().isEmpty()
-			? act.actItems(Set.copyOf(before.getItems())).tab(before.getItems().isEmpty() ? Tab.NONE : Tab.INVENTORY)
-				.heldWhenDone(Set.copyOf(before.getHeld())).done(SubStep.Done.ITEM_HELD).build()
-			: act.actItems(Set.copyOf(before.getGone())).done(SubStep.Done.ITEMS_GONE).build();
 	}
 
 	/** Take off what core's empty-slot requirements forbid; none when there are none. */
@@ -753,11 +916,10 @@ public final class SubSteps
 		return List.copyOf(out);
 	}
 
-	/** @param onHand carried or withdrawn on the route: one of them that is every need names the act (the Medallion of the Deep) */
-	static List<SubStep> withWayInEquipped(List<SubStep> steps, StepIndex.Entry data, Predicate<Quest> finished,
-		Set<Integer> carried, Set<Integer> onHand, IntFunction<String> itemName)
+	List<SubStep> withWayInEquipped(List<SubStep> steps, StepIndex.Entry data)
 	{
-		List<StepIndex.Requires> worn = data == null ? List.of() : data.wornRequiresFor(finished, carried);
+		PlayerSnapshot player = snapshot.get();
+		List<StepIndex.Requires> worn = data.wornRequiresFor(player::finished, player.carriedIds());
 		if (worn.isEmpty())
 		{
 			return steps;
@@ -767,12 +929,9 @@ public final class SubSteps
 		List<StepIndex.Requires> ownWear = worn.stream().filter(need -> need.getPutOn() == null).collect(toList());
 		if (!ownWear.isEmpty())
 		{
-			Integer cover = ownWear.size() < 2 ? null : ownWear.get(0).getIds().stream().filter(onHand::contains)
-				.filter(id -> ownWear.stream().allMatch(need -> need.getIds().contains(id))).findFirst().orElse(null);
-			String names = cover != null ? itemName.apply(cover) : ownWear.stream().map(StepIndex.Requires::getName).collect(joining(" and "));
-			equip.add(SubStep.of(Kind.ACT, "Equip the " + names)
+			equip.add(SubStep.of(Kind.ACT, "Equip the " + ownWear.stream().map(StepIndex.Requires::getName).collect(joining(" and ")))
 				.actItems(ownWear.stream().flatMap(need -> need.getIds().stream()).collect(toUnmodifiableSet()))
-				.wornWayIn(true).wayIn(data.getEntry()).done(SubStep.Done.WORN).tab(Tab.INVENTORY).build());
+				.wornWayIn(true).wayIn(data.getWayIn()).done(SubStep.Done.WORN).tab(Tab.INVENTORY).build());
 		}
 		return withBefore(steps, sub -> sub.getKind() == Kind.ENTER ? equip : List.of());
 	}
@@ -805,7 +964,7 @@ public final class SubSteps
 	 */
 	private static List<SubStep> withWalkToWayIn(List<SubStep> steps, StepIndex.Entry data)
 	{
-		StepIndex.WayIn way = data == null ? null : data.getEntry();
+		StepIndex.WayIn way = data.getWayIn();
 		Predicate<SubStep> equip = sub -> sub.getWayIn() != null && sub.getKind() == Kind.ACT;
 		if (way == null || steps.stream().noneMatch(equip))
 		{

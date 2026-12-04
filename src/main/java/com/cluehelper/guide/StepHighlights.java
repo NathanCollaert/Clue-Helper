@@ -3,7 +3,6 @@ package com.cluehelper.guide;
 import com.cluehelper.Tables;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.player.*;
-import com.cluehelper.route.Exit;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
@@ -13,7 +12,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
 import static java.util.stream.Collectors.*;
-import com.cluehelper.guide.StepGuide.Tab;
+import com.cluehelper.step.SubStep.Tab;
 
 /**
  * What the overlays mark for a sub-step: its items, tab, spell, menu target, and the one-click fill of the items,
@@ -34,6 +33,8 @@ final class StepHighlights
 	/** The house's spiritual fairy tree lists its ring options above "Tree", so a left click never opens the tree list. */
 	private static final Set<Integer> NOT_FILLED_UNHOVERED = Set.of(ObjectID.POH_SPIRIT_RING, ObjectID.LEAGUE_5_POH_SPIRIT_RING,
 		ObjectID.XMAS20_POH_SPIRIT_RING);
+	/** Left clicks of teleport items that don't teleport. */
+	private static final Set<String> NOT_TELEPORTS = Set.copyOf(Tables.keys("not teleports"));
 
 	@Inject
 	Client client;
@@ -58,19 +59,15 @@ final class StepHighlights
 		{
 			return Highlights.NONE;
 		}
-		Highlights.HighlightsBuilder shown = Highlights.builder().objectOption(current.getOption()).bankItems(current.getBankItems().stream()
+		Highlights.HighlightsBuilder shown = Highlights.builder().objectOption(current.getOption())
+			.fillAllObjects(fillsAllObjects(current, step)).bankItems(current.getBankItems().stream()
 			.map(id -> bankMemory.onlyInBankedKit(id) ? ItemID.HUNTSMANS_KIT : id).collect(toUnmodifiableSet()));
 		switch (current.getKind())
 		{
 			case ACT:
 				return actHighlights(shown, current, step);
 			case EXIT:
-				Exit exit = current.getExit();
-				MenuTarget way = thenClicks(wayTarget(exit.getObjectId(), exit.getOption()),
-					exit.getChat().isEmpty() ? List.of() : List.of(exit.getChat()));
-				Set<Integer> forms = new HashSet<>(way.getObjectIds());
-				forms.addAll(exit.getOtherForms());
-				return shown.menuTarget(withDialogue(way.toBuilder().objectIds(Set.copyOf(forms)).build(), wayInOf(step, exit))).build();
+				return exitHighlights(shown, current.getExit(), step);
 			case WALK:
 				// Gear that only works at the way in goes on there first: its walk leads to the spot, not the object
 				if (current.getWayIn() != null && !current.getWayIn().isGearThere())
@@ -89,7 +86,8 @@ final class StepHighlights
 			case FAIRY_RING:
 				if (current.getRow().getCode() != null)
 				{
-					shown.menuTarget(MenuTarget.fairyCode(current.getRow().getCode()).toBuilder().objectIds(FAIRY_RING_OBJECTS).build());
+					shown.menuTarget(MenuTarget.fairyCode(current.getRow().getCode()).toBuilder().lineName(current.getRow().getLineName())
+						.objectIds(FAIRY_RING_OBJECTS).build());
 				}
 				break;
 			case CHANGE_BOOK:
@@ -99,6 +97,17 @@ final class StepHighlights
 				break;
 		}
 		return withOneClick(shown.build(), current);
+	}
+
+	private Highlights exitHighlights(Highlights.HighlightsBuilder shown, Exit exit, Step step)
+	{
+		MenuTarget opened = wayTarget(exit.getObjectId(), exit.getOption());
+		MenuTarget way = thenClicks(exit.getClosed() < 0 ? opened : opened.toBuilder().path(List.of(OPEN_OPTION, exit.getOption())).build(),
+			exit.getChat().isEmpty() ? List.of() : List.of(exit.getChat()));
+		Set<Integer> forms = new HashSet<>(way.getObjectIds());
+		forms.addAll(exit.getOtherForms());
+		forms.addAll(exit.getClosed() < 0 ? Set.of() : Set.of(exit.getClosed()));
+		return shown.menuTarget(withDialogue(way.toBuilder().objectIds(Set.copyOf(forms)).build(), wayInOf(step, exit))).build();
 	}
 
 	/** The items that change as they are carried or put on, refreshed every tick. */
@@ -111,10 +120,13 @@ final class StepHighlights
 		return withNamedItems(taskActs.withItems(shown, current, step), current);
 	}
 
-	/** An act's items are filled by what it asks for (equip on a left click, its own items), not by a teleport's left click. */
-	Highlights withItemFill(Highlights shown, SubStep current, Step step)
+	/**
+	 * The held teleports' fill again, once a left click is learned. An act's items are filled by what it asks for (equip on a
+	 * left click, its own items), and with no held teleport the fill came from elsewhere (a rope used on the way in): both kept.
+	 */
+	Highlights withItemFill(Highlights shown, SubStep current)
 	{
-		if (current != null && current.getKind() == SubStep.Kind.ACT)
+		if (current != null && current.getKind() == SubStep.Kind.ACT || shown.getHeldUses().isEmpty())
 		{
 			return shown;
 		}
@@ -132,8 +144,19 @@ final class StepHighlights
 		return taking ? step.getRequirements().getStashObjectId() : StepRequirements.NO_STASH;
 	}
 
+	/** The STASH unit's Search, filled and coloured in its menu: at the act, and on the walk to it. */
+	static Highlights.HighlightsBuilder searchStash(Highlights.HighlightsBuilder shown, int stash)
+	{
+		return shown.menuTarget(MenuTarget.builder().objectIds(Set.of(stash)).path(List.of(SEARCH_OPTION)).build())
+			.objectOption(SEARCH_OPTION);
+	}
+
 	List<TileObject> fillObjects(List<TileObject> objects, Highlights shown)
 	{
+		if (shown.isFillAllObjects())
+		{
+			return objects;
+		}
 		String objectOption = shown.getObjectOption();
 		// Filled until a hover shows otherwise: most left clicks do the step, and a hover is kept for later sessions
 		if (objectOption != null)
@@ -185,7 +208,7 @@ final class StepHighlights
 
 	private boolean takesOff(SubStep act)
 	{
-		return act.getDone() == SubStep.Done.SLOTS_EMPTY || takesGearOff(act);
+		return act.getDone() == SubStep.Done.SLOTS_EMPTY || isAllWornAlready(act);
 	}
 
 	/** Booths and chests whose left click opens the bank: "Bank", or "Use" on a chest. */
@@ -208,18 +231,24 @@ final class StepHighlights
 				.collect(toUnmodifiableList());
 	}
 
+	/** The ground item the sub-step picks up: a dropped key, or the rocks part way into the Mogre Camp. */
+	private static MenuTarget takeTarget(SubStep current)
+	{
+		return MenuTarget.builder().itemIds(Set.of(current.getGroundItem())).path(List.of(TAKE_OPTION)).build();
+	}
+
 	/** An act's own items, its STASH unit or the gear to put on; else only its one-click fill. */
 	private Highlights actHighlights(Highlights.HighlightsBuilder shown, SubStep current, Step step)
 	{
 		shown.tab(current.getTab());
 		if (current.getGroundItem() >= 0)
 		{
-			return shown.menuTarget(MenuTarget.builder().itemIds(Set.of(current.getGroundItem())).path(List.of(TAKE_OPTION)).build()).build();
+			return shown.menuTarget(takeTarget(current)).build();
 		}
 		int stash = stashOf(current, step);
 		if (stash != StepRequirements.NO_STASH)
 		{
-			return shown.menuTarget(MenuTarget.builder().objectIds(Set.of(stash)).build()).objectOption(SEARCH_OPTION).build();
+			return searchStash(shown, stash).build();
 		}
 		if (!current.getActItems().isEmpty() && !waitsForDepositBox(current) && isAtWaypoint(current))
 		{
@@ -245,14 +274,14 @@ final class StepHighlights
 		return withOneClick(shown.build(), current);
 	}
 
-	/** An act at a marked tile (a feel, a drop) uses its item only once the player stands on that tile. */
-	private boolean isAtWaypoint(SubStep act)
+	/** A line at a marked tile (a feel, a drop, the remembered mound) uses its item only once the player stands on that tile. */
+	private boolean isAtWaypoint(SubStep current)
 	{
-		return act.getKind() != SubStep.Kind.ACT || act.getWaypoint() == null || act.getWaypoint().equals(player.getPosition().getTile());
+		return current.getWaypoint() == null || current.getWaypoint().equals(player.getPosition().getTile());
 	}
 
 	/** A gear act whose pieces are all worn takes them off: they count against its bonus. */
-	private boolean takesGearOff(SubStep current)
+	private boolean isAllWornAlready(SubStep current)
 	{
 		return current.getDone() == SubStep.Done.WORN && player.wornIds().containsAll(current.getActItems());
 	}
@@ -292,6 +321,16 @@ final class StepHighlights
 	private Highlights wayInHighlights(Highlights.HighlightsBuilder shown, SubStep current, Step step)
 	{
 		StepIndex.WayIn way = current.getWayIn();
+		if (current.getGroundItem() >= 0)
+		{
+			return shown.menuTarget(takeTarget(current)).build();
+		}
+		if (!current.getActItems().isEmpty())
+		{
+			// The remembered mound: the spade, once the player stands on it
+			return isAtWaypoint(current) ? shown.items(current.getActItems()).fillItems(actItemFill(current)).tab(Tab.INVENTORY)
+				.menuTarget(rowTargets.items(current.getActItems(), current.getActOption())).build() : shown.build();
+		}
 		if (!way.getUse().isEmpty())
 		{
 			return useOnWayIn(shown, way);
@@ -307,7 +346,7 @@ final class StepHighlights
 
 	private Set<Integer> carriedInsteadOfWorn(Step step)
 	{
-		if (step == null || step.getData() == null)
+		if (step == null)
 		{
 			return Set.of();
 		}
@@ -324,7 +363,7 @@ final class StepHighlights
 	{
 		Set<Integer> items = player.inventoryIds().stream().filter(way.getUse()::contains).collect(toUnmodifiableSet());
 		shown.usedItem(items.stream().findFirst().orElse(-1));
-		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items, Set.of());
+		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items, usedByLeftClick(items));
 	}
 
 	/** The carried item the step names until one is picked, then the NPC it is used on (Falo the Bard). */
@@ -338,9 +377,12 @@ final class StepHighlights
 			return shown.items(worn).fillItems(worn.stream().filter(leftClicks::removes).collect(toUnmodifiableSet()))
 				.menuTarget(rowTargets.items(worn, REMOVE_OPTION)).tab(Tab.EQUIPMENT).build();
 		}
-		Set<Integer> useOnLeftClick = items.stream().filter(id -> USE_OPTION.equals(leftClicks.item(id)))
-			.collect(toUnmodifiableSet());
-		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items, useOnLeftClick);
+		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items, usedByLeftClick(items));
+	}
+
+	private Set<Integer> usedByLeftClick(Set<Integer> items)
+	{
+		return items.stream().filter(id -> USE_OPTION.equals(leftClicks.item(id))).collect(toUnmodifiableSet());
 	}
 
 	/** {@code items} to use until one is picked, then {@code usedOn}. */
@@ -360,12 +402,18 @@ final class StepHighlights
 			&& !current.getNpcIds().isEmpty();
 	}
 
+	/** The act at, or the walk to, a task whose objects' every form has the task as its left click (a funeral pyre). */
+	private static boolean fillsAllObjects(SubStep current, Step step)
+	{
+		return step != null && !current.getObjectIds().isEmpty() && step.getStages().stream()
+			.anyMatch(stage -> stage.isLeftClickDoesIt() && stage.getObjectIds().containsAll(current.getObjectIds()));
+	}
+
 	static boolean isStepItem(Step step, int itemId)
 	{
 		return step.getRequirements().getItems().stream().anyMatch(item -> item.fulfilledBy(itemId));
 	}
 
-	/** How the act's carried gear goes on ("Wear" on a Max cape, whose left click teleports); null for items not worn. */
 	/** The act's click, then its chat options in turn. */
 	private static MenuTarget withStageDialogue(SubStep current)
 	{
@@ -377,7 +425,7 @@ final class StepHighlights
 	/** The step's hand-written way in that this exit row is, or null. */
 	private static StepIndex.WayIn wayInOf(Step step, Exit exit)
 	{
-		StepIndex.WayIn way = step == null ? null : step.getData().getEntry();
+		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
 		return SubSteps.isWayIn(exit, way) ? way : null;
 	}
 
@@ -416,7 +464,7 @@ final class StepHighlights
 		CatalogRow row = current.getRow();
 		if (isSpell(row))
 		{
-			int spell = rowTargets.spellWidget(row);
+			int spell = row.getSpellWidget();
 			shown.spellWidget(spell).tab(Tab.MAGIC);
 			if (row.getLine() == MenuLine.BOAT)
 			{
@@ -430,7 +478,7 @@ final class StepHighlights
 		else if (row.getCategory() == Category.MINIGAME)
 		{
 			shown.spellWidget(rowTargets.minigameSpellWidget(player.currentBook())).tab(Tab.MAGIC)
-				.menuTarget(RowTargets.line(row).build());
+				.menuTarget(RowTargets.line(row).path(row.getOptions()).build());
 		}
 		else if (row.isLocated())
 		{
@@ -566,7 +614,7 @@ final class StepHighlights
 			return shown;
 		}
 		Set<Integer> named = player.inventoryIds().stream()
-			.filter(id -> client.getItemDefinition(id).getName().toLowerCase().startsWith(current.getActItemNamed()))
+			.filter(id -> client.getItemDefinition(id).getName().toLowerCase(Locale.ROOT).startsWith(current.getActItemNamed()))
 			.collect(toUnmodifiableSet());
 		String option = current.getActOption();
 		Highlights.HighlightsBuilder next = shown.toBuilder().items(named)
@@ -600,13 +648,9 @@ final class StepHighlights
 		{
 			return true;
 		}
-		PlayerSnapshot snapshot = player.getSnapshot();
-		String last = snapshot == null ? null : snapshot.getLastFairyRing();
+		String last = player.now().getLastFairyRing();
 		return leftClick != null && !leftClick.contains("(") && MenuLabels.isLastDestination(leftClick + " (" + last + ")", code);
 	}
-
-	/** Left clicks of teleport items that don't teleport. */
-	private static final Set<String> NOT_TELEPORTS = Set.copyOf(Tables.keys("not teleports"));
 
 	/**
 	 * A list opener's click only opens the list, unless the row ends on that very option:

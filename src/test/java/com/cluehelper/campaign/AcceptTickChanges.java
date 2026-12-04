@@ -3,24 +3,28 @@ package com.cluehelper.campaign;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
 /**
  * Takes the new tick counts of the steps the last golden test marked {@code ticks}, and nothing else: a step whose
  * route or guide changed is refused, it needs playing again. Run after reading changed.html: gradlew acceptTickChanges.
+ * A step whose outcome is no longer the one the report showed is refused too: run the tests and read it again.
  *
- * <p>With {@code -Pwording} it also takes the steps whose route is the same and whose guide lines only read
- * differently: a sub-step reworded on purpose, which playing again would show nothing new about.
+ * <p>A best route whose ticks moved by more than half (and more than {@link #SMALL_TICK_CHANGE}) is refused unless
+ * {@code -PlargeTicks} is given: a jump like 20 to 200 is more likely a lost teleport than a retimed one.
  *
- * <p>With {@code -Ptargets} it takes the steps where only what a line outlines or clicks changed, and writes the
- * targets into every recording made before they were kept whose route and guide still replay as recorded.
+ * <p>With {@code -Pwording} it also takes the steps whose route, sub-steps, kinds and targets are the same and whose
+ * guide lines only read differently: a sub-step reworded on purpose, which playing again would show nothing new about.
+ *
+ * <p>With {@code -Ptargets} it takes the steps where only what a line outlines or clicks changed.
  */
 public final class AcceptTickChanges
 {
 	private static final String WORDING = "wording";
 	private static final String TARGETS = "targets";
+	private static final String LARGE_TICKS = "largeTicks";
+	private static final int SMALL_TICK_CHANGE = 10;
 
 	private AcceptTickChanges()
 	{
@@ -34,58 +38,62 @@ public final class AcceptTickChanges
 			return;
 		}
 		List<String> options = List.of(args);
-		boolean wording = options.contains(WORDING);
-		boolean targets = options.contains(TARGETS);
 		CampaignReplay replay = CampaignReplay.load();
+		Goldens goldens = Goldens.open();
 		int accepted = 0;
 		for (String line : Files.readAllLines(CampaignFiles.CHANGED, StandardCharsets.UTF_8))
 		{
 			String[] parts = line.split("\t");
-			if (parts.length == 3 && (wording || targets || parts[0].equals("ticks")) && accept(replay, Paths.get(parts[2]), wording, targets))
+			if (parts.length == 4 && accept(replay, goldens, parts, options))
 			{
 				accepted++;
 			}
 		}
-		System.out.println(accepted + " changes accepted" + (wording ? ", wording too" : "") + (targets ? ", targets too" : ""));
-		if (targets)
-		{
-			System.out.println(fillTargets(replay) + " recordings given their targets");
-		}
+		System.out.println(accepted + " changes accepted" + (options.isEmpty() ? "" : ", with " + options));
 	}
 
-	private static int fillTargets(CampaignReplay replay) throws IOException
+	/** @param reported the kind, key, file and fingerprint of the outcome the report showed */
+	private static boolean accept(CampaignReplay replay, Goldens goldens, String[] reported, List<String> options) throws IOException
 	{
-		int filled = 0;
-		for (Path file : CampaignFiles.goldenFiles())
+		CampaignRecording recording = goldens.read(Paths.get(reported[2]));
+		Outcome now = replay.replay(recording, Paths.get(reported[2]).getParent());
+		String refusal = refusal(recording.expected, now, reported[3], options);
+		if (refusal != null)
 		{
-			CampaignRecording recording = CampaignFiles.read(file);
-			Outcome now = replay.replay(recording, file.getParent());
-			if (recording.expected.lacksTargetsOf(now))
-			{
-				recording.expected = now;
-				CampaignFiles.write(file, recording);
-				filled++;
-			}
-		}
-		return filled;
-	}
-
-	private static boolean accept(CampaignReplay replay, Path file, boolean wording, boolean targets) throws IOException
-	{
-		CampaignRecording recording = CampaignFiles.read(file);
-		Outcome now = replay.replay(recording, file.getParent());
-		Outcome.Change change = recording.expected.changeTo(now);
-		boolean reworded = wording && change == Outcome.Change.ROUTE && recording.expected.isSameRouteAs(now);
-		boolean retargeted = targets && change == Outcome.Change.TARGETS;
-		if (change != Outcome.Change.TICKS && !reworded && !retargeted)
-		{
-			System.out.println("refused " + recording.key + ": " + change + " now, play it again in the campaign");
+			System.out.println("refused " + recording.key + ": " + refusal);
 			return false;
 		}
 		System.out.println(recording.key + "\n  was " + bestLine(recording.expected) + "\n  now " + bestLine(now));
-		recording.expected = now;
-		CampaignFiles.write(file, recording);
+		goldens.accept(recording, now);
 		return true;
+	}
+
+	/** Why {@code now} may not replace {@code expected} with these options, or null when it may. */
+	private static String refusal(Outcome expected, Outcome now, String reportedFingerprint, List<String> options)
+	{
+		if (!now.fingerprint().equals(reportedFingerprint))
+		{
+			return "it replays differently from the report that was read: run the tests and read changed.html again";
+		}
+		Outcome.Change change = expected.changeTo(now);
+		boolean taken = change == Outcome.Change.TICKS
+			|| options.contains(WORDING) && change == Outcome.Change.ROUTE && expected.isRewordingOf(now)
+			|| options.contains(TARGETS) && change == Outcome.Change.TARGETS;
+		if (!taken)
+		{
+			return change + " now, play it again in the campaign";
+		}
+		if (!options.contains(LARGE_TICKS) && isLargeTickChange(expected.bestTicks(), now.bestTicks()))
+		{
+			return "best route " + expected.bestTicks() + "t → " + now.bestTicks() + "t; read it, then -PlargeTicks";
+		}
+		return null;
+	}
+
+	private static boolean isLargeTickChange(int before, int after)
+	{
+		int moved = Math.abs(after - before);
+		return before >= 0 && after >= 0 && moved > SMALL_TICK_CHANGE && moved * 2 > before;
 	}
 
 	private static String bestLine(Outcome outcome)

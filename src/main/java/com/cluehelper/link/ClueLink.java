@@ -31,7 +31,7 @@ public class ClueLink
 	 * By the quest that places a clue's NPC, the varbit the game's own clue script reads for which of the step's targets
 	 * the NPC stands at, counting from 1 in the targets' order; 0 before the quest places it.
 	 */
-	private static final Map<String, Integer> PLACE_VARBITS = Map.of("CURSE_OF_THE_EMPTY_LORD", VarbitID.SECRET_GHOST_RANDOMISER);
+	private static final Map<Quest, Integer> PLACE_VARBITS = Map.of(Quest.CURSE_OF_THE_EMPTY_LORD, VarbitID.SECRET_GHOST_RANDOMISER);
 
 	@Inject
 	PluginManager pluginManager;
@@ -141,8 +141,8 @@ public class ClueLink
 	 */
 	public boolean onPluginChanged(PluginChanged event)
 	{
-		Plugin c = core;
-		return c != null && event.getPlugin() == c && state.onPluginChanged(event.isLoaded());
+		Plugin plugin = core;
+		return plugin != null && event.getPlugin() == plugin && state.onPluginChanged(event.isLoaded());
 	}
 
 	/**
@@ -173,10 +173,21 @@ public class ClueLink
 		return wasActive != state.isActive() || hadStep != state.hasStep();
 	}
 
-	/** The clue's step as the player's state leaves it. */
+	/** The clue's step as the player's state leaves it; one that can't be worked out shows as unreadable. */
 	private Step stepOf(ClueScroll clue)
 	{
-		return Stages.adjusted(atPlacedNpc(resolve(clue)), this::owns, playerTile());
+		try
+		{
+			return Stages.adjusted(atPlacedNpc(resolver.resolve(clue, core)), this::owns, playerTile());
+		}
+		catch (RuntimeException | LinkageError e)
+		{
+			if (loggedFailures.add(clue.getClass().getName()))
+			{
+				log.warn("Could not work out the step of the Clue Scroll plugin's {}", clue.getClass().getSimpleName(), e);
+			}
+			return StepResolver.unreadable(clue);
+		}
 	}
 
 	/** Notes each clue item that came into the inventory since the last tick, and forgets those that left it. */
@@ -206,22 +217,6 @@ public class ClueLink
 		return held.isEmpty() ? null : held.get(held.size() - 1);
 	}
 
-	private Step resolve(ClueScroll clue)
-	{
-		try
-		{
-			return resolver.resolve(clue, core);
-		}
-		catch (RuntimeException e)
-		{
-			if (loggedFailures.add(clue.getClass().getName()))
-			{
-				log.warn("Could not read the Clue Scroll plugin's {}", clue.getClass().getSimpleName(), e);
-			}
-			return StepResolver.unreadable(clue);
-		}
-	}
-
 	/** The step at the one target the game placed its NPC at; at all of them before the game has placed it. */
 	private Step atPlacedNpc(Step step)
 	{
@@ -245,7 +240,7 @@ public class ClueLink
 	{
 		PlayerSnapshot banked = availability.getBankedSnapshot();
 		return player.counts(itemId) && (holds(InventoryID.INV, itemId) || holds(InventoryID.WORN, itemId)
-			|| banked != null && (banked.getBank().containsKey(itemId) || banked.getGroupStorage().containsKey(itemId)));
+			|| banked != null && banked.stored(itemId) > 0);
 	}
 
 	private boolean holds(int containerId, int itemId)
@@ -262,8 +257,8 @@ public class ClueLink
 
 	private boolean isCoreActive()
 	{
-		Plugin c = core;
-		return c != null && pluginManager.isPluginActive(c);
+		Plugin plugin = core;
+		return plugin != null && pluginManager.isPluginActive(plugin);
 	}
 
 	/** Called on the client thread. */

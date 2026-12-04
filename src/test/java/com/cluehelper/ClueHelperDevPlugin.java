@@ -8,17 +8,17 @@ import com.cluehelper.campaign.CampaignRecorder;
 import com.cluehelper.campaign.Outcome;
 import com.cluehelper.dev.DevHarness;
 import com.cluehelper.guide.ActWatcher;
-import com.cluehelper.guide.FairyDials;
 import com.cluehelper.guide.LeftClicks;
 import com.cluehelper.guide.MenuLines;
 import com.cluehelper.guide.StepGuide;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.link.StepChange;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.memory.GrownPatches;
 import com.cluehelper.memory.StashMemory;
+import com.cluehelper.player.FakeCarried;
 import com.cluehelper.player.PlayerModel;
 import com.cluehelper.poh.PohService;
 import com.cluehelper.player.Position;
@@ -39,7 +39,7 @@ import com.cluehelper.transport.AvailabilitySet;
 import com.cluehelper.transport.AvailabilityService;
 import com.cluehelper.transport.CatalogRow;
 import com.cluehelper.ui.GuideOverlay;
-import com.cluehelper.ui.WaypointOverlay;
+import com.cluehelper.ui.SceneOverlay;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -114,6 +114,8 @@ public class ClueHelperDevPlugin extends Plugin
 	private static final File GUIDE_FRAMES = new File("build/guide");
 	/** Only its name counts: frames go to the session's folder, under marks/. */
 	private static final File MARK_FRAMES = new File("build/marks");
+	private static final String BURST_COMMAND = "ch-burst";
+	private static final int BURST_FRAMES = 40;
 	/** About 10 s, to see highlights between sub-step changes. */
 	private static final int LIVE_FRAME_TICKS = 16;
 	private static final int OBJECT_DUMP_TILES = 30;
@@ -124,6 +126,8 @@ public class ClueHelperDevPlugin extends Plugin
 	private static final int FRAME_NAME_KEY_CHARS = 50;
 	private static final int AUTO_RUN_AFTER_TICKS = 5;
 	private static final int NO_KEY = -1;
+	/** The key a faked act counts as carried until the step changes; {@link #NO_KEY} for none. */
+	private int fakeKey = NO_KEY;
 	private String lastLineTrace = "";
 
 	@Inject
@@ -153,9 +157,6 @@ public class ClueHelperDevPlugin extends Plugin
 	@Inject
 	private StepResolver stepResolver;
 
-	@Inject
-	private FairyDials fairyDials;
-
 	private ClueHelperPlugin clueHelper;
 	/** Built in Clue Helper's own injector, so it shares the plugin's services. */
 	private DevHarness harness;
@@ -183,6 +184,8 @@ public class ClueHelperDevPlugin extends Plugin
 	private ExecutorService campaignFiles;
 	/** PNG encoding takes seconds of CPU a minute: off RuneLite's shared executor, which other plugins' tasks wait on. */
 	private ExecutorService frameWriter;
+	private OverlayFrameTime frameTime;
+	private PerfWatch perfWatch;
 
 	@Override
 	protected void startUp()
@@ -200,7 +203,7 @@ public class ClueHelperDevPlugin extends Plugin
 		});
 		Gson gson = clueHelper.getInjector().getInstance(Gson.class);
 		timeline = new TimelineRecorder(client, service(StepGuide.class), service(ClueLink.class),
-			service(RoutePlanner.class), service(WaypointOverlay.class), service(GuideOverlay.class), configManager, gson);
+			service(RoutePlanner.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
 		eventBus.register(timeline);
 		unregister.add(() ->
 		{
@@ -210,7 +213,7 @@ public class ClueHelperDevPlugin extends Plugin
 		SCENES.mkdirs();
 		unregister.add(service(ClueLink.class).addListener(this::saveStepFrame));
 		unregister.add(service(ClueLink.class).addListener((change, step) -> forgetFakeKey(change)));
-		unregister.add(() -> clientThread.invokeLater(() -> service(PlayerModel.class).fakeCarried(Map.of())));
+		unregister.add(() -> clientThread.invokeLater(() -> forgetFakeKey()));
 		unregister.add(service(RoutePlanner.class).addListener(this::onPlanned));
 		unregister.add(service(StepGuide.class).addListener(this::saveGuideFrames));
 		BankTrace bankTrace = new BankTrace(client, service(BankMemory.class), service(StepGuide.class),
@@ -235,7 +238,7 @@ public class ClueHelperDevPlugin extends Plugin
 			() -> mockedClue);
 		WaitWindows windows = new WaitWindows(client, gson, timingLog, timeline.session());
 		LockWatch lockWatch = new LockWatch(client);
-		List<Object> timingTraces = List.of(lockWatch, animationTrace,
+		List<Object> timingTraces = List.of(lockWatch, animationTrace, new WorldProbe(client),
 			new LegTimingTrace(client, service(StepGuide.class), gson, timingLog, windows, lockWatch),
 			new CrossingTrace(client, gson, timingLog, windows, lockWatch), new BankStopTrace(client, gson, timingLog), actTrace,
 			new StashTrace(client, gson, timingLog, windows), new BookScrollTrace(client, gson, timingLog),
@@ -249,7 +252,7 @@ public class ClueHelperDevPlugin extends Plugin
 			timingLog.stop();
 		});
 		log.info("{} timings go to {}", TAG, TimingLog.DIR.getAbsolutePath());
-		FairyDialTrace dialTrace = new FairyDialTrace(client, service(MenuLines.class), fairyDials,
+		FairyDialTrace dialTrace = new FairyDialTrace(client, service(MenuLines.class),
 			file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
 		eventBus.register(dialTrace);
 		overlayManager.add(dialTrace);
@@ -258,6 +261,19 @@ public class ClueHelperDevPlugin extends Plugin
 			eventBus.unregister(dialTrace);
 			overlayManager.remove(dialTrace);
 		});
+		OverlayFrameTime frameTime = new OverlayFrameTime(client, clueHelper);
+		overlayManager.add(frameTime);
+		unregister.add(() -> overlayManager.remove(frameTime));
+		this.frameTime = frameTime;
+		Map<Class<?>, Object> perfServices = new HashMap<>();
+		for (Class<?> type : List.of(PlayerModel.class, AvailabilityService.class, RoutePlanner.class, com.cluehelper.guide.SceneObjects.class,
+			com.cluehelper.route.SceneDoors.class, com.cluehelper.route.StepNeeds.class, PohService.class, StepGuide.class, MenuLines.class))
+		{
+			perfServices.put(type, service(type));
+		}
+		perfWatch = new PerfWatch(client, perfServices);
+		eventBus.register(perfWatch);
+		unregister.add(() -> eventBus.unregister(perfWatch));
 		HotColdTrace hotColdTrace = new HotColdTrace(client, service(HotColdService.class), name ->
 			requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, new File(HotColdTrace.FRAMES, name + "-game.png")))));
 		unregister.add(hotColdTrace::stop);
@@ -426,7 +442,7 @@ public class ClueHelperDevPlugin extends Plugin
 		drawManager.requestNextFrameListener(frame -> frameWriter.execute(() ->
 		{
 			file.toFile().getParentFile().mkdirs();
-			writePng(frame, file.toFile());
+			writeImage(frame, file.toFile(), "jpg");
 			then.run();
 		}));
 	}
@@ -591,7 +607,7 @@ public class ClueHelperDevPlugin extends Plugin
 		}
 		else if (key != NO_KEY)
 		{
-			service(PlayerModel.class).fakeCarried(Map.of(key, 1));
+			fakeKey = key;
 			log.info("{} act done faked: key {} carried until the step changes", TAG, key);
 			return;
 		}
@@ -663,6 +679,10 @@ public class ClueHelperDevPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		checkLanding();
+		if (fakeKey != NO_KEY)
+		{
+			FakeCarried.onto(service(PlayerModel.class), Map.of(fakeKey, 1));
+		}
 		harness.onGameTick();
 		savePlayerFrame(service(AvailabilityService.class).getCarried());
 		traceLine();
@@ -687,7 +707,7 @@ public class ClueHelperDevPlugin extends Plugin
 	/** Where the line ends and what it outlines, once per change: what a missing path or outline really was. */
 	private void traceLine()
 	{
-		WaypointOverlay overlay = service(WaypointOverlay.class);
+		SceneOverlay overlay = service(SceneOverlay.class);
 		SubStep current = service(StepGuide.class).getCurrent();
 		List<WorldPoint> line = overlay.getLine();
 		String objects = overlay.pathObjectTargets().stream().map(target -> target.getObjectIds() + " " + target.getPath())
@@ -730,7 +750,7 @@ public class ClueHelperDevPlugin extends Plugin
 	{
 		StringBuilder line = new StringBuilder(LANDING_TAG).append(" t").append(client.getTickCount()).append(' ')
 			.append(text(from)).append(" -> ").append(text(to)).append(" (").append(kind).append(')');
-		service(AvailabilityService.class).getCatalog().stream()
+		service(AvailabilityService.class).getCatalog().getTeleports().stream()
 			.filter(row -> row.getDestination() != null && row.getDestination().getPlane() == to.getPlane())
 			.sorted(Comparator.comparingInt((CatalogRow row) -> row.getDestination().distanceTo2D(to)))
 			.map(row -> row.getName() + " [" + row.getCategory() + "] " + text(row.getDestination()) + " d=" + row.getDestination().distanceTo2D(to))
@@ -775,6 +795,20 @@ public class ClueHelperDevPlugin extends Plugin
 	}
 
 	/** Client thread. Flags this tick in the timeline, with a frame, for the review before a commit to look at first. */
+	/** {@code ::ch-burst}: the next {@value #BURST_FRAMES} frames in a row, into the session's marks, to see a flicker. */
+	private void captureBurst(int frame)
+	{
+		if (frame < BURST_FRAMES)
+		{
+			requestFrame(image ->
+			{
+				String name = String.format("burst-%02d.png", frame);
+				frameWriter.execute(() -> writeFrame(image, new File(MARK_FRAMES, name)));
+				clientThread.invokeLater(() -> captureBurst(frame + 1));
+			});
+		}
+	}
+
 	private void markMoment()
 	{
 		int tick = client.getTickCount();
@@ -791,7 +825,16 @@ public class ClueHelperDevPlugin extends Plugin
 	{
 		if (change == StepChange.NEW || change == StepChange.CLEARED)
 		{
-			service(PlayerModel.class).fakeCarried(Map.of());
+			forgetFakeKey();
+		}
+	}
+
+	private void forgetFakeKey()
+	{
+		if (fakeKey != NO_KEY)
+		{
+			fakeKey = NO_KEY;
+			FakeCarried.forget(service(PlayerModel.class));
 		}
 	}
 
@@ -886,6 +929,18 @@ public class ClueHelperDevPlugin extends Plugin
 			// Commands arrive inside the chat script, and core's clue providers run quest scripts, which can't nest.
 			clientThread.invokeLater(() -> mockClues.run(event.getArguments()));
 		}
+		if (event.getCommand().equalsIgnoreCase(OverlayFrameTime.COMMAND))
+		{
+			clientThread.invokeLater(frameTime::start);
+		}
+		if (event.getCommand().equalsIgnoreCase(PerfWatch.COMMAND))
+		{
+			clientThread.invokeLater(perfWatch::start);
+		}
+		if (event.getCommand().equalsIgnoreCase(BURST_COMMAND))
+		{
+			clientThread.invokeLater(() -> captureBurst(0));
+		}
 	}
 
 	private void savePlayerFrame(AvailabilitySet carried)
@@ -908,10 +963,10 @@ public class ClueHelperDevPlugin extends Plugin
 	{
 		File file = timeline.frameFile(named.getParentFile().getName(), named.getName(), client.getTickCount());
 		file.getParentFile().mkdirs();
-		writePng(frame, file);
+		writeImage(frame, file, "png");
 	}
 
-	private static void writePng(Image frame, File file)
+	private static void writeImage(Image frame, File file, String format)
 	{
 		BufferedImage image = new BufferedImage(frame.getWidth(null), frame.getHeight(null), BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = image.createGraphics();
@@ -919,7 +974,7 @@ public class ClueHelperDevPlugin extends Plugin
 		g.dispose();
 		try
 		{
-			ImageIO.write(image, "png", file);
+			ImageIO.write(image, format, file);
 			log.info("{} step frame {}", TAG, file.getAbsolutePath());
 		}
 		catch (Exception e)

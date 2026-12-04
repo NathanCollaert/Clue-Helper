@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.route.WalkTable;
+import com.cluehelper.step.Spot;
 import com.cluehelper.step.StepIndex;
 import com.google.gson.Gson;
 import java.io.IOException;
@@ -41,7 +42,7 @@ public class HotColdSimulationTest
 	private static final int LOCAL_TILES = 32;
 	private static final int LOCAL_STRIDE = 4;
 	private static final int MOST_FEELS = 12;
-	/** Regression bounds, a little above the planner's current means. */
+	/** Regression bounds, a little above the planner's means on 2026-11-30: beginner 1.80, master 4.04. */
 	private static final double BEGINNER_MEAN_FEELS = 2.0;
 	private static final double MASTER_MEAN_FEELS = 4.2;
 	private static final Path OUT = Paths.get("build/hotcold/simulation.tsv");
@@ -83,15 +84,15 @@ public class HotColdSimulationTest
 	{
 		HotColdTier tier = previous.isBeginnerClue() ? HotColdTier.BEGINNER : HotColdTier.MASTER;
 		List<Spot> spots = Spots.of(index, tier);
-		ProbePlanner.Costs costs = ProbePlanner.Costs.builder().wildernessPenaltyTicks(HotColdService.WILDERNESS_PENALTY_TICKS).build();
+		int wildernessPenaltyTicks = ProbeJob.WILDERNESS_PENALTY_TICKS;
 		List<Reading> leftOver = new ArrayList<>();
-		solve(previous, tier, start, spots, landings, costs, leftOver);
+		solve(previous, tier, start, spots, landings, wildernessPenaltyTicks, leftOver);
 		leftOver.subList(Math.min(feelsLeft, leftOver.size()), leftOver.size()).clear();
 		List<String> wrong = new ArrayList<>();
 		for (HotColdLocation truth : HotColdLocation.values())
 		{
 			if (truth.isBeginnerClue() == previous.isBeginnerClue() && truth != previous
-				&& solve(truth, tier, start, spots, landings, costs, new ArrayList<>(leftOver))[2] != 1)
+				&& solve(truth, tier, start, spots, landings, wildernessPenaltyTicks, new ArrayList<>(leftOver))[2] != 1)
 			{
 				wrong.add(truth.name() + " after " + previous.name());
 			}
@@ -103,8 +104,7 @@ public class HotColdSimulationTest
 	{
 		HotColdTier tier = beginner ? HotColdTier.BEGINNER : HotColdTier.MASTER;
 		List<Spot> spots = Spots.of(index, tier);
-		ProbePlanner.Costs costs = ProbePlanner.Costs.builder()
-			.wildernessPenaltyTicks(HotColdService.WILDERNESS_PENALTY_TICKS).build();
+		int wildernessPenaltyTicks = ProbeJob.WILDERNESS_PENALTY_TICKS;
 		int total = 0;
 		List<String> failures = new ArrayList<>();
 		for (HotColdLocation truth : HotColdLocation.values())
@@ -113,7 +113,7 @@ public class HotColdSimulationTest
 			{
 				continue;
 			}
-			int[] result = solve(truth, tier, start, spots, landings, costs, new ArrayList<>());
+			int[] result = solve(truth, tier, start, spots, landings, wildernessPenaltyTicks, new ArrayList<>());
 			total += result[0];
 			String outcome = result[2] == 1 ? "dug" : "FAILED";
 			rows.add((beginner ? "beginner" : "master") + "\t" + truth.name() + "\t" + result[0] + "\t" + result[1] + "\t" + outcome);
@@ -131,7 +131,7 @@ public class HotColdSimulationTest
 	 * @return feels, ticks, 1 when the dig found the spot
 	 */
 	private static int[] solve(HotColdLocation truth, HotColdTier tier, WorldPoint start, List<Spot> spots, List<WorldPoint> landings,
-		ProbePlanner.Costs costs, List<Reading> readings)
+		int wildernessPenaltyTicks, List<Reading> readings)
 	{
 		WorldPoint centre = truth.getWorldPoint();
 		HotColdSolver core = coreSolver(tier);
@@ -139,8 +139,8 @@ public class HotColdSimulationTest
 		int ticks = 0;
 		for (int feels = 0; feels <= MOST_FEELS; feels++)
 		{
-			HotColdPlan plan = ProbeJob.decide("sim", spots, tier, readings, coreSpots(core), nearby(at), landingsWithin(landings), costs);
-			if (plan.isDig())
+			HotColdPlan plan = ProbeJob.decide("sim", spots, tier, readings, coreSpots(core), nearby(at), landingsWithin(landings), wildernessPenaltyTicks);
+			if (plan.getAction() == HotColdPlan.Action.DIG_HERE || plan.getAction() == HotColdPlan.Action.DIG_SPOT)
 			{
 				boolean found = plan.getTile().distanceTo2D(centre) <= Band.digRadius(tier);
 				int digTrip = Math.min((at.distanceTo2D(plan.getTile()) + 1) / 2, LANDING_TICKS);

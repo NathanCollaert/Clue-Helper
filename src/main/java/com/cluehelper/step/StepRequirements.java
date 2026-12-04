@@ -9,48 +9,35 @@ import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
  * Core's item requirements are tested only through their own {@code fulfilledBy}, never taken apart. Equal by value: a
  * rewritten step (a probe trip, a stage dropped) is rebuilt every tick and must equal the last one.
  */
-@Getter
-@EqualsAndHashCode
-public final class StepRequirements
+@Value
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
+public class StepRequirements
 {
 	/** The {@code stashObjectId} of a step without a STASH unit. */
 	public static final int NO_STASH = -1;
 
-	final SpadeNeed spade;
+	SpadeNeed spade;
 	@Getter(AccessLevel.NONE)
-	final boolean light;
+	boolean light;
 	/** The varbit that says the step's fire pit is lit, so no light is needed; -1 for none. */
-	final int firePitVarbitId;
-	/** Core's light-source varbit of a coordinate clue; -1 for none. */
-	final int lightSourceVarbitId;
-	final List<ItemRequirement> items;
-	/** Items the step's route needs that core's *clue* bank tag doesn't list: Charlie's item. */
-	final List<ItemRequirement> ownItems;
+	int firePitVarbitId;
+	/** Unmodifiable. */
+	List<ItemRequirement> items;
+	/** Items the step's route needs that core's *clue* bank tag doesn't list: Charlie's item. Unmodifiable. */
+	List<ItemRequirement> ownItems;
 	/** The emote step's STASH unit object, or {@link #NO_STASH}. */
-	final int stashObjectId;
-
-	StepRequirements(SpadeNeed spade, boolean light, int firePitVarbitId, int lightSourceVarbitId, List<ItemRequirement> items,
-		List<ItemRequirement> ownItems, int stashObjectId)
-	{
-		this.spade = spade;
-		this.light = light;
-		this.firePitVarbitId = firePitVarbitId;
-		this.lightSourceVarbitId = lightSourceVarbitId;
-		this.items = List.copyOf(items);
-		this.ownItems = List.copyOf(ownItems);
-		this.stashObjectId = stashObjectId;
-	}
+	int stashObjectId;
 
 	public static StepRequirements none()
 	{
-		return new StepRequirements(SpadeNeed.NONE, false, -1, -1, List.of(), List.of(), NO_STASH);
+		return new StepRequirements(SpadeNeed.NONE, false, -1, List.of(), List.of(), NO_STASH);
 	}
 
 	public StepRequirements plus(ItemRequirement item)
 	{
 		List<ItemRequirement> more = new ArrayList<>(items);
 		more.add(item);
-		return new StepRequirements(spade, light, firePitVarbitId, lightSourceVarbitId, more, ownItems, stashObjectId);
+		return new StepRequirements(spade, light, firePitVarbitId, List.copyOf(more), ownItems, stashObjectId);
 	}
 
 	public boolean hasStash()

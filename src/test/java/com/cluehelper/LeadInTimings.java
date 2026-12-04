@@ -1,7 +1,7 @@
 package com.cluehelper;
 
 import com.cluehelper.LegTimingTrace.Taken;
-import com.cluehelper.guide.SubStep;
+import com.cluehelper.step.SubStep;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;

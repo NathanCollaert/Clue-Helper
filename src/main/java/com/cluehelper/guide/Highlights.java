@@ -1,6 +1,7 @@
 package com.cluehelper.guide;
 
 import com.cluehelper.player.ItemUse;
+import com.cluehelper.step.SubStep;
 import java.util.*;
 import lombok.*;
 
@@ -29,7 +30,7 @@ public class Highlights
 	/** The entry's left click is the step's click: a scroll that teleports with no choice after it, so it is filled. */
 	boolean scrollLeftClick;
 	@Builder.Default
-	StepGuide.Tab tab = StepGuide.Tab.NONE;
+	SubStep.Tab tab = SubStep.Tab.NONE;
 	@Builder.Default
 	MenuTarget menuTarget = MenuTarget.NONE;
 	/** The current sub-step's own object or NPC with its option ("Search for traps"), for colouring its menu line. */
@@ -42,6 +43,8 @@ public class Highlights
 	String oneClickLabel;
 	/** An outlined object is filled when its left click is this option (a STASH unit's "Search"); null for teleports. */
 	String objectOption;
+	/** Every outlined object is filled, whatever its left click: each form's left click does the task (a funeral pyre). */
+	boolean fillAllObjects;
 	/** The carried item used on the outlined objects (a rope on the crevice), shown on them; -1 for none. */
 	@Builder.Default
 	int usedItem = -1;

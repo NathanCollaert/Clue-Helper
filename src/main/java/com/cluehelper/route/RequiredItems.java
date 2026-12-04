@@ -28,6 +28,9 @@ public class RequiredItems
 	/** Rune staves, of which only one can be wielded: a withdraw takes one at most (water and earth by one mud staff). */
 	@Builder.Default
 	Set<Integer> staves = Set.of();
+	/** Of items that meet the same needs, these are the ones kept for the withdraw (a tinderbox over a bow). */
+	@Builder.Default
+	Set<Integer> preferred = Set.of();
 
 	@Value
 	public static class Need
@@ -35,8 +38,6 @@ public class RequiredItems
 		String name;
 		ItemRequirement requirement;
 		boolean stepItem;
-		/** The step can't be done without it (an emote's items, Charlie's item), so there is no route while it is missing. */
-		boolean blocksRoute;
 	}
 
 	@Value
@@ -73,11 +74,6 @@ public class RequiredItems
 		}
 	}
 
-	public boolean isEmpty()
-	{
-		return needs.isEmpty();
-	}
-
 	Verdict judge(PlayerSnapshot player, PlayerSnapshot banked)
 	{
 		List<Need> open = needs.stream().filter(need -> !(need.stepItem && stash == StashMemory.State.FILLED)).collect(toList());
@@ -96,8 +92,8 @@ public class RequiredItems
 		{
 			Item[] owned = PlayerSnapshot.items(all);
 			List<Need> missing = open.stream().filter(need -> !need.requirement.fulfilledBy(owned)).collect(toList());
-			Map<Need, List<String>> parts = missing.stream().filter(need -> need.requirement instanceof AlternativeRequirement)
-				.collect(toMap(need -> need, need -> ((AlternativeRequirement) need.requirement).missingParts(owned)));
+			Map<Need, List<String>> parts = missing.stream().filter(need -> alternative(need) != null)
+				.collect(toMap(need -> need, need -> alternative(need).missingParts(owned)));
 			return Verdict.missing(missing, parts);
 		}
 		return Verdict.fromBank(withOneStaff(open, player, carried, banked, leftBehind));
@@ -106,8 +102,8 @@ public class RequiredItems
 	/** The banked items no need may take: core's item where it is made there (black d'hide, which Entrana turns away). */
 	private static Set<Integer> leftBehind(List<Need> open, PlayerSnapshot banked)
 	{
-		return banked.storedIds().stream().filter(id -> open.stream().anyMatch(need -> need.requirement instanceof AlternativeRequirement
-			&& ((AlternativeRequirement) need.requirement).leftBehind(id))).collect(toSet());
+		return banked.storedIds().stream()
+			.filter(id -> open.stream().anyMatch(need -> alternative(need) != null && alternative(need).leftBehind(id))).collect(toSet());
 	}
 
 	/**
@@ -156,7 +152,7 @@ public class RequiredItems
 	 * meeting the most needs alone: a made item (a net trap, an unfinished potion) is kept over its parts. The
 	 * {@code left} items stay in the bank.
 	 */
-	private static List<ItemUse> minimalWithdraw(List<Need> open, PlayerSnapshot player, Map<Integer, Integer> carried,
+	private List<ItemUse> minimalWithdraw(List<Need> open, PlayerSnapshot player, Map<Integer, Integer> carried,
 		PlayerSnapshot banked, Set<Integer> left)
 	{
 		List<ItemUse> candidates = new ArrayList<>();
@@ -181,13 +177,41 @@ public class RequiredItems
 				kept.add(candidate);
 			}
 		}
-		return List.copyOf(kept);
+		return List.copyOf(preferring(open, carried, candidates, kept));
+	}
+
+	/** Each kept item swapped, where the needs stay met, for a preferred candidate not kept (a tinderbox for a bow). */
+	private List<ItemUse> preferring(List<Need> open, Map<Integer, Integer> carried, List<ItemUse> candidates, List<ItemUse> kept)
+	{
+		List<ItemUse> swapped = new ArrayList<>(kept);
+		for (ItemUse unpreferred : kept)
+		{
+			for (ItemUse wanted : candidates)
+			{
+				List<ItemUse> trial = new ArrayList<>(swapped);
+				if (!preferred.contains(unpreferred.getItemId()) && preferred.contains(wanted.getItemId()) && !swapped.contains(wanted)
+					&& trial.contains(unpreferred))
+				{
+					trial.set(trial.indexOf(unpreferred), wanted);
+					if (allMet(open, with(carried, trial)))
+					{
+						swapped = trial;
+					}
+				}
+			}
+		}
+		return swapped;
 	}
 
 	private static long needsMetAlone(List<Need> open, int itemId)
 	{
-		return open.stream().filter(need -> need.requirement instanceof AlternativeRequirement
-			? ((AlternativeRequirement) need.requirement).wholeBy(itemId) : need.requirement.fulfilledBy(itemId)).count();
+		return open.stream().filter(need -> alternative(need) != null ? alternative(need).wholeBy(itemId) : need.requirement.fulfilledBy(itemId))
+			.count();
+	}
+
+	private static AlternativeRequirement alternative(Need need)
+	{
+		return need.requirement instanceof AlternativeRequirement ? (AlternativeRequirement) need.requirement : null;
 	}
 
 	private static Set<Integer> gearPicks(List<Need> open, PlayerSnapshot player, PlayerSnapshot banked)

@@ -1,7 +1,6 @@
 package com.cluehelper.route;
 
 import com.cluehelper.*;
-import com.cluehelper.hotcold.ProbeTarget;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.player.*;
@@ -11,10 +10,9 @@ import com.cluehelper.transport.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
-import java.util.stream.IntStream;
+import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
-import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameStateChanged;
@@ -24,13 +22,14 @@ import net.runelite.client.callback.ClientThread;
  * Client thread, except the plans themselves, which run on the executor through {@link PlannerRunner}. Re-plans only
  * when a {@link Trigger} input changes, never per tile.
  */
-@Slf4j
 @Singleton
 public class RoutePlanner
 {
 	/** Once acted on, the followed route gives way only to one that saves a quarter of its time left, and at least this. */
 	private static final int MIN_SWITCH_TICKS = 2;
 	private static final int SWITCH_SHARE = 4;
+	/** Walking this far without getting nearer the followed route's first walk target gives the route up. */
+	private static final int LEFT_FOLLOWED_TILES = 10;
 	/** A Spellbook Swap's free cast stays pending this long after varbit 3617 turns 1. */
 	private static final int SWAP_WINDOW_TICKS = 200;
 	private static final int TARGET_WALK_BUCKET_TILES = 10;
@@ -39,6 +38,7 @@ public class RoutePlanner
 	private static final int POCKET_TILES = 3;
 	private static final int NO_TARGET_NEAR = -1;
 	private static final long NO_SCENE = Long.MIN_VALUE;
+	private static final long MINUTES_PER_DAY = 24 * 60;
 
 	@Inject
 	Client client;
@@ -78,6 +78,8 @@ public class RoutePlanner
 	long gatesVersion = -1;
 	boolean[] rowOpen;
 	WorldPoint lastTile;
+	/** The targets the start's walk was searched for: another step's may need a walk where this one had none. */
+	List<WorldPoint> startTargets = List.of();
 	/** After a teleport the scene loads a tick after the tile moves: a walk over the old scene must be redone. */
 	long lastSceneBase = NO_SCENE;
 	@Getter
@@ -97,12 +99,18 @@ public class RoutePlanner
 	 * until it breaks or a route saves enough of its time. Until then a better route replaces it freely.
 	 */
 	boolean acted;
-	/** Where the committed route was planned from and what the player carried then, to tell when they act on it. */
+	/** Where the committed route was planned from, its walks and what the player carried then, to tell when they act on it. */
 	WorldPoint committedFrom;
+	WalkCosts committedWalk;
+	/** Since acting on the followed route: the nearest the player came to its first walk target, and where. */
+	int nearestToFollowed = Integer.MAX_VALUE;
+	WorldPoint nearestAt;
 	PlayerSnapshot committedWith;
 	/** The committed walk was kept once although the last plan didn't offer it. */
 	boolean walkHeld;
 	final Set<String> refusedChanges = new HashSet<>();
+	/** The UTC day of the refusals: the game's daily reset allows a cape change again, so they last until it. */
+	long refusedOnDay;
 	/** A teleport under way: its item or runes are already spent, so a plan now would fetch them again. */
 	BooleanSupplier travelling = () -> false;
 
@@ -112,17 +120,10 @@ public class RoutePlanner
 		startRunner = new PlannerRunner(executor, clientThread);
 	}
 
-	/** The walk table's exit a walk leg goes through within so many tiles of walking; null for none, or before it loads. */
-	public Exit exitBetween(Leg leg, int tiles)
-	{
-		WalkData loaded = walk;
-		return loaded == null ? null : loaded.getTable().exitBetween(leg.getFrom(), leg.getTo(), tiles);
-	}
-
 	/** The guide takes such a scroll out at the bank as the plan does. */
 	public boolean keepsScrollBookOutOfWilderness()
 	{
-		return config.scrollBookOutOfWilderness();
+		return BookScrolls.staysOut(PlannerSettings.from(config), availability.getBankedSnapshot());
 	}
 
 	public void start()
@@ -148,7 +149,10 @@ public class RoutePlanner
 		committedTargets = List.of();
 		acted = false;
 		committedFrom = null;
+		committedWalk = null;
 		committedWith = null;
+		nearestToFollowed = Integer.MAX_VALUE;
+		nearestAt = null;
 		walkHeld = false;
 		lastTrigger = null;
 		lastTile = null;
@@ -188,7 +192,8 @@ public class RoutePlanner
 
 	/**
 	 * The step to travel to now: the clue's step, with a hot/cold probe as its target and the stages already done dropped;
-	 * null while core shows no clue.
+	 * null while core shows no clue. These rewrites change only what is travelled to; a three-step swap changes the
+	 * current step itself, in {@link ClueLink}, for every reader.
 	 */
 	public Step travelStep()
 	{
@@ -217,6 +222,10 @@ public class RoutePlanner
 		{
 			refresh();
 		}
+		else if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			forgetRefusals();
+		}
 	}
 
 	/** Client thread. Plans now rather than on the next tick, after something off the tick changed {@link #travelStep()}. */
@@ -228,6 +237,10 @@ public class RoutePlanner
 	/** The start walk from a new tile first, then a plan once any of its inputs changed. */
 	private void refresh()
 	{
+		if (today() != refusedOnDay)
+		{
+			forgetRefusals();
+		}
 		Step shown = travelStep();
 		Step step = shown != null ? shown : travelStep(clueLink.getAheadStep());
 		PlayerSnapshot snapshot = player.getSnapshot();
@@ -251,14 +264,14 @@ public class RoutePlanner
 			return;
 		}
 		updateStart(data, snapshot, runes, step);
-		if (start == null)
+		if (start == null || isStartBehind())
 		{
 			return;
 		}
 		AvailabilitySet carried = availability.getCarried();
 		RequiredItems required = stepNeeds.of(step);
 		Trigger trigger = new Trigger(step, snapshot.getVersion(), carried.getSnapshotVersion(), carried.getValidUntilMinute(),
-			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), PlannerSettings.from(config, snapshot.getAccountType()),
+			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), PlannerSettings.from(config),
 			Set.copyOf(refusedChanges), bankMemory.getVersion(), bankMemory.isBankOpen(), required, isForeignHouse());
 		boolean wasAhead = ahead;
 		ahead = shown == null;
@@ -272,12 +285,20 @@ public class RoutePlanner
 		}
 		lastTrigger = trigger;
 		PlanInput input = input(step, snapshot, runes, required);
-		Route followed = followed(step);
-		acted = acted || followed != null && isActedOn(followed, snapshot);
-		followed = acted ? followed : null;
+		Route followed = followedIfActedOn(step, snapshot);
 		PlanInput followingInput = followed == null ? input
 			: input.toBuilder().followedFirstTransport(followed.getFirstTransportKey()).followedIdentity(followed.getIdentity()).build();
 		runner.submit(() -> Planner.plan(followingInput), planned -> onPlanned(planned, followingInput));
+	}
+
+	/**
+	 * The player moved and the walk from their new tile is still being searched. A plan now would start where they were,
+	 * which after a teleport is the far side of it (beside the Mage of Zamorak, walking into the Abyss again). The walk's
+	 * result plans at once.
+	 */
+	private boolean isStartBehind()
+	{
+		return startRunner.isWorking() && !Objects.equals(player.getPosition().getTile(), start.getTile());
 	}
 
 	/**
@@ -346,7 +367,7 @@ public class RoutePlanner
 			.table(walk.getTable())
 			.noTeleport(walk.getNoTeleport().now(client::getVarbitValue))
 			.start(start)
-			.settings(PlannerSettings.from(config, snapshot.getAccountType()))
+			.settings(PlannerSettings.from(config))
 			.revertTicksLeft(revertTicksLeft())
 			.refusedChanges(Set.copyOf(refusedChanges))
 			.foreignHouseStart(isForeignHouse())
@@ -360,7 +381,7 @@ public class RoutePlanner
 
 	/**
 	 * Client thread. The game refused a cape change for today's limit, whatever SB_SWAP_CHECK says, so no cape change is
-	 * offered again this session.
+	 * offered again until the daily reset.
 	 */
 	public void onCapeChangesRefused()
 	{
@@ -371,15 +392,30 @@ public class RoutePlanner
 
 	/**
 	 * Client thread. No var tells of some refusals (the Music cape's "untrimmed cape" rule), so the row isn't offered
-	 * again this session.
+	 * again until logout or the daily reset.
 	 */
 	public void onRowRefused(String row)
 	{
+		refusedOnDay = today();
 		if (refusedChanges.add(row))
 		{
 			lastTrigger = null;
-			log.debug("refused this session: {}", row);
 		}
+	}
+
+	private void forgetRefusals()
+	{
+		if (!refusedChanges.isEmpty())
+		{
+			refusedChanges.clear();
+			lastTrigger = null;
+		}
+		refusedOnDay = today();
+	}
+
+	private static long today()
+	{
+		return AvailabilityService.nowMinutes() / MINUTES_PER_DAY;
 	}
 
 	private void updateStart(WalkData data, PlayerSnapshot snapshot, RuneModel runes, Step step)
@@ -389,6 +425,10 @@ public class RoutePlanner
 		if (position.getKind() != Position.Kind.WORLD)
 		{
 			startRunner.cancelAll();
+		}
+		if (position.getKind() == Position.Kind.NONE)
+		{
+			return;
 		}
 		if (position.getKind() == Position.Kind.POH && table.node(PositionRules.POH_NODE) != WalkTable.NO_NODE)
 		{
@@ -407,18 +447,28 @@ public class RoutePlanner
 		WorldView view = client.getTopLevelWorldView();
 		long sceneBase = sceneBase(view);
 		boolean sceneReloaded = sceneBase != lastSceneBase;
-		if (position.getTile().equals(lastTile) && (start != null || startRunner.isWorking()) && !sceneReloaded)
+		List<WorldPoint> targets = step.getTargets();
+		if (position.getTile().equals(lastTile) && targets.equals(startTargets) && (start != null || startRunner.isWorking()) && !sceneReloaded)
 		{
 			return;
 		}
 		lastTile = position.getTile();
+		startTargets = targets;
 		lastSceneBase = sceneBase;
 		refreshGates(table, snapshot, runes);
-		LoadedScene scene = doors.withDoorsOpen(view, LoadedScene.capture(view), table);
-		Ground ground = Ground.world(data.getMap(), scene, table, openRows());
 		WorldPoint tile = position.getTile();
-		List<WorldPoint> targets = step.getTargets();
+		Ground ground = Ground.world(data.getMap(), sceneAround(view, tile, table), table, openRows());
 		startRunner.submit(() -> WalkCosts.from(ground, tile), walk -> walked(table, tile, targets, walk));
+	}
+
+	/**
+	 * The loaded scene, unless it is still the one left behind on landing: its exits (the Abyss's blood rift) would make a
+	 * walk from the landing look as if it went back out. The world map stands in until the scene around the player loads.
+	 */
+	private LoadedScene sceneAround(WorldView view, WorldPoint tile, WalkTable table)
+	{
+		LoadedScene scene = LoadedScene.capture(view);
+		return scene != null && scene.contains(tile) ? doors.withDoorsOpen(view, scene, table) : null;
 	}
 
 	/** Client thread: the walk from the player's tile is in, and the plan goes ahead now rather than a tick later. */
@@ -459,6 +509,7 @@ public class RoutePlanner
 		rowOpen = gates.rowOpen();
 		doors.setCanSlash(gates.canSlash());
 		doors.setCarried(snapshot.carriedIds());
+		doors.setSaveConsumables(config.saveConsumables());
 		gatesVersion = snapshot.getVersion();
 	}
 
@@ -531,10 +582,17 @@ public class RoutePlanner
 	private void onPlanned(Plan planned, PlanInput input)
 	{
 		plan = planned;
+		Route before = committed;
 		committed = commit(planned, input.getStep().getTargets());
+		if (before == null || committed == null || !before.getIdentity().equals(committed.getIdentity()))
+		{
+			nearestToFollowed = Integer.MAX_VALUE;
+			nearestAt = null;
+		}
 		if (!acted)
 		{
 			committedFrom = input.getStart().getTile();
+			committedWalk = input.getStart().getWalk();
 			committedWith = input.getPlayer();
 		}
 		committedStep = planned.getStepKey();
@@ -592,17 +650,93 @@ public class RoutePlanner
 	 */
 	private boolean isActedOn(Route route, PlayerSnapshot now)
 	{
-		PlanStart from = start;
-		WorldPoint at = from == null ? null : from.getTile();
+		WorldPoint at = startTile();
 		return at != null && (walkedAlong(route, at) || landsWhereItStarts(route)) || withdrewFor(route, now);
 	}
 
 	private boolean walkedAlong(Route route, WorldPoint at)
 	{
-		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
-		WorldPoint end = first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		WorldPoint end = firstWalkEnd(route);
 		return end != null && committedFrom != null && !at.equals(committedFrom)
 			&& at.distanceTo2D(end) < committedFrom.distanceTo2D(end);
+	}
+
+	/**
+	 * The step's followed route while the player acts on it; null once they never did, have left it or are back where it
+	 * was committed, so it no longer holds against a better route.
+	 */
+	private Route followedIfActedOn(Step step, PlayerSnapshot snapshot)
+	{
+		Route followed = followed(step);
+		acted = acted || followed != null && isActedOn(followed, snapshot);
+		if (acted && followed != null)
+		{
+			trackNearestToFollowed(followed);
+			if (hasLeftFollowed(followed))
+			{
+				nearestToFollowed = Integer.MAX_VALUE;
+				nearestAt = null;
+				acted = false;
+			}
+			else if (isBackWhereCommitted(followed, snapshot))
+			{
+				acted = false;
+			}
+		}
+		return acted ? followed : null;
+	}
+
+	/** Keeps the nearest the player has come to the route's first walk target, and where. */
+	private void trackNearestToFollowed(Route route)
+	{
+		WorldPoint end = firstWalkEnd(route);
+		WorldPoint at = startTile();
+		if (end == null || at == null)
+		{
+			return;
+		}
+		int distance = at.distanceTo2D(end);
+		if (distance < nearestToFollowed || nearestAt == null)
+		{
+			nearestToFollowed = distance;
+			nearestAt = at;
+		}
+	}
+
+	/**
+	 * The player walks on without getting nearer the route's first walk target (south out of the Wilderness while it
+	 * leads to an obelisk): they have left it. Read after {@link #trackNearestToFollowed}.
+	 */
+	private boolean hasLeftFollowed(Route route)
+	{
+		WorldPoint at = startTile();
+		return firstWalkEnd(route) != null && at != null && nearestAt != null
+			&& at.distanceTo2D(nearestAt) >= LEFT_FOLLOWED_TILES;
+	}
+
+	/**
+	 * The walk to the route's first walk target is no shorter than from where it was committed, and the player withdrew
+	 * nothing for it: a step toward it and back again leaves nothing to keep, so a slightly faster route can take over.
+	 * Walked ticks, not distance, so a walk around a wall still counts as getting nearer.
+	 */
+	private boolean isBackWhereCommitted(Route route, PlayerSnapshot now)
+	{
+		WorldPoint end = firstWalkEnd(route);
+		WalkCosts walkNow = start == null ? null : start.getWalk();
+		if (end == null || walkNow == null || committedWalk == null)
+		{
+			return false;
+		}
+		int before = committedWalk.costNear(end);
+		int after = walkNow.costNear(end);
+		return before != WalkCosts.UNREACHED && after != WalkCosts.UNREACHED && after >= before && !withdrewFor(route, now);
+	}
+
+	/** Where the route's first leg walks to; null when it starts with no walk. */
+	private static WorldPoint firstWalkEnd(Route route)
+	{
+		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
+		return first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
 	}
 
 	private boolean withdrewFor(Route route, PlayerSnapshot now)
@@ -613,20 +747,24 @@ public class RoutePlanner
 
 	/**
 	 * A walk the loaded scene suddenly blocks is kept for one plan: a gate's collision lags a tick behind it swinging
-	 * open (King Lathas' camp). Only a walk the next plan still doesn't offer gives way.
+	 * open (King Lathas' camp). Only a walk the next plan still doesn't offer gives way, so the next tick plans again even
+	 * when nothing the plan reads has changed: a player standing still would keep the held walk for good.
 	 */
 	private Route holdBlockedWalk(Route walk, Route best)
 	{
 		boolean hold = !walkHeld && walk.getFirstTransport() == null && !walk.isBanked() && isAlong(walk);
 		walkHeld = hold;
+		if (hold)
+		{
+			lastTrigger = null;
+		}
 		return hold ? walk : best;
 	}
 
 	/** The player is still on the walk's way, not teleported off it. */
 	private boolean isAlong(Route walk)
 	{
-		PlanStart from = start;
-		WorldPoint at = from == null ? null : from.getTile();
+		WorldPoint at = startTile();
 		if (at == null || walk.getLegs().isEmpty())
 		{
 			return false;
@@ -643,22 +781,19 @@ public class RoutePlanner
 	private boolean landsWhereItStarts(Route route)
 	{
 		Leg first = route.getFirstTransport();
+		WorldPoint at = startTile();
+		return first != null && at != null && first.getTo() != null && first.getTo().distanceTo(at) <= LANDED_TILES;
+	}
+
+	private WorldPoint startTile()
+	{
 		PlanStart from = start;
-		return first != null && from != null && from.getTile() != null && first.getTo() != null
-			&& first.getTo().distanceTo(from.getTile()) <= LANDED_TILES;
+		return from == null ? null : from.getTile();
 	}
 
 	private static Route offered(Plan planned, String identity)
 	{
-		return routesOf(planned).stream().filter(route -> route != null && route.getIdentity().equals(identity)).findFirst().orElse(null);
-	}
-
-	private static List<Route> routesOf(Plan planned)
-	{
-		List<Route> routes = new ArrayList<>();
-		routes.add(planned.getBest());
-		routes.add(planned.getFollowed());
-		return routes;
+		return Stream.of(planned.getBest(), planned.getFollowed()).filter(route -> route != null && route.getIdentity().equals(identity)).findFirst().orElse(null);
 	}
 
 	/** Walking changes it only through the nearest node or the walk to a target in the scene. */

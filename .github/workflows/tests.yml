@@ -1,24 +1,63 @@
 name: Tests
 
+# A change to documents only runs nothing. A pull request into main, the last gate before players get the build, runs
+# the full tier: every recording planned for every loadout and setting variant.
 on:
+  # The daily bake tests what it pushes to bake itself, and lists the outcome in its pull request.
   push:
+    branches-ignore: [bake]
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
+
+permissions:
+  contents: read
+
+# The plugin, and the campaign's recordings at the commit it pins, side by side as on a developer's machine.
+defaults:
+  run:
+    working-directory: Clue-Helper
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: Clue-Helper
+      - id: pin
+        run: echo "commit=$(cat recordings.pin)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/Clue-Helper-Recordings
+          ref: ${{ steps.pin.outputs.commit }}
+          path: Clue-Helper-Recordings
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+      # Falls back to the closest earlier cache when build.gradle changes, so a version bump doesn't download every
+      # dependency again (Maven Central answers that with 429). Written from dev, where the runs are: setup-gradle
+      # writes only on the default branch otherwise.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/dev' }}
       - run: chmod +x gradlew
-      - run: ./gradlew test
+      - run: ./gradlew ${{ github.base_ref == 'main' && 'fullTest' || 'test' }}
+      - if: always()
+        run: |
+          if [ -s build/campaign/changed.md ]; then
+            { echo '### Campaign steps that changed'; echo; cat build/campaign/changed.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: campaign-changes
-          path: build/campaign/changed.html
+          name: test-results
+          path: |
+            Clue-Helper/build/reports/tests
+            Clue-Helper/build/campaign
+            Clue-Helper/build/edge-cases.txt
+            Clue-Helper/build/drift
+            Clue-Helper/build/gear-acts
           if-no-files-found: ignore

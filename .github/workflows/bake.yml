@@ -2,27 +2,41 @@ name: Daily bake
 
 # bake never pushes to dev: it puts a change on the bake branch and opens or refreshes one pull request into dev. It
 # opens it for a change that fails the tests all the same, and ends red: the campaign's goldens have to be replayed in
-# a dev client, which no runner can do, before the pull request can be merged.
+# a dev client, which no runner can do, before the pull request can be merged. Its own test run is the one the bake
+# branch gets: Tests skips pushes to it. A bake branch topped by someone else's commit (a recordings.pin after a
+# replay) is left alone. Merging stays manual; the pull request is closed once dev has the same data. A Shortest Path pin our tables don't fit yet does not hold
+# back the rest: the data is made from the pin that last worked, and an issue labelled shortest-path says what the new
+# one needs. It closes once the hub's pin regenerates.
 # wiki only opens and closes issues: the wiki's page gives no landing tiles, so nothing can be added to the data from it.
+# Started each morning by bake-schedule.yml on dev, or by hand.
 on:
-  schedule:
-    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency: bake
 
+# The plugin, Clue-Helper-Tools and the campaign's recordings sit side by side, as on a developer's machine; the steps
+# run in the plugin. Both Tools checkouts take only the live tools: the campaign's bug reports and the archive are most
+# of that repo.
 env:
-  TOOLS: Clue-Helper-Tools/tools
+  TOOLS: ../Clue-Helper-Tools/tools
+  # Read by the cache actions, which take paths from the workspace.
   DUMPS: Clue-Helper-Tools/tools/cache/dump
+
+defaults:
+  run:
+    working-directory: Clue-Helper
 
 jobs:
   bake:
     runs-on: ubuntu-latest
     env:
+      BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+      # The same list as Clue-Helper-Tools' drift/lib.sh. It stays here too: the re-bake runs without that repo.
       GENERATED: >-
         src/main/resources/com/cluehelper
         src/test/resources/com/cluehelper/transport
@@ -30,12 +44,23 @@ jobs:
         src/test/resources/com/cluehelper/step
         src/test/resources/runes
       STEP_DATA: src/test/resources/com/cluehelper/step
+      SP: ../Clue-Helper-Tools/tools/geometry/sp
+      DATA_SOURCES: src/main/resources/com/cluehelper/data-sources.properties
     outputs:
       game-cache: ${{ steps.game-cache.outputs.id }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: dev
+          path: Clue-Helper
+      - id: pin
+        run: echo "commit=$(cat recordings.pin)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/Clue-Helper-Recordings
+          ref: ${{ steps.pin.outputs.commit }}
+          path: Clue-Helper-Recordings
+          persist-credentials: false
       - id: tools
         continue-on-error: true
         uses: actions/checkout@v7
@@ -45,11 +70,22 @@ jobs:
           ssh-key: ${{ secrets.TOOLS_DEPLOY_KEY }}
           path: Clue-Helper-Tools
           persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            !/tools/campaign/
+            !/tools/archive/
+          sparse-checkout-cone-mode: false
+          filter: blob:none
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+      # Falls back to the closest earlier cache when build.gradle changes, so a version bump doesn't download every
+      # dependency again (Maven Central answers that with 429). Written from dev, where the runs are: setup-gradle
+      # writes only on the default branch otherwise.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/dev' }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -64,26 +100,20 @@ jobs:
         with:
           path: ${{ env.DUMPS }}
           key: cache-dump-${{ steps.game-cache.outputs.id }}
-      - id: regenerate
+      - id: fetch
         if: steps.game-cache.outcome == 'success'
         continue-on-error: true
-        run: |
-          bash $TOOLS/drift/fetch_inputs.sh
-          bash $TOOLS/drift/regenerate.sh
+        run: bash $TOOLS/drift/fetch_inputs.sh
       # Saved here and not at the end of the job, which ends red whenever something needs a hand; the wiki job reads it.
       - if: steps.saved-dump.outputs.cache-hit != 'true' && hashFiles('Clue-Helper-Tools/tools/cache/dump/*/npcs.json') != ''
         uses: actions/cache/save@v6
         with:
           path: ${{ env.DUMPS }}
           key: cache-dump-${{ steps.game-cache.outputs.id }}
-      - name: Throw away a regeneration that did not finish
-        if: steps.regenerate.outcome != 'success'
-        run: |
-          git checkout -- $GENERATED
-          git clean -fdq -- $GENERATED
-      # On its own: a clue the cache gained needs a hand in the matcher, and must not hold back a new teleport.
+      # Before the walk data, which reads the steps' ways in. On its own: a clue the cache gained needs a hand in the
+      # matcher, and must not hold back a new teleport.
       - id: steps
-        if: steps.regenerate.outcome == 'success'
+        if: steps.fetch.outcome == 'success'
         continue-on-error: true
         run: bash $TOOLS/drift/regenerate_steps.sh
       - name: Throw away step data that did not finish
@@ -91,6 +121,69 @@ jobs:
         run: |
           git checkout -- $STEP_DATA
           git clean -fdq -- $STEP_DATA
+      - id: regenerate
+        if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: bash $TOOLS/drift/regenerate.sh 2>&1 | tee "$RUNNER_TEMP/regenerate.log"
+      - id: fallback
+        if: steps.regenerate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          git checkout -- $GENERATED
+          git clean -fdq -- $GENERATED
+          new=$(git -C $SP rev-parse HEAD)
+          last=$(sed -n 's/^shortest-path=//p' $DATA_SOURCES)
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          if [ -z "$last" ] || [ "$last" = "$new" ]; then
+            echo "::error::The regeneration failed at the Shortest Path pin that last worked, so there is nothing to fall back to"
+            exit 1
+          fi
+          git -C $SP checkout -q "$last"
+          bash $TOOLS/drift/regenerate.sh
+      - name: Throw away a regeneration that did not finish
+        if: steps.regenerate.outcome != 'success' && steps.fallback.outcome != 'success'
+        run: |
+          git checkout -- $GENERATED
+          git clean -fdq -- $GENERATED
+      - id: sp-issue
+        name: Open or refresh the issue for the Shortest Path pin that needs a hand
+        if: steps.fallback.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.fallback.outputs.new }}
+          LAST: ${{ steps.fallback.outputs.last }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Shortest Path ${NEW:0:7} needs a hand"
+          body="The daily bake could not regenerate the data at Shortest Path's hub pin ${NEW:0:7} ([what changed](https://github.com/Skretzo/shortest-path/compare/$LAST...$NEW)), so it used ${LAST:0:7}, the pin that last worked. Fix the tables in Clue-Helper-Tools; the next bake then takes the new pin by itself.
+
+          The end of [the run]($RUN_URL)'s regeneration:
+
+          \`\`\`
+          $(tail -n 30 "$RUNNER_TEMP/regenerate.log")
+          \`\`\`"
+          gh label create shortest-path --force --color d93f0b --description "A Shortest Path pin the bake could not regenerate"
+          for number in $(gh issue list --label shortest-path --state open --json number,title --jq ".[] | select(.title != \"$title\") | .number"); do
+            gh issue close "$number" --comment "Superseded by the hub's newer pin, ${NEW:0:7}."
+          done
+          number=$(gh issue list --label shortest-path --state open --json number,title --jq ".[] | select(.title == \"$title\") | .number")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+            url=$(gh issue view "$number" --json url --jq .url)
+          else
+            url=$(gh issue create --title "$title" --label shortest-path --body "$body")
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Close the Shortest Path issues once the hub's pin regenerates
+        if: steps.regenerate.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for number in $(gh issue list --label shortest-path --state open --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "Closed by the daily bake: the data regenerates at the hub's Shortest Path pin."
+          done
 
       - run: ./gradlew bakeData
       - id: diff
@@ -102,40 +195,96 @@ jobs:
       - id: test
         if: steps.diff.outputs.changed == 'true'
         continue-on-error: true
+        env:
+          CLUE_HELPER_CACHE_DUMP: ${{ steps.fetch.outcome == 'success' && 'fetched' || '' }}
         run: ./gradlew test
+      - id: bake-branch
+        run: |
+          if git fetch --depth=1 origin bake && [ "$(git log -1 --format=%ae FETCH_HEAD)" != "$BOT_EMAIL" ]; then
+            echo "kept=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::The bake branch ends in a commit that is not the bot's, so it was left as it is: merge or close its pull request"
+          fi
       # Forced: the branch is cut from today's dev, so yesterday's unmerged change is replaced, not stacked on.
       - name: Open or refresh the pull request into dev
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.diff.outputs.changed == 'true' && steps.bake-branch.outputs.kept != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TESTS: ${{ steps.test.outcome }}
+          TOOLS_CHECKOUT: ${{ steps.tools.outcome }}
+          STEPS: ${{ steps.steps.outcome }}
+          REGENERATION: ${{ steps.regenerate.outcome }}
+          FALLBACK: ${{ steps.fallback.outcome }}
+          NEW: ${{ steps.fallback.outputs.new }}
+          LAST: ${{ steps.fallback.outputs.last }}
+          SP_ISSUE: ${{ steps.sp-issue.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "$BOT_EMAIL"
           git switch -C bake
           git add -A -- $GENERATED
           git commit -m "Regenerate the bundled data against the latest RuneLite and Shortest Path releases"
           git push --force origin bake
 
-          if [ "$TESTS" = failure ]; then
-            verdict="The tests fail on this data. Read the test-results artifact of [the run]($RUN_URL) and replay the changed campaign steps before merging."
-          else
-            verdict="The tests pass on this data ([the run]($RUN_URL))."
+          needs="$RUNNER_TEMP/needs.md"
+          : > "$needs"
+          if [ "$TOOLS_CHECKOUT" != success ]; then
+            echo "- Clue-Helper-Tools could not be checked out (the TOOLS_DEPLOY_KEY secret), so only the re-bake ran." >> "$needs"
+          elif [ "$FALLBACK" = success ]; then
+            echo "- Shortest Path stays at ${LAST:0:7}: its hub pin ${NEW:0:7} doesn't regenerate yet ($SP_ISSUE)." >> "$needs"
+          elif [ "$REGENERATION" != success ]; then
+            echo "- The regeneration failed and was thrown away, so the catalog, walk and rune data were not refreshed: see the run's regenerate step." >> "$needs"
           fi
-          body="Regenerated by the daily bake. $verdict"
+          if [ "$STEPS" = failure ]; then
+            echo "- The step data could not be regenerated and stays as it is on dev: see the run's step-data log." >> "$needs"
+          fi
+          changed=build/campaign/changed.md
+          for test in $(grep -lE '<(failure|error)[ >]' build/test-results/test/*.xml 2>/dev/null | sed 's#.*/TEST-##; s#\.xml$##; s#.*\.##'); do
+            if [ "$test" != CampaignGoldensTest ] || [ ! -s "$changed" ]; then
+              echo "- \`$test\` fails: read the test-results artifact of the run." >> "$needs"
+            fi
+          done
+          if [ -s "$changed" ]; then
+            echo "- $(grep -c '^- ' "$changed") campaign steps changed: replay them in the dev client before merging, as listed below." >> "$needs"
+          fi
+          {
+            echo "Regenerated by the daily bake ([the run]($RUN_URL))."
+            echo
+            if [ -s "$needs" ]; then
+              echo "Needs looking at before merging:"
+              echo
+              cat "$needs"
+              if [ -s "$changed" ]; then
+                echo
+                cat "$changed"
+              fi
+            else
+              echo "Nothing needs looking at: the regeneration finished and the tests pass."
+            fi
+          } > "$RUNNER_TEMP/body.md"
           if [ -n "$(gh pr list --head bake --base dev --state open --json number --jq '.[].number')" ]; then
-            gh pr edit bake --body "$body"
+            gh pr edit bake --body-file "$RUNNER_TEMP/body.md"
           else
-            gh pr create --head bake --base dev --title "Regenerate the bundled data" --body "$body"
+            gh pr create --head bake --base dev --title "Regenerate the bundled data" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      # Only after a regeneration that finished: one thrown away says nothing about whether dev has the new data.
+      - name: Close the pull request once dev has the same data
+        if: >-
+          steps.diff.outputs.changed != 'true'
+          && (steps.regenerate.outcome == 'success' || steps.fallback.outcome == 'success')
+          && steps.steps.outcome == 'success' && steps.bake-branch.outputs.kept != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(gh pr list --head bake --base dev --state open --json number --jq '.[].number')" ]; then
+            gh pr close bake --delete-branch --comment "Closed by the daily bake: dev already has today's data."
           fi
       - if: steps.test.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: |
-            build/campaign/changed.html
-            build/reports/tests/test
+            Clue-Helper/build/campaign/changed.html
+            Clue-Helper/build/reports/tests/test
           if-no-files-found: ignore
 
       - name: Report what needs a hand
@@ -145,6 +294,9 @@ jobs:
         env:
           TOOLS_CHECKOUT: ${{ steps.tools.outcome }}
           REGENERATION: ${{ steps.regenerate.outcome }}
+          FALLBACK: ${{ steps.fallback.outcome }}
+          NEW: ${{ steps.fallback.outputs.new }}
+          LAST: ${{ steps.fallback.outputs.last }}
           STEPS: ${{ steps.steps.outcome }}
           TESTS: ${{ steps.test.outcome }}
         run: |
@@ -153,8 +305,10 @@ jobs:
           fi
           if [ "$TOOLS_CHECKOUT" != success ]; then
             echo "::error::Clue-Helper-Tools could not be checked out (the TOOLS_DEPLOY_KEY secret): only the re-bake ran"
+          elif [ "$FALLBACK" = success ]; then
+            echo "::error::Shortest Path's hub pin ${NEW:0:7} could not be regenerated, so the data was made from ${LAST:0:7}: the shortest-path issue says what it needs"
           elif [ "$REGENERATION" != success ]; then
-            echo "::error::The regeneration failed and was thrown away; only the re-bake ran. Fix it in Clue-Helper-Tools (see the Regenerate step's log)"
+            echo "::error::The regeneration failed and was thrown away; only the re-bake ran. Fix it in Clue-Helper-Tools (see the fetch and regenerate steps' logs)"
           fi
           if [ "$TESTS" = failure ]; then
             echo "::error::The regenerated data fails the tests: read the test-results artifact and replay the changed campaign steps before merging the bake pull request"
@@ -173,6 +327,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: dev
+          path: Clue-Helper
       - uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/Clue-Helper-Tools
@@ -180,6 +335,12 @@ jobs:
           ssh-key: ${{ secrets.TOOLS_DEPLOY_KEY }}
           path: Clue-Helper-Tools
           persist-credentials: false
+          sparse-checkout: |
+            /tools/
+            !/tools/campaign/
+            !/tools/archive/
+          sparse-checkout-cone-mode: false
+          filter: blob:none
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

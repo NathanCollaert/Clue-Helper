@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.route.LoadedScene;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.*;
@@ -21,8 +22,12 @@ public final class SceneObjects
 
 	List<TileObject> banksNear(WorldPoint at, int radius)
 	{
+		if (at == null)
+		{
+			return List.of();
+		}
 		List<TileObject> found = new ArrayList<>();
-		for (Tile tile : at == null ? List.<Tile>of() : tilesOnFloor())
+		for (Tile tile : tilesOnFloor())
 		{
 			WorldPoint where = tile.getWorldLocation();
 			if (where.getPlane() != at.getPlane() || where.distanceTo2D(at) > radius)
@@ -112,7 +117,7 @@ public final class SceneObjects
 			return false;
 		}
 		ObjectComposition shown = LeftClicks.shownForm(composition);
-		boolean bankChest = shown.getName() != null && shown.getName().toLowerCase().startsWith("bank")
+		boolean bankChest = shown.getName() != null && shown.getName().toLowerCase(Locale.ROOT).startsWith("bank")
 			&& Widgets.hasAction(shown.getActions(), USE);
 		return Widgets.hasAction(shown.getActions(), BANK) || bankChest;
 	}
@@ -125,24 +130,35 @@ public final class SceneObjects
 		{
 			return List.of();
 		}
-		return Arrays.stream(view.getScene().getTiles()).flatMap(SceneObjects::loaded).flatMap(tile -> objectsOn(tile).stream())
-			.filter(object -> isFormOf(object.getId(), ids)).distinct().collect(toList());
+		List<TileObject> found = new ArrayList<>();
+		for (Tile[][] plane : view.getScene().getTiles())
+		{
+			for (Tile[] row : plane)
+			{
+				for (Tile tile : row)
+				{
+					if (tile == null)
+					{
+						continue;
+					}
+					for (TileObject object : LoadedScene.objectsOn(tile))
+					{
+						if (!found.contains(object) && isFormOf(object.getId(), ids))
+						{
+							found.add(object);
+						}
+					}
+				}
+			}
+		}
+		return found;
 	}
 
 	/** The objects on one tile of the loaded scene; none outside it. */
 	List<TileObject> on(WorldPoint at)
 	{
-		WorldView view = client.getTopLevelWorldView();
-		LocalPoint local = view == null ? null : LocalPoint.fromWorld(view, at);
-		Tile tile = local == null ? null : view.getScene().getTiles()[at.getPlane()][local.getSceneX()][local.getSceneY()];
-		return tile == null ? List.of() : objectsOn(tile);
-	}
-
-	/** The tile's game objects, then its wall, ground and decorative object: a large object is on each tile it covers. */
-	public static List<TileObject> objectsOn(Tile tile)
-	{
-		Stream<TileObject> others = Stream.of(tile.getWallObject(), tile.getGroundObject(), tile.getDecorativeObject());
-		return Stream.concat(Arrays.stream(tile.getGameObjects()), others).filter(Objects::nonNull).collect(toList());
+		Tile tile = LoadedScene.tile(client.getTopLevelWorldView(), at);
+		return tile == null ? List.of() : LoadedScene.objectsOn(tile);
 	}
 
 	/**

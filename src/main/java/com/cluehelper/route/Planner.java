@@ -4,6 +4,7 @@ import com.cluehelper.player.*;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.*;
 import java.util.stream.*;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,13 @@ public final class Planner
 	private static final String NOT_FOUND = "Required but not found:";
 	private static final String LEVELS_SHORT = "Levels too low:";
 	private static final String QUESTS_UNFINISHED = "Quests not finished:";
+	private static final String QUESTS_UNSTARTED = "Quests not started:";
+	private static final String NOT_DONE = "Not done yet:";
+	private static final String TRACK_LOCKED = "Music track not unlocked:";
 	private static final String NOT_YET = "Not possible yet:";
+	private static final String OR = "or";
+	private static final String NO_WALK_DATA = "No route: the plugin has no way to this spot yet";
+	private static final String NO_ROUTE_FROM_WHAT_YOU_HAVE = "no route from what you have";
 	private static final String THROUGH_WILDERNESS = "only reachable through the Wilderness";
 	private static final String STEP_IS = "No guide: this clue step is ";
 	/** A hand-written need named with its other ways: "Chef's hat (or cooking cape, Max cape, Varrock armour 3)". */
@@ -51,17 +58,22 @@ public final class Planner
 		{
 			return plan.danger(STEP_IS + "in the Wilderness").build();
 		}
-		List<String> shortLevels = shortLevels(step, in.getPlayer());
-		if (!shortLevels.isEmpty())
+		List<String> unmet = new ArrayList<>(unmetNeeds(step, in.getPlayer()));
+		boolean itemsMissing = ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
+			|| !ctx.required.getMissing().isEmpty();
+		if (itemsMissing)
 		{
-			return plan.requirementNotes(shortLevels).build();
+			unmet.addAll(requirementNotes(ctx));
 		}
-		if (ctx.stageVerdicts().stream().anyMatch(verdict -> !verdict.getMissing().isEmpty())
-			|| ctx.required.getMissing().stream().anyMatch(RequiredItems.Need::isBlocksRoute))
+		if (!unmet.isEmpty())
 		{
-			return plan.requirementNotes(requirementNotes(ctx)).build();
+			return plan.requirementNotes(List.copyOf(unmet)).blocked(true).build();
 		}
 		List<List<int[]>> orders = legOrders(ctx, step);
+		if (orders.isEmpty())
+		{
+			return plan.note("no place left for one of this step's stages").build();
+		}
 		ctx.freezeNodes();
 		int area = step.getKind() == TargetKind.AREA ? areaHalfTicks(step) : 0;
 		boolean probes = step.getKind() == TargetKind.PROBES;
@@ -80,13 +92,14 @@ public final class Planner
 			}
 		}
 		plan.best(best);
-		Map<WorldPoint, Integer> probeRanks = new LinkedHashMap<>();
-		plan.probeTicks(probes ? probeTicks(ctx, first, probeRanks) : Map.of()).probeRanks(probeRanks);
+		Map<WorldPoint, Route> probeRoutes = probes ? probeRoutes(ctx, first) : Map.of();
+		plan.probeTicks(perTile(probeRoutes, Route::getTicks)).probeRanks(perTile(probeRoutes, Planner::rankTicks));
 		plan.followed(probes || orders.size() > 1 ? null : followed(in, searches, orders, first.goal, best));
 		List<String> requirementNotes = requirementNotes(ctx);
 		boolean missingNamed = requirementNotes.contains(NOT_FOUND);
 		List<String> noRoute = probes || best != null || missingNamed ? List.of() : noRouteNotes(ctx, orders);
 		plan.note(!noRoute.isEmpty() ? noRoute.get(0) : best != null && ctx.onlyInWilderness ? "Wilderness target" : null);
+		plan.blocked(!noRoute.isEmpty() && step.getData().getReach() == null && !noRoute.get(0).equals(NO_WALK_DATA));
 		List<String> notes = new ArrayList<>(noRoute.subList(Math.min(1, noRoute.size()), noRoute.size()));
 		notes.addAll(requirementNotes);
 		plan.requirementNotes(List.copyOf(notes));
@@ -115,7 +128,8 @@ public final class Planner
 
 	/**
 	 * One leg per stage, any of its tiles. A stage done anywhere (Sherlock's task with no place) has no leg. Three-step
-	 * parts may be visited in any order; every other step's stages keep theirs.
+	 * parts may be visited in any order; every other step's stages keep theirs. None when a stage has places but none
+	 * can be used now.
 	 */
 	private static List<List<int[]>> stageOrders(PlanContext ctx, Step step)
 	{
@@ -129,6 +143,10 @@ public final class Planner
 			if (places.length > 0)
 			{
 				legs.add(places);
+			}
+			else if (!stage.getTiles().isEmpty())
+			{
+				return List.of();
 			}
 		}
 		return anyOrder ? permutations(legs) : List.of(legs);
@@ -177,7 +195,7 @@ public final class Planner
 	}
 
 	/** The expected search: half the area's radius, run. */
-	static int areaHalfTicks(Step step)
+	private static int areaHalfTicks(Step step)
 	{
 		List<Integer> regions = step.getRegions();
 		if (regions == null || regions.isEmpty())
@@ -216,18 +234,29 @@ public final class Planner
 		return ticks >= Integer.MAX_VALUE / 2 ? Integer.MAX_VALUE : 2 * ticks + 1;
 	}
 
-	/** Fills {@code ranks} with each tile's ranking ticks, rounded up. */
-	private static Map<WorldPoint, Integer> probeTicks(PlanContext ctx, LabelSearch search, Map<WorldPoint, Integer> ranks)
+	/** Each probe's best route, keyed by the tile the probe stands on. */
+	private static Map<WorldPoint, Route> probeRoutes(PlanContext ctx, LabelSearch search)
 	{
-		Map<WorldPoint, Integer> ticks = new LinkedHashMap<>();
+		Map<WorldPoint, Route> routes = new LinkedHashMap<>();
 		search.probeBest.forEach((node, goal) ->
 		{
 			Route pick = RouteBuilder.build(ctx, goal);
-			WorldPoint tile = ctx.standTile(node);
-			ticks.put(tile, pick.getTicks());
-			ranks.put(tile, (pick.getRankHalfTicks() + 1) / 2);
+			routes.put(ctx.standTile(node), pick);
 		});
-		return ticks;
+		return routes;
+	}
+
+	private static Map<WorldPoint, Integer> perTile(Map<WorldPoint, Route> routes, Function<Route, Integer> ticks)
+	{
+		Map<WorldPoint, Integer> perTile = new LinkedHashMap<>();
+		routes.forEach((tile, route) -> perTile.put(tile, ticks.apply(route)));
+		return perTile;
+	}
+
+	/** The route's ranking ticks, rounded up. */
+	private static int rankTicks(Route route)
+	{
+		return (route.getRankHalfTicks() + 1) / 2;
 	}
 
 	/** One line per missing item; an item with another way to it lists that way's missing parts after an "or". */
@@ -270,7 +299,40 @@ public final class Planner
 		return ways;
 	}
 
-	/** A level the task needs and the player lacks: the step can't be done, so nothing routes to it. */
+	/** What the step's own task needs and the player lacks: levels, quests, varbits and a music track not yet unlocked. */
+	private static List<String> unmetNeeds(Step step, PlayerSnapshot player)
+	{
+		StepIndex.Entry data = step.getData();
+		List<String> unfinished = new ArrayList<>();
+		List<String> unstarted = new ArrayList<>();
+		List<String> undone = new ArrayList<>();
+		for (StepIndex.Need need : data.getNeeds())
+		{
+			Quest quest = need.getQuest();
+			if (quest == null)
+			{
+				Integer current = need.getVarp() != 0 ? player.varp(need.getVarp()) : player.varbit(need.getVarbit());
+				if (current != null && !need.isMetBy(current))
+				{
+					undone.add(need.getText());
+				}
+			}
+			else if (player.isQuestsRead() && !(need.isStarted() ? player.started(quest) : player.finished(quest)))
+			{
+				(need.isStarted() ? unstarted : unfinished).add(quest.getName());
+			}
+		}
+		List<String> notes = new ArrayList<>(shortLevels(step, player));
+		notes.addAll(section(QUESTS_UNFINISHED, each(unfinished)));
+		notes.addAll(section(QUESTS_UNSTARTED, each(unstarted)));
+		notes.addAll(section(NOT_DONE, each(undone)));
+		if (data.getMusic() != null && player.isLocked(data.getMusic().getTrack()))
+		{
+			notes.addAll(section(TRACK_LOCKED, each(List.of(data.getMusic().getTrack()))));
+		}
+		return notes;
+	}
+
 	private static List<String> shortLevels(Step step, PlayerSnapshot player)
 	{
 		List<String> tooLow = new ArrayList<>();
@@ -292,7 +354,7 @@ public final class Planner
 		return Math.max(player.boosted(skill), player.getRealLevels().getOrDefault(skill, 1));
 	}
 
-	static List<String> requirementNotes(PlanContext ctx)
+	private static List<String> requirementNotes(PlanContext ctx)
 	{
 		List<RequiredItems.Verdict> verdicts = new ArrayList<>(List.of(ctx.required));
 		verdicts.addAll(ctx.stageVerdicts());
@@ -305,8 +367,9 @@ public final class Planner
 	}
 
 	/**
-	 * The note on a step with no route, then what the player lacks for it listed as missing items are. A target with no
-	 * walk node, or one no entry within the table's 200-tile walks reaches, is a gap in the walk data, not the player's.
+	 * Why nothing reaches the step: each shut way in (by quests, by items, a locked ride near it), "or" between them,
+	 * since opening any one is enough. A target with no walk node, or one no entry within the table's 200-tile walks
+	 * reaches, is a gap in the walk data, not the player's.
 	 */
 	private static List<String> noRouteNotes(PlanContext ctx, List<List<int[]>> orders)
 	{
@@ -317,18 +380,27 @@ public final class Planner
 		}
 		WalkTable table = ctx.table;
 		Set<Integer> targets = orders.get(0).stream().flatMapToInt(Arrays::stream).boxed().collect(toSet());
-		boolean noWalkData = targets.stream().anyMatch(n -> n == WalkTable.NO_NODE || !ctx.isTableNode(n) || table.reverseEnd(n) == table.reverseFrom(n));
+		boolean noWalkData = targets.stream().anyMatch(n -> n == WalkTable.NO_NODE || !ctx.isTableNode(n) || table.reverseStart[n + 1] == table.reverseStart[n]);
 		if (noWalkData)
 		{
-			return List.of("No route: the plugin has no way to this spot yet");
+			return List.of(NO_WALK_DATA);
 		}
 		Set<String> quests = lockingQuests(ctx, targets);
-		if (!quests.isEmpty())
+		List<String> shutByQuests = quests.isEmpty() ? List.of() : section(QUESTS_UNFINISHED, List.of(List.copyOf(quests)));
+		List<String> notes = new ArrayList<>();
+		for (List<String> way : List.of(shutByQuests, section(NOT_FOUND, lockingItems(ctx, targets)), blockedRideNotes(ctx)))
 		{
-			return section(QUESTS_UNFINISHED, List.of(List.copyOf(quests)));
+			if (way.isEmpty() || notes.containsAll(way))
+			{
+				continue;
+			}
+			if (!notes.isEmpty())
+			{
+				notes.add(OR);
+			}
+			notes.addAll(way);
 		}
-		List<List<String>> items = lockingItems(ctx, targets);
-		return !items.isEmpty() ? section(NOT_FOUND, items) : blockedRideNotes(ctx);
+		return notes.isEmpty() ? List.of(NO_ROUTE_FROM_WHAT_YOU_HAVE) : notes;
 	}
 
 	/**
@@ -338,9 +410,9 @@ public final class Planner
 	 */
 	private static List<List<String>> lockingItems(PlanContext ctx, Set<Integer> targets)
 	{
-		PlayerSnapshot judged = withBank(ctx);
+		PlayerSnapshot judged = ctx.owner();
 		Set<List<String>> missing = new LinkedHashSet<>();
-		shutWaysInto(ctx, ctx.gates[ctx.gates[PlanContext.BANKED] != null ? PlanContext.BANKED : PlanContext.NOT_BANKED], targets).flatMap(List::stream)
+		shutWaysInto(ctx, ctx.gates[ctx.widestBankState()], targets).flatMap(List::stream)
 			.map(gate -> ctx.judge("gate", gate, judged))
 			.filter(verdict -> !verdict.isAvailable() && verdict.getMissingItems().size() == verdict.getWhyNot().size())
 			.forEach(verdict -> missing.addAll(verdict.getMissingItems()));
@@ -351,20 +423,14 @@ public final class Planner
 	private static Stream<List<Requirements>> shutWaysInto(PlanContext ctx, WalkGates gates, Set<Integer> targets)
 	{
 		WalkTable table = ctx.table;
-		return targets.stream().flatMap(target -> IntStream.range(table.reverseFrom(target), table.reverseEnd(target)).boxed()
-			.flatMap(i -> gates.shutWays(table.reverseEntry(i)).stream()));
-	}
-
-	/** The player as a missing note judges them: with the bank, where it counts. */
-	private static PlayerSnapshot withBank(PlanContext ctx)
-	{
-		return ctx.in.getBanked() != null ? ctx.in.getBanked() : ctx.in.getPlayer();
+		return targets.stream().flatMap(target -> IntStream.range(table.reverseStart[target], table.reverseStart[target + 1]).boxed()
+			.flatMap(i -> gates.shutWays(table.reverseEntry[i]).stream()));
 	}
 
 	/** The way in the player lacks, from the nearest transport landing by a target (the Dragontooth boat's fare). */
 	private static List<String> blockedRideNotes(PlanContext ctx)
 	{
-		PlayerSnapshot judged = withBank(ctx);
+		PlayerSnapshot judged = ctx.owner();
 		List<WorldPoint> targets = ctx.in.getStep().getTargets();
 		return ctx.in.getCatalog().getTeleports().stream()
 			.filter(row -> row.getDestination() != null && distanceToNearest(row.getDestination(), targets) <= BLOCKED_RIDE_TILES)
@@ -373,7 +439,7 @@ public final class Planner
 			.filter(verdict -> !verdict.isAvailable() && !verdict.getWhyNot().isEmpty())
 			.findFirst()
 			.map(Planner::blockedRideLines)
-			.orElse(List.of("no route from what you have"));
+			.orElse(List.of());
 	}
 
 	/** What shuts the ride, as every missing note reads: items, levels, quests, then anything else. */
@@ -420,7 +486,7 @@ public final class Planner
 		{
 			if (!lines.isEmpty())
 			{
-				lines.add("or");
+				lines.add(OR);
 			}
 			lines.add("- " + wayLine(way));
 		}
@@ -483,7 +549,7 @@ public final class Planner
 			LabelSearch best = null;
 			for (List<int[]> order : orders)
 			{
-				LabelSearch search = run(new LabelSearch(ctx, order, area, first,
+				LabelSearch search = run(new LabelSearch(ctx, order, false, area, first,
 					goal -> identity.equals(RouteBuilder.build(ctx, goal).getIdentity()), rankLimit));
 				if (search.goal != null && beats(search, best))
 				{
@@ -496,11 +562,7 @@ public final class Planner
 		/** A lower rank, or at the same rank the better tie: nothing used up, then no spellbook change, then no bank stop. */
 		private static boolean beats(LabelSearch search, LabelSearch best)
 		{
-			if (search.goal == null || best == null || best.goal == null || search.goal.rank != best.goal.rank)
-			{
-				return rankOf(search) < rankOf(best);
-			}
-			return LabelSearch.TIE_ORDER.compare(search.goal, best.goal) < 0;
+			return search.goal != null && (best == null || best.goal == null || LabelSearch.RANK_ORDER.compare(search.goal, best.goal) < 0);
 		}
 
 		private static int rankOf(LabelSearch search)
@@ -510,7 +572,7 @@ public final class Planner
 
 		private LabelSearch run(List<int[]> order, int rankLimit)
 		{
-			return run(new LabelSearch(ctx, order, probes, area, rankLimit));
+			return run(new LabelSearch(ctx, order, probes, area, null, goal -> true, rankLimit));
 		}
 
 		private LabelSearch run(LabelSearch search)
@@ -548,19 +610,14 @@ public final class Planner
 				stageReached = false;
 				if (merge)
 				{
-					legs.set(legs.size() - 1, Leg.walk(last.getFrom(), leg.getTo(), last.getHalfTicks() + leg.getHalfTicks(), leg.getBookAfter()));
+					legs.set(legs.size() - 1, last.toBuilder().to(leg.getTo()).halfTicks(last.getHalfTicks() + leg.getHalfTicks()).bookAfter(leg.getBookAfter())
+						.exits(Stream.concat(last.getExits().stream(), leg.getExits().stream()).collect(toUnmodifiableList())).build());
 				}
 				else
 				{
 					legs.add(leg);
 				}
 				at = leg.getTo();
-			}
-			Map<String, Integer> spent = new LinkedHashMap<>();
-			for (LabelSearch.Label label : goal.chain())
-			{
-				tally(ctx, label.ref, spent);
-				tally(ctx, label.ref2, spent);
 			}
 			List<ItemUse> withdraw = withdraw(ctx, goal);
 			boolean banked = goal.b == PlanContext.BANKED;
@@ -578,8 +635,6 @@ public final class Planner
 				.depositFirst(depositFirst)
 				.openBankStart(banked && !bankLeg)
 				.startBook(ctx.homeBook)
-				.endBook(goal.endBook != null ? goal.endBook : LabelSearch.endBook(goal.k))
-				.spent(spent)
 				.build();
 		}
 
@@ -599,11 +654,47 @@ public final class Planner
 			}
 			Map<Integer, ItemUse> byItem = new LinkedHashMap<>(routeWithdraw(goal));
 			ctx.required.getWithdraw().forEach(use -> byItem.putIfAbsent(use.getItemId(), use));
+			Set<Integer> unused = unusedTakes(ctx, goal);
 			for (int gateItem : goal.withdrawn)
 			{
-				byItem.putIfAbsent(gateItem, new ItemUse(Container.BANK, gateItem, 1));
+				if (!unused.contains(gateItem))
+				{
+					byItem.putIfAbsent(gateItem, new ItemUse(Container.BANK, gateItem, 1));
+				}
 			}
 			return List.copyOf(byItem.values());
+		}
+
+		/**
+		 * The gates' tools the route took at its bank stop but walks through none of their gates with (a web's sword on a
+		 * route with no web). The search lets a stop that took nothing go only straight to a bank item's use, so a teleport
+		 * used legs later (the headgear back to Sherlock) is reached by a stop that took some tool. Likewise a stage's items
+		 * where the route does it elsewhere (the Arceuus blood altar's dark essence, on a route to the True Blood Altar).
+		 */
+		private static Set<Integer> unusedTakes(PlanContext ctx, LabelSearch.Label goal)
+		{
+			Set<Integer> unused = ctx.gates[PlanContext.BANKED].storedGateTools().stream().flatMapToInt(IntStream::of).boxed()
+				.collect(toCollection(HashSet::new));
+			IntStream.of(ctx.stageWithdraw()).forEach(unused::add);
+			goal.chain().stream().filter(label -> isArrival(ctx, label))
+				.forEach(label -> IntStream.of(ctx.stageWithdraw(label.parent.node, PlanContext.BANKED)).forEach(unused::remove));
+			WalkTable table = ctx.table;
+			for (LabelSearch.Label label : goal.chain())
+			{
+				LabelSearch.Label from = label.parent;
+				if (label.kind == Leg.Kind.WALK && from != null && ctx.isTableNode(from.node) && ctx.isTableNode(label.node))
+				{
+					IntStream.range(table.entryStart[from.node], table.entryStart[from.node + 1]).filter(e -> table.entryTo[e] == label.node)
+						.flatMap(e -> IntStream.of(ctx.gates[label.b].withdraw(e))).forEach(unused::remove);
+				}
+			}
+			return unused;
+		}
+
+		/** A label reached by doing a stage where its parent stands: on to the next leg, or the goal. */
+		private static boolean isArrival(PlanContext ctx, LabelSearch.Label label)
+		{
+			return label.parent != null && (label.leg != label.parent.leg || label.node == ctx.goal);
 		}
 
 		private static Map<Integer, ItemUse> routeWithdraw(LabelSearch.Label goal)
@@ -629,37 +720,38 @@ public final class Planner
 		}
 
 		/** Every unit a leg uses, tracked by the search or not. */
-		private static void tally(PlanContext ctx, TransportOptions.Edge ref, Map<String, Integer> spent)
-		{
-			for (int i = 0; ref != null && i < ref.res.length; i++)
-			{
-				spent.merge(ctx.resources.name(ref.res[i]), ref.amounts[i], Integer::sum);
-			}
-		}
-
 		private static Leg leg(PlanContext ctx, LabelSearch.Label label, WorldPoint at)
 		{
-			Book book = LabelSearch.bookOf(label.k);
+			Leg.LegBuilder leg = Leg.builder().kind(label.kind).from(at).to(at).halfTicks(label.edgeHalf).bookAfter(LabelSearch.bookOf(label.k));
 			switch (label.kind)
 			{
 				case TELEPORT:
-					return Leg.teleport(at, ((TransportOptions.Teleport) label.ref).row, label.edgeHalf, book);
+					return teleport(leg, label).build();
 				case SWAP_TELEPORT:
-					return Leg.swapTeleport(at, ((TransportOptions.Teleport) label.ref).row, ((TransportOptions.Change) label.ref2).change, label.edgeHalf, book);
+					return teleport(leg, label).change(((TransportOptions.Change) label.ref2).change).build();
 				case FAIRY_RING:
-					return Leg.fairyRing(at, ((TransportOptions.Teleport) label.ref).row, ((TransportOptions.Teleport) label.ref2).row, label.edgeHalf, book);
+					CatalogRow landing = ((TransportOptions.Teleport) label.ref2).row;
+					return leg.row(((TransportOptions.Teleport) label.ref).row).landing(landing).to(landing.getDestination()).build();
 				case SPELLBOOK_CHANGE:
-					return Leg.spellbookChange(at, ((TransportOptions.Change) label.ref).change, label.edgeHalf, book);
+					return leg.change(((TransportOptions.Change) label.ref).change).build();
 				case BANK:
-					return Leg.bank(at, label.edgeHalf, book);
+					return leg.build();
 				case WILDERNESS_EXIT:
 					// The exit's node has no tile, so its origin class is WILD0's: its own class says how far south it goes.
-					return Leg.wildernessExit(at, ctx.abstractClass(label.node).getExitY(), label.edgeHalf, book);
+					return leg.to(Leg.wildernessExitEnd(at, ctx.abstractClass(label.node).getExitY())).build();
 				case WALK:
-					return Leg.walk(at, ctx.tile(label.node), label.edgeHalf, book);
+					LabelSearch.Label from = label.parent;
+					boolean tableWalk = from != null && ctx.isTableNode(from.node) && ctx.isTableNode(label.node);
+					return leg.to(ctx.tile(label.node)).exits(tableWalk ? ctx.table.entryExits(from.node, label.node) : List.of()).build();
 				default:
 					throw new IllegalArgumentException("unhandled leg kind " + label.kind);
 			}
+		}
+
+		private static Leg.LegBuilder teleport(Leg.LegBuilder leg, LabelSearch.Label label)
+		{
+			CatalogRow row = ((TransportOptions.Teleport) label.ref).row;
+			return leg.row(row).to(row.getDestination());
 		}
 	}
 }

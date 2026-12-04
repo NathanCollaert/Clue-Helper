@@ -12,7 +12,9 @@ public enum BoxState
 	PUT_BACK(null, null),
 	WORKING("Working…",
 		"Ranking routes from what you have."),
-	ROUTES(null, null);
+	ROUTES(null, null),
+	/** A bundled data file was unreadable: nothing can be guided, so the player is asked to report it. */
+	NO_DATA("Couldn't load the plugin's data", "Report this as a bug");
 
 	final String title;
 	final String detail;
@@ -27,12 +29,16 @@ public enum BoxState
 	}
 
 	/** @param owesPutBack an ended emote's items are still carried and go back into its STASH unit */
-	public static BoxState of(boolean dormant, boolean coreActive, boolean hasStep, boolean owesPutBack,
-		boolean planning)
+	public static BoxState of(boolean dormant, boolean coreActive, boolean dataUnreadable, boolean hasStep,
+		boolean owesPutBack, boolean planning)
 	{
 		if (dormant || !coreActive)
 		{
 			return NO_CLUE;
+		}
+		if (dataUnreadable)
+		{
+			return NO_DATA;
 		}
 		if (!hasStep)
 		{

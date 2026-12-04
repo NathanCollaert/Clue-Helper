@@ -1,5 +1,6 @@
 package com.cluehelper.route;
 
+import com.cluehelper.transport.Exit;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
@@ -17,17 +18,17 @@ public final class WalkCosts
 	private static final int MAX_TILES = 200;
 	/** A node stands this close to an exit's landing. */
 	private static final int BESIDE_TILES = 2;
+	/** A wide gate's rows land side by side, a tile apart. */
+	private static final int SAME_GATE_TILES = 3;
 
 	final Ground ground;
-	@Getter
-	final WorldPoint start;
 	final WalkSearch search;
 
 	public static WalkCosts from(Ground ground, WorldPoint start)
 	{
-		WalkSearch search = new WalkSearch(ground, MAX_TILES, true);
-		search.run(WalkTable.pack(start), (tile, cost) -> UNREACHED);
-		return new WalkCosts(ground, start, search);
+		WalkSearch search = WalkSearch.endingAtExits(ground, MAX_TILES);
+		search.run(WalkTable.pack(start), WalkSearch.Stop.NEVER);
+		return new WalkCosts(ground, search);
 	}
 
 	/** The loaded scene the walk was searched over, its doors open; null when none was. */
@@ -64,10 +65,56 @@ public final class WalkCosts
 		if (search.cost(packed) != UNREACHED)
 		{
 			int via = search.via(packed);
-			return via != WalkSearch.NONE && ground.isExitRow(via) ? ground.exit(via) : null;
+			return ground.exitVia(via);
 		}
 		int landing = exitLandingBy(packed);
 		return landing == WalkSearch.NONE ? null : ground.exit(search.via(landing));
+	}
+
+	/**
+	 * The first exit a walk to {@code tile} goes through, though it walks on past it (the Heroes' Guild ladder on the way
+	 * to the STASH below it); else {@link #exitTo}.
+	 */
+	public Exit firstExitTo(WorldPoint tile)
+	{
+		int packed = tile == null ? WalkSearch.NONE : WalkTable.pack(tile);
+		if (tile == null || search.cost(packed) == UNREACHED)
+		{
+			return exitTo(tile);
+		}
+		Exit first = null;
+		for (int at = packed; at != WalkSearch.NONE; at = search.parent(at))
+		{
+			int via = search.via(at);
+			first = ground.isExitRow(via) ? ground.exit(via) : first;
+		}
+		return first;
+	}
+
+	/**
+	 * Of the exits like {@code exit} (another tile of the same gate), the one the walk reaches cheapest, the lowest tile of
+	 * equal ones; null for none. A route planned through either tile of a wide gate then shows the same one.
+	 */
+	public Exit cheapestAlike(Exit exit)
+	{
+		int target = WalkTable.pack(exit.getDestination());
+		int best = WalkSearch.NONE;
+		for (int landing : search.exitLandings())
+		{
+			boolean alike = WalkTable.tilesApart(landing, target) <= SAME_GATE_TILES
+				&& ground.exit(search.via(landing)).getText().equals(exit.getText());
+			if (alike && (best == WalkSearch.NONE || isCheaper(landing, best)))
+			{
+				best = landing;
+			}
+		}
+		return best == WalkSearch.NONE ? null : ground.exit(search.via(best));
+	}
+
+	private boolean isCheaper(int landing, int than)
+	{
+		int order = Integer.compare(search.cost(landing), search.cost(than));
+		return order < 0 || order == 0 && landing < than;
 	}
 
 	/**
@@ -76,9 +123,10 @@ public final class WalkCosts
 	 */
 	public int costNear(WorldPoint tile)
 	{
-		if (cost(tile) != UNREACHED)
+		int cost = cost(tile);
+		if (cost != UNREACHED)
 		{
-			return cost(tile);
+			return cost;
 		}
 		int near = ground.nearestBeside(tile, BESIDE_TILES, this::costOf);
 		return near == WalkSearch.NONE ? UNREACHED : costOf(near);
@@ -115,9 +163,7 @@ public final class WalkCosts
 		int bestCost = UNREACHED;
 		for (int landing : search.exitLandings())
 		{
-			boolean near = WalkSearch.plane(landing) == WalkSearch.plane(tile)
-				&& Math.max(Math.abs(WalkSearch.x(landing) - WalkSearch.x(tile)), Math.abs(WalkSearch.y(landing) - WalkSearch.y(tile))) <= BESIDE_TILES;
-			if (near && search.cost(landing) < bestCost)
+			if (WalkTable.tilesApart(landing, tile) <= BESIDE_TILES && search.cost(landing) < bestCost)
 			{
 				best = landing;
 				bestCost = search.cost(landing);

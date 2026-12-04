@@ -9,7 +9,6 @@ import com.cluehelper.transport.AvailabilityService;
 import com.cluehelper.route.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.Consumer;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.Getter;
@@ -33,8 +32,6 @@ public class HotColdService
 {
 	public static final String KEY = "hotColdLogs";
 	private static final int NO_CHECK = -1;
-	/** Ranking-only ticks on a feel in the Wilderness while the Wilderness is avoided. */
-	static final int WILDERNESS_PENALTY_TICKS = 20;
 	/** Local probes: every second tile out to this, then every fourth out to {@link #LOCAL_FAR}. */
 	private static final int LOCAL_NEAR = 8;
 	private static final int LOCAL_FAR = 32;
@@ -62,7 +59,6 @@ public class HotColdService
 	AvailabilityService availability;
 	PlannerRunner runner;
 	MemorySlot<FeelLogs> logs;
-	final List<Consumer<Planned>> planListeners = new CopyOnWriteArrayList<>();
 	final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
 	Runnable unregisterStep;
@@ -75,14 +71,11 @@ public class HotColdService
 	volatile HotColdPlan plan;
 	volatile Set<String> coreSpots = Set.of();
 	volatile boolean coreReset;
+	volatile WorldPoint coreSoleSpot;
 
-	/** A plan with what it was planned from, for replays. */
-	@lombok.Value
-	public static class Planned
-	{
-		ProbeJob job;
-		HotColdPlan plan;
-	}
+	/** What {@link #plan} was planned from. */
+	@Getter
+	volatile ProbeJob planJob;
 
 	@Inject
 	void init(MemoryStore memory, BackgroundThread executor, ClientThread clientThread)
@@ -112,12 +105,6 @@ public class HotColdService
 	{
 		listeners.add(listener);
 		return () -> listeners.remove(listener);
-	}
-
-	public Runnable addPlanListener(Consumer<Planned> listener)
-	{
-		planListeners.add(listener);
-		return () -> planListeners.remove(listener);
 	}
 
 	public void onConfigChanged()
@@ -258,10 +245,22 @@ public class HotColdService
 		{
 			coreSpots = Set.of();
 			coreReset = true;
+			coreSoleSpot = null;
 			return;
 		}
-		coreSpots = new HashSet<>(solver.getPossibleLocations()).stream().map(HotColdLocation::name).collect(Collectors.toUnmodifiableSet());
+		Set<HotColdLocation> left = new HashSet<>(solver.getPossibleLocations());
+		coreSpots = left.stream().map(HotColdLocation::name).collect(Collectors.toUnmodifiableSet());
+		coreSoleSpot = left.size() == 1 ? left.iterator().next().getWorldPoint() : null;
 		coreReset = solver.getLastWorldPoint() == null;
+	}
+
+	/**
+	 * Whether the Clue Scroll plugin draws its spade on the tile. It draws one on each spot it holds but stops at the first
+	 * outside the scene, so only a sole spot is sure to be marked.
+	 */
+	public boolean coreMarksSpade(WorldPoint tile)
+	{
+		return tile.equals(coreSoleSpot);
 	}
 
 	private void submit(Step step)
@@ -285,8 +284,6 @@ public class HotColdService
 			.here(carried && player.getPosition().getKind() == Position.Kind.WORLD ? player.getPosition().getTile() : null)
 			.local(carried ? localProbes(walk) : List.of())
 			.landingSearch(landingSearch)
-			.costs(ProbePlanner.Costs.builder()
-				.wildernessPenaltyTicks(landingSearch.getSettings().isAvoidWilderness() ? WILDERNESS_PENALTY_TICKS : 0).build())
 			.avoidWilderness(landingSearch.getSettings().isAvoidWilderness())
 			.stopWildernessClues(landingSearch.getSettings().isStopWildernessClues())
 			.build();
@@ -303,7 +300,7 @@ public class HotColdService
 		plan = planned;
 		probeTarget.set(target(planned));
 		routes.onTravelStepChanged();
-		planListeners.forEach(listener -> listener.accept(new Planned(job, planned)));
+		planJob = job;
 		listeners.forEach(Runnable::run);
 	}
 
@@ -406,12 +403,8 @@ public class HotColdService
 	private Reading reading(DeviceLine line)
 	{
 		int coord = client.getVarpValue(VarPlayerID.TRAIL_HOTCOLD_LAST_CHECK_COORD);
-		if (coord == NO_CHECK)
-		{
-			WorldPoint tile = player.getPosition().getTile();
-			return new Reading(tile.getX(), tile.getY(), tile.getPlane(), line.getBand(), line.getComparison());
-		}
-		return new Reading(coord >> 14 & 0x3FFF, coord & 0x3FFF, coord >> 28 & 3, line.getBand(), line.getComparison());
+		WorldPoint tile = coord == NO_CHECK ? player.getPosition().getTile() : WorldPoint.fromCoord(coord);
+		return new Reading(tile.getX(), tile.getY(), tile.getPlane(), line.getBand(), line.getComparison());
 	}
 
 	/** Carried, or in the remembered bank: the probe routes then start with a bank stop for it. */

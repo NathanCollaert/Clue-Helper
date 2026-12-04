@@ -1,2 +1,11 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# The baked data and its sources are compared as text with what the bake writes, which is LF on every machine.
+*.json text eol=lf
+*.jsonl text eol=lf
+*.tsv text eol=lf
+*.txt text eol=lf
+*.properties text eol=lf
+*.bin binary
+*.gz binary
+*.zip binary

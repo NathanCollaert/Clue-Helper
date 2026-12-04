@@ -1,11 +1,9 @@
 package com.cluehelper.step;
 
-import com.cluehelper.guide.SubStep;
-import com.cluehelper.hotcold.Spot;
+import com.cluehelper.BundledData;
+import com.cluehelper.player.Book;
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.*;
 import lombok.*;
@@ -15,8 +13,8 @@ import static java.util.stream.Collectors.*;
 
 /**
  * Gson fills this from {@code steps.json}, baked by the test source set's {@code StepLoader} from the step files
- * Clue-Helper-Tools/tools/steps/generate.py writes: field names are its JSON keys. Keys iterate in sorted order, which
- * the golden routes' sample depends on.
+ * Clue-Helper-Tools writes: field names are its JSON keys. Keys iterate in sorted order, which the golden routes' sample
+ * depends on.
  */
 public final class StepIndex
 {
@@ -30,18 +28,7 @@ public final class StepIndex
 
 	public static StepIndex read(Gson gson)
 	{
-		try (InputStream in = StepIndex.class.getResourceAsStream(FILE))
-		{
-			if (in == null)
-			{
-				throw new IllegalStateException(FILE + " is missing");
-			}
-			return gson.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), StepIndex.class);
-		}
-		catch (IOException e)
-		{
-			throw new IllegalStateException("can't read " + FILE, e);
-		}
+		return BundledData.read(gson, StepIndex.class, FILE);
 	}
 
 	public static StepIndex empty()
@@ -61,18 +48,10 @@ public final class StepIndex
 		public static final Entry NONE = new Entry();
 
 		String tier;
-		/** The task as the box says it, when the clue's own wording is too long; null to use the clue's. */
-		String act;
-		/** The option the step's NPC is clicked with when it isn't Talk-to (the Monk of Entrana's Take-boat); null for a talk. */
-		String npcOption;
 		/** Which quest places the step's NPC for each player (Viggora); null for an NPC always at its targets. */
 		LearnPlace learnPlace;
-		List<CacheRow> rows = List.of();
 		List<WorldPoint> tiles = List.of();
 		List<Target> targets = List.of();
-		List<Combat> combat = List.of();
-		Challenge challenge;
-		Music music;
 		Stash stash;
 		/** Hand data: where a step with no tile (a kill task) is done. */
 		Area area;
@@ -83,24 +62,16 @@ public final class StepIndex
 		List<Gear> gear = List.of();
 		/** Hand data: where the step's NPC wanders far from core's tile (Wingstone across the desert); null for most. */
 		Wander wander;
-		WayIn entry;
+		@SerializedName("entry")
+		WayIn wayIn;
 		/** Hand data: how to get to a target no route reaches (a Sailing island); null for the rest. */
 		String reach;
-		List<Place> places;
-		/** Sherlock's items worn for the task (the lumberjack outfit), by core's names for them. */
-		List<String> wear = List.of();
 		/** Core's items the task can do without (a rake for a weeded patch), by core's names for them. */
 		List<String> optional = List.of();
 		/** Core's items the task does without from these skill levels on (a harpoon, fishing barehanded), by core's names. */
 		Map<String, List<Level>> optionalFrom = Map.of();
 		/** Core's items the task does without once one of these varbits is set (a rake after buying auto-weed), by core's names. */
 		Map<String, List<Integer>> optionalWith = Map.of();
-		/** What is done at the place before the task, in order: Alry's bird, then king worms for aerial fishing. */
-		List<Before> before = List.of();
-		/** Other places the key's NPCs are killed, beside the cache's key tile: any chicken drops the Seers' key. */
-		List<WorldPoint> keyAlso = List.of();
-		/** The task's line while something is carried, the first that matches: reanimate the head, then kill what rises. */
-		List<Phase> phases = List.of();
 		/** Once one of these is owned the task is done anywhere: a sacred eel needs only a knife, not Zul-Andra's spots. */
 		List<Integer> anywhereWith = List.of();
 		/** The task travels to one of the player's planted spirit trees: the route ends with the teleport to the first grown one. */
@@ -116,15 +87,17 @@ public final class StepIndex
 		/** The spell the task casts (Lvl-5 Enchant), or null. */
 		Cast cast;
 		/** The spellbook the task is done on, or null for any. */
-		String book;
-		/** The option the task picks in an interface, or null. */
-		Choose choose;
-		String floor;
-		String note;
+		Book book;
 		/** Quest steps: never guided. */
 		boolean hidden;
 		/** The skill levels the task itself needs; boosts count. */
 		List<Level> levels = List.of();
+		/** Hand data: what else the task needs, all of it: quests finished and varbits set (Jorral gives the device after Making History). */
+		List<Need> needs = List.of();
+		/** Hand data: the track a music clue plays; null for every other step. */
+		Music music;
+		/** Hand data: ids core accepts for the task's items that the game doesn't (an ornament whip for Sherlock's abyssal demons). */
+		Set<Integer> rejects = Set.of();
 		/** Baked: the places visited in turn, the last ({@link Stage.Kind#FINAL}) core's targets; empty for one place. */
 		List<Stage> stages = List.of();
 		/** Baked: what is done once at the step, {@link Step#NPC_NAME} for core's name of its NPC (see guide's Acts). */
@@ -135,14 +108,21 @@ public final class StepIndex
 		Set<Integer> arriveNpcs = Set.of();
 		/** Baked: how many of an item core's requirements ask for, by item id, where it is more than one (3 mithril bars). */
 		Map<Integer, Integer> amounts = Map.of();
-
-		static Entry of(String tier, List<CacheRow> rows)
-		{
-			Entry entry = new Entry();
-			entry.tier = tier;
-			entry.rows = List.copyOf(rows);
-			return entry;
-		}
+		/** Baked: the step's NPC only drops the key for its object, so the step is done at the object. */
+		boolean keyFromNpc;
+		/** Baked: the prayer a Sherlock task turns on, or null. */
+		Prayer prayer;
+		/**
+		 * Baked for a master cryptic: the stage it is as one part of a three-step. {@link Step#NPC_NAME} stands for an NPC
+		 * whose name changes with a quest (the Warriors' Guild doorman).
+		 */
+		Stage part;
+		/** Baked: what is done at the place before the task, in order (Alry's bird, then king worms for aerial fishing). */
+		List<SubStep> beforeActs = List.of();
+		/** Baked: the monsters that attack at the step (a double agent, a hot/cold spot's mage). */
+		Set<Integer> enemies = Set.of();
+		/** Baked: the seeds a planting task plants, outlined at the task. */
+		List<Integer> plantItems = List.of();
 
 		/** A step of the plugin's own, done by these acts alone (a master clue dropped where another is picked up). */
 		public static Entry ofActs(List<SubStep> acts)
@@ -152,10 +132,11 @@ public final class StepIndex
 			return entry;
 		}
 
-		/** A three-step: every part's rows, and what its unsolved parts need. */
-		static Entry ofParts(String tier, List<CacheRow> rows, List<Entry> unsolved)
+		/** A three-step: what its unsolved parts need. */
+		static Entry ofParts(String tier, List<Entry> unsolved)
 		{
-			Entry entry = of(tier, rows);
+			Entry entry = new Entry();
+			entry.tier = tier;
 			entry.requires = unsolved.stream().flatMap(part -> part.getRequires().stream()).collect(toUnmodifiableList());
 			entry.gear = unsolved.stream().flatMap(part -> part.getGear().stream()).collect(toUnmodifiableList());
 			return entry;
@@ -166,7 +147,7 @@ public final class StepIndex
 		{
 			List<String> names = new ArrayList<>();
 			getGear().forEach(item -> names.add(item.getName()));
-			if (entry == null)
+			if (wayIn == null)
 			{
 				wornRequires().forEach(need -> names.add(need.getName()));
 			}
@@ -190,17 +171,6 @@ public final class StepIndex
 		{
 			return requiresFor(finished).stream().filter(need -> need.isWear() && !need.isCarriedInstead(carriedIds))
 				.collect(toList());
-		}
-
-		public List<Place> getPlaces()
-		{
-			return places == null ? List.of() : places;
-		}
-
-		/** True when hand data says where the task is done; an empty list then means anywhere. */
-		public boolean hasPlaces()
-		{
-			return places != null;
 		}
 	}
 
@@ -230,47 +200,17 @@ public final class StepIndex
 		int key = -1;
 		/** Where the key's NPCs are killed. */
 		WorldPoint keyTile;
-		String text;
-		/** An object's name when talking is all it does (the spirit tree); null otherwise. */
-		String talkTo;
-		/** A loc target's object ids: its own and the cache's fallback form. */
-		Set<Integer> locs = Set.of();
-	}
-
-	@Getter
-	public static final class Combat
-	{
-		String text;
-		List<Integer> npcs = List.of();
-	}
-
-	/** The puzzle or light box a challenge hands over; {@code box} is null for a question, whose answer core shows. */
-	@Getter
-	public static final class Challenge
-	{
-		String box;
-	}
-
-	@Getter
-	public static final class Music
-	{
-		String track;
-		/** Where the track unlocks. */
-		String unlock;
 	}
 
 	@Getter
 	public static final class Stash
 	{
-		int object;
 		WorldPoint tile;
 	}
 
 	@Getter
 	public static final class Area
 	{
-		int radius;
-		String text;
 		/** The main spawn first, then the others the route may go to instead. */
 		List<WorldPoint> tiles = List.of();
 	}
@@ -312,33 +252,65 @@ public final class StepIndex
 		}
 	}
 
-	/** An NPC's option or a ground item to pick up before the task, done once one of {@code held} is carried or worn. */
+	/** The skills a way-in item's ids each need a level in, and that level by id (the logs of a pyre ship). */
 	@Getter
-	public static final class Before
+	public static final class ItemLevels
 	{
-		String text;
-		List<Integer> npcs = List.of();
-		String option;
-		int groundItem = -1;
-		List<Integer> held = List.of();
-		/** Items it is done with in the inventory (sacred oil on the logs), highlighted there. */
-		List<Integer> items = List.of();
-		/** Done anywhere, so before the walk to the place rather than at it. */
-		boolean anywhere;
-		/** Objects it is done on with {@code option} (the pyre site's Construct). */
-		List<Integer> objects = List.of();
-		/** Done once none of these is carried any more (the mangled bones, built into the pyre ship); else by {@code held}. */
-		List<Integer> gone = List.of();
+		List<Skill> skills = List.of();
+		Map<Integer, Integer> byId = Map.of();
+
+		public boolean isUsableAt(int id, ToIntFunction<Skill> level)
+		{
+			return skills.stream().allMatch(skill -> level.applyAsInt(skill) >= byId.getOrDefault(id, 0));
+		}
 	}
 
-	/** The task's line while any of {@code whileCarried} is carried. */
+	/** A quest to finish or start, or a varbit or varp that must hold a value, before the task can be done. */
 	@Getter
-	public static final class Phase
+	public static final class Need
 	{
+		/** Null for a var need. */
+		Quest quest;
+		/** The quest only has to be started (Falo talks once The Fremennik Trials is under way). */
+		boolean started;
+		/** A quest's progress kept in a varp rather than a varbit (Priest in Peril's); zero for a varbit need. */
+		int varp;
+		Compare compare = Compare.EQUALS;
+		/** For {@link Compare#NOT_BETWEEN}: the first value that meets the need again. */
+		int until;
+		int varbit;
+		int value;
+		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
 		String text;
-		List<Integer> whileCarried = List.of();
-		/** The option the phase clicks on the task's object (the pyre's Build); null for the task's own. */
-		String option;
+
+		public enum Compare
+		{
+			EQUALS,
+			/** A quest at or past a stage. */
+			AT_LEAST,
+			/** Not in a stretch of a quest (Song of the Elves from its start until Seren is beaten). */
+			NOT_BETWEEN
+		}
+
+		public boolean isMetBy(int current)
+		{
+			switch (compare)
+			{
+				case EQUALS:
+					return current == value;
+				case AT_LEAST:
+					return current >= value;
+				case NOT_BETWEEN:
+					return current < value || current >= until;
+			}
+			throw new IllegalStateException("unknown comparison " + compare);
+		}
+	}
+
+	@Getter
+	public static final class Music
+	{
+		String track;
 	}
 
 	@Getter
@@ -346,15 +318,6 @@ public final class StepIndex
 	{
 		Skill skill;
 		int level;
-	}
-
-	/** An interface's option, found by its text since its slot varies, and the button that confirms it. */
-	@Getter
-	public static final class Choose
-	{
-		int root;
-		String text;
-		int confirm;
 	}
 
 	/** A spell cast on an item: its spellbook buttons in click order (a group, then the spell), and the items. */
@@ -369,10 +332,13 @@ public final class StepIndex
 	@Getter
 	public static final class Making
 	{
+		/** Null when nothing is done before the product is picked (the tablet lectern). */
 		String text;
 		List<List<Integer>> items = List.of();
-		/** The product to pick in the "How many do you wish to make?" box; -1 when the step has none. */
+		/** The product to pick in the "How many do you wish to make?" box or a product screen; -1 when the step has none. */
 		int make = -1;
+		/** The button that confirms the product, outlined with it; -1 when picking it makes it. */
+		int confirm = -1;
 	}
 
 	/** Core's item {@code instead}, or one of each group of {@code all}. */
@@ -396,22 +362,16 @@ public final class StepIndex
 	@Getter
 	public static final class Gear
 	{
-		String bonus;
+		GearBonus bonus;
 		int atLeast;
 		String name;
-
-		public GearBonus getBonus()
-		{
-			return GearBonus.valueOf(bonus);
-		}
 	}
 
 	/** The quest that places the step's NPC at one of its targets for each player. */
 	@Getter
 	public static final class LearnPlace
 	{
-		/** A {@link net.runelite.api.Quest} name. */
-		String quest;
+		Quest quest;
 	}
 
 	/** An NPC's option that puts a worn requirement on, where the item has no Wear of its own (Larry's Tuxedo-time). */
@@ -433,7 +393,7 @@ public final class StepIndex
 		PutOn putOn;
 		List<Integer> ids = List.of();
 		String name;
-		/** Brought only by a player owning one, the first owned of {@link #ids} (the strange old lockpick, least charged first). */
+		/** Brought only by a player owning one of {@link #ids} (a nose peg); with {@link #firstPreferred}, the first owned. */
 		boolean broughtIfOwned;
 		/** Worn to go in (a diving helmet), not just carried (a spade). */
 		boolean wear;
@@ -444,14 +404,18 @@ public final class StepIndex
 		From from;
 		/** A quest whose finishing makes it unneeded (Monkey Madness II, for the Elder Guard's greegree); null for none. */
 		@Getter(AccessLevel.NONE)
-		String unlessQuest;
+		Quest unlessQuest;
+		/** Levels an id of the item needs, so a log is only asked for when the player can use it; null when no id needs one. */
+		ItemLevels itemLevels;
+		/** Of the ids the player owns more than one, the first listed is the one brought (a tinderbox over a bow). */
+		boolean firstPreferred;
 		/** {@code [varbit, value]} pairs that, all met, make it unneeded (God Wars' ropes, tied for good); empty for none. */
 		@Getter(AccessLevel.NONE)
 		List<int[]> unlessVarbits = List.of();
 
 		public boolean isWaivedBy(Predicate<Quest> finished)
 		{
-			return unlessQuest != null && finished.test(Quest.valueOf(unlessQuest));
+			return unlessQuest != null && finished.test(unlessQuest);
 		}
 
 		public boolean isWaivedByVarbits(IntUnaryOperator varbit)
@@ -467,7 +431,7 @@ public final class StepIndex
 
 	/**
 	 * The way into a target's area: the object to use (-1 for none) and the box that counts as inside. The walk data
-	 * holds it as a walk row (Clue-Helper-Tools/tools/walk), so routes already pass through it.
+	 * holds it as a walk row (made in Clue-Helper-Tools), so routes already pass through it.
 	 */
 	@Getter
 	public static final class WayIn
@@ -498,6 +462,8 @@ public final class StepIndex
 		List<String> dialogue = List.of();
 		/** Ground items to pick up part way in before going on (the Mogre Camp's rocks); null when none. */
 		PickUp pickUp;
+		/** Kg the player must weigh less than to go in (the dive to the Mogre Camp); 0 for no limit. */
+		int maxWeight;
 		/** Its gear goes on at the way in, not before the walk there (a sled is only ridden at the top). */
 		boolean gearThere;
 		/** Entered at one of several places, the one used last remembered (the Barrows crypt with the tunnel). */
@@ -508,6 +474,8 @@ public final class StepIndex
 		String forgetOn;
 		/** For a remembered way: its line once the place is known. */
 		String rememberedAct;
+		/** For a remembered way: the line after trying a place that doesn't lead in, and the way back out of it; null for none. */
+		WrongPlace wrongPlace;
 
 		/** The line on the way's own floors. */
 		public String getPartWayLine()
@@ -527,6 +495,16 @@ public final class StepIndex
 		}
 	}
 
+	/** The game's {@code line} on trying a wrong place (a crypt without the tunnel), then {@code option} on {@code objects} out. */
+	@Getter
+	public static final class WrongPlace
+	{
+		String line;
+		List<Integer> objects = List.of();
+		String option;
+		String act;
+	}
+
 	/** {@code count} of ground item {@code id}, then {@code option} on one of {@code objects} to go on. */
 	@Getter
 	public static final class PickUp
@@ -540,53 +518,27 @@ public final class StepIndex
 		String then;
 		/** Where the game counts them when they don't go to the inventory (under water); -1 for none. */
 		int varbit = -1;
-		/** Where they lie: the game shows ground items only near the player, so these lead the way until they show. */
-		List<WorldPoint> spawnTiles = List.of();
+		/** Where they lie, edged on the ground: the line leads into it, and each one in sight is outlined. */
+		Box area;
 	}
 
 	@Getter
 	public static final class Place
 	{
-		WorldPoint tile;
-		String text;
 		/** What the task is done on there (an anvil), outlined; empty for a place with nothing to click. */
 		List<Integer> objects = List.of();
-		/** Who the task is done on there (a dust devil, a fishing spot), outlined. */
-		List<Integer> npcs = List.of();
-		@Getter(AccessLevel.NONE)
-		List<String> click;
-		/** Core's items this place takes others in place of (pure essence for fragments at the True Blood Altar). */
-		List<Alternative> uses = List.of();
-		/** A patch that must be grown for this place to count; null for a place always there. */
-		String grown;
 		/** The area the task works anywhere in (the Dark Altar's reanimation ground); null for a place that is a tile. */
 		Box span;
-		/** The chat options to pick, in order, after the click. */
-		List<String> dialogue = List.of();
 
 		public boolean spans(WorldPoint at)
 		{
 			return Box.within(span, at);
 		}
-
-		/** The menu option that does the task on the place's objects or NPCs ("Chop down"), or null. */
-		public String getOption()
-		{
-			return click == null || click.size() < 2 ? null : click.get(0);
-		}
 	}
 
-	/** An NPC killed for a way in's item: where it stands and what the stage says. */
-	@Getter
+	/** An NPC killed for a way in's item: the bake turns it into the step's kill stage. */
 	public static final class From
 	{
-		List<Integer> npcs = List.of();
-		/** An object the item is had from (the Elemental Workshop's bookcase), instead of an NPC that drops it. */
-		List<Integer> objects = List.of();
-		/** The object's option; an NPC is attacked. */
-		String option;
-		WorldPoint tile;
-		String text;
 	}
 
 }

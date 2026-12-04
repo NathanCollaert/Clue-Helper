@@ -1,7 +1,7 @@
 package com.cluehelper.guide;
 
 import com.cluehelper.player.PositionRules;
-import com.cluehelper.step.StepRequirements;
+import com.cluehelper.step.*;
 import java.util.*;
 import javax.inject.*;
 import lombok.Value;

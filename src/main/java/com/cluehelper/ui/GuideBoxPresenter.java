@@ -1,8 +1,7 @@
 package com.cluehelper.ui;
 
-import com.cluehelper.ClueHelperConfig;
-import com.cluehelper.guide.EasyTeleportsNames;
-import com.cluehelper.guide.StepGuide;
+import com.cluehelper.*;
+import com.cluehelper.guide.*;
 import com.cluehelper.hotcold.*;
 import com.cluehelper.link.*;
 import com.cluehelper.memory.BankMemory;
@@ -44,15 +43,34 @@ public class GuideBoxPresenter
 	@Inject
 	GuideOverlay overlay;
 	@Inject
-	EasyTeleportsNames easyTeleportsNames;
+	BundledData bundledData;
+	boolean shownWorking;
+	List<Object> shownLines = List.of();
+
+	/** Call each tick: the box again once the planner starts or stops working, or a line from outside the plan changes. */
+	public void refreshIfChanged()
+	{
+		List<Object> lines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes(), guide.getPrayerWarning());
+		if (planner.isWorking() != shownWorking || !lines.equals(shownLines))
+		{
+			shownWorking = planner.isWorking();
+			shownLines = lines;
+			refresh();
+		}
+	}
 
 	public void refresh()
 	{
-		GuideBox box = GuideBox.of(boxState(), routes.getPlan(), guide.getRoute(), easyTeleportsNames.named(guide.getCurrent()),
-			config.showNextStep() ? easyTeleportsNames.named(guide.getNext()) : null, stuckBookOnF2p(), prompts());
+		GuideBox box = GuideBox.of(boxState(), routes.getPlan(), guide.getRoute(), guide.getCurrent(),
+			config.showNextStep() ? guide.getNext() : null, stuckBookOnF2p(), prompts());
 		GuideBox atStep = guide.isAtStep() ? box.atTheStep() : box;
 		List<String> notes = new ArrayList<>(atStep.getNotes());
 		notes.addAll(threeStepSwap.notes());
+		String prayerWarning = guide.getPrayerWarning();
+		if (prayerWarning != null)
+		{
+			notes.add(prayerWarning);
+		}
 		GuideBox.GuideBoxBuilder shown = atStep.toBuilder().headline(threeStepSwap.headline()).notes(List.copyOf(notes));
 		if (repeatsCoreSolution(atStep.getNowDetail()))
 		{
@@ -74,8 +92,8 @@ public class GuideBoxPresenter
 
 	private BoxState boxState()
 	{
-		return BoxState.of(isDormant(), clueLink.isActive(), clueLink.hasStep(), guide.owesStashPutBack(),
-			planner.isWorking());
+		return BoxState.of(isDormant(), clueLink.isActive(), bundledData.isUnreadable(), clueLink.hasStep(),
+			guide.owesStashPutBack(), planner.isWorking());
 	}
 
 	private boolean isDormant()
@@ -96,8 +114,7 @@ public class GuideBoxPresenter
 		{
 			return null;
 		}
-		HotColdTier tier = HotColdTier.of(step.getTier());
-		return HotColdView.of(new HotColdView.Inputs(plan, hotCold.spotsOf(tier), tier, hotCold.hitpoints()));
+		return HotColdView.of(plan, hotCold.spotsOf(plan.getTier()), hotCold.hitpoints());
 	}
 
 	private GuideBox.Prompts prompts()

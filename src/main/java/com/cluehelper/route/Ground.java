@@ -1,8 +1,10 @@
 package com.cluehelper.route;
 
+import com.cluehelper.transport.Exit;
 import java.util.Arrays;
 import java.util.function.*;
 import lombok.*;
+import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 
 /**
@@ -13,11 +15,12 @@ import net.runelite.api.coords.WorldPoint;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Ground
 {
-	private static final int[] NO_ROWS = new int[0];
 	private static final int WORLD_TILE_LIMIT = 150_000;
 
 	final WorldMap map;
+	@Getter(AccessLevel.PACKAGE)
 	final LoadedScene scene;
+	@PackagePrivate
 	final WalkTable table;
 	final IntPredicate rowOpen;
 
@@ -31,11 +34,6 @@ public final class Ground
 	public static Ground sceneOnly(LoadedScene scene)
 	{
 		return new Ground(null, scene, null, row -> false);
-	}
-
-	LoadedScene getScene()
-	{
-		return scene;
 	}
 
 	/** Past this many tiles reached, a search gives up on its goal. */
@@ -124,20 +122,10 @@ public final class Ground
 	{
 		if (table == null)
 		{
-			return NO_ROWS;
+			return IntList.EMPTY;
 		}
 		int[] rows = table.rowsFrom(tile);
-		return rows.length == 0 ? NO_ROWS : Arrays.stream(rows).filter(rowOpen).toArray();
-	}
-
-	int rowDestination(int row)
-	{
-		return table.rowDestTile(row);
-	}
-
-	boolean isExitRow(int row)
-	{
-		return table.isExitRow(row);
+		return rows.length == 0 ? IntList.EMPTY : Arrays.stream(rows).filter(rowOpen).toArray();
 	}
 
 	Exit exit(int row)
@@ -145,9 +133,15 @@ public final class Ground
 		return table.exit(table.rowOrigin(row), table.rowDest(row));
 	}
 
-	int rowCost(int row)
+	/** The exit a tile was reached by, or null when it was walked to or reached by another row. */
+	Exit exitVia(int row)
 	{
-		return table.rowCost(row);
+		return isExitRow(row) ? exit(row) : null;
+	}
+
+	boolean isExitRow(int row)
+	{
+		return row != WalkSearch.NONE && table.rowIsExit[row];
 	}
 
 	private boolean inScene(int x, int y, int plane)

@@ -1,33 +1,56 @@
 package com.cluehelper;
 
+import com.cluehelper.player.RuneModel;
 import com.cluehelper.route.WalkData;
 import com.cluehelper.step.StepIndex;
 import com.cluehelper.transport.Catalog;
 import com.google.gson.*;
-import java.io.IOException;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
 import javax.inject.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-/** The data files the plugin ships, read off the client thread from start-up on. */
+/** The data files the plugin ships, read off the client thread from the plugin's first start on. */
 @Slf4j
 @Singleton
 public class BundledData
 {
 	@Getter
-	final CompletableFuture<Catalog> catalog;
-	final CompletableFuture<StepIndex> steps;
+	final CompletableFuture<Catalog> catalog = new CompletableFuture<>();
+	final CompletableFuture<StepIndex> steps = new CompletableFuture<>();
 	/** Null inside when the walk data is unreadable: no routes are planned. */
 	@Getter
-	final CompletableFuture<WalkData> walk;
-
+	final CompletableFuture<WalkData> walk = new CompletableFuture<>();
+	/** Null inside when the rune data is unreadable: the player is never read. */
+	@Getter
+	final CompletableFuture<RuneModel> runes = new CompletableFuture<>();
+	/** A data file could not be read, so the guide has nothing to work from. */
+	@Getter
+	volatile boolean unreadable;
 	@Inject
-	BundledData(BackgroundThread executor, Gson gson)
+	BackgroundThread executor;
+	@Inject
+	Gson gson;
+	boolean loading;
+
+	/** Call from start-up: RuneLite also creates the plugins it never starts, and those should read nothing. */
+	void load()
 	{
-		catalog = CompletableFuture.supplyAsync(() -> catalogOrEmpty(gson), executor);
-		steps = CompletableFuture.supplyAsync(() -> stepsOrEmpty(gson), executor);
-		walk = CompletableFuture.supplyAsync(() -> walkOrNull(gson), executor);
+		if (loading)
+		{
+			return;
+		}
+		loading = true;
+		executor.execute(() -> catalog.complete(orElse(() -> Catalog.read(gson), Catalog.EMPTY,
+			"catalog is unreadable: no teleports will be offered")));
+		executor.execute(() -> steps.complete(orElse(() -> StepIndex.read(gson), StepIndex.empty(),
+			"step data is unreadable: every step resolves as unknown")));
+		executor.execute(() -> walk.complete(orElse(() -> WalkData.load(gson), null,
+			"walk data is unreadable: no routes will be planned")));
+		executor.execute(() -> runes.complete(orElse(() -> RuneModel.read(gson), null,
+			"rune data is unreadable: the player is never read")));
 	}
 
 	/** Blocks while the load is still running, which only a step right after start-up can hit. */
@@ -36,42 +59,42 @@ public class BundledData
 		return steps.join();
 	}
 
-	private static Catalog catalogOrEmpty(Gson gson)
+	/** A JSON resource beside {@code type}; missing or unreadable is an {@link IllegalStateException}. */
+	public static <T> T read(Gson gson, Class<T> type, String file)
 	{
-		try
+		try (InputStream in = open(type, file))
 		{
-			return Catalog.read(gson);
+			return gson.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8), type);
 		}
-		catch (IllegalStateException | JsonParseException e)
+		catch (IOException e)
 		{
-			log.warn("the bundled catalog is unreadable: no teleports will be offered", e);
-			return Catalog.EMPTY;
+			throw new IllegalStateException("can't read " + file, e);
 		}
 	}
 
-	private static StepIndex stepsOrEmpty(Gson gson)
+	/** A resource beside {@code type}; missing is an {@link IllegalStateException}. */
+	public static InputStream open(Class<?> type, String file)
 	{
-		try
+		InputStream in = type.getResourceAsStream(file);
+		if (in == null)
 		{
-			return StepIndex.read(gson);
+			throw new IllegalStateException(file + " is missing");
 		}
-		catch (IllegalStateException | JsonParseException e)
-		{
-			log.warn("the bundled step data is unreadable: every step resolves as unknown", e);
-			return StepIndex.empty();
-		}
+		return in;
 	}
 
-	private static WalkData walkOrNull(Gson gson)
+	/** Runs on the load thread, so any failure falls back rather than leaving the future failed. */
+	private <T> T orElse(Callable<T> read, T fallback, String failure)
 	{
 		try
 		{
-			return WalkData.load(gson);
+			return read.call();
 		}
-		catch (IOException | RuntimeException e)
+		catch (Exception e)
 		{
-			log.warn("the bundled walk data is unreadable: no routes will be planned", e);
-			return null;
+			log.warn("the bundled {}", failure, e);
+			unreadable = true;
+			return fallback;
 		}
 	}
 }

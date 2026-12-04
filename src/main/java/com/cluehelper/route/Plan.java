@@ -26,6 +26,8 @@ public class Plan
 	String danger;
 	@Builder.Default
 	List<String> requirementNotes = List.of();
+	/** The step can't be done with what the player has: the requirement notes say why. */
+	boolean blocked;
 	long searchNanos;
 	int labels;
 }

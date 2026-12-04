@@ -1,5 +1,6 @@
 package com.cluehelper.player;
 
+import java.util.Locale;
 import lombok.Value;
 
 @Value
@@ -13,6 +14,6 @@ public class ItemUse
 	@Override
 	public String toString()
 	{
-		return quantity + "x" + itemId + "@" + container.name().toLowerCase();
+		return quantity + "x" + itemId + "@" + container.name().toLowerCase(Locale.ROOT);
 	}
 }

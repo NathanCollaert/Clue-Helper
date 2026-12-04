@@ -1,72 +1,49 @@
 package com.cluehelper.guide;
 
-import com.cluehelper.memory.*;
+import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.Category;
-import java.awt.event.KeyEvent;
 import java.util.*;
 import javax.inject.*;
 import lombok.Getter;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.AnimationID;
-import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
-import net.runelite.client.callback.ClientThread;
-import net.runelite.client.input.*;
+import net.runelite.api.gameval.VarbitID;
 
 /**
- * Client thread, but for the key listener. An obelisk takes Set Destination and its list line, then Teleport to
- * Destination, then a wait on the platform. The game keeps one destination for every obelisk but shows it nowhere, so
- * the last one picked is remembered, as its line in the list: every obelisk lists the same destinations in the same
- * order. Only a pick sets it: the list also closes on Escape or a walk away.
+ * Client thread. An obelisk takes Set Destination and its list line, then Teleport to Destination, then a wait on the
+ * platform. The game keeps one destination for every obelisk in a varbit, sent from login.
  */
 @Singleton
-final class ObeliskDestination implements KeyListener
+final class ObeliskDestination
 {
 	private static final String SET = "Set Destination";
 	private static final String TELEPORT = "Teleport to Destination";
-	private static final String KEY = "obeliskDestinationLine";
-	private static final String LIST_TITLE = "Select Obelisk destination";
+	/**
+	 * Each value of the destination varbit, from 1, names a destination rather than its line in the list. It reads 0
+	 * for a moment at login and on a hop, before the game sends it, which matches no destination.
+	 */
+	private static final List<String> DESTINATIONS = List.of(
+		"Level 44 Wilderness", "Level 27 Wilderness", "Level 35 Wilderness",
+		"Level 13 Wilderness", "Level 19 Wilderness", "Level 50 Wilderness");
 	/** The jump follows the portal animation within a tick or two. */
 	private static final int LANDING_TICKS = 4;
 	/** An obelisk row's origin is its platform's south-west tile; the pillars stand a tile out from the platform's corners. */
 	private static final int PILLAR_TILES = 4;
+	private static final Set<Integer> LIT_PILLAR = Set.of(ObjectID.WILDERNESS_PORTAL_STONE_GLOWING);
 
 	@Inject
 	Client client;
 	@Inject
-	ClientThread clientThread;
-	@Inject
-	KeyManager keyManager;
-	@Inject
-	MenuLines menuLines;
-	@Inject
 	SceneObjects sceneObjects;
-	MemorySlot<Integer> destination;
+	int destination;
 	boolean changed;
 	/** The step's obelisk is activated: Teleport to Destination clicked from afar only walks there, so its pillars tell. */
 	@Getter
 	boolean lit;
 	int litTick = ActWatcher.NEVER;
 	int portalTick = ActWatcher.NEVER;
-	SubStep portalStep;
-
-	@Inject
-	void init(MemoryStore memory)
-	{
-		destination = memory.slot(KEY, Integer.class, () -> null);
-	}
-
-	void start()
-	{
-		keyManager.registerKeyListener(this);
-	}
-
-	void stop()
-	{
-		keyManager.unregisterKeyListener(this);
-	}
 
 	/** The list line a Set Destination target picks; null for any other target. */
 	static String listLine(MenuTarget target)
@@ -86,11 +63,12 @@ final class ObeliskDestination implements KeyListener
 			return MenuTarget.NONE;
 		}
 		String line = listLine(target);
-		boolean set = line != null && Integer.valueOf(MenuLabels.hotkeyIndex(line)).equals(destination.get());
+		boolean set = line != null && destination > 0 && destination <= DESTINATIONS.size()
+			&& line.endsWith(DESTINATIONS.get(destination - 1));
 		return set ? target.toBuilder().path(List.of(TELEPORT)).build() : target;
 	}
 
-	/** @return whether a destination was picked, the obelisk lit up or went out, or a teleport proved it wrong */
+	/** @return whether the destination changed, or the obelisk lit up or went out */
 	boolean takeChanged()
 	{
 		boolean was = changed;
@@ -101,8 +79,11 @@ final class ObeliskDestination implements KeyListener
 	/** Call every tick, before anything can end the tick early: the portal animation lasts only a tick or two. */
 	void onGameTick(SubStep current)
 	{
+		int nowDestination = client.getVarbitValue(VarbitID.WILDERNESS_PORTAL_CHOICE);
+		changed |= nowDestination != destination;
+		destination = nowDestination;
 		boolean obeliskStep = current != null && current.getRow() != null && current.getRow().getCategory() == Category.WILDERNESS_OBELISK;
-		watchPortal(obeliskStep ? current : null);
+		watchPortal(obeliskStep);
 		if (obeliskStep && isLitAround(current.getWaypoint()))
 		{
 			litTick = client.getTickCount();
@@ -114,89 +95,40 @@ final class ObeliskDestination implements KeyListener
 		lit = nowLit;
 	}
 
-	/** The portal opening on the obelisk step, then, once the landing is due, whether it went where the step goes. */
-	private void watchPortal(SubStep obeliskStep)
+	/** The portal opening on the obelisk step, until the landing is due. */
+	private void watchPortal(boolean onObeliskStep)
 	{
 		Player local = client.getLocalPlayer();
-		if (obeliskStep != null && portalTick == ActWatcher.NEVER && local != null && local.getAnimation() == AnimationID.HUMAN_WILDERNESS_PORTAL)
+		if (onObeliskStep && portalTick == ActWatcher.NEVER && local != null && local.getAnimation() == AnimationID.HUMAN_WILDERNESS_PORTAL)
 		{
 			portalTick = client.getTickCount();
-			portalStep = obeliskStep;
 		}
 		if (portalTick != ActWatcher.NEVER && client.getTickCount() - portalTick > LANDING_TICKS)
 		{
-			forgetUnlessLanded(local == null ? null : local.getWorldLocation());
+			portalTick = ActWatcher.NEVER;
 		}
 	}
 
 	private boolean isLitAround(WorldPoint platform)
 	{
-		return platform != null && sceneObjects.find(Set.of(ObjectID.WILDERNESS_PORTAL_STONE_GLOWING)).stream()
-			.anyMatch(pillar -> pillar.getWorldLocation().distanceTo2D(platform) <= PILLAR_TILES);
-	}
-
-	/**
-	 * A teleport that lands away from the step's destination, or leaves the player where they stood (the obelisk was its
-	 * own destination), proves the remembered one wrong (set elsewhere, or by another player): it is set again.
-	 */
-	private void forgetUnlessLanded(WorldPoint at)
-	{
-		if (at == null || at.distanceTo2D(portalStep.getGoal()) > portalStep.getRadius())
+		if (platform == null)
 		{
-			destination.set(null);
-			changed = true;
+			return false;
 		}
-		portalTick = ActWatcher.NEVER;
-	}
-
-	/**
-	 * Call on every menu click, clue or not: a line picked in the open list, directly or by its button on a map another
-	 * plugin draws over the list (better-teleport-menu).
-	 */
-	void onMenuOptionClicked(MenuOptionClicked event)
-	{
-		int mapButton = menuLines.listIndex(event.getMenuTarget());
-		if (event.getParam1() == InterfaceID.Menu.LJ_LAYER1)
+		for (int dx = -PILLAR_TILES; dx <= PILLAR_TILES; dx++)
 		{
-			pick(event.getParam0());
+			for (int dy = -PILLAR_TILES; dy <= PILLAR_TILES; dy++)
+			{
+				if (sceneObjects.on(platform.dx(dx).dy(dy)).stream().anyMatch(pillar -> sceneObjects.isFormOf(pillar.getId(), LIT_PILLAR)))
+				{
+					return true;
+				}
+			}
 		}
-		else if (mapButton >= 0)
-		{
-			pick(mapButton);
-		}
+		return false;
 	}
 
-	@Override
-	public void keyTyped(KeyEvent e)
-	{
-		int line = MenuLines.HOTKEYS.indexOf(Character.toUpperCase(e.getKeyChar()));
-		if (line >= 0)
-		{
-			clientThread.invoke(() -> pick(line));
-		}
-	}
-
-	@Override
-	public void keyPressed(KeyEvent e)
-	{
-	}
-
-	@Override
-	public void keyReleased(KeyEvent e)
-	{
-	}
-
-	/** The open list's line at {@code index} was chosen, the step's destination or not: the obelisks now lead there. */
-	private void pick(int index)
-	{
-		if (menuLines.isListOpen(LIST_TITLE))
-		{
-			destination.set(index);
-			changed = true;
-		}
-	}
-
-	/** The remembered destination stays: the game keeps it. */
+	/** The destination stays: the game keeps it. */
 	void clear()
 	{
 		changed = false;

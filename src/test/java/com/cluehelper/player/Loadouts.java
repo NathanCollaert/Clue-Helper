@@ -25,7 +25,12 @@ import net.runelite.api.gameval.VarbitID;
 /** A fixture names its items by family; each family maps to its fully charged id. */
 public final class Loadouts
 {
+	private static final int HOME_TELEPORT_TIMER_VARP = 892;
+	private static final int MINIGAME_TELEPORT_TIMER_VARP = 888;
 	public static final List<String> NAMES = List.of("maxed-main", "mid-ironman", "hcim", "gim", "uim", "fresh", "f2p");
+	/** The Construction level each clue tier's STASH units take to build. */
+	private static final Map<String, Integer> STASH_CONSTRUCTION =
+		Map.of("beginner", 12, "easy", 27, "medium", 42, "hard", 55, "elite", 77, "master", 88);
 
 	private static final Map<String, Integer> ITEMS = Map.ofEntries(
 		Map.entry("Amulet of glory", ItemID.AMULET_OF_GLORY_4),
@@ -74,9 +79,6 @@ public final class Loadouts
 	private static final List<Integer> RUNES = List.of(ItemID.AIRRUNE, ItemID.WATERRUNE, ItemID.EARTHRUNE, ItemID.FIRERUNE,
 		ItemID.MINDRUNE, ItemID.BODYRUNE, ItemID.COSMICRUNE, ItemID.CHAOSRUNE, ItemID.NATURERUNE, ItemID.LAWRUNE,
 		ItemID.DEATHRUNE, ItemID.ASTRALRUNE, ItemID.BLOODRUNE, ItemID.SOULRUNE, ItemID.WRATHRUNE);
-	private static final Map<String, AccountType> ACCOUNT_TYPES = Map.of("mid-ironman", AccountType.IRONMAN, "uim", AccountType.ULTIMATE_IRONMAN,
-		"hcim", AccountType.HARDCORE_IRONMAN, "gim", AccountType.GROUP_IRONMAN);
-	private static final int MAX_QUEST_POINTS = 300;
 	/** Runes are taken to sit in a rune pouch, so only the carried items fill slots. */
 	private static final int INVENTORY_SLOTS = 28;
 	private static final int BANKED_TABLETS = 5;
@@ -93,7 +95,26 @@ public final class Loadouts
 		PlayerSnapshot carried;
 		List<Integer> banked;
 		PlayerSnapshot bankedSnapshot;
+		/** The clue tiers whose STASH units are built and filled. */
+		Set<String> filledStashTiers;
 		JsonObject fixture;
+	}
+
+	/** With the home and minigame teleport timers read as ready, which fixtures leave unread. */
+	public static PlayerSnapshot ready(PlayerSnapshot player)
+	{
+		Map<Integer, Integer> varps = new HashMap<>(player.getVarps());
+		varps.put(HOME_TELEPORT_TIMER_VARP, 0);
+		varps.put(MINIGAME_TELEPORT_TIMER_VARP, 0);
+		return player.toBuilder().varps(varps).build();
+	}
+
+	/** The player with a spade in the inventory, as anyone doing clues carries one: without it every dig step is blocked. */
+	public static PlayerSnapshot withSpade(PlayerSnapshot player)
+	{
+		Map<Integer, Integer> inventory = new HashMap<>(player.getInventory());
+		inventory.put(ItemID.SPADE, 1);
+		return player.toBuilder().inventory(inventory).build();
 	}
 
 	public static Loadout load(String name)
@@ -128,14 +149,13 @@ public final class Loadouts
 		Map<Skill, Integer> levels = levels(f.getAsJsonObject("skills"));
 		Map<Quest, QuestState> quests = quests(f.get("quests"));
 		JsonObject vars = f.getAsJsonObject("vars");
-		Map<Integer, Integer> values = new HashMap<>();
-		vars.getAsJsonObject("values").entrySet().forEach(e -> values.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt()));
+		Map<Integer, Integer> values = ids(vars.getAsJsonObject("varbits"));
+		Map<Integer, Integer> varps = vars.has("varps") ? ids(vars.getAsJsonObject("varps")) : Map.of();
 		boolean varsPass = vars.get("default").getAsString().equals("pass");
-		boolean allQuests = f.get("quests").isJsonPrimitive();
 		PlayerSnapshot snapshot = PlayerSnapshot.builder()
 			.version(1)
 			.membersWorld(f.get("members").getAsBoolean())
-			.accountType(ACCOUNT_TYPES.getOrDefault(name, AccountType.NORMAL))
+			.accountType(AccountType.valueOf(f.get("accountType").getAsString()))
 			.inventory(inventory)
 			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - carriedItems))
 			.boostedLevels(levels)
@@ -143,21 +163,33 @@ public final class Loadouts
 			.totalLevel(f.get("maxTotal").getAsBoolean() ? 99 * Skill.values().length
 				: levels.values().stream().mapToInt(Integer::intValue).sum())
 			.combatLevel(combatLevel(levels))
-			.questPoints(allQuests ? MAX_QUEST_POINTS : 0)
 			.questsRead(true)
 			.quests(quests)
 			.varbits(values)
-			.varps(values)
+			.varps(varps)
 			.unknownVars(varsPass ? PlayerSnapshot.UnknownVars.PASS : PlayerSnapshot.UnknownVars.FAIL)
 			.charges(charges)
 			.house("full".equals(f.get("poh").getAsString()) ? fullyBuiltHouse() : HouseState.NONE)
 			.plantedTrees(strings(f, "plantedTrees"))
 			.spellbook(new SpellbookState(Book.valueOf(f.get("book").getAsString().toUpperCase()), false,
 				SpellbookState.CAPE_CHANGES_PER_DAY, varsPass || values.getOrDefault(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED, 0) == 1,
-				quests.get(Quest.DESERT_TREASURE_I) == QuestState.FINISHED, quests.get(Quest.LUNAR_DIPLOMACY) == QuestState.FINISHED,
-				quests.get(Quest.DREAM_MENTOR) == QuestState.FINISHED))
+				quests.get(Quest.DESERT_TREASURE_I) == QuestState.FINISHED, quests.get(Quest.LUNAR_DIPLOMACY) == QuestState.FINISHED))
 			.build();
-		return new Loadout(name, snapshot, List.copyOf(banked), bankedSnapshot(snapshot, bankedFamilies), f);
+		return new Loadout(name, snapshot, List.copyOf(banked), bankedSnapshot(snapshot, bankedFamilies),
+			filledStashTiers(f, levels.getOrDefault(Skill.CONSTRUCTION, 1)), f);
+	}
+
+	/** The fixture's STASH tiers ({@code "*"} for all) that its Construction level can build. */
+	private static Set<String> filledStashTiers(JsonObject f, int construction)
+	{
+		Set<String> tiers = new HashSet<>();
+		if (f.get("stash").isJsonPrimitive() && "*".equals(f.get("stash").getAsString()))
+		{
+			tiers.addAll(STASH_CONSTRUCTION.keySet());
+		}
+		array(f, "stash").forEach(tier -> tiers.add(tier.getAsString()));
+		tiers.removeIf(tier -> STASH_CONSTRUCTION.get(tier) > construction);
+		return Set.copyOf(tiers);
 	}
 
 	private static PlayerSnapshot bankedSnapshot(PlayerSnapshot carried, List<String> families)
@@ -195,11 +227,7 @@ public final class Loadouts
 			.furniture(Set.of(ObjectID.POH_NEXUS_PORTAL_3, ObjectID.POH_JEWELLERY_BOX_3, ObjectID.POH_TROPHY_AMULETOFGLORY_4,
 				ObjectID.POH_AMULET_XERIC_INFERNO, ObjectID.POH_AMULET_DIG_FOSSIL, ObjectID.POH_ALTAR_OCCULT,
 				ObjectID.POH_MOUNTED_MAX_CAPE, ObjectID.POH_WILDERNESS_OBELISK, ObjectID.POH_SPIRIT_RING))
-			.xericLeftClick(3)
-			.digsiteLeftClick(2)
-			.boxLeftClick(20)
 			.source(HouseState.Source.SCAN)
-			.scannedAt(1)
 			.build();
 	}
 
@@ -264,6 +292,13 @@ public final class Loadouts
 		double range = 0.325 * Math.floor(3 * l.get(Skill.RANGED) / 2.0);
 		double mage = 0.325 * Math.floor(3 * l.get(Skill.MAGIC) / 2.0);
 		return (int) Math.floor(base + Math.max(melee, Math.max(range, mage)));
+	}
+
+	private static Map<Integer, Integer> ids(JsonObject values)
+	{
+		Map<Integer, Integer> byId = new HashMap<>();
+		values.entrySet().forEach(e -> byId.put(Integer.parseInt(e.getKey()), e.getValue().getAsInt()));
+		return byId;
 	}
 
 	private static Set<String> strings(JsonObject f, String key)

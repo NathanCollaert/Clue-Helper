@@ -20,9 +20,6 @@ public class Route
 	boolean banked;
 	/** Lunar while a Spellbook Swap is pending. */
 	Book startBook;
-	Book endBook;
-	/** Keyed like {@code item:1712}, {@code cooldown:892}, {@code cape}. */
-	Map<String, Integer> spent;
 	@Builder.Default
 	List<ItemUse> withdraw = List.of();
 	/** How many of each withdrawn item the player carries once the withdraw is done: what was carried, and the withdraw. */

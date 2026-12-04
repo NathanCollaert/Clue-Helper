@@ -1,6 +1,8 @@
 package com.cluehelper.route;
 
+import com.cluehelper.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
@@ -8,6 +10,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.client.util.Text;
 
 /**
  * The walk table, like Shortest Path, takes doors as open: a closed one costs a click, not a detour. A locked door
@@ -24,7 +27,8 @@ public final class SceneDoors
 	/** A doorway walked through (the Lighthouse's) is passed like an opened door. */
 	private static final String WALK_THROUGH = "Walk-through";
 	private static final Set<String> LOCK_OPTIONS = Set.of("Pick-lock", "Unlock");
-	private static final String LOCKED = "locked";
+	/** A whole word: "You have unlocked a new music track" is no refusal. */
+	private static final Pattern LOCKED = Pattern.compile("\\blocked\\b",Pattern.CASE_INSENSITIVE);
 	/** WallObject.getOrientationA's sides of its tile. */
 	public static final int WEST = 1;
 	public static final int NORTH = 2;
@@ -39,6 +43,8 @@ public final class SceneDoors
 	/** The Barrows tunnels' locked doors, in the form their door varbit gives them: a strange old lockpick opens one. */
 	private static final Set<Integer> BARROWS_LOCKED = Set.of(ObjectID.BARROWS_DOOR_LOCKED_R, ObjectID.BARROWS_DOOR_LOCKED_L);
 	private static final Set<Integer> LOCKPICKS = Set.of(ItemID.STRANGE_OLD_LOCKPICK, ItemID.STRANGE_OLD_LOCKPICK_FULL);
+	/** The use-up fee of a lockpick charge, in tiles of running (half-ticks). */
+	private static final int LOCKPICK_FEE = Tables.rows("lockpick use-up fee").get(0).id(0);
 
 	private static final String NONE = "";
 	/** The option that opens each object: Open, Slash, Squeeze-through, Walk-through, or NONE. */
@@ -49,29 +55,50 @@ public final class SceneDoors
 	/** From each new snapshot's walk gates: a web opens only to a player carrying or wielding something that slashes. */
 	@Setter
 	volatile boolean canSlash;
-	/** From each new snapshot: a strange old lockpick is carried. */
-	volatile boolean canPickBarrowsLocks;
+	/** What picking a locked door costs a walk on top of opening it: the lockpick's fee unless Save consumables is off. */
+	volatile int lockedDoorTiles = LOCKPICK_FEE;
+	/** From each new snapshot: the strange old lockpick carried, or -1. */
+	volatile int carriedLockpick = -1;
 	@Inject
 	Client client;
 
 	public void setCarried(Set<Integer> carriedIds)
 	{
-		canPickBarrowsLocks = carriedIds.stream().anyMatch(LOCKPICKS::contains);
+		carriedLockpick = carriedIds.stream().filter(LOCKPICKS::contains).findFirst().orElse(-1);
+	}
+
+	public void setSaveConsumables(SaveConsumables save)
+	{
+		lockedDoorTiles = save == SaveConsumables.OFF ? 0 : LOCKPICK_FEE;
 	}
 
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		WorldView view = client.getTopLevelWorldView();
-		boolean open = OPEN.equals(event.getMenuOption()) && view != null;
+		boolean open = OPEN.equals(Text.removeTags(event.getMenuOption())) && view != null;
 		lastOpened = open ? new Door(event.getId(), WorldPoint.fromScene(view, event.getParam0(), event.getParam1(), view.getPlane())) : null;
 	}
 
 	public void onChatMessage(ChatMessage message)
 	{
 		boolean game = message.getType() == ChatMessageType.GAMEMESSAGE || message.getType() == ChatMessageType.SPAM;
-		if (game && lastOpened != null && message.getMessage().toLowerCase().contains(LOCKED))
+		if (game && lastOpened != null && saysLocked(message.getMessage()))
 		{
 			locked.add(lastOpened);
+		}
+	}
+
+	static boolean saysLocked(String line)
+	{
+		return LOCKED.matcher(line).find();
+	}
+
+	/** A door locked to one account may open to the next, or to the same one once it has the key. */
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			locked.clear();
 		}
 	}
 
@@ -105,6 +132,7 @@ public final class SceneDoors
 					if (wall != null && opensOnClick(wall) && !passedByRow(table, wall.getId(), view, x, y, plane))
 					{
 						clearWall(flags[plane], doorSides[plane], x, y, wall.getOrientationA());
+						doorSides[plane][x][y] |= lockpickFor(wall.getId()) != -1 ? LoadedScene.LOCKED_DOOR : 0;
 					}
 					if (diagonalDoor(tile) != null)
 					{
@@ -114,13 +142,24 @@ public final class SceneDoors
 				}
 			}
 		}
-		return new LoadedScene(scene.getBaseX(), scene.getBaseY(), scene.getSizeX(), scene.getSizeY(), flags, doorSides);
+		return new LoadedScene(scene.getBaseX(), scene.getBaseY(), scene.getSizeX(), scene.getSizeY(), flags, doorSides, lockedDoorTiles);
 	}
 
 	/** Client thread only. A door, web, fence or doorway the path can go through with one click. */
 	public boolean opensOnClick(WallObject wall)
 	{
-		return opens(wall.getId()) && !locked.contains(new Door(wall.getId(), wall.getWorldLocation()));
+		return opensHere(wall);
+	}
+
+	private boolean opensHere(TileObject object)
+	{
+		return opens(object.getId()) && !locked.contains(new Door(object.getId(), object.getWorldLocation()));
+	}
+
+	/** Client thread only. The carried lockpick a locked Barrows door is opened with, used on it; -1 for any other object. */
+	public int lockpickFor(int objectId)
+	{
+		return BARROWS_LOCKED.contains(currentForm(objectId)) ? carriedLockpick : -1;
 	}
 
 	/** Client thread only. The closed door standing across {@code tile}'s diagonal, or null. */
@@ -132,8 +171,7 @@ public final class SceneDoors
 		}
 		for (GameObject object : tile.getGameObjects())
 		{
-			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opens(object.getId())
-				&& !locked.contains(new Door(object.getId(), object.getWorldLocation())))
+			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opensHere(object))
 			{
 				return object;
 			}
@@ -161,7 +199,7 @@ public final class SceneDoors
 	{
 		if (BARROWS_LOCKED.contains(currentForm(id)))
 		{
-			return canPickBarrowsLocks;
+			return carriedLockpick != -1;
 		}
 		String option = openOption(id);
 		return isOpening(option) && (canSlash || !SLASH.equals(option));

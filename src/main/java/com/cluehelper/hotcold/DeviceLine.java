@@ -9,21 +9,12 @@ public class DeviceLine
 	public enum Kind
 	{
 		READING,
-		/** Upstairs and in other places the device refuses; the game's anchor stays on the last real reading. */
-		NOT_HERE,
-		/** After every master reading, in the same tick. */
-		HURT,
-		/** A feel with no hot/cold step. */
-		INACTIVE,
 		/** The dig that gives the casket. */
 		FOUND
 	}
 
 	private static final String READING_START = "The device is ";
 	private static final String SHAKING_START = "visibly shaking";
-	private static final String NOT_HERE_TEXT = "The strange device doesn't seem to work here.";
-	private static final String HURT_TEXT = "The power of the strange device hurts you in the process.";
-	private static final String INACTIVE_TEXT = "The strange device is inactive.";
 	private static final String FOUND_TEXT = "The strange device cools as you find your treasure.";
 	private static final String WARMER_TEXT = "warmer than last time";
 	private static final String SAME_TEXT = "the same temperature as last time";
@@ -34,26 +25,19 @@ public class DeviceLine
 	/** Null on a step's first reading and on the shaking line. */
 	Comparison comparison;
 
-	/** @param text the message without tags; null when it isn't one of the device's lines */
+	/**
+	 * The device's other lines read as null too: the refusal upstairs and elsewhere (the game's anchor stays on the last
+	 * real reading), the hurt line after every master reading, and the feel with no hot/cold step.
+	 *
+	 * @param text the message without tags; null when it is neither a reading nor the find
+	 */
 	public static DeviceLine parse(String text)
 	{
 		if (text == null)
 		{
 			return null;
 		}
-		switch (text)
-		{
-			case NOT_HERE_TEXT:
-				return new DeviceLine(Kind.NOT_HERE, null, null);
-			case HURT_TEXT:
-				return new DeviceLine(Kind.HURT, null, null);
-			case INACTIVE_TEXT:
-				return new DeviceLine(Kind.INACTIVE, null, null);
-			case FOUND_TEXT:
-				return new DeviceLine(Kind.FOUND, null, null);
-			default:
-				return reading(text);
-		}
+		return text.equals(FOUND_TEXT) ? new DeviceLine(Kind.FOUND, null, null) : reading(text);
 	}
 
 	private static DeviceLine reading(String text)

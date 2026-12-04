@@ -34,23 +34,23 @@ final class WaitWindows
 	enum Window
 	{
 		/** Teleport click to its animation. */
-		TRAVEL_START("com.cluehelper.guide.StepGuide", "TRAVEL_START_TICKS", Bound.UP_TO),
+		TRAVEL_START("com.cluehelper.guide.TravelWatcher", "TRAVEL_START_TICKS", Bound.UP_TO),
 		/** Grouping teleport click to its animation. */
-		MINIGAME_TRAVEL_START("com.cluehelper.guide.StepGuide", "MINIGAME_TRAVEL_START_TICKS", Bound.UP_TO),
+		MINIGAME_TRAVEL_START("com.cluehelper.guide.TravelWatcher", "MINIGAME_TRAVEL_START_TICKS", Bound.UP_TO),
 		/** Teleport click to its animation; later, the click counts as refused. */
-		TELEPORT_REFUSAL("com.cluehelper.guide.StepGuide$TeleportRefusal", "CHECK_TICKS", Bound.BELOW),
+		TELEPORT_REFUSAL("com.cluehelper.guide.TravelWatcher$TeleportRefusal", "CHECK_TICKS", Bound.BELOW),
 		/** The travel animation's last tick to the landing. */
-		LANDING("com.cluehelper.guide.StepGuide", "LANDING_TICKS", Bound.UP_TO),
+		LANDING("com.cluehelper.guide.TravelWatcher", "LANDING_TICKS", Bound.UP_TO),
 		/** The obelisk portal animation's start to the landing. */
 		OBELISK_LANDING("com.cluehelper.guide.ObeliskDestination", "LANDING_TICKS", Bound.UP_TO),
 		/** Spellbook change click to the book var changing. */
-		CHANGE_REFUSAL("com.cluehelper.guide.StepGuide$ChangeRefusal", "CHECK_TICKS", Bound.UP_TO),
+		CHANGE_REFUSAL("com.cluehelper.guide.TravelWatcher$ChangeRefusal", "CHECK_TICKS", Bound.UP_TO),
 		/** Click on a door, gate or shortcut to the player's first step. */
-		CROSSING_START("com.cluehelper.ui.WaypointOverlay", "CROSSING_START_TICKS", Bound.UP_TO),
+		CROSSING_START("com.cluehelper.ui.SceneOverlay", "CROSSING_START_TICKS", Bound.UP_TO),
 		/** Click on a door, gate or shortcut to standing on its far side. */
-		CROSSING("com.cluehelper.ui.WaypointOverlay", "CROSSING_TICKS", Bound.UP_TO),
+		CROSSING("com.cluehelper.ui.SceneOverlay", "CROSSING_TICKS", Bound.UP_TO),
 		/** Click on the step's way in to the guide moving on from it: the ride's whole length. */
-		ENTERING("com.cluehelper.ui.WaypointOverlay", "ENTERING_TICKS", Bound.UP_TO),
+		ENTERING("com.cluehelper.ui.SceneOverlay", "ENTERING_TICKS", Bound.UP_TO),
 		/** An object or NPC the guide targets appearing to the guide outlining it. */
 		OBJECT_REFRESH("com.cluehelper.guide.StepGuide", "OBJECT_REFRESH_TICKS", Bound.UP_TO),
 		/** STASH Search click to its withdraw or deposit line. */

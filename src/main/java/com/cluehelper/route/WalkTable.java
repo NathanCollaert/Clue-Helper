@@ -1,21 +1,23 @@
 package com.cluehelper.route;
 
-import com.cluehelper.transport.Requirements;
+import com.cluehelper.BundledData;
+import com.cluehelper.transport.*;
 import com.google.gson.Gson;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.function.ToIntFunction;
-import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
-import lombok.Getter;
+import lombok.*;
+import lombok.experimental.FieldDefaults;
 import net.runelite.api.coords.WorldPoint;
+import static java.util.stream.Collectors.*;
 
 /**
  * Immutable once loaded; any thread. Costs are tiles, which are half-ticks when running. Baked from the walk
  * generator's tables by the test-side {@code WalkLoader}: {@link #JSON} holds the fields Gson reads, {@link #COLUMNS}
  * the transient int columns.
  */
+@FieldDefaults(level = AccessLevel.PACKAGE)
 public final class WalkTable
 {
 	public static final int NO_NODE = -1;
@@ -23,7 +25,8 @@ public final class WalkTable
 	static final String DIRECTORY = "walk/";
 	public static final String JSON = "walk.json";
 	public static final String COLUMNS = "columns.bin";
-	private static final int[] NO_ROWS = new int[0];
+	/** The walk data makes one node of the landings this close together. */
+	private static final int EXIT_CLUSTER_TILES = 2;
 
 	WorldPoint[] tiles;
 	WorldPoint[] placed;
@@ -33,6 +36,7 @@ public final class WalkTable
 	List<Requirements> gates;
 	Map<Integer, List<Bank>> banks;
 	Map<Integer, int[]> rowsByOrigin;
+	/** The row is an {@link Exit}: it leaves for a far landing (a cave, a dungeon's ladder). */
 	boolean[] rowIsExit;
 	Map<Long, Exit> exits;
 	Map<Long, List<Exit>> rowObjects;
@@ -48,19 +52,35 @@ public final class WalkTable
 	List<Integer> watchedVarps;
 
 	final transient Map<WorldPoint, Integer> byTile = new HashMap<>();
+	/** Each node's entries are {@code [entryStart[node], entryStart[node + 1])}. */
 	transient int[] entryStart;
 	transient int[] entryTo;
+	/** The cost when every gate on the path passes. */
 	transient int[] entryFull;
+	/** 0 when the path uses no gated row; else an index into {@link #gateSet(int)}. */
 	transient int[] entryGateSet;
+	/** The cost using always-open rows only, or {@link #NO_PATH}; meaningful only for a gated entry. */
 	transient int[] entryOpen;
+	/**
+	 * The cheapest cost passing none of {@link #entryGateSet}'s gates, or {@link #NO_PATH}; kept only when it uses gates
+	 * of its own ({@link #entryAlternativeGateSet}) and beats {@link #entryOpen}. A place with two differently gated ways
+	 * in stays reachable when the cheaper way's gates fail.
+	 */
 	transient int[] entryAlternative;
+	/** 0 when the entry has no {@link #entryAlternative}; else an index into {@link #gateSet(int)}. */
 	transient int[] entryAlternativeGateSet;
+	/** The first {@link Exit} row the entry's walk crosses, or −1: a walk from a landing passes the next cave unseen. */
+	transient int[] entryExit;
+	/** Entries that walk into a node: {@code reverseEntry[i]} for i in {@code [reverseStart[node], reverseStart[node + 1])}. */
 	transient int[] reverseStart;
 	transient int[] reverseEntry;
 	transient int[] entryFrom;
+	/** Packed tiles ({@link #pack}). */
 	transient int[] rowOrigin;
+	/** The packed tile the row lands on. */
 	transient int[] rowDest;
 	transient int[] rowCost;
+	/** 0 for an always-open row, else a gate id. */
 	transient int[] rowGate;
 
 	private WalkTable()
@@ -70,11 +90,11 @@ public final class WalkTable
 	public static WalkTable load(Gson gson) throws IOException
 	{
 		WalkTable table;
-		try (Reader in = new InputStreamReader(open(DIRECTORY + JSON), StandardCharsets.UTF_8))
+		try (Reader in = new InputStreamReader(BundledData.open(WalkTable.class, DIRECTORY + JSON), StandardCharsets.UTF_8))
 		{
 			table = gson.fromJson(in, WalkTable.class);
 		}
-		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(open(DIRECTORY + COLUMNS)))))
+		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(BundledData.open(WalkTable.class, DIRECTORY + COLUMNS)))))
 		{
 			table.entryStart = ints(in);
 			table.entryTo = ints(in);
@@ -83,6 +103,7 @@ public final class WalkTable
 			table.entryOpen = ints(in);
 			table.entryAlternative = ints(in);
 			table.entryAlternativeGateSet = ints(in);
+			table.entryExit = ints(in);
 			table.reverseStart = ints(in);
 			table.reverseEntry = ints(in);
 			table.entryFrom = ints(in);
@@ -129,55 +150,6 @@ public final class WalkTable
 		return tile == null ? NO_NODE : byTile.getOrDefault(tile, NO_NODE);
 	}
 
-	public int entriesFrom(int node)
-	{
-		return entryStart[node];
-	}
-
-	public int entriesEnd(int node)
-	{
-		return entryStart[node + 1];
-	}
-
-	public int entryTo(int entry)
-	{
-		return entryTo[entry];
-	}
-
-	/** The cost when every gate on the path passes. */
-	public int entryFull(int entry)
-	{
-		return entryFull[entry];
-	}
-
-	/** 0 when the path uses no gated row; else an index into {@link #gateSet(int)}. */
-	public int entryGateSet(int entry)
-	{
-		return entryGateSet[entry];
-	}
-
-	/** The cost using always-open rows only, or {@link #NO_PATH}; meaningful only for a gated entry. */
-	public int entryOpen(int entry)
-	{
-		return entryOpen[entry];
-	}
-
-	/**
-	 * The cheapest cost passing none of {@link #entryGateSet}'s gates, or {@link #NO_PATH}; kept only when it uses gates
-	 * of its own ({@link #entryAlternativeGateSet}) and beats {@link #entryOpen}. A place with two differently gated ways
-	 * in stays reachable when the cheaper way's gates fail.
-	 */
-	public int entryAlternative(int entry)
-	{
-		return entryAlternative[entry];
-	}
-
-	/** 0 when the entry has no {@link #entryAlternative}; else an index into {@link #gateSet(int)}. */
-	public int entryAlternativeGateSet(int entry)
-	{
-		return entryAlternativeGateSet[entry];
-	}
-
 	public int gateSetCount()
 	{
 		return gateSets.length;
@@ -197,7 +169,7 @@ public final class WalkTable
 	/** Where each bank is, whatever it asks of the player. */
 	public List<WorldPoint> bankTiles()
 	{
-		return banks.keySet().stream().map(this::tile).collect(Collectors.toUnmodifiableList());
+		return banks.keySet().stream().map(this::tile).collect(toUnmodifiableList());
 	}
 
 	public int rowCount()
@@ -215,43 +187,56 @@ public final class WalkTable
 		return unpack(rowDest[row]);
 	}
 
-	public int rowCost(int row)
-	{
-		return rowCost[row];
-	}
-
-	/** The row is an {@link Exit}: it leaves for a far landing (a cave, a dungeon's ladder). */
-	boolean isExitRow(int row)
-	{
-		return rowIsExit[row];
-	}
-
 	/** The rows that start on the packed tile ({@link #pack}). */
 	int[] rowsFrom(int tile)
 	{
-		return rowsByOrigin.getOrDefault(tile, NO_ROWS);
+		return rowsByOrigin.getOrDefault(tile, IntList.EMPTY);
 	}
 
-	/** The packed tile the row lands on. */
-	int rowDestTile(int row)
+	/** The first exit the walk from node {@code from} to node {@code to} crosses; null for none, or no such entry. */
+	public Exit entryExit(int from, int to)
 	{
-		return rowDest[row];
-	}
-
-	/** 0 for an always-open row, else a gate id. */
-	public int rowGate(int row)
-	{
-		return rowGate[row];
+		for (int e = entryStart[from]; e < entryStart[from + 1]; e++)
+		{
+			if (entryTo[e] == to)
+			{
+				return entryExit[e] < 0 ? null : exits.get(exitKey(rowOrigin[entryExit[e]], rowDest[entryExit[e]]));
+			}
+		}
+		return null;
 	}
 
 	/**
-	 * The exit a walk of {@code tiles} from {@code from} to {@code to} goes through, the one with the least walking either
-	 * side of it (the whirlpool down to the Ancient Cavern); null when none fits.
+	 * The exits a walk of the table crosses, in order: an exit lands on a node, whose walk on to {@code to} crosses the
+	 * next (a cave, then a crevasse inside it).
 	 */
-	public Exit exitBetween(WorldPoint from, WorldPoint to, int tiles)
+	public List<Exit> entryExits(int from, int to)
 	{
-		ToIntFunction<Exit> walked = exit -> from.distanceTo2D(exit.getOrigin()) + exit.getDestination().distanceTo2D(to);
-		return exits.values().stream().filter(exit -> walked.applyAsInt(exit) <= tiles).min(Comparator.comparingInt(walked)).orElse(null);
+		List<Exit> crossed = new ArrayList<>();
+		for (Exit exit = entryExit(from, to); exit != null && !crossed.contains(exit); )
+		{
+			crossed.add(exit);
+			int landing = nodeBy(exit.getDestination());
+			exit = landing == NO_NODE || landing == to ? null : entryExit(landing, to);
+		}
+		return List.copyOf(crossed);
+	}
+
+	/** The node an exit's landing became: one per landings within 2 tiles of each other. */
+	private int nodeBy(WorldPoint landing)
+	{
+		for (int dx = -EXIT_CLUSTER_TILES; dx <= EXIT_CLUSTER_TILES; dx++)
+		{
+			for (int dy = -EXIT_CLUSTER_TILES; dy <= EXIT_CLUSTER_TILES; dy++)
+			{
+				int node = node(landing.dx(dx).dy(dy));
+				if (node != NO_NODE)
+				{
+					return node;
+				}
+			}
+		}
+		return NO_NODE;
 	}
 
 	/** Null unless the row from {@code origin} to {@code destination} is an {@link Exit}. */
@@ -285,27 +270,6 @@ public final class WalkTable
 		return false;
 	}
 
-	/** Entries that walk into {@code node}: {@code reverseEntry(i)} for i in [reverseFrom, reverseEnd). */
-	public int reverseFrom(int node)
-	{
-		return reverseStart[node];
-	}
-
-	public int reverseEnd(int node)
-	{
-		return reverseStart[node + 1];
-	}
-
-	public int reverseEntry(int index)
-	{
-		return reverseEntry[index];
-	}
-
-	public int entryFrom(int entry)
-	{
-		return entryFrom[entry];
-	}
-
 	private static long exitKey(WorldPoint origin, WorldPoint destination)
 	{
 		return exitKey(pack(origin), pack(destination));
@@ -328,17 +292,27 @@ public final class WalkTable
 
 	static WorldPoint unpack(int packed)
 	{
-		return new WorldPoint(packed & 0x3FFF, packed >>> 14 & 0x3FFF, packed >>> 28);
+		return new WorldPoint(x(packed), y(packed), plane(packed));
 	}
 
-	/** A resource of this package; missing is an error. */
-	static InputStream open(String resource) throws IOException
+	static int x(int packed)
 	{
-		InputStream in = WalkTable.class.getResourceAsStream(resource);
-		if (in == null)
-		{
-			throw new IOException("missing resource " + resource);
-		}
-		return in;
+		return packed & 0x3FFF;
+	}
+
+	static int y(int packed)
+	{
+		return packed >>> 14 & 0x3FFF;
+	}
+
+	static int plane(int packed)
+	{
+		return packed >>> 28;
+	}
+
+	/** Steps apart, diagonals counting as one, between two packed tiles on one floor; {@code MAX_VALUE} across floors. */
+	static int tilesApart(int from, int to)
+	{
+		return plane(from) != plane(to) ? Integer.MAX_VALUE : Math.max(Math.abs(x(from) - x(to)), Math.abs(y(from) - y(to)));
 	}
 }

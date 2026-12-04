@@ -13,6 +13,11 @@ public final class Widgets
 	{
 	}
 
+	static Widget[] orNone(Widget[] children)
+	{
+		return children == null ? new Widget[0] : children;
+	}
+
 	/** The widget and everything under it, depth first. */
 	public static List<Widget> descendants(Widget widget)
 	{
@@ -24,12 +29,24 @@ public final class Widgets
 		out.add(widget);
 		for (Widget[] children : new Widget[][]{widget.getStaticChildren(), widget.getDynamicChildren(), widget.getNestedChildren()})
 		{
-			for (int i = 0; children != null && i < children.length; i++)
+			if (children == null)
 			{
-				out.addAll(descendants(children[i]));
+				continue;
+			}
+			for (Widget child : children)
+			{
+				out.addAll(descendants(child));
 			}
 		}
 		return out;
+	}
+
+	/** The widget under {@code parent} by its name, ignoring tags and case; null for none. */
+	public static Widget named(Widget parent, String name)
+	{
+		return descendants(parent).stream()
+			.filter(widget -> widget.getName() != null && Text.removeTags(widget.getName()).equalsIgnoreCase(name))
+			.findFirst().orElse(null);
 	}
 
 	/** The widget by id is loaded and not hidden. */
@@ -66,7 +83,7 @@ public final class Widgets
 	 * Rows scrolled out of view keep {@code hidden = false} and their bounds, and the list's layer is as tall as all its
 	 * rows, so only clipping to every ancestor leaves the visible part.
 	 */
-	static Rectangle clipped(Widget widget)
+	public static Rectangle clipped(Widget widget)
 	{
 		return widget.getBounds().intersection(insideParents(widget));
 	}

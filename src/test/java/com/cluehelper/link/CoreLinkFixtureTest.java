@@ -90,14 +90,18 @@ public class CoreLinkFixtureTest
 	@Test
 	public void coreResetsInItsOwnTickOnStepCompletion() throws IOException
 	{
+		List<Integer> completions = List.of(294, 495, 773, 841, 909, 1019);
+		int checked = 0;
 		for (JsonObject e : events(RUN1, "clue"))
 		{
 			int t = e.get("t").getAsInt();
-			if (t == 294 || t == 495 || t == 773 || t == 841 || t == 909 || t == 1019)
+			if (completions.contains(t))
 			{
 				assertFalse("a priority-0 read still saw the old clue at t" + t, e.get("seenAtPriority0").getAsBoolean());
+				checked++;
 			}
 		}
+		assertEquals("clue reads at the completion ticks", completions.size(), checked);
 	}
 
 	@Test

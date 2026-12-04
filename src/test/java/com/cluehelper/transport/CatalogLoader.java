@@ -2,11 +2,14 @@ package com.cluehelper.transport;
 
 import com.cluehelper.player.*;
 import com.cluehelper.route.WalkLoader;
+import com.cluehelper.step.StepIndex;
+import com.cluehelper.step.StepLoader;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.regex.*;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
@@ -24,6 +27,8 @@ public final class CatalogLoader
 		"fairy_rings.tsv", "poh.tsv", "spirit_trees.tsv", "quetzals.tsv", "rides.tsv", "sailing.tsv");
 	static final String SPELLBOOK_FILE = "spellbooks.tsv";
 	private static final String ITEM_NAMES = "item-names.tsv";
+	/** A spend's var for the kinds without one. */
+	private static final int NO_VAR = -1;
 
 	static final String CATEGORY = "Category";
 	static final String NAME = "Display info";
@@ -35,7 +40,6 @@ public final class CatalogLoader
 	static final String SPENDS = "Spends";
 	private static final String KIND = "Kind";
 	static final String WHERE = "Where";
-	private static final String FROM = "From";
 	private static final String TO = "To";
 	static final String MENU = "Menu";
 	static final String OBJECT = "menuOption menuTarget objectID";
@@ -80,11 +84,52 @@ public final class CatalogLoader
 			req.getItems().stream().filter(clause -> clause.getWaivedBy() != null)
 				.forEach(clause -> varbits.add(clause.getWaivedBy().getId()));
 		}
-		Set<Integer> items = itemIds(teleports.stream().map(CatalogRow::getRequirements).collect(Collectors.toList()));
-		Set<Integer> named = new TreeSet<>(items);
-		named.addAll(itemIds(gates()));
+		List<Requirements> rowRequirements = teleports.stream().map(CatalogRow::getRequirements).collect(Collectors.toList());
+		List<Requirements> changeRequirements = changes.stream().map(SpellbookChange::getRequirements).collect(Collectors.toList());
+		List<Requirements> gates = gates();
+		Set<Integer> named = itemIds(rowRequirements);
+		named.addAll(itemIds(gates));
+		Set<Integer> items = new TreeSet<>(named);
+		items.addAll(itemIds(changeRequirements));
 		return new Catalog(RowParts.withSingleLandings(teleports), List.copyOf(changes), items, itemNames(named), varbits, varps,
-			housePieces(teleports, changes));
+			housePieces(teleports, changes), rowsPerItem(teleports), levelSteps(rowRequirements, changeRequirements, gates));
+	}
+
+	/** Every level tested anywhere, so a route report can snap the player's levels down to them without changing a plan. */
+	private static Map<String, List<Integer>> levelSteps(List<Requirements> rows, List<Requirements> changes, List<Requirements> gates)
+	{
+		Map<String, Set<Integer>> steps = new TreeMap<>();
+		Stream.of(rows, changes, gates).flatMap(List::stream).flatMap(req -> req.getLevels().stream()).forEach(need ->
+			steps.computeIfAbsent(need.getSkill() != null ? need.getSkill().name() : need.getAggregate().name(), name -> new TreeSet<>())
+				.add(need.getLevel()));
+		stepLevels().forEach(level -> steps.computeIfAbsent(level.getSkill().name(), name -> new TreeSet<>()).add(level.getLevel()));
+		Map<String, List<Integer>> sorted = new TreeMap<>();
+		steps.forEach((name, levels) -> sorted.put(name, List.copyOf(levels)));
+		return sorted;
+	}
+
+	private static Stream<StepIndex.Level> stepLevels()
+	{
+		try
+		{
+			return StepLoader.load().getSteps().values().stream()
+				.flatMap(entry -> Stream.concat(entry.getLevels().stream(), entry.getOptionalFrom().values().stream().flatMap(List::stream)));
+		}
+		catch (IOException e)
+		{
+			throw new IllegalStateException("can't read the step data's levels", e);
+		}
+	}
+
+	private static Map<Integer, Integer> rowsPerItem(List<CatalogRow> teleports)
+	{
+		Map<Integer, Integer> rows = new TreeMap<>();
+		for (CatalogRow row : teleports)
+		{
+			row.getRequirements().getItems().forEach(clause -> clause.getBranches().forEach(branch ->
+				branch.getIds().forEach(id -> rows.merge(id, 1, Integer::sum))));
+		}
+		return rows;
 	}
 
 	/** The nexus, every piece of furniture a row needs, and the in-house spellbook altars. */
@@ -189,7 +234,6 @@ public final class CatalogLoader
 			.name(line.get(NAME))
 			.temporary(TEMPORARY.equals(line.get(KIND)))
 			.inHouse(where.startsWith(IN_HOUSE))
-			.from(book(line.get(FROM)))
 			.toggles(line.get(TO).startsWith(TOGGLE) ? book(line.get(TO).substring(TOGGLE.length())) : null)
 			.duration(Integer.parseInt(line.get(DURATION)))
 			.menuTicks(Integer.parseInt(line.get(MENU_TICKS)))
@@ -224,7 +268,7 @@ public final class CatalogLoader
 			}
 			String[] parts = clause.split(":", 2);
 			Spend.Kind kind = Spend.Kind.valueOf(parts[0].toUpperCase(Locale.ROOT).replace('-', '_'));
-			spends.add(new Spend(kind, parts.length == 2 ? Integer.parseInt(parts[1]) : Spend.NO_VAR));
+			spends.add(new Spend(kind, parts.length == 2 ? Integer.parseInt(parts[1]) : NO_VAR));
 		}
 		return List.copyOf(spends);
 	}
@@ -316,9 +360,9 @@ public final class CatalogLoader
 						continue;
 					}
 					Map<String, String> cells = new HashMap<>();
-					for (int i = 0; i < header.length && i < values.length; i++)
+					for (int i = 0; i < header.length; i++)
 					{
-						cells.put(header[i], values[i].trim());
+						cells.put(header[i], i < values.length ? values[i].trim() : "");
 					}
 					lines.add(new Line(number, Collections.unmodifiableMap(cells)));
 				}
@@ -332,7 +376,19 @@ public final class CatalogLoader
 			int number;
 			Map<String, String> cells;
 
+			/** A column the table lacks fails: a renamed column would otherwise read as empty in every row. */
 			String get(String column)
+			{
+				String cell = cells.get(column);
+				if (cell == null)
+				{
+					throw new IllegalArgumentException("no column " + column + " in the table's header " + cells.keySet());
+				}
+				return cell;
+			}
+
+			/** For code shared by the teleport and spellbook tables: a column only the other table has reads as empty. */
+			String optional(String column)
 			{
 				return cells.getOrDefault(column, "");
 			}

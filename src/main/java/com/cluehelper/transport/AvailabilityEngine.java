@@ -26,6 +26,8 @@ public final class AvailabilityEngine
 	private static final int MAX_ALTERNATIVES_NAMED = 2;
 	/** Worn, these turn the player into a penguin, whose side panel has no spellbook tab. */
 	private static final Set<Integer> HIDE_SPELLBOOK = Set.of(ItemID.PENG_SUIT_UNWOUND, ItemID.PENG_SUIT_WOUND);
+	/** Never a teleport item: a glory that shows as 1704 has no charges. */
+	static final Set<Integer> UNCHARGED = Tables.idSet("uncharged");
 	/** What makes the plugin see an unlock it learns from play (UnlockMemory), told to a player who has it. */
 	private static final Map<String, String> UNLOCK_HINTS = Tables.byKey("unlock hints", Tables.Row::text);
 
@@ -54,56 +56,55 @@ public final class AvailabilityEngine
 
 	public RowAvailability judge(CatalogRow row, PlayerSnapshot player, long nowMinutes)
 	{
-		Verdict v = new Verdict();
+		Verdict verdict = new Verdict();
 		if (meetsAll)
 		{
-			return v.result(row);
+			return verdict.result(row);
 		}
 		Requirements req = row.getRequirements();
-		req.getErrors().forEach(error -> v.no("catalog row unreadable: " + error));
 		if (req.isMembers() && !player.isMembersWorld())
 		{
-			v.no("members world only");
+			verdict.no("members world only");
 		}
 		boolean cast = row.getCategory() == Category.SPELL || row.getCategory() == Category.HOME;
 		if (cast && HIDE_SPELLBOOK.stream().anyMatch(player.getWorn()::containsKey))
 		{
-			v.no("the penguin suit hides the spellbook: take it off first");
+			verdict.no("the penguin suit hides the spellbook: take it off first");
 		}
 		if (player.getWildernessLevel() > req.getMaxWildernessLevel())
 		{
-			v.no("above Wilderness level " + req.getMaxWildernessLevel());
+			verdict.no("above Wilderness level " + req.getMaxWildernessLevel());
 		}
-		req.getLevels().forEach(need -> checkLevel(need, player, v));
-		req.getQuests().forEach(quest -> checkQuest(quest, player, v));
-		req.getVars().forEach(check -> checkVar(check, player, nowMinutes, v));
-		checkHouse(req.getHouse(), player, v);
-		req.getPlantedTrees().forEach(patch -> checkPlanted(patch, player, v));
-		req.getItems().forEach(clause -> checkClause(clause, req.isSpendsCharges(), player, nowMinutes, v));
-		return v.result(row);
+		req.getLevels().forEach(need -> checkLevel(need, player, verdict));
+		req.getQuests().forEach(quest -> checkQuest(quest, player, verdict));
+		req.getVars().forEach(check -> checkVar(check, player, nowMinutes, verdict));
+		checkHouse(req.getHouse(), player, verdict);
+		req.getPlantedTrees().forEach(patch -> checkPlanted(patch, player, verdict));
+		req.getItems().forEach(clause -> checkClause(clause, req.isSpendsCharges(), player, nowMinutes, verdict));
+		return verdict.result(row);
 	}
 
-	private static void checkLevel(LevelNeed need, PlayerSnapshot player, Verdict v)
+	private static void checkLevel(LevelNeed need, PlayerSnapshot player, Verdict verdict)
 	{
 		if (need.have(player) < need.getLevel())
 		{
-			v.level(need.shortfall(player));
+			verdict.level(need.shortfall(player));
 		}
 	}
 
-	private static void checkQuest(Quest quest, PlayerSnapshot player, Verdict v)
+	private static void checkQuest(Quest quest, PlayerSnapshot player, Verdict verdict)
 	{
 		if (!player.isQuestsRead())
 		{
-			v.no("quests not read yet");
+			verdict.no("quests not read yet");
 		}
 		else if (!player.finished(quest))
 		{
-			v.quest(quest.getName());
+			verdict.quest(quest.getName());
 		}
 	}
 
-	private static void checkHouse(HouseNeed need, PlayerSnapshot player, Verdict v)
+	private static void checkHouse(HouseNeed need, PlayerSnapshot player, Verdict verdict)
 	{
 		if (need == null)
 		{
@@ -114,42 +115,42 @@ public final class AvailabilityEngine
 			: house.hasAny(need.getIds());
 		if (!built)
 		{
-			v.no(need.describe() + " not known in your house");
+			verdict.no(need.describe() + " not known in your house");
 		}
 	}
 
 	/** Unknown counts as unavailable: a tree never seen grown may be dead or not planted. */
-	private static void checkPlanted(String patch, PlayerSnapshot player, Verdict v)
+	private static void checkPlanted(String patch, PlayerSnapshot player, Verdict verdict)
 	{
 		if (!player.getPlantedTrees().contains(patch))
 		{
-			v.no("spirit tree at " + patch + " not seen grown");
+			verdict.no("spirit tree at " + patch + " not seen grown");
 		}
 	}
 
-	private static void checkVar(VarCheck check, PlayerSnapshot player, long nowMinutes, Verdict v)
+	private static void checkVar(VarCheck check, PlayerSnapshot player, long nowMinutes, Verdict verdict)
 	{
 		Integer value = value(check, player);
 		if (value == null)
 		{
 			if (player.getUnknownVars() == PlayerSnapshot.UnknownVars.FAIL)
 			{
-				v.no(check.describe());
+				verdict.no(check.describe());
 			}
 			else if (player.getUnknownVars() == PlayerSnapshot.UnknownVars.UNREAD)
 			{
-				v.no(check.describe() + ": not read");
+				verdict.no(check.describe() + ": not read");
 			}
 			return;
 		}
 		if (!check.test(value, nowMinutes))
 		{
-			v.no(check.whyNot(value, nowMinutes));
-			v.passesFrom = Math.min(v.passesFrom, check.passesFrom(value));
+			verdict.no(check.whyNot(value, nowMinutes));
+			verdict.passesFrom = Math.min(verdict.passesFrom, check.passesFrom(value));
 		}
 	}
 
-	private void checkClause(ItemClause clause, boolean spendsCharges, PlayerSnapshot player, long nowMinutes, Verdict v)
+	private void checkClause(ItemClause clause, boolean spendsCharges, PlayerSnapshot player, long nowMinutes, Verdict verdict)
 	{
 		if (isWaived(clause, player, nowMinutes))
 		{
@@ -160,7 +161,7 @@ public final class AvailabilityEngine
 		Paid best = null;
 		for (ItemClause.Branch branch : clause.getBranches())
 		{
-			Paid paid = pay(branch, clause.isMustBeWorn(), spendsCharges, player);
+			Paid paid = pay(branch, clause.isMustBeWorn(), spendsCharges, player, nowMinutes);
 			if (paid.witness != null)
 			{
 				best = best == null || preferred(paid, best, spendsCharges, player) ? paid : best;
@@ -177,19 +178,19 @@ public final class AvailabilityEngine
 		}
 		if (best != null)
 		{
-			v.witness.addAll(best.witness);
+			verdict.witness.addAll(best.witness);
 		}
 		else if (unread != null)
 		{
 			List<String> ways = new ArrayList<>(shortfalls);
 			ways.add(unread);
-			v.item(ways);
+			verdict.item(ways);
 		}
 		else
 		{
 			List<String> ways = shortfalls.size() <= MAX_ALTERNATIVES_NAMED ? shortfalls
 				: List.of(shortfalls.get(0), "one of " + (shortfalls.size() - 1) + " other variants");
-			v.item(ways);
+			verdict.item(ways);
 		}
 	}
 
@@ -226,7 +227,7 @@ public final class AvailabilityEngine
 		return total;
 	}
 
-	private Paid pay(ItemClause.Branch branch, boolean mustBeWorn, boolean spendsCharges, PlayerSnapshot player)
+	private Paid pay(ItemClause.Branch branch, boolean mustBeWorn, boolean spendsCharges, PlayerSnapshot player, long nowMinutes)
 	{
 		if (branch.isQuest())
 		{
@@ -237,7 +238,7 @@ public final class AvailabilityEngine
 		{
 			Integer value = value(branch.getVar(), player);
 			return value == null ? Paid.unread(branch.getVar().describe() + ": not read")
-				: branch.getVar().test(value, 0) ? Paid.with(List.of()) : Paid.missing(branch.getVar().describe());
+				: branch.getVar().test(value, nowMinutes) ? Paid.with(List.of()) : Paid.missing(branch.getVar().describe());
 		}
 		if (branch.isUnlock())
 		{
@@ -252,6 +253,13 @@ public final class AvailabilityEngine
 			return supply.isEnough() ? Paid.with(supply.getWitness())
 				: Paid.missing(runes.shortfall(ids.get(0), branch.getQuantity(), supply.getHave()));
 		}
+		return payWithItems(branch, mustBeWorn, spendsCharges, player);
+	}
+
+	/** Takes the branch's quantity from the worn or carried items, skipping any with no charges left when it spends them. */
+	private Paid payWithItems(ItemClause.Branch branch, boolean mustBeWorn, boolean spendsCharges, PlayerSnapshot player)
+	{
+		List<Integer> ids = branch.getIds();
 		List<ItemUse> used = new ArrayList<>();
 		boolean emptied = false;
 		int have = 0;
@@ -259,7 +267,7 @@ public final class AvailabilityEngine
 		{
 			for (int id : ids)
 			{
-				int count = CatalogRules.UNCHARGED.contains(id) ? 0 : player.count(container, id);
+				int count = UNCHARGED.contains(id) ? 0 : player.count(container, id);
 				if (count == 0 || have >= branch.getQuantity())
 				{
 					continue;

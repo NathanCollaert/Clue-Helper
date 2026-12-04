@@ -3,6 +3,7 @@ package com.cluehelper.hotcold;
 import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.step.HotColdTier;
+import com.cluehelper.step.Spot;
 import com.cluehelper.step.StepIndex;
 import com.google.gson.Gson;
 import java.io.IOException;

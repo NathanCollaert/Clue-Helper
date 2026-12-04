@@ -12,7 +12,6 @@ import com.cluehelper.ui.*;
 import com.google.inject.Provides;
 import java.util.*;
 import javax.inject.Inject;
-import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
 import net.runelite.client.callback.ClientThread;
@@ -24,7 +23,6 @@ import net.runelite.client.plugins.banktags.BankTagsPlugin;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.ui.overlay.*;
 
-@Slf4j
 @PluginDescriptor(
 	name = "Clue Helper",
 	description = "A click-by-click guide to every clue step, routed from the teleports you own",
@@ -34,10 +32,10 @@ import net.runelite.client.ui.overlay.*;
 @PluginDependency(BankTagsPlugin.class)
 public class ClueHelperPlugin extends Plugin
 {
-	private static final Set<String> HOT_COLD_KEYS = Set.of("avoidWilderness", "stopWildernessClues");
-	/** The on/off setting the Overlay dropdown replaced. */
-	private static final String OLD_SHOW_BOX_KEY = "showBox";
-	private static final String GUIDE_BOX_KEY = "guideBox";
+	private static final String AVOID_WILDERNESS_KEY = "avoidWilderness";
+	/** The on/off setting merged into Avoid Wilderness's Always. */
+	private static final String OLD_STOP_WILDERNESS_KEY = "stopWildernessClues";
+	private static final String OLD_HARDCORE_ONLY = "HARDCORE_ONLY";
 
 	@Inject
 	ClueLink clueLink;
@@ -80,8 +78,6 @@ public class ClueHelperPlugin extends Plugin
 
 	@Inject
 	PlannerRunner planner;
-	@Inject
-	BackgroundThread backgroundThread;
 
 	@Inject
 	RoutePlanner routes;
@@ -90,16 +86,10 @@ public class ClueHelperPlugin extends Plugin
 	StepGuide guide;
 
 	@Inject
-	ActWatcher actWatcher;
-
-	@Inject
 	HotColdService hotCold;
 
 	@Inject
 	ClientThread clientThread;
-
-	@Inject
-	Client client;
 
 	@Inject
 	ClueHelperConfig config;
@@ -120,19 +110,13 @@ public class ClueHelperPlugin extends Plugin
 	MenuLineOverlay menuLineOverlay;
 
 	@Inject
-	FurnitureOverlay furnitureOverlay;
-
-	@Inject
-	WanderAreaOverlay wanderAreaOverlay;
-
-	@Inject
 	MenuLines menuLines;
 
 	@Inject
 	EasyTeleportsNames easyTeleportsNames;
 
 	@Inject
-	WaypointOverlay waypointOverlay;
+	SceneOverlay sceneOverlay;
 
 	@Inject
 	MinimapPathOverlay minimapPathOverlay;
@@ -151,15 +135,13 @@ public class ClueHelperPlugin extends Plugin
 	WithdrawTab withdrawTab;
 
 	@Inject
-	FairyLogFilter fairyLogFilter;
+	FairyLogScroll fairyLogScroll;
 
 	@Inject
 	RouteReport routeReport;
 
 
 	final List<Runnable> unregister = new ArrayList<>();
-	boolean shownWorking;
-	List<Object> shownSwapLines = List.of();
 
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
@@ -170,8 +152,8 @@ public class ClueHelperPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
-		backgroundThread.start();
-		carryOverHiddenBox();
+		bundledData.load();
+		carryOverWildernessSettings();
 		guideOverlay.show(GuideBox.EMPTY);
 		clueLink.start();
 		playerModel.start();
@@ -181,6 +163,7 @@ public class ClueHelperPlugin extends Plugin
 		routes.start();
 		guide.start();
 		hotCold.start();
+		clientThread.invoke(bankMemory::start);
 		withdrawTab.start();
 		routeReport.start();
 		unregister.add(routes.addListener(plan -> box.refresh()));
@@ -190,8 +173,7 @@ public class ClueHelperPlugin extends Plugin
 		{
 			overlayManager.add(overlay);
 		}
-		clientThread.invokeLater(box::refresh);
-		clientThread.invokeLater(this::mergeCoreBox);
+		showBoxesLater();
 	}
 
 	@Override
@@ -201,17 +183,21 @@ public class ClueHelperPlugin extends Plugin
 		{
 			overlayManager.remove(overlay);
 		}
-		coreBoxMerge.giveBack(clueLink.isActive());
+		boolean coreActive = clueLink.isActive();
+		clientThread.invoke(() ->
+		{
+			coreBoxMerge.giveBack(coreActive);
+			menuLines.restoreLines();
+		});
+		memory.saveHeld();
 		unregister.forEach(Runnable::run);
 		unregister.clear();
 		routeReport.stop();
 		withdrawTab.stop();
-		fairyLogFilter.stop();
 		hotCold.stop();
 		guide.stop();
 		routes.stop();
 		planner.cancelAll();
-		backgroundThread.stop();
 		availability.stop();
 		poh.stop();
 		playerModel.stop();
@@ -224,8 +210,7 @@ public class ClueHelperPlugin extends Plugin
 		easyTeleportsNames.onPluginChanged();
 		if (clueLink.onPluginChanged(event))
 		{
-			clientThread.invokeLater(box::refresh);
-			clientThread.invokeLater(this::mergeCoreBox);
+			showBoxesLater();
 		}
 	}
 
@@ -248,20 +233,13 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onGameTick();
 		guide.onGameTick();
 		withdrawTab.refresh();
-		fairyLogFilter.refresh();
-		List<Object> swapLines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes());
-		if (planner.isWorking() != shownWorking || !swapLines.equals(shownSwapLines))
-		{
-			shownWorking = planner.isWorking();
-			shownSwapLines = swapLines;
-			box.refresh();
-		}
+		fairyLogScroll.refresh();
+		box.refreshIfChanged();
 	}
 
 	@Subscribe
 	public void onItemContainerChanged(ItemContainerChanged event)
 	{
-		actWatcher.onItemContainerChanged(event);
 		playerModel.onItemContainerChanged(event);
 		bankMemory.onItemContainerChanged(event);
 	}
@@ -290,7 +268,14 @@ public class ClueHelperPlugin extends Plugin
 
 	private void colourMenuLines()
 	{
-		menuLines.colourLines(guide.getHighlights().getMenuTarget(), guide.getHighlights().getScroll(), config.highlightMenus());
+		if (config.highlightMenus())
+		{
+			menuLines.colourLines(guide.getHighlights().getMenuTarget(), guide.getHighlights().getScroll());
+		}
+		else
+		{
+			menuLines.restoreLines();
+		}
 	}
 
 	/** Runs after Menu Entry Swapper's swaps, so the menu's top entry is the real left click. */
@@ -298,7 +283,12 @@ public class ClueHelperPlugin extends Plugin
 	public void onPostMenuSort(PostMenuSort event)
 	{
 		guide.onPostMenuSort();
-		threeStepSwap.onPostMenuSort();
+	}
+
+	@Subscribe
+	public void onMenuEntryAdded(MenuEntryAdded event)
+	{
+		threeStepSwap.onMenuEntryAdded(event);
 	}
 
 	@Subscribe
@@ -313,16 +303,19 @@ public class ClueHelperPlugin extends Plugin
 		threeStepSwap.onItemDespawned(event);
 	}
 
-	/** Runs after other plugins build the menu; only marks our option, never adds, removes or reorders entries. */
+	/** Runs after other plugins build the menu, and only recolours the guide's options in it. */
 	@Subscribe(priority = -1)
 	public void onMenuOpened(MenuOpened event)
 	{
-		menuLines.forgetMenu();
-		menuLines.colourMenu(guide.getHighlights().getMenuTarget(), config.highlightMenus());
-		menuLines.colourMenu(guide.getHighlights().getOptionTarget(), config.highlightMenus());
-		for (MenuTarget pathObject : waypointOverlay.pathObjectTargets())
+		if (!config.highlightMenus())
 		{
-			menuLines.colourMenu(pathObject, config.highlightMenus());
+			return;
+		}
+		menuLines.colourMenu(guide.getHighlights().getMenuTarget());
+		menuLines.colourMenu(guide.getHighlights().getOptionTarget());
+		for (MenuTarget pathObject : sceneOverlay.pathObjectTargets())
+		{
+			menuLines.colourMenu(pathObject);
 		}
 	}
 
@@ -331,16 +324,14 @@ public class ClueHelperPlugin extends Plugin
 	public void onScriptPreFired(ScriptPreFired event)
 	{
 		menuLines.onScriptPreFired(event);
-		poh.onScriptPreFired(event);
-		fairyLogFilter.onScriptPreFired(event);
 	}
 
 	@Subscribe
 	public void onScriptPostFired(ScriptPostFired event)
 	{
 		withdrawTab.onScriptPostFired(event);
-		fairyLogFilter.onScriptPostFired(event);
-		if (event.getScriptId() == FairyLogFilter.BUILD_LOG_SCRIPT)
+		fairyLogScroll.onScriptPostFired(event);
+		if (event.getScriptId() == FairyLogScroll.BUILD_LOG_SCRIPT)
 		{
 			// The game can build the travel log again every frame, putting back its own colours before the frame is drawn.
 			colourMenuLines();
@@ -357,7 +348,7 @@ public class ClueHelperPlugin extends Plugin
 		poh.onMenuOptionClicked(event);
 		guide.onMenuOptionClicked(event);
 		checkLines.onMenuOptionClicked(event);
-		waypointOverlay.onMenuOptionClicked(event);
+		sceneOverlay.onMenuOptionClicked(event);
 	}
 
 	@Subscribe
@@ -383,13 +374,24 @@ public class ClueHelperPlugin extends Plugin
 		unlocks.onGameStateChanged(event);
 		guide.onGameStateChanged(event);
 		threeStepSwap.onGameStateChanged(event);
+		sceneDoors.onGameStateChanged(event);
+		sceneOverlay.onGameStateChanged(event);
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			memory.saveHeld();
+		}
+	}
+
+	@Subscribe
+	public void onClientShutdown(ClientShutdown event)
+	{
+		memory.saveHeld();
 	}
 
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
 		hotCold.onChatMessage(event);
-		actWatcher.onChatMessage(event);
 		guide.onChatMessage(event);
 		stashMemory.onChatMessage(event);
 		unlocks.onChatMessage(event);
@@ -408,7 +410,7 @@ public class ClueHelperPlugin extends Plugin
 	public void onConfigChanged(ConfigChanged event)
 	{
 		easyTeleportsNames.onConfigChanged(event);
-		if (grownPatches.isOurs(event))
+		if (grownPatches.isTimeTrackingWrite(event))
 		{
 			playerModel.onGrownPatchChanged();
 		}
@@ -416,9 +418,9 @@ public class ClueHelperPlugin extends Plugin
 		{
 			return;
 		}
-		clientThread.invokeLater(box::refresh);
-		clientThread.invokeLater(this::mergeCoreBox);
-		if (HOT_COLD_KEYS.contains(event.getKey()))
+		availability.onConfigChanged();
+		showBoxesLater();
+		if (AVOID_WILDERNESS_KEY.equals(event.getKey()))
 		{
 			clientThread.invokeLater(() ->
 			{
@@ -437,19 +439,24 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onProfileChanged();
 	}
 
-	/** A player who turned the old "Show the box" off keeps no box. */
-	private void carryOverHiddenBox()
+	/** Stop Wilderness clues on becomes Always; Hardcore only becomes Avoid. */
+	private void carryOverWildernessSettings()
 	{
-		String oldShowBox = configManager.getConfiguration(ClueHelperConfig.GROUP, OLD_SHOW_BOX_KEY);
-		if (oldShowBox == null)
+		if (Boolean.TRUE.toString().equals(configManager.getConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY)))
 		{
-			return;
+			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.ALWAYS);
 		}
-		if (Boolean.FALSE.toString().equals(oldShowBox))
+		else if (OLD_HARDCORE_ONLY.equals(configManager.getConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY)))
 		{
-			configManager.setConfiguration(ClueHelperConfig.GROUP, GUIDE_BOX_KEY, GuideBoxStyle.NONE);
+			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.AVOID);
 		}
-		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_SHOW_BOX_KEY);
+		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY);
+	}
+
+	private void showBoxesLater()
+	{
+		clientThread.invokeLater(box::refresh);
+		clientThread.invokeLater(this::mergeCoreBox);
 	}
 
 	/** Reads core's state when it runs, so a call queued before shutDown finds core inactive and changes nothing. */
@@ -460,6 +467,6 @@ public class ClueHelperPlugin extends Plugin
 
 	private Overlay[] overlays()
 	{
-		return new Overlay[]{itemOverlay, widgetOverlay, waypointOverlay, minimapPathOverlay, wanderAreaOverlay, menuLineOverlay, furnitureOverlay, guideOverlay};
+		return new Overlay[]{itemOverlay, widgetOverlay, sceneOverlay, minimapPathOverlay, menuLineOverlay, guideOverlay};
 	}
 }
