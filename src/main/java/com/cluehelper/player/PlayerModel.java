@@ -406,6 +406,7 @@ public class PlayerModel
 			.growingAllotments(grownPatches.growingAllotments())
 			.unlocks(unlockMemory.unlocks())
 			.lastFairyRing(lastFairyRing())
+			.lastTabletMade(client.getVarpValue(VarPlayerID.TELETAB_LAST_CRAFTED))
 			.build();
 	}
 

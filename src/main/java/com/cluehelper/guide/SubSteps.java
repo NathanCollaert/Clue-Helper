@@ -47,6 +47,7 @@ public final class SubSteps
 	private static final String DIG = "Dig";
 	private static final String WALK_TO_DIG = "Walk to the dig spot";
 	private static final String DEPOSIT = "Deposit";
+	private static final String CREATE_LAST = "Create-last";
 	private static final Map<String, Double> WORN_WEIGHTS = Tables.byKey("worn weight", row -> Double.parseDouble(row.text()));
 
 	/** For item names. */
@@ -759,6 +760,21 @@ public final class SubSteps
 	{
 		return next != null && (next.getKind() == Leg.Kind.FAIRY_RING || next.getKind() == Leg.Kind.BANK
 			|| next.getKind() == Leg.Kind.TELEPORT && next.getRow() != null && next.getRow().isLocated() && !next.getRow().isInHouse());
+	}
+
+	/** The lectern makes again the tablet the player last made there in one click: the task's tablet skips its list. */
+	List<SubStep> withCreateLast(List<SubStep> steps, Step step)
+	{
+		int lastMade = snapshot.get().getLastTabletMade();
+		if (step.getData().getMaking().stream().noneMatch(part -> part.getMake() >= 0 && part.getMake() == lastMade))
+		{
+			return steps;
+		}
+		Set<String> taskOptions = step.getStages().stream().filter(stage -> stage.getKind() == Stage.Kind.TASK)
+			.map(Stage::getOption).filter(Objects::nonNull).collect(toUnmodifiableSet());
+		Predicate<SubStep> atTask = sub -> sub.getOption() != null && taskOptions.contains(sub.getOption());
+		return steps.stream().map(sub -> atTask.test(sub) ? sub.toBuilder().option(CREATE_LAST).build() : sub)
+			.collect(toUnmodifiableList());
 	}
 
 	/**

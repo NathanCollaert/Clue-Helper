@@ -83,6 +83,8 @@ public class PlayerSnapshot
 	Set<String> unlocks = Set.of();
 	/** The three-letter code where a ring's Last-destination goes; null when unknown. */
 	String lastFairyRing;
+	/** The teleport tablet a lectern's Create-last makes; 0 before the player first makes one. */
+	int lastTabletMade;
 
 	public int boosted(Skill skill)
 	{

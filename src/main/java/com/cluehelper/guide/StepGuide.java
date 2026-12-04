@@ -426,6 +426,21 @@ public class StepGuide
 	}
 
 	/**
+	 * A making task whose worked-on items are spent with no product carried made something else (another tablet at the
+	 * lectern): the task starts over, from the bank.
+	 */
+	private boolean isMadeWrong(Step step)
+	{
+		List<StepIndex.Making> making = step.getData().getMaking();
+		Set<Integer> carried = player.carriedIds();
+		boolean makesProduct = making.stream().anyMatch(part -> part.getMake() >= 0);
+		boolean workedOnCarried = making.stream()
+			.anyMatch(part -> !part.getItems().isEmpty() && part.getItems().get(0).stream().anyMatch(carried::contains));
+		boolean productCarried = making.stream().anyMatch(part -> carried.contains(part.getMake()));
+		return makesProduct && !workedOnCarried && !productCarried;
+	}
+
+	/**
 	 * A task begun whose stage the clue still lists: its items are spent before the clue moves on, and a plan now would
 	 * send the player back to the bank for more.
 	 */
@@ -484,6 +499,10 @@ public class StepGuide
 		// Before the early returns below: a follow on every tick near the step would starve them (a deposit never seen)
 		actWatcher.onGameTick(routeStep);
 		deposit.onGameTick(tile);
+		if (isTaskUnderway() && isMadeWrong(routeStep))
+		{
+			taskStartedKey = null;
+		}
 		if (waiting != null && !travel.isUnderway(getCurrent()))
 		{
 			Waiting next = waiting;
@@ -1099,8 +1118,8 @@ public class StepGuide
 		route = committed;
 		beginStep(step);
 		boolean atStep = step != null && !itemsFirst(committed, step) && (stillAtAct(step, tile) || arrived(step));
-		List<SubStep> base = step == null || committed == null && !atStep ? List.of() : atStep ? actsHere(step, tile)
-			: subSteps.of(committed, step);
+		List<SubStep> base = step == null || committed == null && !atStep ? List.of()
+			: subSteps.withCreateLast(atStep ? actsHere(step, tile) : subSteps.of(committed, step), step);
 		actsListed = atStep;
 		steps = withRememberedWayIn(deposit.before(base, tile), step);
 		index = 0;
