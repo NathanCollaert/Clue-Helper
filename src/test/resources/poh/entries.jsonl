@@ -94,3 +94,22 @@
 {"t": 1792479912705, "tick": 191, "type": "click", "option": "Walk here", "target": "", "action": "WALK", "id": 0, "param0": 561, "param1": 744, "inHouse": true, "classified": "UNKNOWN", "run": "20261020-090309"}
 {"t": 1792479913703, "tick": 192, "type": "click", "option": "Teleport menu", "target": "<col=ffff>Xeric's Talisman", "action": "GAME_OBJECT_SECOND_OPTION", "id": 33413, "param0": 49, "param1": 39, "inHouse": true, "classified": "UNKNOWN", "run": "20261020-090309"}
 {"t": 1792479984627, "tick": 310, "type": "click", "option": "Walk here", "target": "", "action": "WALK", "id": 0, "param0": 808, "param1": 165, "inHouse": true, "classified": "UNKNOWN", "run": "20261020-090309"}
+{"t": 1796375621933, "tick": 242, "type": "click", "option": "Enter", "target": "<col=ffff>Portal", "run": "20261204-101108"}
+{"t": 1796375624473, "tick": 246, "type": "click", "option": "Continue", "target": " Go to your house", "run": "20261204-101108"}
+{"t": 1796375626131, "tick": 248, "type": "visit-start", "ownership": "OWNED", "description": "Enter Portal, then Go to your house", "buildMode": false, "run": "20261204-101108"}
+{"t": 1796375628492, "tick": 252, "type": "visit-end", "run": "20261204-101108"}
+{"t": 1796375671912, "tick": 325, "type": "click", "option": "Wizards' Tower", "target": "", "run": "20261204-101108"}
+{"t": 1796375674770, "tick": 330, "type": "click", "option": "Cancel", "target": "", "run": "20261204-101108"}
+{"t": 1796375679851, "tick": 338, "type": "click", "option": "Configure", "target": "<col=ffff>Fairy ring", "run": "20261204-101108"}
+{"t": 1796375690494, "tick": 356, "type": "click", "option": "Use code", "target": "<col=ff981f>D I Q</col> <br>Asgarnia: Rimmington house portal", "run": "20261204-101108"}
+{"t": 1796375692812, "tick": 360, "type": "click", "option": "Confirm", "target": " Player-owned house", "run": "20261204-101108"}
+{"t": 1796375696925, "tick": 366, "type": "visit-start", "ownership": "OWNED", "description": "Fairy ring D I Q", "buildMode": false, "run": "20261204-101108"}
+{"t": 1796375707695, "tick": 384, "type": "visit-end", "run": "20261204-101108"}
+{"t": 1796375708472, "tick": 386, "type": "click", "option": "Walk here", "target": "", "run": "20261204-101108"}
+{"t": 1796375711154, "tick": 390, "type": "click", "option": "Walk here", "target": "", "run": "20261204-101108"}
+{"t": 1796375711452, "tick": 391, "type": "click", "option": "Walk here", "target": "", "run": "20261204-101108"}
+{"t": 1796375711616, "tick": 391, "type": "click", "option": "Walk here", "target": "", "run": "20261204-101108"}
+{"t": 1796375714752, "tick": 396, "type": "click", "option": "Travel", "target": "<col=ffff>Spirit Tree", "run": "20261204-101108"}
+{"t": 1796375719294, "tick": 404, "type": "click", "option": "Travel", "target": "<col=ff9040>Your house (Rimmington)</col>", "run": "20261204-101108"}
+{"t": 1796375722121, "tick": 408, "type": "visit-start", "ownership": "OWNED", "description": "Spirit tree Your house", "buildMode": false, "run": "20261204-101108"}
+{"t": 1796375729292, "tick": 420, "type": "visit-end", "run": "20261204-101108"}

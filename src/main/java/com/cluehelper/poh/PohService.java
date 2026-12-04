@@ -14,6 +14,7 @@ import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 
 /** Client thread only, except {@link #getHouse()}. */
 @Singleton
@@ -52,6 +53,8 @@ public class PohService
 	boolean wasInside;
 	boolean wasBuildMode;
 	int scanAtTick = -1;
+	/** Where the scan's walk starts, so its times don't depend on how far the player ran before the scan. */
+	WorldPoint walkFrom;
 	boolean varsDirty = true;
 	boolean houseDirty = true;
 	boolean nexusLinesDirty;
@@ -85,9 +88,12 @@ public class PohService
 		return ownership.isInHouse();
 	}
 
+	/** A dialog choice's words are in its widget: its target is empty. */
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		ownership.observeClick(event.getMenuOption(), event.getMenuTarget());
+		Widget widget = event.getWidget();
+		String text = widget == null || widget.getText() == null ? "" : " " + widget.getText();
+		ownership.observeClick(event.getMenuOption(), event.getMenuTarget() + text);
 	}
 
 	/** A nexus line drawn, with its struct id and line number, which is its hotkey. */
@@ -161,7 +167,7 @@ public class PohService
 			{
 				ownership.startedInside(buildMode);
 			}
-			scanAtTick = client.getTickCount() + SCAN_DELAY_TICKS;
+			scanSoon();
 		}
 		else if (!inside && wasInside)
 		{
@@ -174,11 +180,18 @@ public class PohService
 		}
 		else if (inside && wasBuildMode && !buildMode)
 		{
-			scanAtTick = client.getTickCount() + SCAN_DELAY_TICKS;
+			scanSoon();
 		}
 		wasInside = inside;
 		wasBuildMode = buildMode;
 		seenATick = true;
+	}
+
+	/** Where the player stands as the house loads: the landing on the way in, their own spot as build mode ends. */
+	private void scanSoon()
+	{
+		scanAtTick = client.getTickCount() + SCAN_DELAY_TICKS;
+		walkFrom = client.getLocalPlayer().getWorldLocation();
 	}
 
 	/** The scan waits for the furniture to load, and only the player's own house is scanned. */
@@ -250,17 +263,21 @@ public class PohService
 		}
 	}
 
+	/**
+	 * The player model's position is a tick old here: on the tick a player lands outside it still says the house, so the
+	 * player's own tile decides, or the scan would sweep the scene outside and store an empty house.
+	 */
 	private void scan()
 	{
 		WorldView view = client.getTopLevelWorldView();
 		Player local = client.getLocalPlayer();
-		if (view == null || local == null)
+		if (view == null || local == null || !PositionRules.isInPoh(WorldPoint.fromLocalInstance(client, local.getLocalLocation())))
 		{
 			return;
 		}
 		Map<Integer, List<WorldPoint>> found = findPieces(view);
 		LoadedScene scene = LoadedScene.captureLoaded(view);
-		WalkCosts walk = scene == null ? null : WalkCosts.from(Ground.sceneOnly(scene), local.getWorldLocation());
+		WalkCosts walk = scene == null ? null : WalkCosts.from(Ground.sceneOnly(scene), walkFrom);
 		Profile profile = stored.get();
 		profile.furniture = new ArrayList<>(found.keySet());
 		profile.walkTicks = walkTicks(found, walk);

@@ -1,8 +1,8 @@
 package com.cluehelper.poh;
 
-import java.util.Locale;
 import java.util.function.LongSupplier;
 import lombok.*;
+import net.runelite.client.util.Text;
 
 /**
  * A player can't log in inside a house, so every entry follows a click outside; build mode is a hard confirm. Anything
@@ -12,7 +12,7 @@ import lombok.*;
 @RequiredArgsConstructor
 public final class HouseOwnership
 {
-	/** Far longer than a click-to-load (1.6–5.9 s), far shorter than any other way into a house. */
+	/** Far longer than a click-to-load (1.6–6.4 s, the fairy ring the slowest), far shorter than any other way into a house. */
 	private static final long ENTRY_TTL_MILLIS = 15_000;
 
 	public enum Ownership
@@ -52,8 +52,8 @@ public final class HouseOwnership
 
 	private static Entry classify(String option, String target)
 	{
-		String op = strip(option).toLowerCase(Locale.ROOT);
-		String on = strip(target).toLowerCase(Locale.ROOT);
+		String op = Text.standardize(option);
+		String on = Text.standardize(target);
 		switch (op)
 		{
 			case "home":
@@ -63,6 +63,12 @@ public final class HouseOwnership
 			case "break":
 			case "cast":
 				return on.contains("teleport to house") ? Entry.OWN : Entry.UNKNOWN;
+			case "continue":
+				return on.contains("go to your house") ? Entry.OWN : Entry.UNKNOWN;
+			case "travel":
+				return on.contains("your house") ? Entry.OWN : Entry.UNKNOWN;
+			case "use code":
+				return on.startsWith("d i q") ? Entry.OWN : Entry.UNKNOWN;
 			case "visit-last":
 			case "friend's house":
 			case "enter house":
@@ -113,10 +119,5 @@ public final class HouseOwnership
 	{
 		inHouse = false;
 		ownership = Ownership.UNCERTAIN;
-	}
-
-	private static String strip(String text)
-	{
-		return text == null ? "" : text.replaceAll("<[^>]*>", "").trim();
 	}
 }

@@ -203,7 +203,7 @@ public class ClueHelperDevPlugin extends Plugin
 		});
 		Gson gson = clueHelper.getInjector().getInstance(Gson.class);
 		timeline = new TimelineRecorder(client, service(StepGuide.class), service(ClueLink.class),
-			service(RoutePlanner.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
+			service(RoutePlanner.class), service(PohService.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
 		eventBus.register(timeline);
 		unregister.add(() ->
 		{
@@ -224,11 +224,7 @@ public class ClueHelperDevPlugin extends Plugin
 		PohTrace pohTrace = new PohTrace(client, service(StepGuide.class), service(MenuLines.class),
 			file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
 		eventBus.register(pohTrace);
-		unregister.add(() ->
-		{
-			eventBus.unregister(pohTrace);
-			pohTrace.stop();
-		});
+		unregister.add(() -> eventBus.unregister(pohTrace));
 		NetworkTrace networkTrace = new NetworkTrace(client, file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
 		eventBus.register(networkTrace);
 		unregister.add(() -> eventBus.unregister(networkTrace));

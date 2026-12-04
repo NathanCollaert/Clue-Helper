@@ -33,7 +33,7 @@ public class HouseState
 	/** Base object ids. */
 	@Builder.Default
 	Set<Integer> furniture = Set.of();
-	/** By base object id, measured from the house entry. */
+	/** By base object id, the run ticks from where the player landed in the house. */
 	@Builder.Default
 	Map<Integer, Integer> walkTicks = Map.of();
 	@Builder.Default

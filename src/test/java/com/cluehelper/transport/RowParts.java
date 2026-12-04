@@ -66,9 +66,11 @@ final class RowParts
 	}
 
 	/** The row with its parts; {@link #withSingleLandings} needs the whole catalog. */
+	/** The loader's object ids stay the row's objects only where the guide locates the row. */
 	static CatalogRow of(CatalogRow row, String menu)
 	{
 		CatalogRow.CatalogRowBuilder parts = row.toBuilder()
+			.objects(Set.of())
 			.detail(teleportDetail(row, menu))
 			.approach(approach(row, menu))
 			.options(optionPath(row))
@@ -211,7 +213,7 @@ final class RowParts
 		{
 			return PLANTED_SPIRIT_TREES;
 		}
-		return row.getObjectId() < 0 ? Set.of() : Set.of(row.getObjectId());
+		return row.getObjects();
 	}
 
 	/**

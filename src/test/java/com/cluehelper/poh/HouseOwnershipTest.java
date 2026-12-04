@@ -53,7 +53,7 @@ public class HouseOwnershipTest
 				}
 			}
 		}
-		assertEquals(8, expected.size());
+		assertEquals(11, expected.size());
 		assertEquals(expected, actual);
 	}
 
