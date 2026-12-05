@@ -15,6 +15,8 @@ import java.util.Set;
 final class CampaignRecording
 {
 	String key;
+	/** 0 for where the step was last played from; n for the n-th earlier start, kept when it was played again elsewhere. */
+	int earlierStart;
 	/** Core's list and the clue's place in it ({@code CrypticClue#12}); the key finds it when the list moved. */
 	String coreClue;
 	/** A Sherlock task's state at capture; null for other clues and for older recordings. */
@@ -35,10 +37,10 @@ final class CampaignRecording
 	/** Beside the recording, in the same folder. */
 	String sceneFile;
 	PlannerSettings settings;
-	int revertTicksLeft;
-	Set<String> refusedChanges;
 	/** What the guide weighed against the Wilderness risk limit; null when the limit was off and for older recordings. */
 	WildernessRisk.AtRisk risk;
+	int revertTicksLeft;
+	Set<String> refusedChanges;
 	boolean foreignHouseStart;
 
 	/** STASH unit object id to its remembered state, for each unit the needs asked about. */
