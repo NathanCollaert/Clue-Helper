@@ -1061,10 +1061,16 @@ Origin	Destination	Option	Object	ObjectId	Chat	Closed
 2921 3747 0	2882 5311 2	Climb-down	Hole	26419		
 2921 3748 0	2882 5311 2	Climb-down	Hole	26419		
 2922 5826 0	2588 6435 0	Climb-rope	Rock	49477		
+2924 3249 0	2924 9649 0	Climb-down	Ladder	17384		
+2924 9649 0	2924 3249 0	Climb-up	Ladder	17385		
+2928 9659 0	2928 3259 0	Climb-up	Ladder	25038		
 2931 10196 0	1940 4958 0	Climb-down	Stairs	9084		
 2931 10197 0	1940 4958 0	Climb-down	Stairs	9084		
+2932 3241 0	2932 9640 0	Climb-down	Ladder	2605		
 2932 4711 2	2549 3112 1	Climb-down	Ladder	2797		
 2933 4712 2	2549 3112 1	Climb-down	Ladder	2797		
+2939 3256 0	2939 9656 0	Climb-down	Ladder	17384		
+2939 9656 0	2939 3256 0	Climb-up	Ladder	17385		
 2941 10179 0	2438 5535 0	Enter	Doorway	23287		
 2949 3507 0	1975 6220 3	Enter	Cave entrance	40887		
 2949 3508 0	1975 6220 3	Enter	Cave entrance	40887		
