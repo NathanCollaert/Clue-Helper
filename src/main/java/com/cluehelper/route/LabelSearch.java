@@ -21,6 +21,8 @@ final class LabelSearch
 	 * than 2 ticks: near-ties stay on fewer steps.
 	 */
 	static final int MARGIN_HALF_TICKS = 5;
+	/** A bank stop this soon after the start is the bank the player stands at: using it again is no extra step, so no margin. */
+	private static final int AT_BANK_HALF_TICKS = 4;
 	private static final int BOOKS = 7;
 	private static final int FIRST_PENDING = 4;
 	private static final int LUNAR = Book.LUNAR.ordinal();
@@ -493,9 +495,10 @@ final class LabelSearch
 
 	private void bankStop(Label from, int k, int half, int[] withdrawn)
 	{
-		Label label = label(from, from.node, PlanContext.BANKED, k, from.t, from.leg, half, half + MARGIN_HALF_TICKS, Leg.Kind.BANK, null,
-			null, from.spent, withdrawn);
-		label.choicePenalty += MARGIN_HALF_TICKS;
+		int margin = from.half <= AT_BANK_HALF_TICKS ? 0 : MARGIN_HALF_TICKS;
+		Label label = label(from, from.node, PlanContext.BANKED, k, from.t, from.leg, half, half + margin, Leg.Kind.BANK, null, null,
+			from.spent, withdrawn);
+		label.choicePenalty += margin;
 		offer(label);
 	}
 
