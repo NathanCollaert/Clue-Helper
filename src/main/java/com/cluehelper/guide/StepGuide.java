@@ -34,6 +34,8 @@ public class StepGuide
 	private static final int TASK_OBJECT_TILES = 2;
 
 	private static final int OBJECT_REFRESH_TICKS = 5;
+	/** The counts the bank's menu offers as an option of their own. */
+	private static final Set<Integer> BANK_COUNTS = Set.of(1, 5, 10);
 	/** A bank node sits on the walkable tile in front of its booth, chest or banker. */
 	private static final int BANK_TILES = 3;
 	/** An exit's object stands beside the tile it is taken from; a staircase spans a few tiles. */
@@ -325,6 +327,11 @@ public class StepGuide
 		return taskActs.choice(getCurrent(), routeStep);
 	}
 
+	Widget getListedTablet()
+	{
+		return taskActs.listedTablet(getCurrent(), routeStep);
+	}
+
 	private void onPlan(Plan plan)
 	{
 		PlanStart start = routes.getStart();
@@ -421,6 +428,21 @@ public class StepGuide
 	}
 
 	/**
+	 * A making task whose worked-on items are spent with no product carried made something else (another tablet at the
+	 * lectern): the task starts over, from the bank.
+	 */
+	private boolean isMadeWrong(Step step)
+	{
+		List<StepIndex.Making> making = step.getData().getMaking();
+		Set<Integer> carried = player.carriedIds();
+		boolean makesProduct = making.stream().anyMatch(part -> part.getMake() >= 0);
+		boolean workedOnCarried = making.stream()
+			.anyMatch(part -> !part.getItems().isEmpty() && part.getItems().get(0).stream().anyMatch(carried::contains));
+		boolean productCarried = making.stream().anyMatch(part -> carried.contains(part.getMake()));
+		return makesProduct && !workedOnCarried && !productCarried;
+	}
+
+	/**
 	 * A task begun whose stage the clue still lists: its items are spent before the clue moves on, and a plan now would
 	 * send the player back to the bank for more.
 	 */
@@ -479,6 +501,10 @@ public class StepGuide
 		// Before the early returns below: a follow on every tick near the step would starve them (a deposit never seen)
 		actWatcher.onGameTick(routeStep);
 		deposit.onGameTick(tile);
+		if (isTaskUnderway() && isMadeWrong(routeStep))
+		{
+			taskStartedKey = null;
+		}
 		if (waiting != null && !travel.isUnderway(getCurrent()))
 		{
 			Waiting next = waiting;
@@ -564,6 +590,10 @@ public class StepGuide
 			: MenuTarget.builder().path(option).objectIds(coresAhead.getObjectIds()).build();
 		boolean ownOption = !option.isEmpty() && highlights.getMenuTarget() == MenuTarget.NONE;
 		highlights = highlights.toBuilder().optionTarget(ownOption ? optionTarget : MenuTarget.NONE).build();
+		if (current != null && current.getKind() == Kind.WITHDRAW)
+		{
+			highlights = highlights.toBuilder().optionTarget(withdrawOptions(current)).build();
+		}
 		boolean nothingToOutline = target.getObjectIds().isEmpty() && target.getNpcIds().isEmpty() && target.getNpcNames().isEmpty();
 		if (nothingToOutline && !bank || isCoresOwnObject(current))
 		{
@@ -585,6 +615,22 @@ public class StepGuide
 		{
 			highlights = highlights.toBuilder().optionTarget(bankOptions()).build();
 		}
+	}
+
+	/** On each item still to take, the withdraw option of the count left (Withdraw-5), else Withdraw-X: one click takes them all. */
+	private MenuTarget withdrawOptions(SubStep withdraw)
+	{
+		List<MenuTarget> perItem = withdraw.getCarriedAfterBank().entrySet().stream()
+			.filter(wanted -> wanted.getValue() > player.carried(wanted.getKey()))
+			.map(wanted -> MenuTarget.builder().itemIds(Set.of(wanted.getKey()))
+				.path(List.of(withdrawOption(wanted.getValue() - player.carried(wanted.getKey())))).build())
+			.collect(toList());
+		return MenuTarget.builder().alternatives(perItem).build();
+	}
+
+	private static String withdrawOption(int count)
+	{
+		return BANK_COUNTS.contains(count) ? "Withdraw-" + count : "Withdraw-X";
 	}
 
 	/** The found booths' and bankers' "Bank", and "Use" on a bank chest that has no "Bank". */
@@ -1094,8 +1140,8 @@ public class StepGuide
 		route = committed;
 		beginStep(step);
 		boolean atStep = step != null && !itemsFirst(committed, step) && (stillAtAct(step, tile) || arrived(step));
-		List<SubStep> base = step == null || committed == null && !atStep ? List.of() : atStep ? actsHere(step, tile)
-			: subSteps.of(committed, step);
+		List<SubStep> base = step == null || committed == null && !atStep ? List.of()
+			: subSteps.withCreateLast(atStep ? actsHere(step, tile) : subSteps.of(committed, step), step);
 		actsListed = atStep;
 		steps = withRememberedWayIn(deposit.before(base, tile), step);
 		index = 0;

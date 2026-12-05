@@ -42,7 +42,7 @@ public final class DataBake
 	public static void main(String[] args) throws IOException
 	{
 		Files.writeString(CATALOG, fieldPerLine(GSON.toJsonTree(CatalogLoader.load())), StandardCharsets.UTF_8);
-		WalkLoader.Baked walk = WalkLoader.load();
+		WalkLoader.Baked walk = WalkLoader.loadWalkingExits();
 		Files.writeString(WalkLoader.JSON, walkJson(walk), StandardCharsets.UTF_8);
 		try (OutputStream out = new GZIPOutputStream(Files.newOutputStream(WalkLoader.COLUMNS)))
 		{

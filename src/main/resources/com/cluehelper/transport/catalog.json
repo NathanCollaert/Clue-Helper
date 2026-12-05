@@ -60453,7 +60453,9 @@
         "house": {
           "kind": "FURNITURE",
           "ids": [
-            31986
+            31986,
+            31983,
+            39621
           ]
         },
         "plantedTrees": []
@@ -60464,7 +60466,9 @@
       "approach": "the marker",
       "options": [],
       "objects": [
-        "31986"
+        "31983",
+        "31986",
+        "39621"
       ],
       "npcs": [],
       "clicks": [
@@ -64723,6 +64727,3194 @@
       "singleLanding": false
     },
     {
+      "name": "Mounted Achievement diary cape: 1. Two-pints",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2574,
+        "y": 3323,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Two-pints",
+      "key": "1",
+      "approach": "the marker",
+      "options": [
+        "1. Two-pints"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "1. Two-pints"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 2. Jarr",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3302,
+        "y": 3122,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Jarr",
+      "key": "2",
+      "approach": "the marker",
+      "options": [
+        "2. Jarr"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "2. Jarr"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 3. Sir Rebral",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2978,
+        "y": 3347,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Sir Rebral",
+      "key": "3",
+      "approach": "the marker",
+      "options": [
+        "3. Sir Rebral"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "3. Sir Rebral"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 4. Thorodin",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2659,
+        "y": 3627,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Thorodin",
+      "key": "4",
+      "approach": "the marker",
+      "options": [
+        "4. Thorodin"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "4. Thorodin"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 5. Flax keeper",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2744,
+        "y": 3443,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Flax keeper",
+      "key": "5",
+      "approach": "the marker",
+      "options": [
+        "5. Flax keeper"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "5. Flax keeper"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 6. Pirate Jackie the Fruit",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2808,
+        "y": 3192,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Pirate Jackie the Fruit",
+      "key": "6",
+      "approach": "the marker",
+      "options": [
+        "6. Pirate Jackie the Fruit"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "6. Pirate Jackie the Fruit"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 7. Kaleb Paramaya",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2860,
+        "y": 2995,
+        "plane": 1
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Kaleb Paramaya",
+      "key": "7",
+      "approach": "the marker",
+      "options": [
+        "7. Kaleb Paramaya"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "7. Kaleb Paramaya"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 8. Jungle forester",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2795,
+        "y": 2945,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Jungle forester",
+      "key": "8",
+      "approach": "the marker",
+      "options": [
+        "8. Jungle forester"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "8. Jungle forester"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: 9. TzHaar-Mej",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2455,
+        "y": 5133,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "TzHaar-Mej",
+      "key": "9",
+      "approach": "the marker",
+      "options": [
+        "9. TzHaar-Mej"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "9. TzHaar-Mej"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: A. Elise",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 1648,
+        "y": 3665,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Elise",
+      "key": "A",
+      "approach": "the marker",
+      "options": [
+        "A. Elise"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "A. Elise"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: B. Mikasi",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3239,
+        "y": 3220,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Mikasi",
+      "key": "B",
+      "approach": "the marker",
+      "options": [
+        "B. Mikasi"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "B. Mikasi"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: C. Le-sabrè",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3465,
+        "y": 3478,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Le-sabrè",
+      "key": "C",
+      "approach": "the marker",
+      "options": [
+        "C. Le-sabrè"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "C. Le-sabrè"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: D. Toby",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3224,
+        "y": 3415,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Toby",
+      "key": "D",
+      "approach": "the marker",
+      "options": [
+        "D. Toby"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "D. Toby"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: E. Lesser Fanatic",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3121,
+        "y": 3516,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Lesser Fanatic",
+      "key": "E",
+      "approach": "the marker",
+      "options": [
+        "E. Lesser Fanatic"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "E. Lesser Fanatic"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: F. Elder Gnome child",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2467,
+        "y": 3459,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Elder Gnome child",
+      "key": "F",
+      "approach": "the marker",
+      "options": [
+        "F. Elder Gnome child"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "F. Elder Gnome child"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Achievement diary cape: G. Twiggy O\u0027Korn",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3096,
+        "y": 3227,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4465,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4469,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4474,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4478,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4482,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4486,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4490,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4494,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4498,
+            "op": "EQUAL",
+            "value": 1
+          },
+          {
+            "kind": "VARBIT",
+            "id": 4566,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29167,
+            29168
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Achievement diary cape",
+      "pick": "Twiggy O\u0027Korn",
+      "key": "G",
+      "approach": "the marker",
+      "options": [
+        "G. Twiggy O\u0027Korn"
+      ],
+      "objects": [
+        "29167",
+        "29168"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "G. Twiggy O\u0027Korn"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Rimmington",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2954,
+        "y": 3224,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Rimmington",
+      "approach": "the marker",
+      "options": [
+        "Rimmington"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Rimmington"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Taverley",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2894,
+        "y": 3465,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Taverley",
+      "approach": "the marker",
+      "options": [
+        "Taverley"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Taverley"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Pollnivneach",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3340,
+        "y": 3004,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Pollnivneach",
+      "approach": "the marker",
+      "options": [
+        "Pollnivneach"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Pollnivneach"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Hosidius",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 1744,
+        "y": 3517,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Hosidius",
+      "approach": "the marker",
+      "options": [
+        "Hosidius"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Hosidius"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Rellekka",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2670,
+        "y": 3632,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Rellekka",
+      "approach": "the marker",
+      "options": [
+        "Rellekka"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Rellekka"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Brimhaven",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2758,
+        "y": 3178,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Brimhaven",
+      "approach": "the marker",
+      "options": [
+        "Brimhaven"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Brimhaven"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Yanille",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2544,
+        "y": 3095,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Yanille",
+      "approach": "the marker",
+      "options": [
+        "Yanille"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Yanille"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Prifddinas",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3239,
+        "y": 6076,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Prifddinas",
+      "approach": "the marker",
+      "options": [
+        "Prifddinas"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Prifddinas"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Construction cape: Aldarin",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 1422,
+        "y": 2965,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29184,
+            29185
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Construction cape",
+      "pick": "Aldarin",
+      "approach": "the marker",
+      "options": [
+        "Aldarin"
+      ],
+      "objects": [
+        "29184",
+        "29185"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Aldarin"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Crafting cape",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2931,
+        "y": 3286,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29188,
+            29189
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Use",
+      "pick": "Mounted crafting cape",
+      "approach": "the marker",
+      "options": [],
+      "objects": [
+        "29188",
+        "29189"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Farming cape",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 1248,
+        "y": 3725,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29192,
+            29193
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Use",
+      "pick": "Mounted farming cape",
+      "approach": "the marker",
+      "options": [],
+      "objects": [
+        "29192",
+        "29193"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Fishing cape: Fishing Guild",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2604,
+        "y": 3401,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29196,
+            29197
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Fishing cape",
+      "pick": "Fishing Guild",
+      "approach": "the marker",
+      "options": [
+        "Fishing Guild"
+      ],
+      "objects": [
+        "29196",
+        "29197"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Fishing Guild"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Fishing cape: Otto\u0027s Grotto",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2504,
+        "y": 3484,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29196,
+            29197
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Fishing cape",
+      "pick": "Otto\u0027s Grotto",
+      "approach": "the marker",
+      "options": [
+        "Otto\u0027s Grotto"
+      ],
+      "objects": [
+        "29196",
+        "29197"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Otto\u0027s Grotto"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Hunter cape: Feldip Hills",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2556,
+        "y": 2917,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4819,
+            "op": "SMALLER",
+            "value": 5
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29204,
+            29205
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Hunter cape",
+      "pick": "Feldip Hills",
+      "approach": "the marker",
+      "options": [
+        "Feldip Hills"
+      ],
+      "objects": [
+        "29204",
+        "29205"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Feldip Hills"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Hunter cape: Black chinchompa",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3144,
+        "y": 3772,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4819,
+            "op": "SMALLER",
+            "value": 5
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29204,
+            29205
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Hunter cape",
+      "pick": "Black chinchompa",
+      "approach": "the marker",
+      "options": [
+        "Black chinchompa"
+      ],
+      "objects": [
+        "29204",
+        "29205"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Black chinchompa"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Hunter cape: Hunter Guild",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 1558,
+        "y": 3046,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29204,
+            29205
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Hunter cape",
+      "pick": "Hunter Guild",
+      "approach": "the marker",
+      "options": [
+        "Hunter Guild"
+      ],
+      "objects": [
+        "29204",
+        "29205"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Hunter Guild"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Music cape",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2689,
+        "y": 3547,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29176,
+            29177
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Use",
+      "pick": "Mounted music cape",
+      "approach": "the marker",
+      "options": [],
+      "objects": [
+        "29176",
+        "29177"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Quest point cape",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2729,
+        "y": 3348,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29178,
+            29179
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Use",
+      "pick": "Mounted quest point cape",
+      "approach": "the marker",
+      "options": [],
+      "objects": [
+        "29178",
+        "29179"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Strength cape",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2865,
+        "y": 3546,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29220,
+            29221
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Use",
+      "pick": "Mounted strength cape",
+      "approach": "the marker",
+      "options": [],
+      "objects": [
+        "29220",
+        "29221"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": false,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Ardougne max cape: Kandarin Monastery",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2607,
+        "y": 3221,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4458,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29625
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Ardougne max cape",
+      "pick": "Kandarin Monastery",
+      "approach": "the marker",
+      "options": [
+        "Kandarin Monastery"
+      ],
+      "objects": [
+        "29625"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Kandarin Monastery"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Ardougne max cape: Ardougne Farm",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 2665,
+        "y": 3374,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 1,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [
+          {
+            "kind": "VARBIT",
+            "id": 4461,
+            "op": "EQUAL",
+            "value": 1
+          }
+        ],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            29625
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Ardougne max cape",
+      "pick": "Ardougne Farm",
+      "approach": "the marker",
+      "options": [
+        "Ardougne Farm"
+      ],
+      "objects": [
+        "29625"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "Ardougne Farm"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
+      "name": "Mounted Sailing cape: The Pandemonium",
+      "category": "MOUNTED",
+      "origin": {
+        "x": 1858,
+        "y": 7051,
+        "plane": 0
+      },
+      "destination": {
+        "x": 3048,
+        "y": 2972,
+        "plane": 0
+      },
+      "duration": 4,
+      "menuTicks": 2,
+      "spends": [],
+      "requirements": {
+        "items": [],
+        "levels": [],
+        "quests": [],
+        "vars": [],
+        "maxWildernessLevel": 20,
+        "members": true,
+        "spendsCharges": false,
+        "house": {
+          "kind": "FURNITURE",
+          "ids": [
+            58664,
+            58665
+          ]
+        },
+        "plantedTrees": []
+      },
+      "objectId": -1,
+      "label": "Mounted Sailing cape",
+      "pick": "The Pandemonium",
+      "key": "1",
+      "approach": "the marker",
+      "options": [
+        "The Pandemonium"
+      ],
+      "objects": [
+        "58664",
+        "58665"
+      ],
+      "npcs": [],
+      "clicks": [
+        "Teleport",
+        "1: Teleport to the Pandemonium"
+      ],
+      "line": "LABEL",
+      "lineId": 0,
+      "spellWidget": -1,
+      "opensMenu": true,
+      "singleLanding": false
+    },
+    {
       "name": "Portal chamber: Ape Atoll Dungeon",
       "category": "PORTAL",
       "origin": {
@@ -66710,93 +69902,6 @@
       "approach": "the marker",
       "options": [
         "Respawn (Edgeville)"
-      ],
-      "objects": [
-        "60798"
-      ],
-      "npcs": [],
-      "clicks": [],
-      "line": "LABEL",
-      "lineId": 0,
-      "spellWidget": -1,
-      "opensMenu": false,
-      "singleLanding": false
-    },
-    {
-      "name": "Portal chamber: Respawn (Prifddinas)",
-      "category": "PORTAL",
-      "origin": {
-        "x": 1858,
-        "y": 7051,
-        "plane": 0
-      },
-      "destination": {
-        "x": 3265,
-        "y": 6077,
-        "plane": 0
-      },
-      "duration": 1,
-      "menuTicks": 0,
-      "spends": [],
-      "requirements": {
-        "items": [],
-        "levels": [],
-        "quests": [],
-        "vars": [
-          {
-            "kind": "VARBIT",
-            "id": 668,
-            "op": "EQUAL",
-            "value": 0
-          },
-          {
-            "kind": "VARBIT",
-            "id": 3910,
-            "op": "EQUAL",
-            "value": 0
-          },
-          {
-            "kind": "VARBIT",
-            "id": 621,
-            "op": "EQUAL",
-            "value": 0
-          },
-          {
-            "kind": "VARBIT",
-            "id": 10528,
-            "op": "EQUAL",
-            "value": 0
-          },
-          {
-            "kind": "VARBIT",
-            "id": 12310,
-            "op": "EQUAL",
-            "value": 0
-          },
-          {
-            "kind": "VARBIT",
-            "id": 9805,
-            "op": "EQUAL",
-            "value": 0
-          }
-        ],
-        "maxWildernessLevel": 20,
-        "members": true,
-        "spendsCharges": false,
-        "house": {
-          "kind": "FURNITURE",
-          "ids": [
-            60798
-          ]
-        },
-        "plantedTrees": []
-      },
-      "objectId": -1,
-      "label": "Enter",
-      "pick": "Respawn (Prifddinas) portal",
-      "approach": "the marker",
-      "options": [
-        "Respawn (Prifddinas)"
       ],
       "objects": [
         "60798"
@@ -68957,7 +72062,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69063,7 +72169,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69169,7 +72276,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69275,7 +72383,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69381,7 +72490,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69487,7 +72597,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69593,7 +72704,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69699,7 +72811,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -69805,7 +72918,8 @@
         "Exit"
       ],
       "objects": [
-        "4525"
+        "4525",
+        "60789"
       ],
       "npcs": [],
       "clicks": [
@@ -125773,8 +128887,8 @@
         "y": 3415,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -125907,8 +129021,8 @@
         "y": 3344,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126041,8 +129155,8 @@
         "y": 3242,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126175,8 +129289,8 @@
         "y": 3638,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126309,8 +129423,8 @@
         "y": 3796,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126443,8 +129557,8 @@
         "y": 3344,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126577,8 +129691,8 @@
         "y": 3503,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126711,8 +129825,8 @@
         "y": 3242,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126845,8 +129959,8 @@
         "y": 3638,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -126979,8 +130093,8 @@
         "y": 3796,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127113,8 +130227,8 @@
         "y": 3242,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127247,8 +130361,8 @@
         "y": 3415,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127381,8 +130495,8 @@
         "y": 3503,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127515,8 +130629,8 @@
         "y": 3638,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127649,8 +130763,8 @@
         "y": 3796,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127783,8 +130897,8 @@
         "y": 3344,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -127917,8 +131031,8 @@
         "y": 3415,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128051,8 +131165,8 @@
         "y": 3503,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128185,8 +131299,8 @@
         "y": 3638,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128319,8 +131433,8 @@
         "y": 3796,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128453,8 +131567,8 @@
         "y": 3503,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128587,8 +131701,8 @@
         "y": 3415,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128721,8 +131835,8 @@
         "y": 3344,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128855,8 +131969,8 @@
         "y": 3242,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -128989,8 +132103,8 @@
         "y": 3796,
         "plane": 0
       },
-      "duration": 20,
-      "menuTicks": 10,
+      "duration": 33,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129123,8 +132237,8 @@
         "y": 3188,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129257,8 +132371,8 @@
         "y": 3261,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129391,8 +132505,8 @@
         "y": 3360,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129525,8 +132639,8 @@
         "y": 3408,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129659,8 +132773,8 @@
         "y": 3134,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129793,8 +132907,8 @@
         "y": 3261,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -129927,8 +133041,8 @@
         "y": 3360,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130061,8 +133175,8 @@
         "y": 3408,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130195,8 +133309,8 @@
         "y": 3134,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130329,8 +133443,8 @@
         "y": 3188,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130463,8 +133577,8 @@
         "y": 3360,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130597,8 +133711,8 @@
         "y": 3408,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130731,8 +133845,8 @@
         "y": 3134,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130865,8 +133979,8 @@
         "y": 3188,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -130999,8 +134113,8 @@
         "y": 3261,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -131133,8 +134247,8 @@
         "y": 3408,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -131267,8 +134381,8 @@
         "y": 3134,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -131401,8 +134515,8 @@
         "y": 3188,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -131535,8 +134649,8 @@
         "y": 3261,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -131669,8 +134783,8 @@
         "y": 3360,
         "plane": 0
       },
-      "duration": 30,
-      "menuTicks": 10,
+      "duration": 43,
+      "menuTicks": 11,
       "spends": [],
       "requirements": {
         "items": [
@@ -233996,8 +237110,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Spellbook Swap: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Spellbook Swap",
       "place": "the Spellbook Swap"
     },
     {
@@ -234053,8 +237166,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Magic cape: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Magic cape",
       "place": "the Magic cape"
     },
     {
@@ -234104,8 +237216,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Max cape: Spellbook",
-      "detail": "Right-click the cape: Spellbook",
+      "text": "Max cape",
       "place": "the Max cape"
     },
     {
@@ -234155,8 +237266,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Max cape: Spellbook",
-      "detail": "Right-click the worn cape in the equipment tab",
+      "text": "Max cape",
       "place": "the Max cape (worn)"
     },
     {
@@ -234185,7 +237295,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Astral altar: Pray",
+      "text": "Astral altar",
       "detail": "Aggressive suqahs nearby",
       "place": "the Astral altar"
     },
@@ -234215,7 +237325,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Ancient Pyramid altar: Pray-at",
+      "text": "Ancient Pyramid altar",
       "detail": "Drains your Prayer, and the way in crosses desert heat",
       "place": "the Ancient Pyramid altar"
     },
@@ -234243,8 +237353,7 @@
         "spendsCharges": false,
         "plantedTrees": []
       },
-      "text": "Tyss: Spellbook",
-      "detail": "Right-click Tyss: Spellbook",
+      "text": "Tyss",
       "place": "Tyss"
     },
     {
@@ -234301,7 +237410,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Ancient altar: Venerate",
+      "text": "POH Ancient altar",
       "place": "the POH Ancient altar"
     },
     {
@@ -234331,7 +237440,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Lunar altar: Venerate",
+      "text": "POH Lunar altar",
       "place": "the POH Lunar altar"
     },
     {
@@ -234366,7 +237475,7 @@
         },
         "plantedTrees": []
       },
-      "text": "POH Dark altar: Venerate",
+      "text": "POH Dark altar",
       "place": "the POH Dark altar"
     },
     {
@@ -234405,7 +237514,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Magic cape: Spellbook",
+      "text": "Mounted Magic cape",
       "place": "the Mounted Magic cape"
     },
     {
@@ -234444,7 +237553,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Magic cape (t): Spellbook",
+      "text": "Mounted Magic cape (t)",
       "place": "the Mounted Magic cape (t)"
     },
     {
@@ -234483,7 +237592,7 @@
         },
         "plantedTrees": []
       },
-      "text": "Mounted Max cape: Perks",
+      "text": "Mounted Max cape",
       "place": "the Mounted Max cape"
     }
   ],
@@ -236270,9 +239379,27 @@
     "29154",
     "29155",
     "29156",
+    "29167",
+    "29168",
     "29170",
+    "29176",
+    "29177",
+    "29178",
+    "29179",
+    "29184",
+    "29185",
+    "29188",
+    "29189",
+    "29192",
+    "29193",
+    "29196",
+    "29197",
+    "29204",
+    "29205",
     "29206",
     "29207",
+    "29220",
+    "29221",
     "29227",
     "29228",
     "29229",
@@ -236300,7 +239427,9 @@
     "29359",
     "29360",
     "29361",
+    "29625",
     "31554",
+    "31983",
     "31986",
     "33092",
     "33093",
@@ -236378,6 +239507,7 @@
     "37614",
     "37615",
     "37616",
+    "39621",
     "40778",
     "40779",
     "41416",
@@ -236388,6 +239518,8 @@
     "50714",
     "50715",
     "56075",
+    "58664",
+    "58665",
     "60790",
     "60791",
     "60792",

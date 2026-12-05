@@ -22,6 +22,7 @@ import com.cluehelper.route.SceneFiles;
 import com.cluehelper.route.StepNeeds;
 import com.cluehelper.route.WalkGates;
 import com.cluehelper.route.WalkTable;
+import com.cluehelper.route.WildernessRisk;
 import com.cluehelper.step.CoreClues;
 import com.cluehelper.route.StageTarget;
 import com.cluehelper.step.Stages;
@@ -40,6 +41,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -229,7 +231,7 @@ public final class CampaignReplay
 			.build();
 		Plan plan = Planner.plan(input);
 		SubSteps subSteps = new SubSteps(client, () -> player, id -> onlyInBankedKit(recording, id, variant), needs, () -> start,
-			variant.getSettings()::isScrollBookOutOfWilderness, id -> false, catalog::getTeleports, id -> null);
+			(carrier, depth) -> variant.isLenient() ? null : recording.risk, id -> false, catalog::getTeleports, id -> null);
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
 		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide, subSteps);
 	}

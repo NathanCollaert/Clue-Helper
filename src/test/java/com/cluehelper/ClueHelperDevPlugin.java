@@ -29,6 +29,7 @@ import com.cluehelper.route.Plan;
 import com.cluehelper.route.PlanStart;
 import com.cluehelper.route.RoutePlanner;
 import com.cluehelper.route.SceneFiles;
+import com.cluehelper.route.WildernessRisk;
 import com.cluehelper.step.ClueTypes;
 import com.cluehelper.step.CoreClues;
 import com.cluehelper.step.Stage;
@@ -86,6 +87,7 @@ import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -177,6 +179,7 @@ public class ClueHelperDevPlugin extends Plugin
 	private final Set<String> recordedScenes = new HashSet<>();
 	private WorldPoint lastTile;
 	private MockClues mockClues;
+	private WildernessRiskCheck riskCheck;
 	private Campaign campaign;
 	private boolean campaignResumed;
 	private int campaignTicks;
@@ -203,7 +206,7 @@ public class ClueHelperDevPlugin extends Plugin
 		});
 		Gson gson = clueHelper.getInjector().getInstance(Gson.class);
 		timeline = new TimelineRecorder(client, service(StepGuide.class), service(ClueLink.class),
-			service(RoutePlanner.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
+			service(RoutePlanner.class), service(PohService.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
 		eventBus.register(timeline);
 		unregister.add(() ->
 		{
@@ -224,11 +227,7 @@ public class ClueHelperDevPlugin extends Plugin
 		PohTrace pohTrace = new PohTrace(client, service(StepGuide.class), service(MenuLines.class),
 			file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
 		eventBus.register(pohTrace);
-		unregister.add(() ->
-		{
-			eventBus.unregister(pohTrace);
-			pohTrace.stop();
-		});
+		unregister.add(() -> eventBus.unregister(pohTrace));
 		NetworkTrace networkTrace = new NetworkTrace(client, file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
 		eventBus.register(networkTrace);
 		unregister.add(() -> eventBus.unregister(networkTrace));
@@ -295,6 +294,7 @@ public class ClueHelperDevPlugin extends Plugin
 	private void addDevPanel()
 	{
 		DevPanel[] panel = new DevPanel[1];
+		riskCheck = new WildernessRiskCheck(service(ItemManager.class), service(WildernessRisk.class), service(PlayerModel.class)::now);
 		mockClues = new MockClues(client, service(ClueLink.class)::getCore, stepResolver,
 			description ->
 			{
@@ -365,7 +365,12 @@ public class ClueHelperDevPlugin extends Plugin
 		List<DevPanel.Action> tools = List.of(
 			new DevPanel.Action("Mark this moment", () -> clientThread.invokeLater(this::markMoment)),
 			new DevPanel.Action("Objects near the step", () -> clientThread.invokeLater(this::dumpObjectsNearStep)));
-		panel[0] = new DevPanel(campaignControls, controls, tools);
+		DevPanel.RiskControls riskControls = level -> clientThread.invokeLater(() ->
+		{
+			WildernessRiskCheck.Result result = riskCheck.check(level);
+			SwingUtilities.invokeLater(() -> panel[0].showRisk(result));
+		});
+		panel[0] = new DevPanel(campaignControls, controls, tools, riskControls);
 		NavigationButton button = NavigationButton.builder()
 			.tooltip("Clue Helper dev")
 			.icon(DevPanel.icon())
@@ -386,7 +391,8 @@ public class ClueHelperDevPlugin extends Plugin
 		});
 		Map<String, MockClues.Mock> mocks = new HashMap<>();
 		CampaignRecorder recorder = new CampaignRecorder(client, clueHelper.getInjector().getInstance(StashMemory.class),
-			clueHelper.getInjector().getInstance(GearPieces.class), service(BankMemory.class), service(PlayerModel.class)::getRuneModel);
+			clueHelper.getInjector().getInstance(GearPieces.class), service(BankMemory.class), service(PlayerModel.class)::getRuneModel,
+			service(WildernessRisk.class));
 		return new Campaign(clientThread, recorder,
 			() -> campaignSteps(mocks),
 			new Campaign.Clues()

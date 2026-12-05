@@ -135,7 +135,7 @@ public class ClueHelperPlugin extends Plugin
 	WithdrawTab withdrawTab;
 
 	@Inject
-	FairyLogScroll fairyLogScroll;
+	ListScroll listScroll;
 
 	@Inject
 	RouteReport routeReport;
@@ -233,7 +233,6 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onGameTick();
 		guide.onGameTick();
 		withdrawTab.refresh();
-		fairyLogScroll.refresh();
 		box.refreshIfChanged();
 	}
 
@@ -264,6 +263,7 @@ public class ClueHelperPlugin extends Plugin
 	public void onClientTick(ClientTick tick)
 	{
 		colourMenuLines();
+		listScroll.refresh();
 	}
 
 	private void colourMenuLines()
@@ -330,8 +330,7 @@ public class ClueHelperPlugin extends Plugin
 	public void onScriptPostFired(ScriptPostFired event)
 	{
 		withdrawTab.onScriptPostFired(event);
-		fairyLogScroll.onScriptPostFired(event);
-		if (event.getScriptId() == FairyLogScroll.BUILD_LOG_SCRIPT)
+		if (event.getScriptId() == ListScroll.BUILD_FAIRY_LOG_SCRIPT)
 		{
 			// The game can build the travel log again every frame, putting back its own colours before the frame is drawn.
 			colourMenuLines();

@@ -72,21 +72,20 @@ Something else wrong? [Open an issue](https://github.com/NathanCollaert/Clue-Hel
 
 ## Settings
 
-| Setting | What it does | Default |
-|---|---|---|
-| Avoid Wilderness | Never: no limit. Avoid: Wilderness routes only for clues in the Wilderness. Always: a red warning instead of a route into it | Never |
-| Bank the scroll book | Bank the master scroll book before a teleport into the Wilderness | On |
-| Use the bank | Count banked teleports and items, and GIM group storage | On |
-| Save consumables | Weigh what a teleport uses up against its speed | Flat fee |
-| Spellbook changes | Which spellbook changes routes may use: none, Spellbook Swap only, or all | All |
-| Three-step swaps | Keep your quickest master three-step and guide combining its pieces onto slower ones | On |
-| Three-step to keep | Score three-steps by the teleports you have now, or as a maxed account would | Quickest now |
-| Highlight items / spells / menu lines | What gets highlighted for the current action | On |
-| Withdraw tab | Open a bank tab with only the items to withdraw (uses Bank Tags) | On |
-| Path | Draw the path line to where to go next, in the scene and on the minimap | On |
-| Overlay | None, Separate (its own overlay under Clue Scroll's), Combined (one overlay with Clue Scroll's text on top) or Helper only (Clue Scroll's overlay hidden) | Combined |
-| Show the next step | Show the action after the current one in the box | On |
-
+| Setting                               | What it does                                                                                                                                              | Default      |
+|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
+| Avoid Wilderness                      | Never: no limit. Avoid: Wilderness routes only for clues in the Wilderness. Always: a red warning instead of a route into it                              | Never        |
+| Wilderness risk                       | Before a step in the Wilderness, bank what a death to another player would lose above this many coins (0 is off)                                          | 400,000      |
+| Use the bank                          | Count banked teleports and items, and GIM group storage                                                                                                   | On           |
+| Save consumables                      | Weigh what a teleport uses up against its speed                                                                                                           | Flat fee     |
+| Spellbook changes                     | Which spellbook changes routes may use: none, Spellbook Swap only, or all                                                                                 | All          |
+| Three-step swaps                      | Keep your quickest master three-step and guide combining its pieces onto slower ones                                                                      | On           |
+| Three-step to keep                    | Score three-steps by the teleports you have now, or as a maxed account would                                                                              | Quickest now |
+| Highlight items / spells / menu lines | What gets highlighted for the current action                                                                                                              | On           |
+| Withdraw tab                          | Open a bank tab with only the items to withdraw (uses Bank Tags)                                                                                          | On           |
+| Path                                  | Draw the path line to where to go next, in the scene and on the minimap                                                                                   | On           |
+| Overlay                               | None, Separate (its own overlay under Clue Scroll's), Combined (one overlay with Clue Scroll's text on top) or Helper only (Clue Scroll's overlay hidden) | Combined     |
+| Show the next step                    | Show the action after the current one in the box                                                                                                          | On           |
 
 ## Good to know
 

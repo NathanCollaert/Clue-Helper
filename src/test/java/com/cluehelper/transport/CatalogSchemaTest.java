@@ -172,7 +172,10 @@ public class CatalogSchemaTest
 		if (!menu.isEmpty())
 		{
 			String kind = line.optional(CatalogLoader.MENU).startsWith("npc ") ? "npc:" : "object:";
-			refs.add(kind + menu.substring(menu.lastIndexOf(' ') + 1));
+			for (String id : menu.substring(menu.lastIndexOf(' ') + 1).split("\\|"))
+			{
+				refs.add(kind + id);
+			}
 		}
 		String house = line.optional(RequirementParser.HOUSE);
 		if (house.startsWith("object:"))

@@ -39,6 +39,7 @@ public class PlayerModel
 
 	public static final int UNKNOWN_TICK = -1;
 	private static final int INVENTORY_SLOTS = 28;
+	private static final int KEPT_UNSKULLED = 3;
 
 	@Inject
 	Client client;
@@ -406,7 +407,16 @@ public class PlayerModel
 			.growingAllotments(grownPatches.growingAllotments())
 			.unlocks(unlockMemory.unlocks())
 			.lastFairyRing(lastFairyRing())
+			.lastTabletMade(client.getVarpValue(VarPlayerID.TELETAB_LAST_CRAFTED))
+			.keptOnDeath(keptOnDeath())
 			.build();
+	}
+
+	private int keptOnDeath()
+	{
+		int skull = client.getLocalPlayer().getSkullIcon();
+		boolean skulled = skull >= 0 && skull != SkullIcon.SKULL_FIGHT_PIT;
+		return skulled ? 0 : KEPT_UNSKULLED;
 	}
 
 	private int usedInventorySlots()

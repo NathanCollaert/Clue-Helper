@@ -21,12 +21,14 @@ final class LabelSearch
 	 * than 2 ticks: near-ties stay on fewer steps.
 	 */
 	static final int MARGIN_HALF_TICKS = 5;
+	/** A bank stop this soon after the start is the bank the player stands at: using it again is no extra step, so no margin. */
+	private static final int AT_BANK_HALF_TICKS = 4;
 	private static final int BOOKS = 7;
 	private static final int FIRST_PENDING = 4;
 	private static final int LUNAR = Book.LUNAR.ordinal();
 	private static final int MAX_LABELS = 4;
 	private static final int STATES_PER_NODE = 2 * BOOKS * 2;
-	private static final int SURFACE_WILDERNESS_MAX_Y = 3972;
+	static final int SURFACE_WILDERNESS_MAX_Y = 3972;
 	private static final int CANNOT_CAST = -1;
 
 	final PlanContext ctx;
@@ -314,8 +316,28 @@ final class LabelSearch
 	{
 		if (to.ordinal() < origin.ordinal() && tile.getY() > to.getExitY())
 		{
-			move(from, ctx.abstractNode(to), k, Running.halfTicks(tile.getY() - to.getExitY()), Leg.Kind.WILDERNESS_EXIT, from.withdrawn);
+			move(from, ctx.abstractNode(to), k, Running.halfTicks(exitWalk(from.node, tile, to)), Leg.Kind.WILDERNESS_EXIT, from.withdrawn);
 		}
+	}
+
+	/**
+	 * The walk out to the exit line: around lava, a maze and the gates in the way, where the walk is known (from the start,
+	 * or baked for a node of the table); else, or when shorter, the line due south.
+	 */
+	private int exitWalk(int node, WorldPoint tile, OriginClass to)
+	{
+		int dueSouth = tile.getY() - to.getExitY();
+		PlanStart start = ctx.in.getStart();
+		int walked = WalkCosts.UNREACHED;
+		if (node == ctx.start && start.getKind() == PlanStart.Kind.SCENE)
+		{
+			walked = start.getWalk().costToExitLine(tile, to.getExitY());
+		}
+		else if (ctx.isTableNode(node) && ctx.table.exitWalks.containsKey(node))
+		{
+			walked = ctx.table.exitWalks.get(node)[to.ordinal()];
+		}
+		return walked == WalkCosts.UNREACHED ? dueSouth : Math.max(walked, dueSouth);
 	}
 
 	private void expandTeleports(Label from, OriginClass origin, int k)
@@ -473,9 +495,10 @@ final class LabelSearch
 
 	private void bankStop(Label from, int k, int half, int[] withdrawn)
 	{
-		Label label = label(from, from.node, PlanContext.BANKED, k, from.t, from.leg, half, half + MARGIN_HALF_TICKS, Leg.Kind.BANK, null,
-			null, from.spent, withdrawn);
-		label.choicePenalty += MARGIN_HALF_TICKS;
+		int margin = from.half <= AT_BANK_HALF_TICKS ? 0 : MARGIN_HALF_TICKS;
+		Label label = label(from, from.node, PlanContext.BANKED, k, from.t, from.leg, half, half + margin, Leg.Kind.BANK, null, null,
+			from.spent, withdrawn);
+		label.choicePenalty += margin;
 		offer(label);
 	}
 

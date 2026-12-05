@@ -70,7 +70,6 @@ final class TransportOptions
 	/** Every available teleport row, placed by where it is used from; of a home or minigame row's variants, the longest. */
 	private void addTeleports(PlayerSnapshot player, PlayerSnapshot judgedAt, int bankState)
 	{
-		boolean carriesBook = player.carried(BookScrolls.BOOK) > 0;
 		Map<String, Teleport> longestVariant = new LinkedHashMap<>();
 		for (CatalogRow row : ctx.in.getCatalog().getTeleports())
 		{
@@ -83,7 +82,7 @@ final class TransportOptions
 			{
 				continue;
 			}
-			int bookStop = scrollBookHalfTicks(row, carriesBook, bankState);
+			int bookStop = bankFirstHalfTicks(row, bankState);
 			if (bookStop == AFTER_BANK_ONLY)
 			{
 				continue;
@@ -97,13 +96,14 @@ final class TransportOptions
 	}
 
 	/**
-	 * The master scroll book's own Wilderness teleport reads a scroll taken out at the bank, and any Wilderness teleport
-	 * banks a carried book first: the half-ticks that costs, or {@link #AFTER_BANK_ONLY} before the bank stop.
+	 * Over the Wilderness risk limit, the master scroll book's own Wilderness teleport reads a scroll taken out at the
+	 * bank, and any Wilderness teleport banks items first: the half-ticks that costs, or {@link #AFTER_BANK_ONLY} before
+	 * the bank stop.
 	 */
-	private int scrollBookHalfTicks(CatalogRow row, boolean carriesBook, int bankState)
+	private int bankFirstHalfTicks(CatalogRow row, int bankState)
 	{
-		boolean takenOut = BookScrolls.isTakenOutAtBank(row, ctx.bookStaysOut);
-		boolean bankedFirst = !takenOut && ctx.bookStaysOut && carriesBook && BookScrolls.intoWilderness(row);
+		boolean takenOut = BookScrolls.isTakenOutAtBank(row, ctx.banksBeforeWilderness);
+		boolean bankedFirst = !takenOut && ctx.banksBeforeWilderness && BookScrolls.intoWilderness(row);
 		if ((takenOut || bankedFirst) && bankState != PlanContext.BANKED)
 		{
 			return AFTER_BANK_ONLY;

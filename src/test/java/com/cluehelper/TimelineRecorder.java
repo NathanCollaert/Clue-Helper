@@ -8,6 +8,9 @@ import ch.qos.logback.core.AppenderBase;
 import com.cluehelper.guide.StepGuide;
 import com.cluehelper.step.SubStep;
 import com.cluehelper.link.ClueLink;
+import com.cluehelper.player.HouseState;
+import com.cluehelper.poh.PohService;
+import com.cluehelper.route.LoadedScene;
 import com.cluehelper.route.Plan;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RoutePlanner;
@@ -30,6 +33,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
@@ -42,6 +47,7 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.Tile;
 import net.runelite.api.TileObject;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.AnimationChanged;
@@ -50,9 +56,12 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.ConfigManager;
@@ -67,7 +76,7 @@ import org.slf4j.LoggerFactory;
  * reading back afterwards to find what went wrong: a line per event (click, menu, game message, interface, animation,
  * clue change, plan) as it happens, and on every game tick a {@code state} line with each part of the plugin's output
  * that changed since the tick before (the guide's sub-step and list, the box, highlights, outlined objects and NPCs,
- * the path line, the plan, the clue step, the player). The session's first state line has every part, so the state at
+ * the path line, the plan, the clue step, the player, the house). The session's first state line has every part, so the state at
  * any tick is the last value of each part before it. Also every warning and error a Clue Helper class logs, the
  * plugin's settings at the start and each change to them, and the moments the tester marked from the dev panel.
  *
@@ -81,17 +90,21 @@ final class TimelineRecorder
 		ChatMessageType.MESBOX, ChatMessageType.ENGINE, ChatMessageType.DIALOG, ChatMessageType.CONSOLE);
 	private static final String BOX_FIELD = "box";
 	private static final String PLUGIN_LOGGERS = "com.cluehelper";
+	private static final Set<Integer> EXIT_PORTALS = Set.of(ObjectID.POH_EXIT_PORTAL, ObjectID.POH_EXIT_PORTAL_WILDERNESS);
 
 	private final Client client;
 	private final StepGuide guide;
 	private final ClueLink clueLink;
 	private final RoutePlanner planner;
+	private final PohService poh;
 	private final SceneOverlay waypoints;
 	private final Gson gson;
 	private final Field guideBox;
 	private final GuideOverlay guideOverlay;
 	private final Map<String, Supplier<Object>> parts = new LinkedHashMap<>();
 	private final Map<String, String> lastParts = new HashMap<>();
+	private boolean wasInHouse;
+	private String exitPortal;
 	private final List<Runnable> unregister = new ArrayList<>();
 	private final ExecutorService files = Executors.newSingleThreadExecutor(runnable ->
 	{
@@ -115,9 +128,10 @@ final class TimelineRecorder
 	private final File file;
 	private Writer out;
 
-	TimelineRecorder(Client client, StepGuide guide, ClueLink clueLink, RoutePlanner planner, SceneOverlay waypoints,
-		GuideOverlay guideOverlay, ConfigManager configManager, Gson gson)
+	TimelineRecorder(Client client, StepGuide guide, ClueLink clueLink, RoutePlanner planner, PohService poh,
+		SceneOverlay waypoints, GuideOverlay guideOverlay, ConfigManager configManager, Gson gson)
 	{
+		this.poh = poh;
 		this.configManager = configManager;
 		this.client = client;
 		this.guide = guide;
@@ -181,6 +195,7 @@ final class TimelineRecorder
 		parts.put("committed", () -> routeOf(planner.getCommitted()));
 		parts.put("player", this::player);
 		parts.put("carried", this::carried);
+		parts.put("house", this::house);
 	}
 
 	@Subscribe(priority = -5)
@@ -211,7 +226,8 @@ final class TimelineRecorder
 			return;
 		}
 		event("click", "option", event.getMenuOption(), "target", event.getMenuTarget(), "action", String.valueOf(event.getMenuAction()),
-			"id", event.getId(), "itemId", event.getItemId(), "param0", event.getParam0(), "param1", event.getParam1());
+			"id", event.getId(), "itemId", event.getItemId(), "param0", event.getParam0(), "param1", event.getParam1(),
+			"widgetText", widgetText(event.getWidget()));
 	}
 
 	/** With the colour tags the plugin put on its lines. */
@@ -269,6 +285,13 @@ final class TimelineRecorder
 			event(profileMemory ? "memory" : "setting", "key", event.getKey(), "from", profileMemory ? size(event.getOldValue()) : event.getOldValue(),
 				"to", profileMemory ? size(event.getNewValue()) : event.getNewValue(), "profile", event.getProfile());
 		}
+	}
+
+	/** Every varp and varbit change, so a game setting with no gameval name can be found by changing it in game. */
+	@Subscribe(priority = -5)
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		event("var", "varp", event.getVarpId(), "varbit", event.getVarbitId(), "value", event.getValue());
 	}
 
 	@Subscribe(priority = -5)
@@ -421,6 +444,59 @@ final class TimelineRecorder
 		player.put("running", client.getVarpValue(VarPlayerID.OPTION_RUN) == 1);
 		player.put("spellbook", client.getVarbitValue(VarbitID.SPELLBOOK));
 		return player;
+	}
+
+	/** A dialog choice's own words: its click carries only "Continue". */
+	private static String widgetText(Widget widget)
+	{
+		return widget == null || widget.getText() == null || widget.getText().isBlank() ? null : widget.getText();
+	}
+
+	/**
+	 * Whose house the player is in and what the house service last published, with the house variables that may say
+	 * whose house it is and how it draws its doors, and the exit portal's tile, found once per visit.
+	 */
+	private Map<String, Object> house()
+	{
+		HouseState state = poh.getHouse();
+		boolean inHouse = poh.isInHouse();
+		if (inHouse && !wasInHouse)
+		{
+			exitPortal = findExitPortal();
+		}
+		wasInHouse = inHouse;
+		Map<String, Object> house = new LinkedHashMap<>();
+		house.put("inHouse", inHouse);
+		house.put("ownership", poh.getOwnership());
+		house.put("source", state.getSource());
+		house.put("furniture", new TreeSet<>(state.getFurniture()));
+		house.put("walkTicks", new TreeMap<>(state.getWalkTicks()));
+		house.put("exitPortal", inHouse ? exitPortal : null);
+		house.put("locked", client.getVarbitValue(VarbitID.POH_HOUSE_LOCKED));
+		house.put("size", client.getVarbitValue(VarbitID.POH_HOUSE_SIZE));
+		house.put("style", client.getVarbitValue(VarbitID.POH_HOUSE_STYLE));
+		house.put("doors", client.getVarbitValue(VarbitID.POH_DOORS_OPTION));
+		house.put("data", client.getVarpValue(VarPlayerID.POH_HOUSE_DATA));
+		return house;
+	}
+
+	private String findExitPortal()
+	{
+		Tile[][][] tiles = client.getTopLevelWorldView().getScene().getTiles();
+		for (Tile[][] plane : tiles)
+		{
+			for (Tile[] column : plane)
+			{
+				for (Tile tile : column)
+				{
+					if (tile != null && LoadedScene.objectsOn(tile).stream().anyMatch(o -> EXIT_PORTALS.contains(o.getId())))
+					{
+						return PlayerTiles.text(WorldPoint.fromLocalInstance(client, tile.getLocalLocation(), tile.getPlane()));
+					}
+				}
+			}
+		}
+		return null;
 	}
 
 	private Map<String, Object> carried()

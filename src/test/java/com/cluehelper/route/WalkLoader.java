@@ -12,6 +12,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.http.api.RuneLiteAPI;
 
 /**
  * Parses the walk generator's tables ({@code src/test/resources/com/cluehelper/route/walk}) into what
@@ -33,8 +34,12 @@ public final class WalkLoader
 	/** The option of the webs' rows: their gate is the one {@link SceneDoors} opens webs by. */
 	private static final String SLASH = "Slash";
 	private static final String TALK_TO = "Talk to";
+	/** Deep enough to reach level 0 from the Wilderness' north edge, around what is in the way. */
+	private static final int EXIT_WALK_LIMIT = 700;
+	private static final List<OriginClass> EXIT_LINES = List.of(OriginClass.WILD0, OriginClass.WILD20, OriginClass.WILD30);
 
 	private final RequirementParser parser = new RequirementParser();
+	private final boolean walksExits;
 	private WorldPoint[] tiles;
 	private WorldPoint[] placed;
 	private final Map<WorldPoint, Integer> byTile = new HashMap<>();
@@ -68,19 +73,27 @@ public final class WalkLoader
 		}
 	}
 
-	private WalkLoader()
+	private WalkLoader(boolean walksExits)
 	{
+		this.walksExits = walksExits;
 	}
 
+	/** The exit walks as baked last: walking them again needs more memory than the tests have. */
 	public static Baked load() throws IOException
 	{
-		return new WalkLoader().bake();
+		return new WalkLoader(false).bake();
+	}
+
+	/** With {@link WalkTable#exitWalks} walked again, for {@code DataBake}. */
+	public static Baked loadWalkingExits() throws IOException
+	{
+		return new WalkLoader(true).bake();
 	}
 
 	/** The walk gates, parsed as the bake parses them. */
 	public static List<Requirements> gates() throws IOException
 	{
-		WalkLoader loader = new WalkLoader();
+		WalkLoader loader = new WalkLoader(false);
 		return loader.requirements(rows(Table.GATES), FIRST_GATE_COLUMN, GATE_COLUMNS);
 	}
 
@@ -123,7 +136,59 @@ public final class WalkLoader
 		watched.get(VarCheck.Kind.VARP).addAll(stepNeedVars("varp"));
 		json.put("watchedVarbits", watched.get(VarCheck.Kind.VARBIT));
 		json.put("watchedVarps", watched.get(VarCheck.Kind.VARP));
+		json.put("exitWalks", walksExits ? exitWalks(searchable(json)) : bakedExitWalks());
 		return new Baked(json, columnsByField());
+	}
+
+	private static JsonElement bakedExitWalks() throws IOException
+	{
+		return new Gson().fromJson(Files.readString(JSON, StandardCharsets.UTF_8), JsonObject.class).get("exitWalks");
+	}
+
+	/** The table as {@link WalkTable#load} would read it from what is baked so far, for the plugin's own walk search. */
+	private WalkTable searchable(Map<String, Object> json)
+	{
+		WalkTable table = RuneLiteAPI.GSON.fromJson(RuneLiteAPI.GSON.toJsonTree(json), WalkTable.class);
+		try
+		{
+			for (Map.Entry<String, int[]> column : columnsByField().entrySet())
+			{
+				WalkTable.class.getDeclaredField(column.getKey()).set(table, column.getValue());
+			}
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException("the walk table's int columns no longer match its fields", e);
+		}
+		for (int node = 0; node < tiles.length; node++)
+		{
+			table.byTile.putIfAbsent(tiles[node], node);
+		}
+		return table;
+	}
+
+	/** {@link WalkTable#exitWalks}: the plugin's own walk from each surface Wilderness node, every gate passing. */
+	private Map<Integer, int[]> exitWalks(WalkTable table) throws IOException
+	{
+		Ground ground = Ground.world(WorldMap.load(), null, table, row -> true);
+		NoTeleportAreas noTeleport = NoTeleportAreas.load();
+		Map<Integer, int[]> walks = new TreeMap<>();
+		for (int node = 0; node < tiles.length; node++)
+		{
+			WorldPoint tile = tiles[node];
+			if (tile == null || !OriginClass.of(tile, noTeleport).isWilderness() || tile.getY() > LabelSearch.SURFACE_WILDERNESS_MAX_Y)
+			{
+				continue;
+			}
+			WalkCosts walk = WalkCosts.from(ground, placed[node] != null ? placed[node] : tile, EXIT_WALK_LIMIT);
+			int[] costs = new int[EXIT_LINES.size()];
+			for (OriginClass line : EXIT_LINES)
+			{
+				costs[line.ordinal()] = walk.costToExitLine(tile, line.getExitY());
+			}
+			walks.put(node, costs);
+		}
+		return walks;
 	}
 
 	/** In the order {@link WalkTable#load} reads them, by the name of the table's field each one fills. */

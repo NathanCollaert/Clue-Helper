@@ -24,4 +24,4 @@ body:
       description: Paste the report from Report route here (Ctrl+V).
       render: text
     validations:
-      required: true
+      required: false

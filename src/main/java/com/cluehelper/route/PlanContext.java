@@ -62,9 +62,9 @@ final class PlanContext
 	/** Every target of the step, or of one of its stages, is in the Wilderness: avoiding it would leave no way there. */
 	final boolean onlyInWilderness;
 	final boolean avoidsWilderness;
-	final boolean bookStaysOut;
-	/** The master scroll book is carried and stays out of the Wilderness, where the target is: a bank stop comes first. */
-	private final boolean depositsBookFirst;
+	final boolean banksBeforeWilderness;
+	/** Over the Wilderness risk limit, with the target there: a bank stop comes first. */
+	private final boolean depositsFirst;
 	/** Already too heavy for the step's way in: a bank stop comes first, where the guide says what to leave. */
 	private final boolean tooHeavy;
 	final int bankStopHalfTicks;
@@ -99,9 +99,8 @@ final class PlanContext
 		onlyInWilderness = allInWilderness(in.getStep().getTargets())
 			|| in.getStep().getStages().stream().anyMatch(stage -> allInWilderness(stage.getTiles()));
 		avoidsWilderness = in.getSettings().isAvoidWilderness() && !onlyInWilderness && !startsInWilderness(in.getStart());
-		bookStaysOut = BookScrolls.staysOut(in.getSettings(), in.getBanked());
-		depositsBookFirst = bookStaysOut && targetInWilderness
-			&& in.getPlayer().carried(BookScrolls.BOOK) > 0 && !startsInWilderness(in.getStart());
+		banksBeforeWilderness = BookScrolls.banksFirst(in.getSettings(), in.getBanked());
+		depositsFirst = banksBeforeWilderness && targetInWilderness && !startsInWilderness(in.getStart());
 		options[NOT_BANKED] = new TransportOptions(this, in.getPlayer(), NOT_BANKED);
 		tooHeavy = in.getSettings().isBankEdge() && in.getBanked() != null && tooHeavyToGoIn(in);
 		if (in.getSettings().isBankEdge() && in.getBanked() != null)
@@ -244,15 +243,15 @@ final class PlanContext
 
 	boolean arrivesWithoutBank()
 	{
-		return !depositsBookFirst && !tooHeavy && !required.isFromBank();
+		return !depositsFirst && !tooHeavy && !required.isFromBank();
 	}
 
 	/** Arriving at this target: the book is deposited first only where the target is in the Wilderness. */
 	boolean arrivesWithoutBank(int node)
 	{
 		WorldPoint at = tile(node);
-		boolean depositsBook = depositsBookFirst && (at == null || isWilderness(at));
-		return !depositsBook && !tooHeavy && !required.isFromBank();
+		boolean deposits = depositsFirst && (at == null || isWilderness(at));
+		return !deposits && !tooHeavy && !required.isFromBank();
 	}
 
 	/** Not yet in or on the way in, whose weight limit the player is at or over. */

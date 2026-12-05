@@ -15,7 +15,8 @@ public class PlannerSettings
 	boolean stopWildernessClues;
 	@Builder.Default
 	boolean bankEdge = true;
-	boolean scrollBookOutOfWilderness;
+	/** Over the Wilderness risk limit: the bank comes before the Wilderness. */
+	boolean bankBeforeWilderness;
 	@Builder.Default
 	SaveConsumables saveConsumables = SaveConsumables.FLAT_FEE;
 
@@ -26,7 +27,6 @@ public class PlannerSettings
 			.avoidWilderness(config.avoidWilderness() != AvoidWilderness.NEVER)
 			.stopWildernessClues(config.avoidWilderness() == AvoidWilderness.ALWAYS)
 			.bankEdge(config.useBank())
-			.scrollBookOutOfWilderness(config.scrollBookOutOfWilderness())
 			.saveConsumables(config.saveConsumables())
 			.build();
 	}

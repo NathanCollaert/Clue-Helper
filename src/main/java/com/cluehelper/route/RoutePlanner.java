@@ -68,6 +68,8 @@ public class RoutePlanner
 	StageTarget stageTarget;
 	@Inject
 	SceneDoors doors;
+	@Inject
+	WildernessRisk risk;
 	final List<Consumer<Plan>> listeners = new CopyOnWriteArrayList<>();
 	final List<BiConsumer<Plan, PlanInput>> inputListeners = new CopyOnWriteArrayList<>();
 
@@ -118,12 +120,6 @@ public class RoutePlanner
 	void init(BackgroundThread executor, ClientThread clientThread)
 	{
 		startRunner = new PlannerRunner(executor, clientThread);
-	}
-
-	/** The guide takes such a scroll out at the bank as the plan does. */
-	public boolean keepsScrollBookOutOfWilderness()
-	{
-		return BookScrolls.staysOut(PlannerSettings.from(config), availability.getBankedSnapshot());
 	}
 
 	public void start()
@@ -270,8 +266,9 @@ public class RoutePlanner
 		}
 		AvailabilitySet carried = availability.getCarried();
 		RequiredItems required = stepNeeds.of(step);
+		PlannerSettings settings = settings(step, snapshot, required);
 		Trigger trigger = new Trigger(step, snapshot.getVersion(), carried.getSnapshotVersion(), carried.getValidUntilMinute(),
-			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), PlannerSettings.from(config),
+			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), settings,
 			Set.copyOf(refusedChanges), bankMemory.getVersion(), bankMemory.isBankOpen(), required, isForeignHouse());
 		boolean wasAhead = ahead;
 		ahead = shown == null;
@@ -284,8 +281,9 @@ public class RoutePlanner
 			return;
 		}
 		lastTrigger = trigger;
-		PlanInput input = input(step, snapshot, runes, required);
-		Route followed = followedIfActedOn(step, snapshot);
+		PlanInput input = input(step, snapshot, runes, required, settings);
+		Route actedOn = followedIfActedOn(step, snapshot);
+		Route followed = actedOn != null ? actedOn : followed(step);
 		PlanInput followingInput = followed == null ? input
 			: input.toBuilder().followedFirstTransport(followed.getFirstTransportKey()).followedIdentity(followed.getIdentity()).build();
 		runner.submit(() -> Planner.plan(followingInput), planned -> onPlanned(planned, followingInput));
@@ -340,7 +338,7 @@ public class RoutePlanner
 		{
 			return null;
 		}
-		return input(step, snapshot, runes, required);
+		return input(step, snapshot, runes, required, settings(step, snapshot, required));
 	}
 
 	/** Client thread. The walk rows the player can take now, fixed for a search on another thread. */
@@ -351,7 +349,7 @@ public class RoutePlanner
 	}
 
 	/** Only once the walk data and the catalog are loaded, which are never unloaded. */
-	private PlanInput input(Step step, PlayerSnapshot snapshot, RuneModel runes, RequiredItems required)
+	private PlanInput input(Step step, PlayerSnapshot snapshot, RuneModel runes, RequiredItems required, PlannerSettings settings)
 	{
 		PlayerSnapshot banked = availability.getBankedSnapshot();
 		return PlanInput.builder()
@@ -367,11 +365,20 @@ public class RoutePlanner
 			.table(walk.getTable())
 			.noTeleport(walk.getNoTeleport().now(client::getVarbitValue))
 			.start(start)
-			.settings(PlannerSettings.from(config))
+			.settings(settings)
 			.revertTicksLeft(revertTicksLeft())
 			.refusedChanges(Set.copyOf(refusedChanges))
 			.foreignHouseStart(isForeignHouse())
 			.build();
+	}
+
+	/** The settings, and whether what the step doesn't need is worth more than the Wilderness risk limit. */
+	private PlannerSettings settings(Step step, PlayerSnapshot snapshot, RequiredItems required)
+	{
+		IntPredicate stepNeed = itemId -> required.getNeeds().stream().anyMatch(need -> need.getRequirement().fulfilledBy(itemId));
+		int depth = step.getTargets().stream().mapToInt(PositionRules::wildernessLevel).max().orElse(0);
+		boolean overLimit = !risk.toBank(snapshot, depth, stepNeed).isEmpty();
+		return PlannerSettings.from(config).toBuilder().bankBeforeWilderness(overLimit).build();
 	}
 
 	private boolean isForeignHouse()
@@ -615,11 +622,11 @@ public class RoutePlanner
 			acted = acted && sameGoal;
 			return best;
 		}
+		Route same = offered(planned, current.getIdentity());
 		if (!acted)
 		{
-			return best;
+			return same != null && same.getTicks() <= best.getTicks() ? same : best;
 		}
-		Route same = offered(planned, current.getIdentity());
 		if (same == null)
 		{
 			return holdBlockedWalk(current, best);
@@ -732,11 +739,12 @@ public class RoutePlanner
 		return before != WalkCosts.UNREACHED && after != WalkCosts.UNREACHED && after >= before && !withdrewFor(route, now);
 	}
 
-	/** Where the route's first leg walks to; null when it starts with no walk. */
+	/** Where the route's first leg walks to, out of deep Wilderness too; null when it starts with no walk. */
 	private static WorldPoint firstWalkEnd(Route route)
 	{
 		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
-		return first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		boolean walks = first != null && (first.getKind() == Leg.Kind.WALK || first.getKind() == Leg.Kind.WILDERNESS_EXIT);
+		return walks ? first.getTo() : null;
 	}
 
 	private boolean withdrewFor(Route route, PlayerSnapshot now)

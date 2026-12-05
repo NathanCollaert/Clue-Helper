@@ -45,6 +45,11 @@ public final class WalkTable
 	/** The gate of the webs' rows: one passes it by carrying something that slashes. */
 	@Getter
 	int slashGate;
+	/**
+	 * By surface Wilderness node, {@link WalkCosts#costToExitLine} to each exit line, by {@link OriginClass} ordinal,
+	 * every gate passing; {@link WalkSearch#UNREACHED} past the bake's search.
+	 */
+	Map<Integer, int[]> exitWalks = Map.of();
 	/** The vars the gates read, so the player model keeps them current. */
 	@Getter
 	List<Integer> watchedVarbits;

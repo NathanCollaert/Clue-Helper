@@ -222,7 +222,8 @@ public final class CatalogLoader
 			.menuTicks(Integer.parseInt(line.get(MENU_TICKS)))
 			.spends(spends(line.get(SPENDS)))
 			.requirements(wornOnly(parser.parse(line.getCells())))
-			.objectId(objectId(line.get(OBJECT)))
+			.objectId(objectIds(line.get(OBJECT)).stream().findFirst().orElse(-1))
+			.objects(Set.copyOf(objectIds(line.get(OBJECT))))
 			.build();
 		return RowParts.of(row, menu.isEmpty() ? null : menu);
 	}
@@ -294,9 +295,11 @@ public final class CatalogLoader
 	}
 
 	/** The last word of "Travel Spirit tree 26261"; -1 for an empty cell. */
-	private static int objectId(String cell)
+	/** The cell's last word: one id, or several joined by '|' for an object with more than one id (the house's exit portal). */
+	private static List<Integer> objectIds(String cell)
 	{
-		return cell.isEmpty() ? -1 : Integer.parseInt(cell.substring(cell.lastIndexOf(' ') + 1));
+		return cell.isEmpty() ? List.of() : Arrays.stream(cell.substring(cell.lastIndexOf(' ') + 1).split("\\|"))
+			.map(Integer::valueOf).collect(Collectors.toUnmodifiableList());
 	}
 
 	private static Book book(String cell)

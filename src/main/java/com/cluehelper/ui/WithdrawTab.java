@@ -45,6 +45,8 @@ public class WithdrawTab
 	/** In the order they joined, which is their place in the layout. */
 	List<Integer> shownItems = List.of();
 	boolean bankOpen;
+	/** The tag the player had open when ours opened over it, reopened when ours closes; null for the main bank. */
+	String previousTag;
 
 	public void start()
 	{
@@ -91,6 +93,7 @@ public class WithdrawTab
 		{
 			bankOpen = false;
 			forgetItems();
+			previousTag = null;
 		}
 	}
 
@@ -119,8 +122,13 @@ public class WithdrawTab
 		}
 		shownItems = List.copyOf(kept);
 		layoutManager.saveLayout(new Layout(TAG, shownItems.stream().mapToInt(Integer::intValue).toArray()));
-		if (joins || TAG.equals(bankTags.getActiveTag()))
+		String activeTag = bankTags.getActiveTag();
+		if (joins || TAG.equals(activeTag))
 		{
+			if (!TAG.equals(activeTag))
+			{
+				previousTag = activeTag;
+			}
 			bankTags.openBankTag(TAG, 0);
 		}
 	}
@@ -140,9 +148,22 @@ public class WithdrawTab
 	{
 		if (TAG.equals(bankTags.getActiveTag()))
 		{
-			bankTags.closeBankTag();
+			reopenPreviousTag();
 		}
 		forgetItems();
+		previousTag = null;
+	}
+
+	private void reopenPreviousTag()
+	{
+		if (previousTag == null)
+		{
+			bankTags.closeBankTag();
+		}
+		else
+		{
+			bankTags.openBankTag(previousTag, 0);
+		}
 	}
 
 	private void forgetItems()

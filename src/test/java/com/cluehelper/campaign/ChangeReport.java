@@ -132,7 +132,7 @@ final class ChangeReport
 			case GUIDE_ONLY:
 				return "Same route. If only the wording changed: gradlew acceptTickChanges -Pwording; else play them again.";
 			default:
-				return "The route changed: the campaign puts these steps back in its queue to play again.";
+				return "The route changed. If it is right from the recorded start: gradlew acceptTickChanges -Proutes; else the campaign puts these steps back in its queue to play again.";
 		}
 	}
 

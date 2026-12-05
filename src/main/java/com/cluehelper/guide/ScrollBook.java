@@ -5,15 +5,15 @@ import com.cluehelper.route.BookScrolls;
 import com.cluehelper.step.SubStep;
 import com.cluehelper.transport.CatalogRow;
 import java.util.*;
+import java.util.stream.IntStream;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 import com.cluehelper.step.SubStep.Kind;
 
-/** The master scroll book: its interface's widget per scroll, and the bank stops that keep it out of the Wilderness. */
+/** The master scroll book's interface widget per scroll, and the bank stop before the Wilderness over the risk limit. */
 public final class ScrollBook
 {
 	static final String BOOK_NAME = "master scroll book";
-	private static final String BOOK_SHOWN = "Master scroll book";
 	static final String REMOVE_OPTION = "Remove";
 	private static final String OPEN_OPTION = "Open";
 	private static final String READ_OPTION = "Read";
@@ -48,35 +48,46 @@ public final class ScrollBook
 		return row.getScroll() == null ? null : BY_NAME.get(row.getScroll());
 	}
 
-	/**
-	 * The master scroll book stays out of the Wilderness. Its own teleport there reads the loose scroll, taken out with the
-	 * bank closed (a click in the bank interface deposits), then the book is deposited; any other teleport there banks a
-	 * carried book. Walking in, the book goes at the route's own bank stop; a route with none (one that starts in the
-	 * Wilderness) keeps it. Each sub-step is done by what is carried and whether the bank is open, so a new plan picks up
-	 * where the player is.
-	 */
-	static List<SubStep> withBookBanked(List<SubStep> steps, boolean carriesBook, boolean wildernessTarget)
+	private static boolean teleportsIntoWilderness(SubStep step)
 	{
-		for (int i = 0; i < steps.size(); i++)
-		{
-			SubStep teleport = steps.get(i);
-			CatalogRow row = teleport.getKind() == Kind.TELEPORT ? teleport.getRow() : null;
-			boolean bookRow = row != null && BookScrolls.isTakenOutAtBank(row, true);
-			if (row != null && (bookRow || carriesBook && BookScrolls.intoWilderness(row)))
-			{
-				return bookBanked(steps, i, bookRow);
-			}
-		}
-		boolean banks = steps.stream().anyMatch(step -> step.getKind() == Kind.BANK);
-		return carriesBook && wildernessTarget && banks ? bookBanked(steps, steps.size(), false) : steps;
+		return step.getKind() == Kind.TELEPORT && step.getRow() != null && BookScrolls.intoWilderness(step.getRow());
+	}
+
+	static boolean readsBookIntoWilderness(SubStep step)
+	{
+		return step.getKind() == Kind.TELEPORT && step.getRow() != null && BookScrolls.isTakenOutAtBank(step.getRow(), true);
 	}
 
 	/**
-	 * The book banked before the teleport at {@code teleportAt}. Walking into the Wilderness, {@code teleportAt} is the
-	 * route's end and its bank stop takes the book. At an open bank the route starts with its withdraw, which is then
-	 * the stop: the book goes in before it, with no closing in between.
+	 * The {@code deposit} made before the first teleport into the Wilderness, or walking in at the route's own bank stop;
+	 * a route with none (one that starts in the Wilderness) keeps everything. With the book banked, its own teleport there
+	 * reads the loose scroll, taken out with the bank closed (a click in the bank interface deposits). {@code takeOff},
+	 * when not null, comes before the bank opens. Each sub-step is done by what is carried and whether the bank is open,
+	 * so a new plan picks up where the player is.
 	 */
-	private static List<SubStep> bookBanked(List<SubStep> steps, int teleportAt, boolean bookRow)
+	static List<SubStep> withBanked(List<SubStep> steps, SubStep deposit, SubStep takeOff, boolean bookBanked)
+	{
+		int teleportAt = IntStream.range(0, steps.size()).filter(i -> teleportsIntoWilderness(steps.get(i))).findFirst().orElse(steps.size());
+		boolean walksIn = teleportAt == steps.size();
+		if (walksIn && steps.stream().noneMatch(step -> step.getKind() == Kind.BANK))
+		{
+			return steps;
+		}
+		boolean bookRow = bookBanked && !walksIn && readsBookIntoWilderness(steps.get(teleportAt));
+		List<SubStep> out = banked(steps, teleportAt, bookRow, deposit);
+		if (takeOff != null)
+		{
+			out.add(Math.max(0, lastBefore(out, out.indexOf(deposit), Kind.BANK)), takeOff);
+		}
+		return List.copyOf(out);
+	}
+
+	/**
+	 * The deposit before the teleport at {@code teleportAt}. Walking into the Wilderness, {@code teleportAt} is the route's
+	 * end and its bank stop takes the deposit. At an open bank the route starts with its withdraw, which is then the stop:
+	 * the deposit goes in before it, with no closing in between.
+	 */
+	private static List<SubStep> banked(List<SubStep> steps, int teleportAt, boolean bookRow, SubStep deposit)
 	{
 		List<SubStep> out = new ArrayList<>(steps);
 		CatalogRow row = bookRow ? out.get(teleportAt).getRow() : null;
@@ -92,25 +103,25 @@ public final class ScrollBook
 		WorldPoint bankTile = bank >= 0 ? out.get(bank).getWaypoint() : null;
 		if (bookRow && (bookFromBank || bank < 0))
 		{
-			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit(), LegSteps.closeBank()));
-			return List.copyOf(out);
+			out.addAll(withdraw >= 0 ? withdraw + 1 : 0, List.of(takeOutAtOpenBank(row), bankAgain(bankTile), deposit, LegSteps.closeBank()));
+			return out;
 		}
 		if (bank < 0 && withdraw >= 0)
 		{
-			out.addAll(withdraw, List.of(bankAgain(null), deposit()));
-			return List.copyOf(out);
+			out.addAll(withdraw, List.of(bankAgain(null), deposit));
+			return out;
 		}
 		if (bank < 0)
 		{
-			out.addAll(0, List.of(bankAgain(null), deposit(), LegSteps.closeBank()));
-			return List.copyOf(out);
+			out.addAll(0, List.of(bankAgain(null), deposit, LegSteps.closeBank()));
+			return out;
 		}
-		out.add(bank + 1, deposit());
+		out.add(bank + 1, deposit);
 		if (bookRow)
 		{
 			out.add(bank, takeOut(row));
 		}
-		return List.copyOf(out);
+		return out;
 	}
 
 	private static int lastBefore(List<SubStep> steps, int before, Kind kind)
@@ -142,12 +153,6 @@ public final class ScrollBook
 
 	private static SubStep bankAgain(WorldPoint bank)
 	{
-		return LegSteps.openBank(bank).toBuilder().detail("To deposit the master scroll book").build();
-	}
-
-	private static SubStep deposit()
-	{
-		return LegSteps.depositInBank().items(List.of(BOOK_SHOWN))
-			.actItemNamed(BOOK_NAME).done(SubStep.Done.ITEM_GONE).build();
+		return LegSteps.openBank(bank).toBuilder().detail("Before the Wilderness").build();
 	}
 }

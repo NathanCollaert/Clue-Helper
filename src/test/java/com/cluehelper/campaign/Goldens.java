@@ -43,6 +43,9 @@ final class Goldens
 	private static final Set<String> OWN_FIELDS = Set.of("player", "banked", "bankedChanges", "client", "expected");
 
 	private static final String KEY = "# ";
+	/** Played again within this many tiles of where it last started, a step keeps one start: the new recording. */
+	private static final int SAME_START_TILES = 32;
+	private static final String EARLIER_START = "-start";
 	private static final String ROUTE = "route ";
 	private static final String GUIDE = "guide ";
 	private static final String TARGET = "target ";
@@ -123,10 +126,10 @@ final class Goldens
 		JsonObject client = tree.getAsJsonObject("client");
 		named.forEach(id -> client.addProperty("getItemDefinition(" + id.getAsInt() + ").getName()", itemNames.get(id.getAsInt())));
 		CampaignRecording recording = CampaignFiles.GSON.fromJson(tree, CampaignRecording.class);
-		recording.expected = expected(recording.tier).get(recording.key);
+		recording.expected = expected(recording.tier).get(expectedKey(recording));
 		if (recording.expected == null)
 		{
-			throw new IllegalStateException(file + ": no expected outcome for " + recording.key + " in " + folder.resolve(recording.tier).resolve(EXPECTED));
+			throw new IllegalStateException(file + ": no expected outcome for " + expectedKey(recording) + " in " + folder.resolve(recording.tier).resolve(EXPECTED));
 		}
 		return recording;
 	}
@@ -135,6 +138,7 @@ final class Goldens
 	void add(CampaignRecording recording, Path staging) throws IOException
 	{
 		Path file = CampaignFiles.goldenFile(recording.tier, recording.key);
+		keepEarlierStart(file, recording);
 		CampaignFiles.writeTree(file, sharedForm(recording));
 		if (recording.sceneFile != null)
 		{
@@ -147,11 +151,64 @@ final class Goldens
 	void accept(CampaignRecording recording, Outcome outcome) throws IOException
 	{
 		Map<String, Outcome> tier = expected(recording.tier);
-		tier.put(recording.key, outcome);
+		tier.put(expectedKey(recording), outcome);
 		recording.expected = outcome;
 		List<String> lines = new ArrayList<>();
 		tier.forEach((key, signedOff) -> lines.addAll(block(key, signedOff)));
 		writeLines(folder.resolve(recording.tier).resolve(EXPECTED), lines.stream());
+	}
+
+	/**
+	 * Played again from elsewhere, the step's last recording stays as an earlier start, with its scene and signed-off
+	 * outcome, so a route that start brought out keeps its test. From about the same tile, the replay replaces it.
+	 */
+	private void keepEarlierStart(Path file, CampaignRecording replayed) throws IOException
+	{
+		if (!Files.exists(file))
+		{
+			return;
+		}
+		JsonObject earlier = CampaignFiles.readTree(file);
+		int[] startedAt = CampaignFiles.GSON.fromJson(earlier.get("startTile"), int[].class);
+		if (isSameStart(startedAt, replayed.startTile))
+		{
+			return;
+		}
+		String name = CampaignFiles.slug(replayed.key) + EARLIER_START;
+		int start = 1;
+		while (Files.exists(file.resolveSibling(name + start + CampaignFiles.RECORDING_SUFFIX)))
+		{
+			start++;
+		}
+		JsonElement scene = earlier.get("sceneFile");
+		if (scene != null && !scene.isJsonNull())
+		{
+			String movedScene = name + start + CampaignFiles.SCENE_SUFFIX;
+			Files.move(file.resolveSibling(scene.getAsString()), file.resolveSibling(movedScene));
+			earlier.addProperty("sceneFile", movedScene);
+		}
+		earlier.addProperty("earlierStart", start);
+		CampaignFiles.writeTree(file.resolveSibling(name + start + CampaignFiles.RECORDING_SUFFIX), earlier);
+		Files.delete(file);
+		Map<String, Outcome> tier = expected(replayed.tier);
+		tier.put(expectedKey(replayed.key, start), tier.get(replayed.key));
+	}
+
+	private static boolean isSameStart(int[] before, int[] now)
+	{
+		return before != null && now != null && before[2] == now[2]
+			&& Math.max(Math.abs(before[0] - now[0]), Math.abs(before[1] - now[1])) <= SAME_START_TILES;
+	}
+
+	/** Its block in {@code expected.txt}: the step's key, and for an earlier start which one. */
+	private static String expectedKey(CampaignRecording recording)
+	{
+		return expectedKey(recording.key, recording.earlierStart);
+	}
+
+	private static String expectedKey(String key, int earlierStart)
+	{
+		return earlierStart == 0 ? key : key + " @start " + earlierStart;
 	}
 
 	private JsonObject sharedForm(CampaignRecording recording)
