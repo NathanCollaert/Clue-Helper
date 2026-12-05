@@ -34,6 +34,8 @@ public class StepGuide
 	private static final int TASK_OBJECT_TILES = 2;
 
 	private static final int OBJECT_REFRESH_TICKS = 5;
+	/** The counts the bank's menu offers as an option of their own. */
+	private static final Set<Integer> BANK_COUNTS = Set.of(1, 5, 10);
 	/** A bank node sits on the walkable tile in front of its booth, chest or banker. */
 	private static final int BANK_TILES = 3;
 	/** An exit's object stands beside the tile it is taken from; a staircase spans a few tiles. */
@@ -588,6 +590,10 @@ public class StepGuide
 			: MenuTarget.builder().path(option).objectIds(coresAhead.getObjectIds()).build();
 		boolean ownOption = !option.isEmpty() && highlights.getMenuTarget() == MenuTarget.NONE;
 		highlights = highlights.toBuilder().optionTarget(ownOption ? optionTarget : MenuTarget.NONE).build();
+		if (current != null && current.getKind() == Kind.WITHDRAW)
+		{
+			highlights = highlights.toBuilder().optionTarget(withdrawOptions(current)).build();
+		}
 		boolean nothingToOutline = target.getObjectIds().isEmpty() && target.getNpcIds().isEmpty() && target.getNpcNames().isEmpty();
 		if (nothingToOutline && !bank || isCoresOwnObject(current))
 		{
@@ -609,6 +615,22 @@ public class StepGuide
 		{
 			highlights = highlights.toBuilder().optionTarget(bankOptions()).build();
 		}
+	}
+
+	/** On each item still to take, the withdraw option of the count left (Withdraw-5), else Withdraw-X: one click takes them all. */
+	private MenuTarget withdrawOptions(SubStep withdraw)
+	{
+		List<MenuTarget> perItem = withdraw.getCarriedAfterBank().entrySet().stream()
+			.filter(wanted -> wanted.getValue() > player.carried(wanted.getKey()))
+			.map(wanted -> MenuTarget.builder().itemIds(Set.of(wanted.getKey()))
+				.path(List.of(withdrawOption(wanted.getValue() - player.carried(wanted.getKey())))).build())
+			.collect(toList());
+		return MenuTarget.builder().alternatives(perItem).build();
+	}
+
+	private static String withdrawOption(int count)
+	{
+		return BANK_COUNTS.contains(count) ? "Withdraw-" + count : "Withdraw-X";
 	}
 
 	/** The found booths' and bankers' "Bank", and "Use" on a bank chest that has no "Bank". */
