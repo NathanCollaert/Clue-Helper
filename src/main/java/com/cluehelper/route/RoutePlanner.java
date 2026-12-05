@@ -282,7 +282,8 @@ public class RoutePlanner
 		}
 		lastTrigger = trigger;
 		PlanInput input = input(step, snapshot, runes, required, settings);
-		Route followed = followedIfActedOn(step, snapshot);
+		Route actedOn = followedIfActedOn(step, snapshot);
+		Route followed = actedOn != null ? actedOn : followed(step);
 		PlanInput followingInput = followed == null ? input
 			: input.toBuilder().followedFirstTransport(followed.getFirstTransportKey()).followedIdentity(followed.getIdentity()).build();
 		runner.submit(() -> Planner.plan(followingInput), planned -> onPlanned(planned, followingInput));
@@ -621,11 +622,11 @@ public class RoutePlanner
 			acted = acted && sameGoal;
 			return best;
 		}
+		Route same = offered(planned, current.getIdentity());
 		if (!acted)
 		{
-			return best;
+			return same != null && same.getTicks() <= best.getTicks() ? same : best;
 		}
-		Route same = offered(planned, current.getIdentity());
 		if (same == null)
 		{
 			return holdBlockedWalk(current, best);
@@ -738,11 +739,12 @@ public class RoutePlanner
 		return before != WalkCosts.UNREACHED && after != WalkCosts.UNREACHED && after >= before && !withdrewFor(route, now);
 	}
 
-	/** Where the route's first leg walks to; null when it starts with no walk. */
+	/** Where the route's first leg walks to, out of deep Wilderness too; null when it starts with no walk. */
 	private static WorldPoint firstWalkEnd(Route route)
 	{
 		Leg first = route.getLegs().isEmpty() ? null : route.getLegs().get(0);
-		return first == null || first.getKind() != Leg.Kind.WALK ? null : first.getTo();
+		boolean walks = first != null && (first.getKind() == Leg.Kind.WALK || first.getKind() == Leg.Kind.WILDERNESS_EXIT);
+		return walks ? first.getTo() : null;
 	}
 
 	private boolean withdrewFor(Route route, PlayerSnapshot now)
