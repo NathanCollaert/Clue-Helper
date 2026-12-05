@@ -342,7 +342,7 @@ public class EdgeCaseRoutesTest
 			checked(input(capesBanked, step("cryptic:search the boxes in a shop in taverley."), PlanStart.atNode(table, craftingGuildBank), bankOn)
 				.atOpenBank(true).banked(capesBanked.toBuilder().bank(capesBank).build()).build())));
 
-		PlannerSettings bookOut = bankOn.toBuilder().scrollBookOutOfWilderness(true).build();
+		PlannerSettings bookOut = bankOn.toBuilder().bankBeforeWilderness(true).build();
 		Step lavaMaze = step("emote:12075");
 		lines.add(line("scroll book kept out of the Wilderness: carried, to the Lava Maze",
 			checked(input(maxed, lavaMaze, PlanStart.teleportOnly(ANYWHERE), bookOut).banked(maxed).build())));
@@ -640,8 +640,7 @@ public class EdgeCaseRoutesTest
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().spellbookChanges(SpellbookChanges.OFF).build()).build());
 		}
-		boolean bankKeepsBookOut = BookScrolls.staysOut(input.getSettings(), input.getBanked())
-			&& input.getPlayer().carried(BookScrolls.BOOK) > 0;
+		boolean bankKeepsBookOut = BookScrolls.banksFirst(input.getSettings(), input.getBanked());
 		if (input.getSettings().isBankEdge() && input.getBanked() != null && input.getRequired().getNeeds().isEmpty() && !bankKeepsBookOut)
 		{
 			fewer.add(input.toBuilder().settings(input.getSettings().toBuilder().bankEdge(false).build()).build());

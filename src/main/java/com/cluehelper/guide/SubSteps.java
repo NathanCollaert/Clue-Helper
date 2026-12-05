@@ -56,7 +56,8 @@ public final class SubSteps
 	final IntPredicate onlyInBankedKit;
 	final StepNeeds stepNeeds;
 	final Supplier<PlanStart> start;
-	final BooleanSupplier scrollBookOutOfWilderness;
+	/** What the player risks in the Wilderness as deep as the level; null when the risk limit is off. */
+	final BiFunction<PlayerSnapshot, Integer, WildernessRisk.AtRisk> atRisk;
 	/** What the Entrana monks turn away. */
 	final IntPredicate weaponOrArmour;
 	/** The teleports, for the spirit tree a planted-tree task travels to. */
@@ -66,10 +67,10 @@ public final class SubSteps
 
 	@Inject
 	SubSteps(Client client, PlayerModel player, BankMemory bankMemory, StepNeeds stepNeeds, RoutePlanner routes, CombatGear gear,
-		AvailabilityService availability, ItemManager itemManager)
+		AvailabilityService availability, ItemManager itemManager, WildernessRisk risk)
 	{
 		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
-			routes::keepsScrollBookOutOfWilderness, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports(),
+			risk::atRisk, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports(),
 			itemManager::getItemStats);
 	}
 
@@ -84,10 +85,7 @@ public final class SubSteps
 		steps = withEntranaDeposits(steps);
 		steps = withRideItemsWorn(route, steps);
 		steps = withWeightCut(route, steps, step);
-		if (scrollBookOutOfWilderness.getAsBoolean())
-		{
-			steps = ScrollBook.withBookBanked(steps, carriesScrollBook(), intoWilderness(route, step));
-		}
+		steps = withRiskBanked(route, steps, step);
 		steps = withBankTasksShown(steps);
 		steps = withTrackPlayedOnTheWay(steps);
 		return withWalksNamedByWhatTheyLeadTo(steps);
@@ -144,11 +142,11 @@ public final class SubSteps
 	}
 
 	/** Where the route goes, or with no legs yet the step's targets: a step with spawns outside it (green dragons) may not. */
-	private static boolean intoWilderness(Route route, Step step)
+	private static int wildernessDepth(Route route, Step step)
 	{
 		List<Leg> legs = route == null ? List.of() : route.getLegs();
-		return legs.isEmpty() ? step.getTargets().stream().anyMatch(tile -> PositionRules.wildernessLevel(tile) > 0)
-			: legs.stream().anyMatch(leg -> leg.getTo() != null && PositionRules.wildernessLevel(leg.getTo()) > 0);
+		Stream<WorldPoint> tiles = legs.isEmpty() ? step.getTargets().stream() : legs.stream().map(Leg::getTo).filter(Objects::nonNull);
+		return tiles.mapToInt(PositionRules::wildernessLevel).max().orElse(0);
 	}
 
 	/**
@@ -342,14 +340,65 @@ public final class SubSteps
 		{
 			out.add(withdraw, bankDeposit(Set.copyOf(cut.getDeposit())));
 		}
-		Set<Integer> offSlots = cut.getDeposit().stream().filter(snapshot.get().getWorn()::containsKey).map(this::slot)
+		SubStep off = takeOffWorn(cut.getDeposit());
+		if (off != null)
+		{
+			out.add(bank, off);
+		}
+	}
+
+	/** Worn items to deposit come off before the bank opens, which hides the equipment tab; null when none is worn. */
+	private SubStep takeOffWorn(Collection<Integer> deposit)
+	{
+		Set<Integer> offSlots = deposit.stream().filter(snapshot.get().getWorn()::containsKey).map(this::slot)
 			.filter(OptionalInt::isPresent).map(OptionalInt::getAsInt).collect(toSet());
 		EquipmentInventorySlot[] off = Arrays.stream(EquipmentInventorySlot.values()).filter(slot -> offSlots.contains(slot.getSlotIdx()))
 			.toArray(EquipmentInventorySlot[]::new);
-		if (off.length > 0)
+		return off.length == 0 ? null : takeOff(List.of(new SlotLimitationRequirement("Deposited", off))).build();
+	}
+
+	/**
+	 * Into the Wilderness over the risk limit, the most valuable items neither the route nor the step uses go in the bank
+	 * first. The master scroll book's own Wilderness teleport reads its scroll, taken out before the book is banked.
+	 */
+	private List<SubStep> withRiskBanked(Route route, List<SubStep> steps, Step step)
+	{
+		int depth = wildernessDepth(route, step);
+		WildernessRisk.AtRisk risk = depth > 0 ? atRisk.apply(snapshot.get(), depth) : null;
+		if (risk == null)
 		{
-			out.add(bank, takeOff(List.of(new SlotLimitationRequirement("Too heavy", off))).build());
+			return steps;
 		}
+		Set<Integer> needed = neededIds(step, steps);
+		if (steps.stream().anyMatch(ScrollBook::readsBookIntoWilderness))
+		{
+			needed.remove(BookScrolls.BOOK);
+		}
+		List<Integer> toBank = risk.toBank(itemId -> needed.contains(itemId) || isClue(itemId));
+		if (toBank.isEmpty())
+		{
+			return withoutEmptyBankStop(steps);
+		}
+		return ScrollBook.withBanked(steps, bankDeposit(Set.copyOf(toBank)), takeOffWorn(toBank), toBank.contains(BookScrolls.BOOK));
+	}
+
+	/**
+	 * The plan banks before the Wilderness from the step's needs alone; the items the route uses stay too, which can
+	 * leave nothing to deposit. A bank stop that would only open and close the bank is left out.
+	 */
+	private static List<SubStep> withoutEmptyBankStop(List<SubStep> steps)
+	{
+		SubStep closeBank = LegSteps.closeBank();
+		for (int i = 0; i + 1 < steps.size(); i++)
+		{
+			if (steps.get(i).getKind() == Kind.BANK && steps.get(i + 1).equals(closeBank))
+			{
+				List<SubStep> out = new ArrayList<>(steps);
+				out.subList(i, i + 2).clear();
+				return List.copyOf(out);
+			}
+		}
+		return steps;
 	}
 
 	private SubStep withAlsoWithdrawn(SubStep withdraw, Set<Integer> itemIds)
@@ -485,11 +534,6 @@ public final class SubSteps
 		}
 		return stepNeeds.of(step).getStash() == StashMemory.State.FILLED
 			&& !step.getRequirements().itemsFulfilledBy(PlayerSnapshot.items(snapshot.get().carriedItems()));
-	}
-
-	private boolean carriesScrollBook()
-	{
-		return snapshot.get().carriesItemNamed(ScrollBook.BOOK_NAME, id -> client.getItemDefinition(id).getName());
 	}
 
 	/**

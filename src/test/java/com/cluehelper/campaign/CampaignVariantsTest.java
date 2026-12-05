@@ -168,11 +168,10 @@ public class CampaignVariantsTest
 		assertTrue("fewer options, faster: " + ranks, variant.givesMoreOptions(base.getInput().getSettings()) || rankNow >= rankWas);
 	}
 
-	/** With the bank off, what it imposed goes too: items fetched from it, and a carried scroll book kept out of the Wilderness. */
+	/** With the bank off, what it imposed goes too: items fetched from it, and items banked before the Wilderness. */
 	private static boolean bankBindsTheRoute(PlanInput input)
 	{
-		boolean keepsBookOut = BookScrolls.staysOut(input.getSettings(), input.getBanked()) && input.getPlayer().carried(BookScrolls.BOOK) > 0;
-		return !input.getRequired().getNeeds().isEmpty() || keepsBookOut;
+		return !input.getRequired().getNeeds().isEmpty() || BookScrolls.banksFirst(input.getSettings(), input.getBanked());
 	}
 
 	private void checkLoadout(String loadout, CampaignReplay.Guide guide)

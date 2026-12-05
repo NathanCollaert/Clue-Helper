@@ -5,9 +5,9 @@ import com.cluehelper.transport.CatalogRow;
 import net.runelite.api.gameval.ItemID;
 
 /**
- * The master scroll book need not be risked in the Wilderness: a scroll for a Wilderness landing is
- * taken out of it, and the book banked, before the teleport; any teleport into the Wilderness banks a carried book.
- * In the bank interface a click on an inventory item deposits it, so the scroll comes out with the bank closed.
+ * Over the Wilderness risk limit, items are banked before going in: a scroll for a Wilderness landing is taken out of
+ * the master scroll book first, and any teleport into the Wilderness waits for the bank stop. In the bank interface a
+ * click on an inventory item deposits it, so the scroll comes out with the bank closed.
  */
 public final class BookScrolls
 {
@@ -20,15 +20,15 @@ public final class BookScrolls
 	{
 	}
 
-	/** Only a route that can stop at the bank keeps the book out: one where the bank counts, seen and in use. */
-	public static boolean staysOut(PlannerSettings settings, PlayerSnapshot banked)
+	/** Only a route that can stop at the bank banks first: one where the bank counts, seen and in use. */
+	public static boolean banksFirst(PlannerSettings settings, PlayerSnapshot banked)
 	{
-		return settings.isScrollBookOutOfWilderness() && settings.isBankEdge() && banked != null;
+		return settings.isBankBeforeWilderness() && settings.isBankEdge() && banked != null;
 	}
 
-	public static boolean isTakenOutAtBank(CatalogRow row, boolean bookStaysOut)
+	public static boolean isTakenOutAtBank(CatalogRow row, boolean banksFirst)
 	{
-		return bookStaysOut && row.getScroll() != null && intoWilderness(row);
+		return banksFirst && row.getScroll() != null && intoWilderness(row);
 	}
 
 	public static boolean intoWilderness(CatalogRow row)

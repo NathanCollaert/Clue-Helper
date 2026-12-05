@@ -85,6 +85,11 @@ public class PlayerSnapshot
 	String lastFairyRing;
 	/** The teleport tablet a lectern's Create-last makes; 0 before the player first makes one. */
 	int lastTabletMade;
+	/**
+	 * How many items a death in the Wilderness keeps: 3, none when skulled. Protect Item isn't counted: the player may
+	 * not pray it, or have it drained.
+	 */
+	int keptOnDeath;
 
 	public int boosted(Skill skill)
 	{

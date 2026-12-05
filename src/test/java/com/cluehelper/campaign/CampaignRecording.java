@@ -3,6 +3,7 @@ package com.cluehelper.campaign;
 import com.cluehelper.player.PlayerSnapshot;
 import com.cluehelper.route.GearPicker;
 import com.cluehelper.route.PlannerSettings;
+import com.cluehelper.route.WildernessRisk;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,6 +37,8 @@ final class CampaignRecording
 	PlannerSettings settings;
 	int revertTicksLeft;
 	Set<String> refusedChanges;
+	/** What the guide weighed against the Wilderness risk limit; null when the limit was off and for older recordings. */
+	WildernessRisk.AtRisk risk;
 	boolean foreignHouseStart;
 
 	/** STASH unit object id to its remembered state, for each unit the needs asked about. */

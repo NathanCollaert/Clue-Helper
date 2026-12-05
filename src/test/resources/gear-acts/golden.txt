@@ -1416,7 +1416,7 @@
   worn [1645, 4131, 9674] inv [] done
 == emote:12075 #9 Equip the items
 -- recorded
-  worn [13342] inv [952, 995, 2359, 6707, 13136, 13140, 21268, 21389, 22947, 23458, 25644, 26818]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [537, 952, 1753, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Black d'hide chaps, Spotted cape, Rolling pin]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -1434,7 +1434,7 @@
   worn [2497, 7445, 10073] inv [10069] done
 == emote:12075 #11 Equip the items
 -- recorded
-  worn [13342] inv [952, 995, 2359, 6707, 13136, 13140, 21268, 21389, 22947, 23458, 25644, 26818]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [537, 952, 1753, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Black d'hide chaps, Spotted cape, Rolling pin]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2641,9 +2641,9 @@
   worn [7336, 10470] inv [7342, 7348, 7354, 7360, 10472, 10474, 12201, 12257, 12269] done
 -- worn
   worn [7360, 12269] inv [7336, 7342, 7348, 7354, 10470, 10472, 10474, 12201, 12257] done
-== emote:12546 #9 Equip the items
+== emote:12546 #6 Equip the items
 -- recorded
-  worn [13342] inv [952, 13069, 13103, 13111, 13124, 21153, 21389]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Any headband, Any crozier]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2659,9 +2659,9 @@
   worn [2645, 10440] inv [2646, 2647, 2648, 2649, 10441, 10442, 10443, 10444, 12199, 12263, 12275, 12299, 12300, 12301, 12302, 12303, 12304, 12305, 12306, 12307] done
 -- worn
   worn [12275, 12307] inv [2645, 2646, 2647, 2648, 2649, 10440, 10441, 10442, 10443, 10444, 12199, 12263, 12299, 12300, 12301, 12302, 12303, 12304, 12305, 12306] done
-== emote:12546 #11 Equip the items
+== emote:12546 #8 Equip the items
 -- recorded
-  worn [13342] inv [952, 13069, 13103, 13111, 13124, 21153, 21389]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Any headband, Any crozier]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3661,9 +3661,9 @@
   worn [6568, 7158, 11836] inv [21733, 28945] done
 -- worn
   worn [6568, 7158, 28945] inv [11836, 21733] done
-== emote:panic by the big egg where no one dare goes and the ground is burnt. beware of double agents! equip a dragon med helm, a toktz-ket-xil, a brine sabre, rune platebody and an uncharged amulet of glory. #8 Equip the items
+== emote:panic by the big egg where no one dare goes and the ground is burnt. beware of double agents! equip a dragon med helm, a toktz-ket-xil, a brine sabre, rune platebody and an uncharged amulet of glory. #5 Equip the items
 -- recorded
-  worn [4131, 10828, 11920] inv [995, 4084, 13280, 19476, 21268, 21389, 25932]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Dragon med helm, Toktz-ket-xil, Brine sabre, Rune platebody, Uncharged Amulet of glory]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -3679,9 +3679,9 @@
   worn [1127, 1149, 1704, 6524, 11037] inv [] done
 -- worn
   worn [1127, 1149, 1704, 6524, 11037] inv [] done
-== emote:panic by the big egg where no one dare goes and the ground is burnt. beware of double agents! equip a dragon med helm, a toktz-ket-xil, a brine sabre, rune platebody and an uncharged amulet of glory. #10 Equip the items
+== emote:panic by the big egg where no one dare goes and the ground is burnt. beware of double agents! equip a dragon med helm, a toktz-ket-xil, a brine sabre, rune platebody and an uncharged amulet of glory. #7 Equip the items
 -- recorded
-  worn [4131, 10828, 11920] inv [995, 4084, 13280, 19476, 21268, 21389, 25932]
+  worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
    -> Equip: [Dragon med helm, Toktz-ket-xil, Brine sabre, Rune platebody, Uncharged Amulet of glory]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck

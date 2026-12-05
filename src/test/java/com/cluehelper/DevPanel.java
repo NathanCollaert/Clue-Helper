@@ -26,7 +26,8 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 /**
- * The dev launcher's sidebar: the step campaign, mock clues from a list of step IDs, and dev tools as buttons.
+ * The dev launcher's sidebar: the step campaign, mock clues from a list of step IDs, dev tools as buttons, and what the
+ * plugin counts as kept and lost on a death in the Wilderness, drawn like the game's Items Kept on Death.
  */
 final class DevPanel extends PluginPanel
 {
@@ -68,6 +69,12 @@ final class DevPanel extends PluginPanel
 		void stop();
 	}
 
+	/** Counts the risk on the client thread; the result comes back through {@link #showRisk}. */
+	interface RiskControls
+	{
+		void check(int wildernessLevel);
+	}
+
 	static final class Action
 	{
 		final String label;
@@ -80,6 +87,14 @@ final class DevPanel extends PluginPanel
 		}
 	}
 
+	private static final int ABOVE_20 = 53;
+	private static final int AT_OR_BELOW_20 = 15;
+	private static final int ICONS_PER_ROW = 5;
+	private static final int ICON_WIDTH = 36;
+	private static final int ICON_HEIGHT = 32;
+	private static final Color RISK_BACKGROUND = new Color(62, 53, 41);
+	private static final Color RISK_EDGE = new Color(43, 37, 32);
+	private static final Color RISK_TITLE = new Color(255, 152, 31);
 	private static final int LIST_ROWS = 7;
 	private static final int NOTE_ROWS = 2;
 	private static final String LINE = "\n";
@@ -90,8 +105,9 @@ final class DevPanel extends PluginPanel
 	private final JLabel campaignStep = new JLabel();
 	private final JTextArea bugNote = new JTextArea(NOTE_ROWS, 0);
 	private final JTextArea list = new JTextArea(LIST_ROWS, 0);
+	private final JPanel risk = new JPanel();
 
-	DevPanel(CampaignControls campaign, MockControls mocks, List<Action> tools)
+	DevPanel(CampaignControls campaign, MockControls mocks, List<Action> tools, RiskControls riskControls)
 	{
 		super(true);
 		setLayout(new BorderLayout());
@@ -112,6 +128,8 @@ final class DevPanel extends PluginPanel
 			}
 			column.add(new RowButton(tools.get(i)));
 		}
+		column.add(Box.createVerticalStrut(SECTION_GAP));
+		riskSection(column, riskControls);
 		add(column, BorderLayout.NORTH);
 		showMock(null);
 		showCampaign("Starts once logged in");
@@ -127,6 +145,85 @@ final class DevPanel extends PluginPanel
 	void showCampaign(String text)
 	{
 		setWrapped(campaignStep, text);
+	}
+
+	/** Swing thread. Null when the risk limit is 0. */
+	void showRisk(WildernessRiskCheck.Result result)
+	{
+		risk.removeAll();
+		if (result == null)
+		{
+			risk.add(riskText("Set a Wilderness risk limit above 0 first", Color.WHITE));
+		}
+		else
+		{
+			risk.add(riskText("Items Kept on Death", RISK_TITLE));
+			risk.add(riskText("Level " + result.getWildernessLevel() + ", " + result.getKeptSlots() + " kept", Color.WHITE));
+			riskItems("Items that are KEPT:", result.getKept());
+			riskItems("Items that go to your GRAVESTONE:", result.getGrave());
+			riskItems("Items LOST to the player who kills you:", result.getLost());
+			risk.add(riskText("Guide risk value: " + String.format("%,d", result.getRisk()), RISK_TITLE));
+			risk.add(riskText("Would bank: " + (result.getWouldBank().isEmpty() ? "nothing" : String.join(", ", result.getWouldBank())),
+				Color.WHITE));
+		}
+		risk.revalidate();
+		risk.repaint();
+	}
+
+	private void riskSection(JPanel column, RiskControls controls)
+	{
+		column.add(overline("RISK ON DEATH, FROM WHAT YOU CARRY"));
+		column.add(row(new RowButton(new Action("Above level 20", () -> controls.check(ABOVE_20))),
+			new RowButton(new Action("Level 20 or below", () -> controls.check(AT_OR_BELOW_20)))));
+		column.add(Box.createVerticalStrut(GAP));
+		risk.setLayout(new BoxLayout(risk, BoxLayout.Y_AXIS));
+		risk.setBackground(RISK_BACKGROUND);
+		risk.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(RISK_EDGE, 2),
+			BorderFactory.createEmptyBorder(GAP, GAP, GAP, GAP)));
+		risk.setAlignmentX(LEFT_ALIGNMENT);
+		column.add(risk);
+		showRiskHint();
+	}
+
+	private void showRiskHint()
+	{
+		risk.add(riskText("Pick a level to count what you carry", Color.WHITE));
+	}
+
+	private void riskItems(String title, List<WildernessRiskCheck.Item> items)
+	{
+		risk.add(Box.createVerticalStrut(GAP));
+		risk.add(riskText(title, RISK_TITLE));
+		JPanel grid = new JPanel(new GridLayout(0, ICONS_PER_ROW, 2, 2));
+		grid.setOpaque(false);
+		grid.setAlignmentX(LEFT_ALIGNMENT);
+		for (WildernessRiskCheck.Item item : items)
+		{
+			JLabel icon = new JLabel();
+			icon.setPreferredSize(new Dimension(ICON_WIDTH, ICON_HEIGHT));
+			icon.setToolTipText(item.getName() + (item.getCount() > 1 ? " x" + item.getCount() : "")
+				+ (item.getCost() > 0 ? ": " + String.format("%,d", item.getCost()) : ""));
+			item.getImage().addTo(icon);
+			grid.add(icon);
+		}
+		grid.setMaximumSize(new Dimension(Integer.MAX_VALUE, grid.getPreferredSize().height));
+		risk.add(grid);
+		for (WildernessRiskCheck.Item item : items)
+		{
+			risk.add(riskText(item.getName() + (item.getCount() > 1 ? " x" + item.getCount() : "")
+				+ (item.getRank() >= 0 ? "  rank " + String.format("%,d", item.getRank()) : "")
+				+ (item.getCost() > 0 ? "  cost " + String.format("%,d", item.getCost()) : ""), MUTED));
+		}
+	}
+
+	private static JLabel riskText(String text, Color colour)
+	{
+		JLabel label = new JLabel();
+		setWrapped(label, text);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(colour);
+		label.setAlignmentX(LEFT_ALIGNMENT);
+		return label;
 	}
 
 	private static void setWrapped(JLabel label, String text)

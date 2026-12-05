@@ -14,6 +14,7 @@ import com.cluehelper.route.StageTarget;
 import com.cluehelper.route.StepNeeds;
 import com.cluehelper.route.UsableItems;
 import com.cluehelper.route.WalkCosts;
+import com.cluehelper.route.WildernessRisk;
 import com.cluehelper.step.CoreClues;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;
@@ -49,11 +50,14 @@ public final class CampaignRecorder
 	private final GearPieces gearPieces;
 	private final BankMemory bankMemory;
 	private final Supplier<RuneModel> runes;
+	private final WildernessRisk risk;
 	private final StepIndex index = StepIndex.read(new Gson());
 
 	/** @param runes the player model's, loaded from the client's cache after start */
-	public CampaignRecorder(Client client, StashMemory stash, GearPieces gearPieces, BankMemory bankMemory, Supplier<RuneModel> runes)
+	public CampaignRecorder(Client client, StashMemory stash, GearPieces gearPieces, BankMemory bankMemory, Supplier<RuneModel> runes,
+		WildernessRisk risk)
 	{
+		this.risk = risk;
 		this.client = client;
 		this.stash = stash;
 		this.gearPieces = gearPieces;
@@ -89,7 +93,7 @@ public final class CampaignRecorder
 			() -> input.getStart() == null ? null : input.getStart().getTile());
 		RequiredItems required = needs.of(travel);
 		SubSteps subSteps = new SubSteps(tape.client(), input::getPlayer, id -> recordKit(recording, id), needs, input::getStart,
-			input.getSettings()::isScrollBookOutOfWilderness, id -> false,
+			(carrier, depth) -> recording.risk = risk.atRisk(carrier, depth), id -> false,
 			() -> input.getCatalog() == null ? List.of() : input.getCatalog().getTeleports(), id -> null);
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
 		// A replay that plans another route asks about other items: every owned one is on the recording

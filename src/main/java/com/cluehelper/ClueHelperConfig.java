@@ -34,15 +34,15 @@ public interface ClueHelperConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "scrollBookOutOfWilderness",
-		name = "Bank the scroll book",
-		description = "Bank the master scroll book before a teleport into the Wilderness",
+		keyName = "wildernessRiskLimit",
+		name = "Wilderness risk",
+		description = "Bank items above this many coins at risk in the Wilderness (0 is off)",
 		section = routesSection,
 		position = 2
 	)
-	default boolean scrollBookOutOfWilderness()
+	default int wildernessRiskLimit()
 	{
-		return true;
+		return 400_000;
 	}
 
 	@ConfigItem(
