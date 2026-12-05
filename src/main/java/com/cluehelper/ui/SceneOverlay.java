@@ -184,12 +184,13 @@ public class SceneOverlay extends Overlay
 			return true;
 		}
 		guide.getPickUpTiles().stream().filter(tile -> tile.getPlane() == view.getPlane()).forEach(tile -> drawPickUp(graphics, view, tile));
+		readyLandingWalk();
 		Goal goal = goal(view, guide.getCurrent());
 		if (goal == null)
 		{
 			return false;
 		}
-		boolean walks = goal.getHere() != null;
+		boolean walks = goal.getHere() != null || walkLine.isFromLanding();
 		if (walks)
 		{
 			drawPath(graphics, view, goal.getHere(), goal.getWalk(), goal.getEnd());
@@ -421,6 +422,31 @@ public class SceneOverlay extends Overlay
 		}
 		WorldPoint goal = wandererOr(view, current.getGoal());
 		return goal == null ? null : path(view, WalkGoal.tile(goal), false);
+	}
+
+	/**
+	 * While a teleport, fairy ring or exit is the sub-step, the walk on from where it lands is searched; once it is behind,
+	 * the line takes that walk, so it is there on the first frame after landing.
+	 */
+	private void readyLandingWalk()
+	{
+		SubStep current = guide.getCurrent();
+		SubStep next = guide.getNext();
+		WorldPoint onward = next == null ? null : next.getWaypoint() != null ? next.getWaypoint() : next.getGoal();
+		if (hasLanding(current) && onward != null)
+		{
+			walkLine.searchFromLanding(current.getGoal(), WalkGoal.tile(onward));
+		}
+		else
+		{
+			walkLine.land();
+		}
+	}
+
+	private static boolean hasLanding(SubStep step)
+	{
+		return step != null && step.getGoal() != null
+			&& (step.isTravel() || step.getKind() == SubStep.Kind.EXIT);
 	}
 
 	/**
@@ -838,7 +864,7 @@ public class SceneOverlay extends Overlay
 		{
 			return AbyssObstacles.isObstacle(first.getId()) ? List.of() : ahead;
 		}
-		List<WorldPoint> there = here.getScene() == null ? List.of()
+		List<WorldPoint> there = here == null || here.getScene() == null ? List.of()
 			: walker.path(Ground.sceneOnly(here.getScene()), at, LineTargets.objectGoal(view, first));
 		if (!there.isEmpty())
 		{

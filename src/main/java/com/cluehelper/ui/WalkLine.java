@@ -27,6 +27,8 @@ final class WalkLine
 	@Inject
 	WorldWalk walker;
 	PlannerRunner runner;
+	/** The walk from a landing, searched beside the line to where the travel starts (a fairy ring, a cave). */
+	PlannerRunner landingRunner;
 
 	WalkGoal goal;
 	WalkCosts here;
@@ -35,25 +37,82 @@ final class WalkLine
 	int passed;
 	boolean stale;
 	WorldPoint searchedFrom;
+	/** The walk is the one found ahead from the landing, and no search from the player has replaced it yet. */
+	boolean fromLanding;
+	WorldPoint landing;
+	WalkGoal landingGoal;
+	List<WorldPoint> landingWalk = List.of();
 
 	@Inject
 	void init(BackgroundThread executor, ClientThread clientThread)
 	{
 		runner = new PlannerRunner(executor, clientThread);
+		landingRunner = new PlannerRunner(executor, clientThread);
 	}
 
 	/**
 	 * Searches the walk to {@code goal} again when it is new, left, or stale; the walk found last stays until then, unless
-	 * the player is away from it.
+	 * the player is away from it. With no walk from the player yet (just landed), the walk found ahead stands.
 	 */
 	void follow(WorldView view, WalkCosts here, WalkGoal goal)
 	{
+		if (here == null)
+		{
+			return;
+		}
 		boolean newGoal = !goal.equals(this.goal);
 		boolean again = stale || isLeft() || isStandingOff() || here != this.here && (walk.isEmpty() || !isInSearchedScene());
 		if (newGoal || again && !runner.isWorking())
 		{
 			search(view, here, goal);
 		}
+	}
+
+	/**
+	 * While travel is ahead (a teleport, a fairy ring, a cave), the walk on from where it lands, so the line is there the
+	 * moment the player lands. No scene covers the landing yet: the world map alone.
+	 */
+	void searchFromLanding(WorldPoint landing, WalkGoal goal)
+	{
+		WalkData data = routes.getWalk();
+		if (data == null || goal.equals(landingGoal) && landing.equals(this.landing))
+		{
+			return;
+		}
+		this.landing = landing;
+		landingGoal = goal;
+		landingWalk = List.of();
+		Ground ground = Ground.world(data.getMap(), null, data.getTable(), routes.openRows());
+		landingRunner.submit(() -> walker.path(ground, landing, goal), found -> landingWalk = found);
+	}
+
+	/**
+	 * The travel is behind: landed by the walk found from its landing, the line takes it, until it is searched again from
+	 * where the player stands. Landed elsewhere, it is dropped.
+	 */
+	void land()
+	{
+		Player local = client.getLocalPlayer();
+		if (landing != null && local != null && isNear(landingWalk, local.getWorldLocation(), LANDED_AWAY_TILES))
+		{
+			walk = landingWalk;
+			goal = landingGoal;
+			here = null;
+			stale = false;
+			searchedFrom = landing;
+			passed = 0;
+			fromLanding = true;
+		}
+		landingRunner.cancelAll();
+		landing = null;
+		landingGoal = null;
+		landingWalk = List.of();
+	}
+
+	/** The line is drawn from the landing's walk before the planner's walk from the player comes. */
+	boolean isFromLanding()
+	{
+		return fromLanding && !walk.isEmpty() && !isAwayFrom(LANDED_AWAY_TILES);
 	}
 
 	/** The walk found last, from where the player stood then; it stands while the next search runs (a wandering NPC). */
@@ -123,6 +182,7 @@ final class WalkLine
 		this.goal = goal;
 		this.here = here;
 		stale = false;
+		fromLanding = false;
 		Player local = client.getLocalPlayer();
 		WalkData data = routes.getWalk();
 		if (local == null || data == null)
@@ -188,7 +248,11 @@ final class WalkLine
 		{
 			return false;
 		}
-		WorldPoint at = local.getWorldLocation();
-		return getAhead().stream().noneMatch(tile -> tile.getPlane() == at.getPlane() && tile.distanceTo2D(at) <= tiles);
+		return !isNear(getAhead(), local.getWorldLocation(), tiles);
+	}
+
+	private static boolean isNear(List<WorldPoint> walk, WorldPoint at, int tiles)
+	{
+		return walk.stream().anyMatch(tile -> tile.getPlane() == at.getPlane() && tile.distanceTo2D(at) <= tiles);
 	}
 }
