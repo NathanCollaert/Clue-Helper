@@ -1,6 +1,7 @@
 package com.cluehelper.route;
 
 import com.cluehelper.transport.Exit;
+import java.util.stream.IntStream;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
@@ -20,15 +21,32 @@ public final class WalkCosts
 	private static final int BESIDE_TILES = 2;
 	/** A wide gate's rows land side by side, a tile apart. */
 	private static final int SAME_GATE_TILES = 3;
+	/** How far along an exit line from due south its walk may cross it. */
+	private static final int EXIT_LINE_TILES = 16;
 
 	final Ground ground;
 	final WalkSearch search;
 
 	public static WalkCosts from(Ground ground, WorldPoint start)
 	{
-		WalkSearch search = WalkSearch.endingAtExits(ground, MAX_TILES);
+		return from(ground, start, MAX_TILES);
+	}
+
+	static WalkCosts from(Ground ground, WorldPoint start, int maxTiles)
+	{
+		WalkSearch search = WalkSearch.endingAtExits(ground, maxTiles);
 		search.run(WalkTable.pack(start), WalkSearch.Stop.NEVER);
 		return new WalkCosts(ground, search);
+	}
+
+	/**
+	 * The walk south out of the Wilderness to the exit line at {@code exitY}: to the cheapest of its tiles near where a
+	 * walk due south from {@code from} meets it; UNREACHED when the walk reaches none.
+	 */
+	public int costToExitLine(WorldPoint from, int exitY)
+	{
+		return IntStream.rangeClosed(-EXIT_LINE_TILES, EXIT_LINE_TILES)
+			.map(dx -> search.cost(WalkTable.pack(new WorldPoint(from.getX() + dx, exitY, from.getPlane())))).min().orElse(UNREACHED);
 	}
 
 	/** The loaded scene the walk was searched over, its doors open; null when none was. */

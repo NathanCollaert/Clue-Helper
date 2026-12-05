@@ -26,7 +26,7 @@ final class LabelSearch
 	private static final int LUNAR = Book.LUNAR.ordinal();
 	private static final int MAX_LABELS = 4;
 	private static final int STATES_PER_NODE = 2 * BOOKS * 2;
-	private static final int SURFACE_WILDERNESS_MAX_Y = 3972;
+	static final int SURFACE_WILDERNESS_MAX_Y = 3972;
 	private static final int CANNOT_CAST = -1;
 
 	final PlanContext ctx;
@@ -314,8 +314,28 @@ final class LabelSearch
 	{
 		if (to.ordinal() < origin.ordinal() && tile.getY() > to.getExitY())
 		{
-			move(from, ctx.abstractNode(to), k, Running.halfTicks(tile.getY() - to.getExitY()), Leg.Kind.WILDERNESS_EXIT, from.withdrawn);
+			move(from, ctx.abstractNode(to), k, Running.halfTicks(exitWalk(from.node, tile, to)), Leg.Kind.WILDERNESS_EXIT, from.withdrawn);
 		}
+	}
+
+	/**
+	 * The walk out to the exit line: around lava, a maze and the gates in the way, where the walk is known (from the start,
+	 * or baked for a node of the table); else, or when shorter, the line due south.
+	 */
+	private int exitWalk(int node, WorldPoint tile, OriginClass to)
+	{
+		int dueSouth = tile.getY() - to.getExitY();
+		PlanStart start = ctx.in.getStart();
+		int walked = WalkCosts.UNREACHED;
+		if (node == ctx.start && start.getKind() == PlanStart.Kind.SCENE)
+		{
+			walked = start.getWalk().costToExitLine(tile, to.getExitY());
+		}
+		else if (ctx.isTableNode(node) && ctx.table.exitWalks.containsKey(node))
+		{
+			walked = ctx.table.exitWalks.get(node)[to.ordinal()];
+		}
+		return walked == WalkCosts.UNREACHED ? dueSouth : Math.max(walked, dueSouth);
 	}
 
 	private void expandTeleports(Label from, OriginClass origin, int k)
