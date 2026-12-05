@@ -329,18 +329,18 @@ Origin	Destination	Option	Object	ObjectId	Chat
 1515 9597 0	1526 9671 0	Pass-through	Entrance	51377	
 1519 3592 0	1519 3592 1	Climb-up	Ladder	42207	
 1519 3592 1	1519 3592 0	Climb-down	Ladder	42208	
-1520 3563 1	1524 3563 0	Climb	Stairs	27202	
+1520 3562 1	1524 3562 0	Climb	Stairs	27202	
 1521 9719 0	1390 9676 0	Pass-through	Entrance	51378	
 1522 9719 0	1390 9676 0	Pass-through	Entrance	51378	
-1523 3563 1	1527 3563 0	Climb	Stairs	27202	
+1523 3563 2	1527 3563 1	Climb	Stairs	27202	
 1523 9719 0	1390 9676 0	Pass-through	Entrance	51378	
 1524 3290 0	1519 3289 0	Slide	Slope	55234	
 1524 3543 0	1528 3543 1	Climb	Stairs	27199	
-1524 3563 0	1520 3563 1	Climb	Stairs	27201	
+1524 3562 0	1520 3563 1	Climb	Stairs	27201	
 1526 9670 0	1513 9596 0	Pass-through	Entrance	51377	
 1526 9671 0	1513 9596 0	Pass-through	Entrance	51377	
 1526 9672 0	1513 9596 0	Pass-through	Entrance	51377	
-1527 3563 0	1523 3563 1	Climb	Stairs	27201	
+1527 3563 1	1523 3563 2	Climb	Stairs	27201	
 1528 3543 1	1524 3543 0	Climb	Stairs	27200	
 1533 3050 0	1538 9446 0	Enter	Cave	51761	
 1533 3051 0	1538 9446 0	Enter	Cave	51761	
@@ -395,12 +395,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 1560 5075 0	1562 5075 0	Pass	Barrier	32153	
 1560 5076 0	1562 5076 0	Pass	Barrier	32153	
 1560 5077 0	1562 5077 0	Pass	Barrier	32153	
-1561 3592 1	1561 3596 0	Climb	Stairs	27202	
-1561 3596 0	1561 3592 1	Climb	Stairs	27201	
 1562 3487 0	1563 3487 0	Open	Gate	28852	
 1562 3488 0	1563 3488 0	Open	Gate	28852	
-1562 3592 1	1562 3596 0	Climb	Stairs	27202	
-1562 3596 0	1562 3592 1	Climb	Stairs	27201	
 1562 3791 0	1617 10101 0	Enter	Hole	28915	
 1562 5072 0	1560 5072 0	Pass	Barrier	32153	
 1562 5073 0	1560 5073 0	Pass	Barrier	32153	
@@ -442,10 +438,6 @@ Origin	Destination	Option	Object	ObjectId	Chat
 1575 5076 0	1573 5076 0	Pass	Barrier	32153	
 1575 5077 0	1573 5077 0	Pass	Barrier	32153	
 1576 3254 0	1581 3249 0	Climb	Rocks	56980	
-1579 3586 1	1579 3590 0	Climb	Stairs	27202	
-1579 3590 0	1579 3586 1	Climb	Stairs	27201	
-1580 3586 1	1580 3590 0	Climb	Stairs	27202	
-1580 3590 0	1580 3586 1	Climb	Stairs	27201	
 1581 3249 0	1576 3254 0	Climb	Rocks	56980	
 1584 5087 0	1584 5089 0	Pass	Barrier	32153	
 1584 5089 0	1584 5087 0	Pass	Barrier	32153	
@@ -3700,8 +3692,15 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2921 3747 0	2882 5311 2	Climb-down	Hole	26419	
 2921 3748 0	2882 5311 2	Climb-down	Hole	26419	
 2922 5826 0	2588 6435 0	Climb-rope	Rock	49477	
+2923 3241 0	2923 3241 1	Climb-up	Ladder	16683	
+2923 3241 1	2923 3241 0	Climb-down	Ladder	16679	
+2923 3249 0	2923 3249 1	Climb-up	Ladder	16683	
+2923 3249 1	2923 3249 0	Climb-down	Ladder	16679	
 2923 9803 0	2924 9803 0	Open	Gate	2623	
+2924 3249 0	2924 9649 0	Climb-down	Ladder	17384	
 2924 3673 0	2921 3672 0	Climb	Rocks	16545	
+2924 9649 0	2924 3249 0	Climb-up	Ladder	17385	
+2924 9654 0	2923 9654 0	Open	Exit door	2602	
 2925 2947 0	2925 2948 0	Cross	Stepping stones	23647	
 2925 2949 0	2925 2948 0	Cross	Stepping stones	23647	
 2925 2949 0	2925 2950 0	Cross	Stepping stones	23645	
@@ -3710,8 +3709,15 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2927 3523 0	2928 3520 0	Manoeuvre-past	Tight-gap	16468	
 2927 3758 0	2927 3761 0	Climb	Rocky handholds	26400	
 2927 3761 0	2928 3757 0	Climb	Rocky handholds	26401	
+2927 9649 0	2926 9649 0	Open	Exit door	2602	
+2928 3255 0	2928 3255 1	Climb-up	Ladder	16683	
+2928 3255 1	2928 3255 0	Climb-down	Ladder	16679	
 2928 3520 0	2927 3523 0	Manoeuvre-past	Tight-gap	16468	
 2928 3757 0	2927 3761 0	Climb	Rocky handholds	26400	
+2928 9659 0	2928 3259 0	Climb-up	Ladder	25038	
+2929 3241 1	2929 3241 0	Climb-down	Ladder	16679	
+2929 3246 2	2929 3246 1	Climb-down	Ladder	16679	
+2929 3258 2	2929 3258 1	Climb-down	Ladder	16679	
 2929 3545 0	2929 3545 1	Climb-up	Ladder	17026	
 2929 3545 1	2929 3545 0	Climb-down	Ladder	16685	
 2929 3758 0	2927 3761 0	Climb	Rocky handholds	26400	
@@ -3722,6 +3728,9 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2930 10186 0	2930 10185 0	Open	Door	6977	
 2930 10194 0	2930 10195 0	Open	Door	6975	
 2930 10195 0	2930 10194 0	Open	Door	6975	
+2931 3244 1	2931 3244 2	Climb-up	Ladder	16683	
+2931 3244 2	2931 3244 1	Climb-down	Ladder	16679	
+2931 9640 0	2930 9640 0	Open	Exit door	2602	
 2931 10179 1	2930 10182 0	Climb-down	Stairs	6088	
 2931 10182 0	2930 10179 1	Climb-up	Stairs	6087	
 2931 10196 0	1940 4958 0	Climb-down	Stairs	9084	
@@ -3729,6 +3738,7 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2932 2936 0	2932 2938 0	Chop-down	Jungle tree	2890	
 2932 2938 0	2932 2940 0	Chop-down	Jungle Bush	2892	
 2932 2940 0	2932 2942 0	Chop-down	Jungle Bush	2892	
+2932 3241 0	2932 9640 0	Climb-down	Ladder	2605	
 2932 4711 2	2549 3112 1	Climb-down	Ladder	2797	
 2933 2937 0	2933 2939 0	Chop-down	Jungle Bush	2893	
 2933 2939 0	2933 2937 0	Chop-down	Jungle Bush	2893	
@@ -3736,17 +3746,32 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2933 2941 0	2933 2939 0	Chop-down	Jungle Bush	2893	
 2933 2941 0	2933 2943 0	Chop-down	Jungle tree	2890	
 2933 2943 0	2933 2941 0	Chop-down	Jungle tree	2890	
+2933 3243 2	2933 3243 1	Climb-down	Ladder	16679	
 2933 3288 0	2933 3289 0	Open	Guild Door	14910	
 2933 4712 2	2549 3112 1	Climb-down	Ladder	2797	
 2933 10165 1	2930 10165 0	Climb-down	Stairs	6086	
+2934 3253 1	2934 3253 2	Climb-up	Ladder	16683	
+2934 3253 2	2934 3253 1	Climb-down	Ladder	16679	
 2934 3355 0	2936 3355 0	Climb-over	Crumbling wall	24222	
+2935 3244 1	2935 3244 2	Climb-up	Ladder	16683	
+2935 3244 2	2935 3244 1	Climb-down	Ladder	16679	
 2935 9810 0	2936 9810 0	Squeeze-through	Loose Railing	28849	
 2936 2936 0	2936 2938 0	Chop-down	Jungle tree	2889	
 2936 2938 0	2936 2940 0	Chop-down	Jungle Bush	2893	
 2936 2940 0	2936 2942 0	Chop-down	Jungle Bush	2892	
+2936 3247 2	2936 3247 1	Climb-down	Ladder	16679	
 2936 3355 0	2934 3355 0	Climb-over	Crumbling wall	24222	
 2936 9810 0	2935 9810 0	Squeeze-through	Loose Railing	28849	
+2937 3250 1	2937 3250 2	Climb-up	Ladder	16683	
+2937 3250 2	2937 3250 1	Climb-down	Ladder	16679	
+2937 3255 2	2937 3255 1	Climb-down	Ladder	16679	
+2938 3240 1	2938 3240 0	Climb-down	Ladder	16679	
 2938 3252 0	2937 3252 0	Open	Exit door	2602	
+2939 3240 2	2939 3240 1	Climb-down	Ladder	16679	
+2939 3256 0	2939 9656 0	Climb-down	Ladder	17384	
+2939 3257 1	2939 3257 2	Climb-up	Ladder	16683	
+2939 3257 2	2939 3257 1	Climb-down	Ladder	16679	
+2939 9656 0	2939 3256 0	Climb-up	Ladder	17385	
 2940 3248 0	2941 3248 0	Open	Door	2595	
 2941 10179 0	2438 5535 0	Enter	Doorway	23287	
 2942 3768 0	2950 3767 0	Climb	Rocky handholds	26405	
