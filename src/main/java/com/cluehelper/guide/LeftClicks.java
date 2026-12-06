@@ -134,12 +134,45 @@ public final class LeftClicks
 		return learned().getOrDefault(SPELL + spellWidgetId, CAST_OPTION);
 	}
 
-	/** A bank item's left click withdraws it, whatever the quantity, unless the bank hands out notes. */
-	public boolean withdraws(int bankItemId)
+	/**
+	 * A bank item's left click takes the whole count still needed: it withdraws, not as notes, and the bank's quantity
+	 * setting is that count. Withdraw-All counts only when the bank holds no more than is needed.
+	 */
+	public boolean withdraws(int bankItemId, int needed, int bankStack)
 	{
 		String known = learned().get(BANK + bankItemId);
 		boolean withdrawClick = known == null || known.startsWith(WITHDRAW_OPTION);
-		return withdrawClick && client.getVarbitValue(VarbitID.BANK_WITHDRAWNOTES) == 0;
+		int click = quantityClick(bankStack);
+		boolean takesNeeded = click == needed || isFasterByClicking(needed);
+		return withdrawClick && client.getVarbitValue(VarbitID.BANK_WITHDRAWNOTES) == 0 && takesNeeded;
+	}
+
+	/**
+	 * Under five, clicking Withdraw-1 that many times beats right-clicking, choosing Withdraw-X, typing and confirming,
+	 * but only while Withdraw-1 is the left click (otherwise every click would need the menu) and the bank's last X isn't
+	 * already the count, which makes its own "Withdraw-N" entry one pick away.
+	 */
+	public boolean isFasterByClicking(int count)
+	{
+		return count < 5 && quantityClick(0) == 1 && count != client.getVarbitValue(VarbitID.BANK_REQUESTEDQUANTITY);
+	}
+
+	/** The count the bank's left click withdraws from a stack, by the Quantity setting (1, 5, 10, X, All). */
+	private int quantityClick(int bankStack)
+	{
+		switch (client.getVarbitValue(VarbitID.BANK_QUANTITY_TYPE))
+		{
+			case 0:
+				return 1;
+			case 1:
+				return 5;
+			case 2:
+				return 10;
+			case 3:
+				return client.getVarbitValue(VarbitID.BANK_REQUESTEDQUANTITY);
+			default:
+				return bankStack;
+		}
 	}
 
 	public String object(TileObject object)

@@ -653,9 +653,23 @@ public class StepGuide
 		return MenuTarget.builder().alternatives(perItem).build();
 	}
 
-	private static String withdrawOption(int count)
+	/** How many of the item the current step still has to take from the bank: one for a step that only names it. */
+	public int stillToWithdraw(int itemId)
 	{
-		return BANK_COUNTS.contains(count) ? "Withdraw-" + count : "Withdraw-X";
+		SubStep step = getCurrent();
+		int wanted = step == null ? 1 : step.getCarriedAfterBank().getOrDefault(itemId, 1);
+		return Math.max(1, wanted - player.carried(itemId));
+	}
+
+	/** The bank lists the last X typed as its own "Withdraw-N" entry, so a count equal to it needs no typing. */
+	private String withdrawOption(int count)
+	{
+		if (leftClicks.isFasterByClicking(count))
+		{
+			return "Withdraw-1";
+		}
+		boolean listed = BANK_COUNTS.contains(count) || count == client.getVarbitValue(VarbitID.BANK_REQUESTEDQUANTITY);
+		return listed ? "Withdraw-" + count : "Withdraw-X";
 	}
 
 	/** The found booths' and bankers' "Bank", and "Use" on a bank chest that has no "Bank". */

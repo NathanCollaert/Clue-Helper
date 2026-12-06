@@ -43,7 +43,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		{
 			return;
 		}
-		boolean leftClick = inBank ? leftClicks.withdraws(itemId) : usedOnPath || guide.getHighlights().getFillItems().contains(itemId);
+		boolean leftClick = inBank ? leftClicks.withdraws(itemId, guide.stillToWithdraw(itemId), item.getQuantity()) : usedOnPath || guide.getHighlights().getFillItems().contains(itemId);
 		highlighter.item(graphics, itemId, item.getQuantity(), item.getCanvasBounds(), leftClick);
 	}
 
