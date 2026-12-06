@@ -148,12 +148,17 @@ public final class ActParts
 		String object = talkedToObject(step, source);
 		if (object != null)
 		{
-			Set<Integer> objects = new HashSet<>(step.getObjectIds());
-			source.getTargets().forEach(target -> objects.addAll(target.getLocs()));
 			return act.text("Talk to " + (object.equals(npc) ? object : "the " + object.toLowerCase())).option(TALK_OPTION)
-				.objectIds(Set.copyOf(objects)).build();
+				.objectIds(talkedObjects(step, source)).build();
 		}
 		return npc == null ? act.build() : talkTo(act, npc).npcIds(targetNpcs(step)).build();
+	}
+
+	private static Set<Integer> talkedObjects(Step step, StepSource.Entry source)
+	{
+		Set<Integer> objects = new HashSet<>(step.getObjectIds());
+		source.getTargets().forEach(target -> objects.addAll(target.getLocs()));
+		return Set.copyOf(objects);
 	}
 
 	/** The object the step's act talks to (the spirit tree); null for a step whose act is something else. */
@@ -374,13 +379,19 @@ public final class ActParts
 		StepSource.Challenge challenge = source.getChallenge();
 		String npc = step.getNpcs().get(0);
 		SubStep talk = talkTo(SubStep.of(Kind.ACT, "Talk to " + npc).detail(withFloor(step, source, null))
-			.done(SubStep.Done.CHALLENGE_ITEM), npc).build();
+			.done(SubStep.Done.CHALLENGE_ITEM), step, source, npc).build();
 		if (challenge.getBox() != null)
 		{
 			String box = challenge.getBox().toLowerCase().contains("light") ? "puzzle box or light box" : "puzzle box";
 			return List.of(talk, act("Open the " + box, null));
 		}
-		return List.of(talk, talkTo(act("Talk to " + npc + " again: answer the challenge", null).toBuilder(), npc).build());
+		return List.of(talk, talkTo(act("Talk to " + npc + " again: answer the challenge", null).toBuilder(), step, source, npc).build());
+	}
+
+	/** Core names some talking objects as NPCs (Awowogei on his throne): Talk-to then goes on the object. */
+	private static SubStep.SubStepBuilder talkTo(SubStep.SubStepBuilder act, Step step, StepSource.Entry source, String npc)
+	{
+		return talkedToObject(step, source) == null ? talkTo(act, npc) : act.option(TALK_OPTION).objectIds(talkedObjects(step, source));
 	}
 
 	private static SubStep.SubStepBuilder talkTo(SubStep.SubStepBuilder act, String npc)

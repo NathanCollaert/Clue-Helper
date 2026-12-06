@@ -318,7 +318,7 @@ final class StepHighlights
 		}
 		if (way.getObject() < 0 && !current.getObjectIds().isEmpty())
 		{
-			return shown.menuTarget(wayTarget(current.getObjectIds(), current.getOption())).build();
+			return shown.menuTarget(withDialogue(wayTarget(current.getObjectIds(), current.getOption()), way)).build();
 		}
 		Set<Integer> instead = carriedInsteadOfWorn(step);
 		return instead.isEmpty() ? shown.menuTarget(enterTarget(current)).build()

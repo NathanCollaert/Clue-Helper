@@ -2823,8 +2823,8 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2763 9312 0	2763 9322 0	Search	Ancient Gate	2930	
 2763 9312 0	2763 9322 0	Search	Ancient Gate	2930	
 2763 9312 0	2763 9322 0	Search	Ancient Gate	2930	
-2763 9333 0	2377 4712 0	Climb-down	Winch	2935	
-2763 9333 0	2377 4712 0	Search	Winch	2934	
+2763 9333 0	2377 4712 0	Climb-down	Winch	2935	I'm not scared. Let's go!
+2763 9333 0	2377 4712 0	Search	Winch	2934	I'm not scared. Let's go!
 2763 10557 0	2763 10560 0	Jump	Gap	63611	
 2763 10560 0	2763 10557 0	Jump	Gap	63611	
 2764 2703 0	2764 9103 0	Climb-down	Bamboo Ladder	4780	
@@ -2904,13 +2904,13 @@ Origin	Destination	Option	Object	ObjectId	Chat
 2781 2935 0	2773 9341 0	Search	Mossy rock	2900	
 2781 4569 0	3421 9625 0	Climb-up	Ladder	4966	
 2781 4973 1	2845 4973 2	Climb-up	Ladder	6502	
-2782 2934 0	2773 9341 0	Search	Rocks	2902	
+2782 2934 0	2773 9341 0	Search	Rocks	2902	Yes, I'll crawl through. I'm very athletic.
 2782 2938 0	2773 9341 0	Search	Mossy rock	2900	
 2782 4568 0	3422 9624 0	Climb-up	Ladder	4966	
 2782 4570 0	3422 9626 0	Climb-up	Ladder	4966	
 2782 4972 1	2845 4973 2	Climb-up	Ladder	6502	
 2782 4974 1	2845 4973 2	Climb-up	Ladder	6502	
-2783 2934 0	2773 9341 0	Search	Rocks	2902	
+2783 2934 0	2773 9341 0	Search	Rocks	2902	Yes, I'll crawl through. I'm very athletic.
 2783 2936 0	2773 9341 0	Search	Mossy rock	2900	
 2783 2938 0	2773 9341 0	Search	Mossy rock	2900	
 2783 4569 0	3423 9625 0	Climb-up	Ladder	4966	

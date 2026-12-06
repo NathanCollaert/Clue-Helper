@@ -5224,11 +5224,11 @@
           "text": "Talk to npcname",
           "radius": 0,
           "option": "Talk-to",
-          "objectIds": [],
-          "npcIds": [],
-          "npcNames": [
-            "npcname"
+          "objectIds": [
+            4771
           ],
+          "npcIds": [],
+          "npcNames": [],
           "done": "CHALLENGE_ITEM",
           "fights": false,
           "bankItems": [],
@@ -5249,11 +5249,11 @@
           "text": "Talk to npcname again: answer the challenge",
           "radius": 0,
           "option": "Talk-to",
-          "objectIds": [],
-          "npcIds": [],
-          "npcNames": [
-            "npcname"
+          "objectIds": [
+            4771
           ],
+          "npcIds": [],
+          "npcNames": [],
           "done": "STEP_CHANGES",
           "fights": false,
           "bankItems": [],
@@ -78261,7 +78261,9 @@
         "text": "the Barrows mounds",
         "act": "Dig into a crypt",
         "partWayAct": "Search the sarcophagus",
-        "dialogue": [],
+        "dialogue": [
+          "Yeah I\u0027m fearless!"
+        ],
         "maxWeight": 0,
         "gearThere": false,
         "remembered": true,

@@ -952,7 +952,9 @@ public class StepGuide
 		}
 		List<NPC> named = sceneObjects.npcs(target.getNpcIds());
 		WorldPoint boarding = isApproach() ? getNext().getWaypoint() : getCurrent().getWaypoint();
-		if (!named.isEmpty() || target.getNpcIds().isEmpty() || target.getPath().isEmpty() || boarding == null)
+		// A way in names the one NPC that lets the player in, of two alike at Awowogei's door: no stand-in by name
+		if (!named.isEmpty() || target.getNpcIds().isEmpty() || target.getPath().isEmpty() || boarding == null
+			|| getCurrent().getWayIn() != null)
 		{
 			return named;
 		}
@@ -960,7 +962,7 @@ public class StepGuide
 		List<NPC> offering = sceneObjects.npcsNear(boarding, RIDE_NPC_TILES, target.getPath().get(0)).stream()
 			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(toUnmodifiableList());
 		List<NPC> sameName = offering.stream().filter(npc -> SceneObjects.isNamed(npc, Collections.singleton(name))).collect(toUnmodifiableList());
-		return sameName.isEmpty() && !isExit() && getCurrent().getWayIn() == null ? offering : sameName;
+		return sameName.isEmpty() && !isExit() ? offering : sameName;
 	}
 
 	/**
