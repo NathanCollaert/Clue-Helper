@@ -145,6 +145,11 @@ public class StepGuide
 	List<WorldPoint> pickUpTiles = List.of();
 	@Getter
 	Highlights highlights = Highlights.NONE;
+	/**
+	 * Each item this bank visit asked to withdraw, with the count wanted: a new plan drops an item once it is carried, and
+	 * its count still shows as done.
+	 */
+	final Map<Integer, Integer> wantedThisVisit = new HashMap<>();
 	SceneHighlights scene = SceneHighlights.NONE;
 
 	public void start()
@@ -579,6 +584,7 @@ public class StepGuide
 	{
 		if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
+			wantedThisVisit.clear();
 			show(advance(lastTile) | refreshOnActTile(lastTile));
 		}
 	}
@@ -619,6 +625,7 @@ public class StepGuide
 		if (current != null && current.getKind() == Kind.WITHDRAW)
 		{
 			highlights = highlights.toBuilder().optionTarget(withdrawOptions(current)).build();
+			current.getBankItems().forEach(id -> wantedThisVisit.put(id, current.getCarriedAfterBank().getOrDefault(id, 1)));
 		}
 		boolean nothingToOutline = target.getObjectIds().isEmpty() && target.getNpcIds().isEmpty() && target.getNpcNames().isEmpty();
 		if (nothingToOutline && !bank || isCoresOwnObject(current))
@@ -654,12 +661,27 @@ public class StepGuide
 		return MenuTarget.builder().alternatives(perItem).build();
 	}
 
-	/** How many of the item the current step still has to take from the bank: one for a step that only names it. */
-	public int stillToWithdraw(int itemId)
+	/**
+	 * How many of the item the current step wants carried once the bank closes, else what this bank visit asked for: one
+	 * for a step that only names it.
+	 */
+	public int wantedAfterBank(int itemId)
 	{
 		SubStep step = getCurrent();
-		int wanted = step == null ? 1 : step.getCarriedAfterBank().getOrDefault(itemId, 1);
-		return Math.max(1, wanted - player.carried(itemId));
+		Integer wanted = step == null ? null : step.getCarriedAfterBank().get(itemId);
+		return wanted != null ? wanted : wantedThisVisit.getOrDefault(itemId, 1);
+	}
+
+	/** Whether this bank visit asked to withdraw the item, so its count stays once it is carried. */
+	public boolean isWantedThisVisit(int itemId)
+	{
+		return wantedThisVisit.containsKey(itemId);
+	}
+
+	/** How many of the item the current step still has to take from the bank. */
+	public int stillToWithdraw(int itemId)
+	{
+		return Math.max(1, wantedAfterBank(itemId) - player.carried(itemId));
 	}
 
 	/** The bank lists the last X typed as its own "Withdraw-N" entry, so a count equal to it needs no typing. */

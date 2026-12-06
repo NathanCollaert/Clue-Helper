@@ -339,7 +339,6 @@ public class ClueHelperPlugin extends Plugin
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		stashMemory.onMenuOptionClicked(event);
-		keyRing.onMenuOptionClicked(event);
 		sceneDoors.onMenuOptionClicked(event);
 		bankMemory.onMenuOptionClicked(event);
 		poh.onMenuOptionClicked(event);
@@ -353,6 +352,7 @@ public class ClueHelperPlugin extends Plugin
 	{
 		playerModel.onVarbitChanged(event);
 		poh.onVarbitChanged(event);
+		bankMemory.onVarbitChanged(event);
 	}
 
 	@Subscribe
@@ -391,6 +391,7 @@ public class ClueHelperPlugin extends Plugin
 		hotCold.onChatMessage(event);
 		guide.onChatMessage(event);
 		stashMemory.onChatMessage(event);
+		keyRing.onChatMessage(event);
 		unlocks.onChatMessage(event);
 		sceneDoors.onChatMessage(event);
 		if (checkLines.onChatMessage(event))

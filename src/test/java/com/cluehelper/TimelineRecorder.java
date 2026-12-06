@@ -9,6 +9,8 @@ import com.cluehelper.guide.StepGuide;
 import com.cluehelper.step.SubStep;
 import com.cluehelper.link.ClueLink;
 import com.cluehelper.player.HouseState;
+import com.cluehelper.player.PlayerModel;
+import com.cluehelper.player.Position;
 import com.cluehelper.poh.PohService;
 import com.cluehelper.route.LoadedScene;
 import com.cluehelper.route.Plan;
@@ -42,13 +44,17 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
+import net.runelite.api.EnumID;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.ScriptID;
 import net.runelite.api.Tile;
 import net.runelite.api.TileObject;
+import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
@@ -60,6 +66,7 @@ import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -93,6 +100,7 @@ final class TimelineRecorder
 	private static final Set<Integer> EXIT_PORTALS = Set.of(ObjectID.POH_EXIT_PORTAL, ObjectID.POH_EXIT_PORTAL_WILDERNESS);
 
 	private final Client client;
+	private final PlayerModel playerModel;
 	private final StepGuide guide;
 	private final ClueLink clueLink;
 	private final RoutePlanner planner;
@@ -104,6 +112,8 @@ final class TimelineRecorder
 	private final Map<String, Supplier<Object>> parts = new LinkedHashMap<>();
 	private final Map<String, String> lastParts = new HashMap<>();
 	private boolean wasInHouse;
+	private boolean potionStoreStale = true;
+	private Map<String, Integer> potionStoreDoses = Map.of();
 	private String exitPortal;
 	private final List<Runnable> unregister = new ArrayList<>();
 	private final ExecutorService files = Executors.newSingleThreadExecutor(runnable ->
@@ -128,9 +138,10 @@ final class TimelineRecorder
 	private final File file;
 	private Writer out;
 
-	TimelineRecorder(Client client, StepGuide guide, ClueLink clueLink, RoutePlanner planner, PohService poh,
+	TimelineRecorder(Client client, PlayerModel playerModel, StepGuide guide, ClueLink clueLink, RoutePlanner planner, PohService poh,
 		SceneOverlay waypoints, GuideOverlay guideOverlay, ConfigManager configManager, Gson gson)
 	{
+		this.playerModel = playerModel;
 		this.poh = poh;
 		this.configManager = configManager;
 		this.client = client;
@@ -195,6 +206,10 @@ final class TimelineRecorder
 		parts.put("committed", () -> routeOf(planner.getCommitted()));
 		parts.put("player", this::player);
 		parts.put("carried", this::carried);
+		parts.put("boat", this::boat);
+		parts.put("potionStore", this::potionStore);
+		parts.put("groupStorage", this::groupStorage);
+		parts.put("chatMenu", this::chatMenu);
 		parts.put("house", this::house);
 	}
 
@@ -258,6 +273,10 @@ final class TimelineRecorder
 	@Subscribe(priority = -5)
 	public void onWidgetLoaded(WidgetLoaded event)
 	{
+		if (event.getGroupId() == InterfaceID.BANKMAIN)
+		{
+			potionStoreStale = true;
+		}
 		event("interface", "opened", event.getGroupId());
 	}
 
@@ -291,12 +310,20 @@ final class TimelineRecorder
 	@Subscribe(priority = -5)
 	public void onVarbitChanged(VarbitChanged event)
 	{
+		if (event.getVarpId() == VarPlayerID.POTIONSTORE_VIALS)
+		{
+			potionStoreStale = true;
+		}
 		event("var", "varp", event.getVarpId(), "varbit", event.getVarbitId(), "value", event.getValue());
 	}
 
 	@Subscribe(priority = -5)
 	public void onGameStateChanged(GameStateChanged event)
 	{
+		if (event.getGameState() == GameState.LOGGED_IN)
+		{
+			potionStoreStale = true;
+		}
 		event("gameState", "state", String.valueOf(event.getGameState()));
 	}
 
@@ -444,6 +471,90 @@ final class TimelineRecorder
 		player.put("running", client.getVarpValue(VarPlayerID.OPTION_RUN) == 1);
 		player.put("spellbook", client.getVarbitValue(VarbitID.SPELLBOOK));
 		return player;
+	}
+
+	/**
+	 * On a boat, the player's own world location beside the plugin's position, to see whether the overlays' raw read is
+	 * in the boat's coordinates. Nothing off a boat.
+	 */
+	private Map<String, Object> boat()
+	{
+		Player local = client.getLocalPlayer();
+		WorldView view = local == null ? null : local.getWorldView();
+		if (view == null || view.getId() == WorldView.TOPLEVEL)
+		{
+			return null;
+		}
+		Position position = playerModel.getPosition();
+		Map<String, Object> boat = new LinkedHashMap<>();
+		boat.put("worldView", view.getId());
+		boat.put("worldLocation", PlayerTiles.text(local.getWorldLocation()));
+		boat.put("position", position == null ? null : position.getKind() + " " + PlayerTiles.text(position.getTile()));
+		return boat;
+	}
+
+	/**
+	 * Item id to doses, as the potion store's own scripts give them: read at login, when the bank opens and when the
+	 * store's vial count changes, so the timeline shows whether they answer before the bank was opened this session.
+	 */
+	private Map<String, Integer> potionStore()
+	{
+		if (potionStoreStale && client.getGameState() == GameState.LOGGED_IN)
+		{
+			potionStoreStale = false;
+			potionStoreDoses = readPotionStore();
+		}
+		return potionStoreDoses;
+	}
+
+	private Map<String, Integer> readPotionStore()
+	{
+		Map<String, Integer> doses = new TreeMap<>();
+		for (int list : List.of(EnumID.POTIONSTORE_POTIONS, EnumID.POTIONSTORE_UNFINISHED_POTIONS))
+		{
+			for (int potion : client.getEnum(list).getIntVals())
+			{
+				client.runScript(ScriptID.POTIONSTORE_DOSES, potion);
+				int stored = client.getIntStack()[0];
+				client.runScript(ScriptID.POTIONSTORE_WITHDRAW_DOSES, potion);
+				int perWithdraw = client.getIntStack()[0];
+				if (stored > 0 && perWithdraw > 0)
+				{
+					doses.put(String.valueOf(client.getEnum(potion).getIntValue(perWithdraw)), stored);
+				}
+			}
+		}
+		doses.put("vials", client.getVarpValue(VarPlayerID.POTIONSTORE_VIALS));
+		return doses;
+	}
+
+	/** The open chat menu's lines, title first, so a pick made with a key still shows what was offered. */
+	private List<String> chatMenu()
+	{
+		Widget options = client.getWidget(InterfaceID.Chatmenu.OPTIONS);
+		if (options == null || options.isHidden() || options.getDynamicChildren() == null)
+		{
+			return null;
+		}
+		List<String> lines = new ArrayList<>();
+		for (Widget line : options.getDynamicChildren())
+		{
+			if (line.getText() != null && !line.getText().isBlank())
+			{
+				lines.add(line.getText());
+			}
+		}
+		return lines;
+	}
+
+	/** Group storage and the inventory as the game holds them while an edit is open, with the edit flag. */
+	private Map<String, Object> groupStorage()
+	{
+		Map<String, Object> group = new LinkedHashMap<>();
+		group.put("edited", client.getVarbitValue(VarbitID.GIM_SHARED_BANK_HASEDITED));
+		group.put("storage", items(client.getItemContainer(InventoryID.INV_GROUP_TEMP)));
+		group.put("inventory", items(client.getItemContainer(InventoryID.INV_PLAYER_TEMP)));
+		return group;
 	}
 
 	/** A dialog choice's own words: its click carries only "Continue". */

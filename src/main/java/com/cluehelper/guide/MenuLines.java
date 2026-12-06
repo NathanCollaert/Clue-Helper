@@ -53,6 +53,8 @@ public class MenuLines
 	private static final Pattern BOAT_KEY = Pattern.compile("^(\\d+) - ");
 	/** Same cyan as {@code Highlighter.COLOUR}, the colour of every Clue Helper highlight. */
 	private static final int TEXT_COLOUR = 0x40D0FF;
+	/** The dialogue option to pick alone is blue, as Quest Helper marks it, with its hotkey in front. */
+	private static final int CHAT_OPTION_COLOUR = 0x0000FF;
 	/** The grey of the info box's item lines. */
 	private static final int PICK_COLOUR = 0xBEBEBE;
 
@@ -76,6 +78,8 @@ public class MenuLines
 	final Map<Integer, int[]> nexusLines = new HashMap<>();
 	final Map<Integer, int[]> boxLines = new HashMap<>();
 	final Map<Widget, Integer> originalTextColours = new IdentityHashMap<>();
+	/** A numbered chat option's own words, put back with its colour and read in place of the number. */
+	final Map<Widget, String> originalTexts = new IdentityHashMap<>();
 
 	/** Call from a handler at priority 2, ahead of better-teleport-menu's at 1. */
 	public void onScriptPreFired(ScriptPreFired event)
@@ -151,6 +155,7 @@ public class MenuLines
 	public void onWidgetClosed(WidgetClosed event)
 	{
 		originalTextColours.keySet().removeIf(line -> WidgetUtil.componentToInterface(line.getId()) == event.getGroupId());
+		originalTexts.keySet().removeIf(line -> WidgetUtil.componentToInterface(line.getId()) == event.getGroupId());
 		if (event.getGroupId() == InterfaceID.MENU)
 		{
 			listLines.clear();
@@ -217,11 +222,28 @@ public class MenuLines
 		for (Widget line : wanted)
 		{
 			originalTextColours.putIfAbsent(line, line.getTextColor());
-			if (line.getTextColor() != TEXT_COLOUR)
+			int colour = isChatOption(line) ? CHAT_OPTION_COLOUR : TEXT_COLOUR;
+			if (line.getTextColor() != colour)
 			{
-				line.setTextColor(TEXT_COLOUR);
+				line.setTextColor(colour);
+			}
+			if (isChatOption(line) && !originalTexts.containsKey(line))
+			{
+				originalTexts.put(line, line.getText());
+				line.setText("[" + line.getIndex() + "] " + line.getText());
 			}
 		}
+	}
+
+	/** The chat menu's title is child 0, so an option's index is its hotkey. */
+	private static boolean isChatOption(Widget line)
+	{
+		return WidgetUtil.componentToInterface(line.getId()) == InterfaceID.CHATMENU;
+	}
+
+	private String ownText(Widget line)
+	{
+		return originalTexts.getOrDefault(line, line.getText());
 	}
 
 	/** Puts back the colour of every line coloured. */
@@ -258,6 +280,11 @@ public class MenuLines
 			if (!kept.contains(line.getKey()))
 			{
 				line.getKey().setTextColor(line.getValue());
+				String text = originalTexts.remove(line.getKey());
+				if (text != null)
+				{
+					line.getKey().setText(text);
+				}
 				it.remove();
 			}
 		}
@@ -721,7 +748,7 @@ public class MenuLines
 		for (int i = path.size() - 1; i >= 0; i--)
 		{
 			String label = path.get(i);
-			Widget option = exactElseLoose(options, line -> namesExactly(line.getText(), label), line -> shows(line.getText(), label));
+			Widget option = exactElseLoose(options, line -> namesExactly(ownText(line), label), line -> shows(ownText(line), label));
 			if (option != null)
 			{
 				out.add(option);

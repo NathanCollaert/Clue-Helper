@@ -1,6 +1,7 @@
 package com.cluehelper.ui;
 
 import com.cluehelper.BackgroundThread;
+import com.cluehelper.player.PlayerModel;
 import com.cluehelper.route.*;
 import java.util.List;
 import javax.inject.*;
@@ -22,6 +23,8 @@ final class WalkLine
 
 	@Inject
 	Client client;
+	@Inject
+	PlayerModel player;
 	@Inject
 	RoutePlanner routes;
 	@Inject
@@ -92,8 +95,8 @@ final class WalkLine
 	 */
 	void land()
 	{
-		Player local = client.getLocalPlayer();
-		if (landing != null && local != null && isNear(landingWalk, local.getWorldLocation(), LANDED_AWAY_TILES))
+		WorldPoint at = player.sceneTile();
+		if (landing != null && at != null && isNear(landingWalk, at, LANDED_AWAY_TILES))
 		{
 			walk = landingWalk;
 			goal = landingGoal;
@@ -128,12 +131,11 @@ final class WalkLine
 	 */
 	void advance()
 	{
-		Player local = client.getLocalPlayer();
-		if (local == null)
+		WorldPoint at = player.sceneTile();
+		if (at == null)
 		{
 			return;
 		}
-		WorldPoint at = local.getWorldLocation();
 		int nearestDistance = Integer.MAX_VALUE;
 		for (int i = passed; i < walk.size(); i++)
 		{
@@ -183,15 +185,14 @@ final class WalkLine
 		this.here = here;
 		stale = false;
 		fromLanding = false;
-		Player local = client.getLocalPlayer();
+		WorldPoint from = player.sceneTile();
 		WalkData data = routes.getWalk();
-		if (local == null || data == null)
+		if (from == null || data == null)
 		{
 			return;
 		}
 		Ground ground = view.isInstance() ? Ground.sceneOnly(here.getScene())
 			: Ground.world(data.getMap(), here.getScene(), data.getTable(), routes.openRows());
-		WorldPoint from = local.getWorldLocation();
 		searchedFrom = from;
 		if (isAwayFrom(LANDED_AWAY_TILES))
 		{
@@ -216,9 +217,9 @@ final class WalkLine
 	 */
 	private boolean isInSearchedScene()
 	{
-		Player local = client.getLocalPlayer();
+		WorldPoint at = player.sceneTile();
 		LoadedScene scene = here == null ? null : here.getScene();
-		return local == null || scene != null && scene.contains(local.getWorldLocation());
+		return at == null || scene != null && scene.contains(at);
 	}
 
 	/**
@@ -232,8 +233,8 @@ final class WalkLine
 		{
 			return false;
 		}
-		WorldPoint at = local.getWorldLocation();
-		return !at.equals(searchedFrom) && !getAhead().contains(at);
+		WorldPoint at = player.sceneTile();
+		return at != null && !at.equals(searchedFrom) && !getAhead().contains(at);
 	}
 
 	private boolean isLeft()
@@ -243,12 +244,12 @@ final class WalkLine
 
 	private boolean isAwayFrom(int tiles)
 	{
-		Player local = client.getLocalPlayer();
-		if (local == null || walk.isEmpty())
+		WorldPoint at = player.sceneTile();
+		if (at == null || walk.isEmpty())
 		{
 			return false;
 		}
-		return !isNear(getAhead(), local.getWorldLocation(), tiles);
+		return !isNear(getAhead(), at, tiles);
 	}
 
 	private static boolean isNear(List<WorldPoint> walk, WorldPoint at, int tiles)

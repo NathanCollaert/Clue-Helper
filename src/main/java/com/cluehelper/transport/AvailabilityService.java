@@ -104,7 +104,7 @@ public class AvailabilityService
 		Map<Integer, Charge> charges = new HashMap<>(player.charges(stored));
 		charges.putAll(snapshot.getCharges());
 		return snapshot.toBuilder()
-			.bank(player.counted(bankMemory.withKit(bank.items)))
+			.bank(player.counted(bankMemory.withKit(bankMemory.withPotionStore(bank.items))))
 			.groupStorage(group == null ? Map.of() : player.counted(group.items))
 			.charges(charges)
 			.build();

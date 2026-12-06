@@ -347,6 +347,22 @@ public class PlayerModel
 		}
 	}
 
+	/**
+	 * Client thread. The player's tile in the top-level scene, the space scene objects give theirs in: aboard a boat the
+	 * player's own tile is in the boat's coordinates, so the boat's is given. Null before login.
+	 */
+	public WorldPoint sceneTile()
+	{
+		Player local = client.getLocalPlayer();
+		WorldView view = local == null ? null : local.getWorldView();
+		if (view == null || view.getId() == WorldView.TOPLEVEL)
+		{
+			return local == null ? null : local.getWorldLocation();
+		}
+		WorldEntity boat = client.getTopLevelWorldView().worldEntities().byIndex(view.getId());
+		return boat == null ? null : WorldPoint.fromLocal(client, boat.getLocalLocation());
+	}
+
 	private Position readPosition()
 	{
 		Player player = client.getLocalPlayer();

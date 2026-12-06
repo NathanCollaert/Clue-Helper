@@ -1,6 +1,7 @@
 package com.cluehelper.ui;
 
 import com.cluehelper.guide.StepGuide;
+import com.cluehelper.player.PlayerModel;
 import com.cluehelper.route.*;
 import java.util.Comparator;
 import javax.inject.*;
@@ -16,6 +17,8 @@ final class LineTargets
 {
 	@Inject
 	Client client;
+	@Inject
+	PlayerModel player;
 	@Inject
 	StepGuide guide;
 	@Inject
@@ -38,8 +41,7 @@ final class LineTargets
 			return null;
 		}
 		WalkCosts here = walk(view);
-		Player local = client.getLocalPlayer();
-		WorldPoint at = local == null ? null : local.getWorldLocation();
+		WorldPoint at = player.sceneTile();
 		TileObject best = null;
 		int bestCost = WalkCosts.UNREACHED;
 		for (TileObject object : guide.getHighlightObjects())
@@ -59,12 +61,11 @@ final class LineTargets
 	/** The outlined NPC nearest the player. */
 	NPC npc()
 	{
-		Player local = client.getLocalPlayer();
-		if (local == null)
+		WorldPoint at = player.sceneTile();
+		if (at == null)
 		{
 			return null;
 		}
-		WorldPoint at = local.getWorldLocation();
 		return guide.getHighlightNpcs().stream().min(Comparator.comparingInt(npc -> npc.getWorldLocation().distanceTo2D(at)))
 			.orElse(null);
 	}
@@ -102,8 +103,7 @@ final class LineTargets
 
 	private WalkCosts instanceWalk(WorldView view)
 	{
-		Player local = client.getLocalPlayer();
-		WorldPoint at = local == null ? null : local.getWorldLocation();
+		WorldPoint at = player.sceneTile();
 		if (at != null && !at.equals(instanceTile))
 		{
 			LoadedScene scene = doors.withDoorsOpen(view, LoadedScene.captureLoaded(view), null);

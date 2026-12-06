@@ -205,7 +205,7 @@ public class ClueHelperDevPlugin extends Plugin
 			return thread;
 		});
 		Gson gson = clueHelper.getInjector().getInstance(Gson.class);
-		timeline = new TimelineRecorder(client, service(StepGuide.class), service(ClueLink.class),
+		timeline = new TimelineRecorder(client, service(PlayerModel.class), service(StepGuide.class), service(ClueLink.class),
 			service(RoutePlanner.class), service(PohService.class), service(SceneOverlay.class), service(GuideOverlay.class), configManager, gson);
 		eventBus.register(timeline);
 		unregister.add(() ->

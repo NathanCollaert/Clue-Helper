@@ -4,6 +4,7 @@ import com.cluehelper.*;
 import com.cluehelper.guide.*;
 import com.cluehelper.hotcold.HotColdService;
 import com.cluehelper.link.ClueLink;
+import com.cluehelper.player.PlayerModel;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
 import java.awt.BasicStroke;
@@ -60,6 +61,8 @@ public class SceneOverlay extends Overlay
 
 	@Inject
 	Client client;
+	@Inject
+	PlayerModel player;
 	@Inject
 	StepGuide guide;
 	@Inject
@@ -906,8 +909,7 @@ public class SceneOverlay extends Overlay
 
 	private WorldPoint playerTile()
 	{
-		Player local = client.getLocalPlayer();
-		return local == null ? null : local.getWorldLocation();
+		return player.sceneTile();
 	}
 
 	/** Client thread. A new map drops the old one's path objects, and the line is found again in the new scene. */

@@ -10,12 +10,13 @@ import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.util.Text;
 
 /**
- * The bank, group storage and huntsman's kit as last seen. Client thread, except the getters. Saved to the profile only
+ * The bank, potion storage, group storage and huntsman's kit as last seen. Client thread, except the getters. Saved to the profile only
  * when the bank closes, the kit is seen outside the bank, and at logout: each save costs about 1 ms on the client thread
  * and a bank visit fires one event per withdraw.
  */
@@ -30,6 +31,7 @@ public class BankMemory
 	private static final int NO_PLACEHOLDER = -1;
 	private static final int NO_NOTE = -1;
 	private static final String DEPOSIT = "Deposit";
+	private static final int[] POTION_STORE_LISTS = {EnumID.POTIONSTORE_POTIONS, EnumID.POTIONSTORE_UNFINISHED_POTIONS};
 
 	final Client client;
 	final MemorySlot<Seen> storedBank;
@@ -38,6 +40,13 @@ public class BankMemory
 	final MemorySlot<Seen> storedKit;
 	final Map<Integer, Boolean> placeholders = new HashMap<>();
 	final LateDeposits lateDeposits = new LateDeposits();
+	final GroupEdit groupEdit = new GroupEdit();
+	/**
+	 * Potion storage, as whole potions of the dose it hands out. Only its own scripts know the doses; they answer from
+	 * login on, so it is read again then and whenever its vial count changes, which every deposit and withdraw does.
+	 */
+	volatile Map<Integer, Integer> potionStore = Map.of();
+	boolean potionStoreStale = true;
 
 	/** The PIN is asked once per login: a bank or PIN screen seen since then means it's done. */
 	volatile boolean pinDoneThisSession;
@@ -104,6 +113,14 @@ public class BankMemory
 		return all;
 	}
 
+	/** These banked items plus what potion storage holds, which a withdraw from the bank takes as well. */
+	public Map<Integer, Integer> withPotionStore(Map<Integer, Integer> banked)
+	{
+		Map<Integer, Integer> all = new HashMap<>(banked);
+		potionStore.forEach((id, quantity) -> all.merge(id, quantity, Integer::sum));
+		return all;
+	}
+
 	/** Whether the item is only in the huntsman's kit, not loose in the bank: the kit is withdrawn for it. */
 	public boolean onlyInBankedKit(int itemId)
 	{
@@ -123,6 +140,12 @@ public class BankMemory
 		if (event.getContainerId() == InventoryID.INV || event.getContainerId() == InventoryID.WORN)
 		{
 			lateDeposits.onCarried(carried(), client.getTickCount());
+			Seen savedGroup = event.getContainerId() == InventoryID.INV ? groupEdit.savedBy(seen(event.getItemContainer()).items) : null;
+			if (savedGroup != null)
+			{
+				storedGroup.hold(savedGroup);
+				version++;
+			}
 		}
 		else if (event.getContainerId() == InventoryID.BANK)
 		{
@@ -131,11 +154,21 @@ public class BankMemory
 			pinDoneThisSession = true;
 			version++;
 		}
-		else if (event.getContainerId() == InventoryID.INV_GROUP_TEMP && AccountType.of(client.getVarbitValue(VarbitID.IRONMAN)).isGroup()
-			&& client.getVarbitValue(VarbitID.GIM_SHARED_BANK_HASEDITED) != 1)
+		else if (event.getContainerId() == InventoryID.INV_GROUP_TEMP && AccountType.of(client.getVarbitValue(VarbitID.IRONMAN)).isGroup())
 		{
-			storedGroup.hold(seen(event.getItemContainer()));
-			version++;
+			if (client.getVarbitValue(VarbitID.GIM_SHARED_BANK_HASEDITED) == 1)
+			{
+				groupEdit.onEditedStorage(seen(event.getItemContainer()));
+			}
+			else
+			{
+				storedGroup.hold(seen(event.getItemContainer()));
+				version++;
+			}
+		}
+		else if (event.getContainerId() == InventoryID.INV_PLAYER_TEMP)
+		{
+			groupEdit.onEditedInventory(seen(event.getItemContainer()).items);
 		}
 		else if (event.getContainerId() == InventoryID.HUNTSMANS_KIT)
 		{
@@ -145,6 +178,14 @@ public class BankMemory
 			{
 				save();
 			}
+		}
+	}
+
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (event.getVarpId() == VarPlayerID.POTIONSTORE_VIALS)
+		{
+			potionStoreStale = true;
 		}
 	}
 
@@ -176,6 +217,10 @@ public class BankMemory
 	/** Call before the planner's tick, so the plan never sees an unconfirmed deposit as missing. */
 	public void onGameTick()
 	{
+		if (potionStoreStale)
+		{
+			readPotionStore();
+		}
 		Map<Integer, Integer> deposited = lateDeposits.onTick();
 		Seen bank = getBank();
 		if (deposited.isEmpty() || bank == null)
@@ -210,7 +255,11 @@ public class BankMemory
 
 	public void onGameStateChanged(GameStateChanged event)
 	{
-		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		if (event.getGameState() == GameState.LOGGED_IN)
+		{
+			potionStoreStale = true;
+		}
+		else if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
 		{
 			save();
 			bankOpen = false;
@@ -230,6 +279,35 @@ public class BankMemory
 		storedBank.saveHeld();
 		storedGroup.saveHeld();
 		storedKit.saveHeld();
+	}
+
+	private void readPotionStore()
+	{
+		potionStoreStale = false;
+		Map<Integer, Integer> potions = new HashMap<>();
+		for (int list : POTION_STORE_LISTS)
+		{
+			for (int potion : client.getEnum(list).getIntVals())
+			{
+				int doses = scriptAnswer(ScriptID.POTIONSTORE_DOSES, potion);
+				int perWithdraw = scriptAnswer(ScriptID.POTIONSTORE_WITHDRAW_DOSES, potion);
+				if (perWithdraw > 0 && doses >= perWithdraw)
+				{
+					potions.put(client.getEnum(potion).getIntValue(perWithdraw), doses / perWithdraw);
+				}
+			}
+		}
+		if (!potions.equals(potionStore))
+		{
+			potionStore = Map.copyOf(potions);
+			version++;
+		}
+	}
+
+	private int scriptAnswer(int script, int argument)
+	{
+		client.runScript(script, argument);
+		return client.getIntStack()[0];
 	}
 
 	/** Placeholders arrive as quantity 1 under a placeholder id, so they are told apart by definition. */
@@ -290,6 +368,47 @@ public class BankMemory
 	static final class Pin
 	{
 		boolean seen;
+	}
+
+	/**
+	 * An open edit of group storage: the game shows the edited storage and inventory in their own containers, and saving
+	 * puts the edited inventory into the real one without sending storage again, so the save is that inventory arriving.
+	 */
+	static final class GroupEdit
+	{
+		/** Inventory changes that are not the save before the edit counts as abandoned. */
+		static final int ABANDONED_AFTER = 2;
+
+		Seen storage;
+		Map<Integer, Integer> inventory;
+		int otherChanges;
+
+		void onEditedStorage(Seen edited)
+		{
+			storage = edited;
+		}
+
+		void onEditedInventory(Map<Integer, Integer> edited)
+		{
+			inventory = edited;
+			otherChanges = 0;
+		}
+
+		/** The edited storage when this real inventory is the save; null otherwise. */
+		Seen savedBy(Map<Integer, Integer> realInventory)
+		{
+			if (storage == null || inventory == null)
+			{
+				return null;
+			}
+			Seen saved = realInventory.equals(inventory) ? storage : null;
+			if (saved != null || ++otherChanges >= ABANDONED_AFTER)
+			{
+				storage = null;
+				inventory = null;
+			}
+			return saved;
+		}
 	}
 
 	/**
