@@ -59,7 +59,7 @@ public class Leg
 		return (halfTicks + 1) / 2;
 	}
 
-	public boolean isTransport()
+	boolean isTransport()
 	{
 		return kind == Kind.TELEPORT || kind == Kind.SWAP_TELEPORT || kind == Kind.FAIRY_RING;
 	}

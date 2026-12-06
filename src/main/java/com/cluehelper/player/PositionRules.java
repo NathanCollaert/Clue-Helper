@@ -44,7 +44,7 @@ public final class PositionRules
 	 * @param boatTile the boat entity's tile through {@code fromLocalInstance}; never the player's raw
 	 *     location, which on a boat is the deck's own frozen coordinates
 	 */
-	public static Position onBoat(WorldPoint boatTile)
+	static Position onBoat(WorldPoint boatTile)
 	{
 		return boatTile == null ? Position.NONE : new Position(boatTile, Position.Kind.BOAT);
 	}

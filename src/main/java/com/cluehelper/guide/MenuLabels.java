@@ -8,16 +8,17 @@ import java.util.regex.*;
  * Text matching is only for lines no script argument identifies: the nexus and the jewellery box are matched by struct
  * id and index instead, because better-teleport-menu rewrites their text.
  */
-public final class MenuLabels
+final class MenuLabels
 {
 	private static final Set<String> TELEPORT_LIST_OPENERS = Set.copyOf(Tables.keys("teleport list openers"));
+	/** Options of teleport items that don't teleport. */
+	private static final Set<String> NOT_TELEPORTS = Set.copyOf(Tables.keys("not teleports"));
 	/** Catalog (Shortest Path) labels that the worn Max cape's options name differently. */
 	private static final Map<String, String> GAME_NAMES = Tables.byKey("max cape game names", Tables.Row::text);
 	private static final Pattern APOSTROPHE = Pattern.compile("['’]");
-	private static final Pattern HOTKEY_LABEL = Pattern.compile("^([0-9A-Z])[.:] ");
 	private static final Pattern TAGS = Pattern.compile("<[^>]*>");
 	private static final Pattern KEY_BRACKET = Pattern.compile("^\\[[^]]*]\\s*");
-	private static final Pattern KEY_PREFIX = Pattern.compile("^[0-9A-Z]\\s*[.:]\\s+");
+	private static final Pattern KEY_PREFIX = Pattern.compile("^([0-9A-Z])\\s*[.:]\\s+");
 	private static final Pattern ALIAS = Pattern.compile("\\s*\\([^)]*\\)\\s*$");
 	private static final Pattern NOT_WORD = Pattern.compile("[^a-z0-9]+");
 	private static final int SHORTEST_PARTIAL = 4;
@@ -27,6 +28,15 @@ public final class MenuLabels
 
 	private MenuLabels()
 	{
+	}
+
+	/**
+	 * An item with one destination names no option in its row (it may be "Invoke" or "Teleport"), so any option that is
+	 * an action of its own is its teleport: with one destination there is no list to open.
+	 */
+	static boolean isOwnTeleport(String option)
+	{
+		return option != null && !NOT_TELEPORTS.contains(normalise(option));
 	}
 
 	public static String normalise(String text)
@@ -101,13 +111,26 @@ public final class MenuLabels
 	 */
 	static int hotkeyIndex(String label)
 	{
-		Matcher key = label == null ? null : HOTKEY_LABEL.matcher(label.trim());
+		Matcher key = label == null ? null : KEY_PREFIX.matcher(label.trim());
 		return key != null && key.find() ? MenuLines.HOTKEYS.indexOf(key.group(1).charAt(0)) : -1;
 	}
 
 	static boolean isOpener(String option)
 	{
 		return TELEPORT_LIST_OPENERS.contains(normalise(option));
+	}
+
+	/**
+	 * A left click does the option when it is that option, or names it (a teleport's destination). A list opener's click
+	 * only opens the list, unless the option is that very click: then nothing follows it.
+	 */
+	static boolean picks(String leftClick, String option)
+	{
+		if (leftClick == null || option == null)
+		{
+			return false;
+		}
+		return normalise(leftClick).equals(normalise(option)) || !isOpener(leftClick) && matches(leftClick, option);
 	}
 
 	/**

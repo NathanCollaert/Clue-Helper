@@ -109,6 +109,7 @@ public class StepGuide
 	Runnable unregister;
 	@Getter
 	Route route;
+	@Getter
 	Step routeStep;
 	/** When the guided step began: an act's event counts from then. */
 	int stepSince = ActWatcher.NEVER;
@@ -306,7 +307,7 @@ public class StepGuide
 	{
 		SubStep current = getCurrent();
 		SubStep next = getNext();
-		boolean toTeleport = next != null && next.getKind() == Kind.TELEPORT && next.getRow() != null && next.getRow().isLocated();
+		boolean toTeleport = next != null && next.getKind() == Kind.TELEPORT && next.getRow().isLocated();
 		return current != null && current.getKind() == Kind.WALK && (!current.getNpcIds().isEmpty() || toTeleport);
 	}
 
@@ -425,7 +426,7 @@ public class StepGuide
 	private boolean isTaskObject(int objectId)
 	{
 		return routeStep != null && routeStep.getStages().stream()
-			.anyMatch(stage -> stage.getKind() == Stage.Kind.TASK && stage.getObjectIds().contains(objectId));
+			.anyMatch(stage -> stage.getKind() == Stage.Kind.TASK && sceneObjects.isFormOf(objectId, stage.getObjectIds()));
 	}
 
 	/**
@@ -936,8 +937,7 @@ public class StepGuide
 		String name = client.getNpcDefinition(target.getNpcIds().iterator().next()).getName();
 		List<NPC> offering = sceneObjects.npcsNear(boarding, RIDE_NPC_TILES, target.getPath().get(0)).stream()
 			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(toUnmodifiableList());
-		List<NPC> sameName = offering.stream().filter(npc -> npc.getName() != null && npc.getName().equalsIgnoreCase(name))
-			.collect(toUnmodifiableList());
+		List<NPC> sameName = offering.stream().filter(npc -> SceneObjects.isNamed(npc, Collections.singleton(name))).collect(toUnmodifiableList());
 		return sameName.isEmpty() && !isExit() && getCurrent().getWayIn() == null ? offering : sameName;
 	}
 
@@ -1004,7 +1004,7 @@ public class StepGuide
 
 	private static boolean isInsideWayIn(Step step, WorldPoint at)
 	{
-		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
+		StepIndex.WayIn way = wayInOf(step);
 		return way != null && way.isInside(at);
 	}
 
@@ -1180,10 +1180,9 @@ public class StepGuide
 		}
 	}
 
-	/** Lines that end an act, show a way in shut, or may mean the game refused the current teleport or book change. */
+	/** Lines that show a way in shut, or may mean the game refused the current teleport or book change. */
 	public void onChatMessage(ChatMessage message)
 	{
-		actWatcher.onChatMessage(message);
 		SubStep current = getCurrent();
 		boolean gameLine = message.getType() == ChatMessageType.GAMEMESSAGE || message.getType() == ChatMessageType.MESBOX;
 		if (gameLine)
@@ -1284,17 +1283,11 @@ public class StepGuide
 			return;
 		}
 		StashMemory.State stash = stepNeeds.of(ended).getStash();
-		// The unit's emptied state is kept in the profile; this session's withdraw alone is lost on a logout or restart
-		boolean takenFromStash = actWatcher.holdsStashItems(stepSince) || stash == StashMemory.State.EMPTY;
-		if (!takenFromStash)
-		{
-			return;
-		}
 		List<String> back = itemsToPutBack(ended);
-		if ((stash == StashMemory.State.FILLED || stash == StashMemory.State.EMPTY) && !back.isEmpty())
+		if (stash == StashMemory.State.EMPTY && !back.isEmpty())
 		{
 			int stashId = ended.getRequirements().getStashObjectId();
-			deposit.start(ended.getData().getStash().getTile(), stashId, back, client.getTickCount());
+			deposit.start(ended.getData().getStash().getTile(), stashId, back);
 		}
 	}
 
@@ -1312,7 +1305,7 @@ public class StepGuide
 	private void noteBoxUsed(SubStep done)
 	{
 		MenuTarget target = highlights.getMenuTarget();
-		if (done.getKind() == Kind.TELEPORT && done.getRow() != null && target.getLine() == MenuLine.BOX)
+		if (done.getKind() == Kind.TELEPORT && target.getLine() == MenuLine.BOX)
 		{
 			leftClicks.learnBoxUsed(target.getObjectIds(), target.destination());
 		}
@@ -1412,8 +1405,8 @@ public class StepGuide
 	private boolean isNpcAShortWalkAway(Step step, WalkCosts walk)
 	{
 		List<String> npcs = step.getNpcsAtStep();
-		return !sceneObjects.npcs(npc -> npc.getName() != null && npcs.contains(npc.getName())
-			&& walk.costNear(npc.getWorldLocation()) <= ARRIVED_WALK_TILES).isEmpty();
+		return !sceneObjects.npcs(npc -> SceneObjects.isNamed(npc, npcs) && walk.costNear(npc.getWorldLocation()) <= ARRIVED_WALK_TILES)
+			.isEmpty();
 	}
 
 	private List<SubStep> actsHere(Step step, WorldPoint tile)
@@ -1602,9 +1595,9 @@ public class StepGuide
 			case SLOTS_EMPTY:
 				return gearActs.isDone(act, routeStep);
 			case STASH_DEPOSITED:
-				return deposit.getAt() == null || actWatcher.isDone(act.getDone(), stepSince);
+				return deposit.getAt() == null;
 			case STASH_WITHDRAWN:
-				return actWatcher.isDone(act.getDone(), stepSince) || !subSteps.takeFromStash(routeStep);
+				return !subSteps.takeFromStash(routeStep);
 			case ITEM_CARRIED:
 				return player.carriesItemNamed(act.getCarriedWhenDone());
 			case ITEM_GONE:
@@ -1693,12 +1686,14 @@ public class StepGuide
 		return true;
 	}
 
-	/** A task act shows what to do first, or the making step it is at, under the act. */
+	/**
+	 * A task act shows what to do first, or the making step it is at, under the act, and nothing once neither applies (the
+	 * staff wielded): task acts have no detail of their own.
+	 */
 	private boolean showMaking()
 	{
 		SubStep current = getCurrent();
-		String detail = current != null && current.isTask() ? taskActs.detail(routeStep) : null;
-		return detail != null && replaceCurrent(current.toBuilder().detail(detail).build());
+		return current != null && current.isTask() && replaceCurrent(current.toBuilder().detail(taskActs.detail(routeStep)).build());
 	}
 
 	private void notifyListeners()

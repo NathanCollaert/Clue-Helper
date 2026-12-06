@@ -32,7 +32,7 @@ public class Route
 		return (halfTicks + 1) / 2;
 	}
 
-	public String getIdentity()
+	String getIdentity()
 	{
 		StringBuilder id = new StringBuilder(getFirstTransportKey());
 		boolean afterBank = false;
@@ -56,14 +56,14 @@ public class Route
 		return changes.isEmpty() ? id.toString() : id + " | " + changes;
 	}
 
-	public String getFirstTransportKey()
+	String getFirstTransportKey()
 	{
 		Leg first = getFirstTransport();
 		return first == null ? WALK : transportKey(first);
 	}
 
 	/** A way into the house followed by the house's own transport counts as that transport. */
-	public Leg getFirstTransport()
+	Leg getFirstTransport()
 	{
 		List<Leg> transports = legs.stream().filter(Leg::isTransport).collect(toList());
 		if (transports.isEmpty())

@@ -22,7 +22,6 @@ public final class ScrollBook
 	@Value
 	public static class Scroll
 	{
-		String name;
 		int entry;
 		int picture;
 		int charges;
@@ -36,7 +35,7 @@ public final class ScrollBook
 	}
 
 	private static final Map<String, Scroll> BY_NAME = Tables.byKey("scrolls",
-		row -> new Scroll(row.getKey(), row.id(0), row.id(1), row.id(2), row.id(3)));
+		row -> new Scroll(row.id(0), row.id(1), row.id(2), row.id(3)));
 
 	private ScrollBook()
 	{
@@ -50,12 +49,12 @@ public final class ScrollBook
 
 	private static boolean teleportsIntoWilderness(SubStep step)
 	{
-		return step.getKind() == Kind.TELEPORT && step.getRow() != null && BookScrolls.intoWilderness(step.getRow());
+		return step.getKind() == Kind.TELEPORT && BookScrolls.intoWilderness(step.getRow());
 	}
 
 	static boolean readsBookIntoWilderness(SubStep step)
 	{
-		return step.getKind() == Kind.TELEPORT && step.getRow() != null && BookScrolls.isTakenOutAtBank(step.getRow(), true);
+		return step.getKind() == Kind.TELEPORT && BookScrolls.isTakenOutAtBank(step.getRow(), true);
 	}
 
 	/**

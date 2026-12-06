@@ -33,9 +33,6 @@ import net.runelite.client.ui.overlay.*;
 public class ClueHelperPlugin extends Plugin
 {
 	private static final String AVOID_WILDERNESS_KEY = "avoidWilderness";
-	/** The on/off setting merged into Avoid Wilderness's Always. */
-	private static final String OLD_STOP_WILDERNESS_KEY = "stopWildernessClues";
-	private static final String OLD_HARDCORE_ONLY = "HARDCORE_ONLY";
 
 	@Inject
 	ClueLink clueLink;
@@ -95,9 +92,6 @@ public class ClueHelperPlugin extends Plugin
 	ClueHelperConfig config;
 
 	@Inject
-	ConfigManager configManager;
-
-	@Inject
 	OverlayManager overlayManager;
 
 	@Inject
@@ -155,7 +149,6 @@ public class ClueHelperPlugin extends Plugin
 	protected void startUp()
 	{
 		bundledData.load();
-		carryOverWildernessSettings();
 		guideOverlay.show(GuideBox.EMPTY);
 		clueLink.start();
 		playerModel.start();
@@ -442,20 +435,6 @@ public class ClueHelperPlugin extends Plugin
 		poh.onProfileChanged();
 		hotCold.onProfileChanged();
 		guide.onProfileChanged();
-	}
-
-	/** Stop Wilderness clues on becomes Always; Hardcore only becomes Avoid. */
-	private void carryOverWildernessSettings()
-	{
-		if (Boolean.TRUE.toString().equals(configManager.getConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY)))
-		{
-			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.ALWAYS);
-		}
-		else if (OLD_HARDCORE_ONLY.equals(configManager.getConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY)))
-		{
-			configManager.setConfiguration(ClueHelperConfig.GROUP, AVOID_WILDERNESS_KEY, AvoidWilderness.AVOID);
-		}
-		configManager.unsetConfiguration(ClueHelperConfig.GROUP, OLD_STOP_WILDERNESS_KEY);
 	}
 
 	private void showBoxesLater()

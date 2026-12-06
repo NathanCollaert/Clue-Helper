@@ -38,7 +38,8 @@ public final class WalkTable
 	Map<Integer, int[]> rowsByOrigin;
 	/** The row is an {@link Exit}: it leaves for a far landing (a cave, a dungeon's ladder). */
 	boolean[] rowIsExit;
-	Map<Long, Exit> exits;
+	/** By row. */
+	Map<Integer, Exit> exits;
 	Map<Long, List<Exit>> rowObjects;
 	/** Each row object's id by the packed tiles its rows start from. */
 	Map<Integer, Set<Integer>> rowObjectsAt;
@@ -155,13 +156,13 @@ public final class WalkTable
 		return tile == null ? NO_NODE : byTile.getOrDefault(tile, NO_NODE);
 	}
 
-	public int gateSetCount()
+	int gateSetCount()
 	{
 		return gateSets.length;
 	}
 
 	/** Gate ids (1-based) used by entries with this gate set (1-based). */
-	public int[] gateSet(int set)
+	int[] gateSet(int set)
 	{
 		return gateSets[set - 1];
 	}
@@ -177,17 +178,17 @@ public final class WalkTable
 		return banks.keySet().stream().map(this::tile).collect(toUnmodifiableList());
 	}
 
-	public int rowCount()
+	int rowCount()
 	{
 		return rowOrigin.length;
 	}
 
-	public WorldPoint rowOrigin(int row)
+	WorldPoint rowOrigin(int row)
 	{
 		return unpack(rowOrigin[row]);
 	}
 
-	public WorldPoint rowDest(int row)
+	WorldPoint rowDest(int row)
 	{
 		return unpack(rowDest[row]);
 	}
@@ -199,13 +200,13 @@ public final class WalkTable
 	}
 
 	/** The first exit the walk from node {@code from} to node {@code to} crosses; null for none, or no such entry. */
-	public Exit entryExit(int from, int to)
+	Exit entryExit(int from, int to)
 	{
 		for (int e = entryStart[from]; e < entryStart[from + 1]; e++)
 		{
 			if (entryTo[e] == to)
 			{
-				return entryExit[e] < 0 ? null : exits.get(exitKey(rowOrigin[entryExit[e]], rowDest[entryExit[e]]));
+				return entryExit[e] < 0 ? null : exits.get(entryExit[e]);
 			}
 		}
 		return null;
@@ -215,7 +216,7 @@ public final class WalkTable
 	 * The exits a walk of the table crosses, in order: an exit lands on a node, whose walk on to {@code to} crosses the
 	 * next (a cave, then a crevasse inside it).
 	 */
-	public List<Exit> entryExits(int from, int to)
+	List<Exit> entryExits(int from, int to)
 	{
 		List<Exit> crossed = new ArrayList<>();
 		for (Exit exit = entryExit(from, to); exit != null && !crossed.contains(exit); )
@@ -244,12 +245,6 @@ public final class WalkTable
 		return NO_NODE;
 	}
 
-	/** Null unless the row from {@code origin} to {@code destination} is an {@link Exit}. */
-	public Exit exit(WorldPoint origin, WorldPoint destination)
-	{
-		return exits.get(exitKey(origin, destination));
-	}
-
 	/**
 	 * The objects a row from {@code origin} to {@code destination} is taken through (a ladder, a door); empty for none.
 	 * Several rows can join the same tiles: the Observatory's climb is both its grapple's rocks and its rope.
@@ -260,7 +255,7 @@ public final class WalkTable
 	}
 
 	/** A row starts by {@code tile} (on it or next to it) through the object: the same id elsewhere says nothing. */
-	public boolean isRowObjectAt(int objectId, WorldPoint tile)
+	boolean isRowObjectAt(int objectId, WorldPoint tile)
 	{
 		for (int dx = -1; dx <= 1; dx++)
 		{

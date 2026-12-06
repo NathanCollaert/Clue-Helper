@@ -20,12 +20,12 @@ public final class Reading
 	/** Null on a step's first reading and on the shaking line. */
 	Comparison comparison;
 
-	public Reading asAnchor()
+	Reading asAnchor()
 	{
 		return new Reading(x, y, plane, null, null);
 	}
 
-	public boolean isAnchor()
+	boolean isAnchor()
 	{
 		return band == null;
 	}

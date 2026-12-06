@@ -480,7 +480,7 @@ final class LabelSearch
 		Map<String, int[]> items = new LinkedHashMap<>();
 		for (TransportOptions.Teleport ride : ctx.storedItemRides())
 		{
-			if (bound == null || ride.node != WalkTable.NO_NODE && bound.of(ride.node) < bound.of(bank.node))
+			if (bound == null || bound.of(ride.node) < bound.of(bank.node))
 			{
 				items.putIfAbsent(Arrays.toString(ride.withdraw), ride.withdraw);
 			}

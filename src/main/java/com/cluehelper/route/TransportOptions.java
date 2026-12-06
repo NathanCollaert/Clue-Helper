@@ -111,7 +111,10 @@ final class TransportOptions
 		return takenOut ? 2 * BookScrolls.TAKE_OUT_TICKS : bankedFirst ? 2 * BookScrolls.DEPOSIT_TICKS : 0;
 	}
 
-	/** A fairy ring entry, a transport used where it stands, a fairy ring landing, or a plain teleport by its variant. */
+	/**
+	 * A fairy ring entry, a transport used where it stands, a fairy ring landing, or a plain teleport by its variant: with
+	 * several animation overrides on, the game picks one, so the longest counts.
+	 */
 	private void place(CatalogRow row, Teleport tele, PlayerSnapshot player, Map<String, Teleport> longestVariant)
 	{
 		if (row.getOrigin() != null && row.getCategory() == Category.FAIRY_RING)
@@ -132,7 +135,7 @@ final class TransportOptions
 		}
 		else
 		{
-			longestVariant.merge(variantKey(row), tele, (a, b) -> a.halfTicks >= b.halfTicks ? a : b);
+			longestVariant.merge(row.getVariant(), tele, (a, b) -> a.halfTicks >= b.halfTicks ? a : b);
 		}
 	}
 
@@ -186,12 +189,6 @@ final class TransportOptions
 	private String sameTeleportKey(Teleport tele)
 	{
 		return tele.node + "|" + tele.halfTicks + "|" + tele.book;
-	}
-
-	/** Home and minigame rows come once per animation override; with several on, the game picks one, so the longest counts. */
-	private String variantKey(CatalogRow row)
-	{
-		return row.getCategory() + "|" + row.getName() + "|" + row.getDestination() + "|" + row.getRequirements().getBook();
 	}
 
 	private Teleport teleport(RowAvailability judged, PlayerSnapshot player, int bankState)

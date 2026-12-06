@@ -102,7 +102,6 @@ public class GuideOverlay extends OverlayPanel
 		{
 			return null;
 		}
-		panelComponent.setPreferredSize(new Dimension(ComponentConstants.STANDARD_WIDTH, 0));
 		return super.render(graphics);
 	}
 

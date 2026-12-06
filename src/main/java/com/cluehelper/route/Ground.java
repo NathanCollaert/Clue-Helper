@@ -128,15 +128,10 @@ public final class Ground
 		return rows.length == 0 ? IntList.EMPTY : Arrays.stream(rows).filter(rowOpen).toArray();
 	}
 
+	/** The exit a tile was reached by, or null when it was walked to or reached by another row. */
 	Exit exit(int row)
 	{
-		return table.exit(table.rowOrigin(row), table.rowDest(row));
-	}
-
-	/** The exit a tile was reached by, or null when it was walked to or reached by another row. */
-	Exit exitVia(int row)
-	{
-		return isExitRow(row) ? exit(row) : null;
+		return table.exits.get(row);
 	}
 
 	boolean isExitRow(int row)

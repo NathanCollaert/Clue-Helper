@@ -44,7 +44,8 @@ public class WithdrawTab
 
 	/** In the order they joined, which is their place in the layout. */
 	List<Integer> shownItems = List.of();
-	boolean bankOpen;
+	/** The bank's init script has run: a tab opened before then would run a script inside it. */
+	boolean bankInitialised;
 	/**
 	 * The tag the player had open when ours opened over it, reopened when ours closes; null for the main bank. Kept over a
 	 * bank closed with ours open, which Bank Tags then remembers and reopens.
@@ -54,7 +55,7 @@ public class WithdrawTab
 	public void start()
 	{
 		tagManager.registerTag(TAG, itemId -> shownItems.contains(itemId));
-		clientThread.invoke(() -> bankOpen = bankMemory.isBankOpen());
+		clientThread.invoke(() -> bankInitialised = bankMemory.isBankOpen());
 	}
 
 	public void stop()
@@ -63,7 +64,7 @@ public class WithdrawTab
 		{
 			close();
 			tagManager.unregisterTag(TAG);
-			bankOpen = false;
+			bankInitialised = false;
 		});
 	}
 
@@ -75,7 +76,7 @@ public class WithdrawTab
 	{
 		if (event.getScriptId() == ScriptID.BANKMAIN_INIT)
 		{
-			bankOpen = true;
+			bankInitialised = true;
 			forgetItems();
 			clientThread.invokeLater(this::refresh);
 		}
@@ -85,7 +86,7 @@ public class WithdrawTab
 	{
 		if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
-			bankOpen = false;
+			bankInitialised = false;
 			forgetItems();
 		}
 	}
@@ -96,7 +97,7 @@ public class WithdrawTab
 	 */
 	public void refresh()
 	{
-		if (!bankOpen)
+		if (!bankInitialised || !bankMemory.isBankOpen())
 		{
 			return;
 		}

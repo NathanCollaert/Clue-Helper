@@ -90967,7 +90967,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91036,7 +91062,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91105,7 +91157,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91174,7 +91252,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91243,7 +91347,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91312,7 +91442,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91381,7 +91537,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91450,7 +91632,33 @@
       "needs": [],
       "rejects": [],
       "stages": [],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Give Charlie the item",
+          "radius": 0,
+          "option": "Use",
+          "objectIds": [],
+          "npcIds": [
+            5209
+          ],
+          "npcNames": [],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91595,7 +91803,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -91751,7 +91987,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -92349,7 +92613,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -92471,7 +92763,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -92593,7 +92913,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -92715,7 +93063,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -92901,7 +93277,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -93101,7 +93505,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -93426,7 +93858,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -93601,7 +94061,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -94189,7 +94677,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -94378,7 +94894,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -94530,7 +95074,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -94675,7 +95247,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -94909,7 +95509,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -95046,7 +95674,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -95694,7 +96350,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -95892,7 +96576,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -96090,7 +96802,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -96242,7 +96982,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -96919,7 +97687,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -97365,7 +98161,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -98129,7 +98953,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -98463,7 +99315,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -98947,7 +99827,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99111,7 +100019,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99272,7 +100208,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99437,7 +100401,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99667,7 +100659,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99799,7 +100819,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -99995,7 +101043,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -100159,7 +101235,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -100351,7 +101455,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -100573,7 +101705,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -100883,7 +102043,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -101144,7 +102332,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -101314,7 +102530,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -101446,7 +102690,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -101568,7 +102840,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -101878,7 +103178,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -102143,7 +103471,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -102337,7 +103693,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -102567,7 +103951,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -102720,7 +104132,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -103396,7 +104836,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -104077,7 +105545,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -104757,7 +106253,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -104902,7 +106426,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -105055,7 +106607,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -105747,7 +107327,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",
@@ -106005,7 +107613,35 @@
           "dialogue": []
         }
       ],
-      "acts": [],
+      "acts": [
+        {
+          "kind": "ACT",
+          "text": "Talk to npcname",
+          "radius": 0,
+          "option": "Talk-to",
+          "objectIds": [],
+          "npcIds": [
+            6586
+          ],
+          "npcNames": [
+            "npcname"
+          ],
+          "done": "STEP_CHANGES",
+          "fights": false,
+          "bankItems": [],
+          "items": [],
+          "actItems": [],
+          "worn": [],
+          "unwearableCarried": false,
+          "wornWayIn": false,
+          "wornNeeds": [],
+          "emptied": [],
+          "heldWhenDone": [],
+          "spans": [],
+          "groundItem": -1,
+          "tab": "NONE"
+        }
+      ],
       "mainAct": {
         "kind": "ACT",
         "text": "Do the challenge",

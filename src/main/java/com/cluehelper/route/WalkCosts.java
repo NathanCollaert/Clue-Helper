@@ -43,7 +43,7 @@ public final class WalkCosts
 	 * The walk south out of the Wilderness to the exit line at {@code exitY}: to the cheapest of its tiles near where a
 	 * walk due south from {@code from} meets it; UNREACHED when the walk reaches none.
 	 */
-	public int costToExitLine(WorldPoint from, int exitY)
+	int costToExitLine(WorldPoint from, int exitY)
 	{
 		return IntStream.rangeClosed(-EXIT_LINE_TILES, EXIT_LINE_TILES)
 			.map(dx -> search.cost(WalkTable.pack(new WorldPoint(from.getX() + dx, exitY, from.getPlane())))).min().orElse(UNREACHED);
@@ -83,30 +83,10 @@ public final class WalkCosts
 		if (search.cost(packed) != UNREACHED)
 		{
 			int via = search.via(packed);
-			return ground.exitVia(via);
+			return ground.exit(via);
 		}
 		int landing = exitLandingBy(packed);
 		return landing == WalkSearch.NONE ? null : ground.exit(search.via(landing));
-	}
-
-	/**
-	 * The first exit a walk to {@code tile} goes through, though it walks on past it (the Heroes' Guild ladder on the way
-	 * to the STASH below it); else {@link #exitTo}.
-	 */
-	public Exit firstExitTo(WorldPoint tile)
-	{
-		int packed = tile == null ? WalkSearch.NONE : WalkTable.pack(tile);
-		if (tile == null || search.cost(packed) == UNREACHED)
-		{
-			return exitTo(tile);
-		}
-		Exit first = null;
-		for (int at = packed; at != WalkSearch.NONE; at = search.parent(at))
-		{
-			int via = search.via(at);
-			first = ground.isExitRow(via) ? ground.exit(via) : first;
-		}
-		return first;
 	}
 
 	/**
@@ -169,7 +149,7 @@ public final class WalkCosts
 		return best;
 	}
 
-	public int reachedTiles()
+	int reachedTiles()
 	{
 		return search.reachedTiles();
 	}

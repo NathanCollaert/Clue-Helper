@@ -1,6 +1,7 @@
 package com.cluehelper.guide;
 
 import java.util.*;
+import java.util.regex.Pattern;
 import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
@@ -10,21 +11,18 @@ import net.runelite.client.util.Text;
 import static com.cluehelper.player.FairyCode.*;
 
 @Singleton
-public class FairyDials
+class FairyDials
 {
 	private static final int LOG_COMPONENTS_PER_CODE = 2;
+	private static final Pattern NOT_A_LETTER = Pattern.compile("[^A-Za-z]");
 	private static final int[] VARBITS = {VarbitID.FAIRYRING_1, VarbitID.FAIRYRING_2, VarbitID.FAIRYRING_3};
 
 	@Inject
 	Client client;
 
-	boolean isDialled(String code)
+	/** {@code letters} as {@link #letters} gives them. */
+	boolean isDialled(String letters)
 	{
-		String letters = letters(code);
-		if (letters == null)
-		{
-			return false;
-		}
 		for (int dial = 0; dial < COUNT; dial++)
 		{
 			if (turnsToFront(dial, letters.charAt(dial)) != 0)
@@ -37,7 +35,7 @@ public class FairyDials
 
 	static String letters(String code)
 	{
-		String letters = code == null ? "" : code.replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
+		String letters = code == null ? "" : NOT_A_LETTER.matcher(code).replaceAll("").toUpperCase(Locale.ROOT);
 		if (letters.length() != COUNT)
 		{
 			return null;

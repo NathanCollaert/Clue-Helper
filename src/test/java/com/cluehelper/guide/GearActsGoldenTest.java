@@ -363,6 +363,10 @@ public class GearActsGoldenTest
 			set(highlights, "player", player);
 			set(highlights, "leftClicks", leftClicks);
 			set(highlights, "rowTargets", rowTargets);
+			ItemClicks itemClicks = new ItemClicks();
+			set(itemClicks, "leftClicks", leftClicks);
+			set(itemClicks, "rowTargets", rowTargets);
+			set(highlights, "itemClicks", itemClicks);
 		}
 
 		Highlights outline(SubStep act, Step step) throws ReflectiveOperationException

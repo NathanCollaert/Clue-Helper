@@ -155,7 +155,7 @@ public final class StepIndex
 		}
 
 		/** The requirements that are gear to wear. */
-		public List<Requires> wornRequires()
+		List<Requires> wornRequires()
 		{
 			return getRequires().stream().filter(Requires::isWear).collect(toList());
 		}
@@ -283,7 +283,7 @@ public final class StepIndex
 		/** What a varbit need is, for the note ("Barbarian Training's Firemaking part"). */
 		String text;
 
-		public enum Compare
+		enum Compare
 		{
 			EQUALS,
 			/** A quest at or past a stage. */
@@ -413,7 +413,7 @@ public final class StepIndex
 		@Getter(AccessLevel.NONE)
 		List<int[]> unlessVarbits = List.of();
 
-		public boolean isWaivedBy(Predicate<Quest> finished)
+		boolean isWaivedBy(Predicate<Quest> finished)
 		{
 			return unlessQuest != null && finished.test(unlessQuest);
 		}

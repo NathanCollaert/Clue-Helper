@@ -68,7 +68,7 @@ public class RequiredItems
 		}
 
 		/** Met only with a bank stop. */
-		public boolean isFromBank()
+		boolean isFromBank()
 		{
 			return !carried && banked;
 		}

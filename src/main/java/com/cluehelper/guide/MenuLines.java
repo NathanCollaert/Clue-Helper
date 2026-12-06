@@ -24,8 +24,8 @@ import static java.util.stream.Collectors.*;
 @Singleton
 public class MenuLines
 {
-	private static final Set<MenuAction> GROUND_ITEM_OPTIONS = EnumSet.of(MenuAction.GROUND_ITEM_FIRST_OPTION,
-		MenuAction.GROUND_ITEM_SECOND_OPTION, MenuAction.GROUND_ITEM_THIRD_OPTION, MenuAction.GROUND_ITEM_FOURTH_OPTION,
+	/** {@link MenuAction} declares the five options of a kind one after another, first to fifth. */
+	private static final Set<MenuAction> GROUND_ITEM_OPTIONS = EnumSet.range(MenuAction.GROUND_ITEM_FIRST_OPTION,
 		MenuAction.GROUND_ITEM_FIFTH_OPTION);
 	private static final int LIST_TITLE = 219;
 	private static final int LIST_TITLE_ALT = 9142;
@@ -34,7 +34,6 @@ public class MenuLines
 	private static final int NEXUS_LINE = 2675;
 	private static final int BOX_LINE = 1688;
 	public static final String HOTKEYS = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	private static final Pattern COLOUR_TAG = Pattern.compile("<col=([0-9a-fA-F]+)>");
 	/** A minigame card's text is its name, a break, then its places. */
 	private static final String LINE_BREAK = "<br>";
 	/**
@@ -44,7 +43,6 @@ public class MenuLines
 	private static final Map<String, int[]> MAP_BUTTONS = Tables.byKey("map buttons", Tables.Row::ids);
 	private static final String MAP_TELEPORT = "Teleport";
 	private static final String MAP_REGION = "Select";
-	private static final String OPEN_OPTION = "Open";
 	private static final int[] BOAT_LISTS = {InterfaceID.SailingBoatSelection.BOATS_CONTAINER_RECENT,
 		InterfaceID.SailingBoatSelection.BOATS_CONTAINER};
 	private static final String BOAT_LOCATION = "location ";
@@ -53,7 +51,6 @@ public class MenuLines
 	private static final int BOAT_BUTTON_BEFORE_LOCATION = 10;
 	/** A boat's name in the list starts with its hotkey ("3 - Almighty Shine"); the recent boat's has none. */
 	private static final Pattern BOAT_KEY = Pattern.compile("^(\\d+) - ");
-	private static final String CLOSE_OPTION = "Close";
 	/** Same cyan as {@code Highlighter.COLOUR}, the colour of every Clue Helper highlight. */
 	private static final int TEXT_COLOUR = 0x40D0FF;
 	/** The grey of the info box's item lines. */
@@ -65,6 +62,8 @@ public class MenuLines
 	FairyDials fairyDials;
 	@Inject
 	SceneObjects sceneObjects;
+	@Inject
+	LeftClicks leftClicks;
 	@Inject
 	EasyTeleportsNames easyTeleportsNames;
 	@Inject
@@ -143,7 +142,7 @@ public class MenuLines
 	}
 
 	/** The open list's line named so (also a map button drawn over the list), counted from 0; -1 for none. */
-	public int listIndex(String label)
+	int listIndex(String label)
 	{
 		int[] line = listLines.get(MenuLabels.normalise(label));
 		return line == null ? -1 : line[1];
@@ -173,14 +172,14 @@ public class MenuLines
 	}
 
 	/**
-	 * The teleport's own click on its item: the option the target marks, or any while it marks none (an item with one
-	 * teleport). Another option (the scroll book's default while Open is marked) or one that only opens a list (the book's
+	 * The teleport's own click on its item: the option the target marks, or any action of its own while it marks none (an
+	 * item with one teleport). Another option (the scroll book's default while Open is marked) or one that only opens a list (the book's
 	 * Open) is no click of the teleport's, so the game's answer to it is no refusal.
 	 */
 	boolean isTeleportClick(MenuTarget target, String option)
 	{
 		String destination = target.destination();
-		return destination == null || shows(option, destination) && !MenuLabels.isOpener(destination);
+		return destination == null ? MenuLabels.isOwnTeleport(option) : shows(option, destination) && !MenuLabels.isOpener(destination);
 	}
 
 	/** A click on one of the target's map buttons (a balloon's destination) is its teleport's click. */
@@ -271,25 +270,12 @@ public class MenuLines
 
 	/**
 	 * Easy Teleports colours the names it shows again on every frame, so the guide boxes such a line instead of
-	 * recolouring it. A colour tag on any other line, the game's own included, is recoloured.
+	 * recolouring it. A colour tag on any other line, the game's own included, is recoloured. The guide never writes a tag
+	 * into a line's text (it sets the text colour), so any tag is another plugin's or the game's.
 	 */
 	private boolean isColouredByEasyTeleports(String text)
 	{
-		return hasOwnColour(text) && easyTeleportsNames.renamed(text);
-	}
-
-	/** A colour tag other than ours: another plugin's or the game's. */
-	private static boolean hasOwnColour(String text)
-	{
-		Matcher tag = text == null ? null : COLOUR_TAG.matcher(text);
-		while (tag != null && tag.find())
-		{
-			if (Long.parseLong(tag.group(1), 16) != TEXT_COLOUR)
-			{
-				return true;
-			}
-		}
-		return false;
+		return text != null && text.contains("<col=") && easyTeleportsNames.renamed(text);
 	}
 
 	/**
@@ -456,7 +442,8 @@ public class MenuLines
 		// An option named exactly so wins over one that only starts the same: a ladder's "Climb-up" over its "Climb".
 		List<Predicate<MenuEntry>> preferred = List.of(entry -> destination != null && namesExactly(entry.getOption(), destination),
 			entry -> isDestination(entry, target, destination), entry -> leadsToDestination(entry, target, destination),
-			entry -> MenuLabels.isOpener(entry.getOption()), entry -> goesThroughOpened(entry, destination));
+			entry -> MenuLabels.isOpener(entry.getOption()), entry -> entry.getType() == MenuAction.GAME_OBJECT_FIRST_OPTION
+				&& leftClicks.goesThroughOpened(entry.getIdentifier(), entry.getOption(), destination));
 		return preferred.stream().mapToInt(wanted -> rowOf(entries, target, wanted)).filter(row -> row >= 0).findFirst().orElse(-1);
 	}
 
@@ -518,11 +505,7 @@ public class MenuLines
 	{
 		if (Widgets.visible(client.getWidget(InterfaceID.Minigames.MINIGAMES)))
 		{
-			Widget card = minigameCard(target);
-			if (Widgets.visible(card))
-			{
-				out.addMapButton(card);
-			}
+			out.addMapButton(minigameCard(target));
 			return;
 		}
 		labelled(target, out);
@@ -840,20 +823,7 @@ public class MenuLines
 			return true;
 		}
 		NPC npc = entry.getNpc();
-		return npc != null && (SceneObjects.isNpcOf(npc, sceneObjects.withNpcForms(target.getNpcIds()))
-			|| npc.getName() != null && target.getNpcNames().contains(MenuLabels.normalise(npc.getName())));
-	}
-
-	/** Someone opened the exit's object already, so its first option goes on through it ("Go-down" on the trapdoor). */
-	private boolean goesThroughOpened(MenuEntry entry, String destination)
-	{
-		if (!OPEN_OPTION.equalsIgnoreCase(destination) || entry.getType() != MenuAction.GAME_OBJECT_FIRST_OPTION
-			|| CLOSE_OPTION.equalsIgnoreCase(MenuLabels.normalise(entry.getOption())))
-		{
-			return false;
-		}
-		ObjectComposition shown = LeftClicks.shownForm(client.getObjectDefinition(entry.getIdentifier()));
-		return !Widgets.hasAction(shown.getActions(), OPEN_OPTION);
+		return npc != null && (sceneObjects.npcOf(target.getNpcIds()).test(npc) || SceneObjects.isNamed(npc, target.getNpcNames()));
 	}
 
 	private Widget child(int[] at)

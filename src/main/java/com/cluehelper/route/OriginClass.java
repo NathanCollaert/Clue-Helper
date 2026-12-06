@@ -43,7 +43,7 @@ public enum OriginClass
 		return level <= 0 ? WILD0 : level <= 20 ? WILD20 : level <= 30 ? WILD30 : WILD_DEEP;
 	}
 
-	public boolean allowsTeleports()
+	boolean allowsTeleports()
 	{
 		return this != WILD_DEEP && this != NO_TELEPORT;
 	}

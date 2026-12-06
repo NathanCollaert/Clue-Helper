@@ -93,7 +93,7 @@ public final class ProbePlanner
 	 *
 	 * @param landingsWithin landing probes whose ranking ticks are at most the given number
 	 */
-	public static List<Probe> worthTrying(Hypotheses grid, HotColdTier tier, Reading previous, List<Probe> nearby,
+	static List<Probe> worthTrying(Hypotheses grid, HotColdTier tier, Reading previous, List<Probe> nearby,
 		IntFunction<List<Probe>> landingsWithin, int wildernessPenaltyTicks)
 	{
 		List<Probe> probes = new ArrayList<>(nearby);

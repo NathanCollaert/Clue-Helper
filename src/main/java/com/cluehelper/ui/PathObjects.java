@@ -30,6 +30,10 @@ final class PathObjects
 	AbyssObstacles abyss;
 	@Inject
 	SceneDoors doors;
+	@Inject
+	SceneObjects sceneObjects;
+	@Inject
+	LeftClicks leftClicks;
 
 	/** Client thread only. Each object with the menu option that takes the path through it. */
 	Map<TileObject, String> along(WorldView view, WalkTable table, List<WorldPoint> path)
@@ -129,17 +133,12 @@ final class PathObjects
 	/** A closed trapdoor is another object of the same name, opened first: the row names only its open form. */
 	private void addClosed(Map<TileObject, String> objects, WorldView view, Exit row, WorldPoint origin)
 	{
-		TileObject closed = nearestAround(view, origin, object -> row.getTarget().equals(nameOf(object)) && hasOption(object, OPEN),
+		TileObject closed = nearestAround(view, origin, object -> row.getTarget().equals(nameOf(object)) && leftClicks.offers(object, OPEN),
 			(at, object) -> squaredDistance(object, origin));
 		if (closed != null)
 		{
 			objects.putIfAbsent(closed, OPEN);
 		}
-	}
-
-	private boolean hasOption(TileObject object, String option)
-	{
-		return Widgets.hasAction(LeftClicks.shownForm(client.getObjectDefinition(object.getId())).getActions(), option);
 	}
 
 	private static int squaredDistance(TileObject object, WorldPoint origin)
@@ -211,10 +210,10 @@ final class PathObjects
 		return nearest;
 	}
 
-	/** Shortest Path names a multiloc by the form it shows (the Kharazi broken cart: 28931, placed as 2216). */
+	/** Shortest Path names a multiloc by a form it shows (the Kharazi broken cart: 28931, placed as 2216). */
 	private boolean isObject(TileObject object, int id)
 	{
-		return object.getId() == id || LeftClicks.shownForm(client.getObjectDefinition(object.getId())).getId() == id;
+		return sceneObjects.isFormOf(object.getId(), Set.of(id));
 	}
 
 	private void addClosedDoor(Map<TileObject, String> objects, WorldView view, WorldPoint from, WorldPoint to)

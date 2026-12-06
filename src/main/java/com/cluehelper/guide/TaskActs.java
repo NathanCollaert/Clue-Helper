@@ -5,7 +5,7 @@ import com.cluehelper.player.*;
 import com.cluehelper.route.*;
 import com.cluehelper.step.*;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.*;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
@@ -22,6 +22,8 @@ import com.cluehelper.step.SubStep.Tab;
 @Singleton
 final class TaskActs
 {
+	private static final String VIEW_OPTION = "View";
+	private static final String USE_OPTION = "Use";
 	private static final int[] PRODUCT_SCREENS = {InterfaceID.CraftingGold.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
 		InterfaceID.TeletabsCraftIf.UNIVERSE};
 
@@ -35,8 +37,10 @@ final class TaskActs
 	StepNeeds stepNeeds;
 	@Inject
 	LeftClicks leftClicks;
+	@Inject
+	ItemClicks itemClicks;
 
-	/** The items the task needs that the player carries, outlined (used on each other, not clicked once). */
+	/** The items the task needs that the player carries: what to take out of the kit first, else what it is done with. */
 	Highlights withItems(Highlights shown, SubStep current, Step step)
 	{
 		if (current == null || !current.isTask() || step == null)
@@ -46,13 +50,7 @@ final class TaskActs
 		Set<Integer> carried = player.carriedIds();
 		if (neededFromCarriedKit(step) != null)
 		{
-			return shown.toBuilder().items(Set.of(ItemID.HUNTSMANS_KIT)).tab(Tab.INVENTORY).build();
-		}
-		Integer staff = staffToWield(step);
-		if (staff != null)
-		{
-			Set<Integer> wield = Set.of(staff);
-			return shown.toBuilder().items(wield).fillItems(leftClicks.wears(staff) ? wield : Set.of()).tab(Tab.INVENTORY).build();
+			return outlined(shown, Set.of(ItemID.HUNTSMANS_KIT), id -> VIEW_OPTION);
 		}
 		StepIndex.Cast cast = step.getData().getCast();
 		if (cast != null && cast.getOn().stream().anyMatch(carried::contains))
@@ -61,30 +59,40 @@ final class TaskActs
 		}
 		// Cast already: the act's line stays the same after the cast, so nothing else drops its spell and tab
 		Highlights afterCast = cast == null ? shown : shown.toBuilder().spellWidget(Highlights.NONE.getSpellWidget()).tab(Tab.NONE).build();
+		Set<Integer> inventory = player.inventoryIds();
 		if (step.getData().isPlants())
 		{
-			return outlined(afterCast, carried.stream().filter(step.getData().getPlantItems()::contains).collect(toUnmodifiableSet()), Tab.INVENTORY);
+			return outlined(afterCast, inventory.stream().filter(step.getData().getPlantItems()::contains).collect(toUnmodifiableSet()), this::taskItemOption);
 		}
 		StepIndex.Making making = makingNow(step, carried);
 		if (current.getStage().getOption() != null && making == null)
 		{
 			return afterCast;
 		}
-		Set<Integer> items = carried.stream().filter(id -> making != null
+		Set<Integer> items = inventory.stream().filter(id -> making != null
 				? making.getItems().stream().anyMatch(group -> group.contains(id)) : StepHighlights.isStepItem(step, id))
 			.collect(toUnmodifiableSet());
-		return outlined(afterCast, items, items.isEmpty() ? afterCast.getTab() : Tab.INVENTORY);
-	}
-
-	/** The items outlined, filled where their left click puts them on or uses them. */
-	private Highlights outlined(Highlights shown, Set<Integer> items, Tab tab)
-	{
-		return shown.toBuilder().items(items).fillItems(items.stream().filter(leftClicks::wearsOrUses).collect(toUnmodifiableSet()))
-			.tab(tab).build();
+		return outlined(afterCast, items, this::taskItemOption);
 	}
 
 	/**
-	 * What to do first (switch book, take out of the kit, wield the staff), else the making step
+	 * The inventory items outlined, filled where their left click does {@code optionOf}. The act's own menu target stays:
+	 * what they are used on, which a worn item never is.
+	 */
+	private Highlights outlined(Highlights shown, Set<Integer> items, IntFunction<String> optionOf)
+	{
+		return itemClicks.outline(shown.toBuilder(), items, Container.INVENTORY, optionOf).build();
+	}
+
+	/** A task's item is put on, or used on another (a tinderbox, a herb). */
+	private String taskItemOption(int itemId)
+	{
+		String wear = leftClicks.wearOption(itemId);
+		return wear != null ? wear : USE_OPTION;
+	}
+
+	/**
+	 * What to do first (switch book, take out of the kit), else the making step
 	 * reached; null when none applies.
 	 */
 	String detail(Step step)
@@ -98,11 +106,6 @@ final class TaskActs
 		if (inKit != null)
 		{
 			return "Take the " + inKit + " out of the huntsman's kit";
-		}
-		Integer staff = staffToWield(step);
-		if (staff != null)
-		{
-			return "Wield the " + client.getItemDefinition(staff).getName() + " first";
 		}
 		StepIndex.Making making = makingNow(step, player.carriedIds());
 		return making == null ? null : making.getText();
@@ -236,21 +239,6 @@ final class TaskActs
 			.orElse(cast.getWidgets().isEmpty() ? -1 : cast.getWidgets().get(0));
 		return shown.toBuilder().items(items).fillItems(items).spellWidget(spellWidget)
 			.tab(picked ? Tab.INVENTORY : Tab.MAGIC).build();
-	}
-
-	/** A carried staff the task's runes come from, while no such staff is wielded; null otherwise. */
-	private Integer staffToWield(Step step)
-	{
-		PlayerSnapshot snapshot = player.now();
-		RuneModel runes = player.getRuneModel();
-		if (step == null || runes == null)
-		{
-			return null;
-		}
-		Set<Integer> staves = runes.staves();
-		Predicate<Integer> stepStaff = id -> staves.contains(id) && StepHighlights.isStepItem(step, id);
-		boolean wielding = snapshot.getWorn().keySet().stream().anyMatch(stepStaff);
-		return wielding ? null : snapshot.getInventory().keySet().stream().filter(stepStaff).findFirst().orElse(null);
 	}
 
 	/** The furthest making step whose worked-on item is carried; null before any is, or for a task made of nothing. */

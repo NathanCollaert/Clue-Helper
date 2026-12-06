@@ -4,7 +4,7 @@ import lombok.Value;
 
 /** The strange device's game messages, verbatim as recorded in play. */
 @Value
-public class DeviceLine
+class DeviceLine
 {
 	public enum Kind
 	{

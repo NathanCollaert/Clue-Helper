@@ -267,7 +267,7 @@ public class RoutePlanner
 		AvailabilitySet carried = availability.getCarried();
 		RequiredItems required = stepNeeds.of(step);
 		PlannerSettings settings = settings(step, snapshot, required);
-		Trigger trigger = new Trigger(step, snapshot.getVersion(), carried.getSnapshotVersion(), carried.getValidUntilMinute(),
+		Trigger trigger = new Trigger(step, snapshot.getVersion(), carried.getValidUntilMinute(),
 			nearestNode, targetWalkBucket, start.getKind(), snapshot.getSpellbook(), settings,
 			Set.copyOf(refusedChanges), bankMemory.getVersion(), bankMemory.isBankOpen(), required, isForeignHouse());
 		boolean wasAhead = ahead;
@@ -811,7 +811,6 @@ public class RoutePlanner
 	{
 		Step step;
 		long snapshotVersion;
-		long carriedVersion;
 		long carriedValidUntil;
 		int nearestNode;
 		int targetWalkBucket;

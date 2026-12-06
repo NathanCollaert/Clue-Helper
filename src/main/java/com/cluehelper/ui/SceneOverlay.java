@@ -88,6 +88,8 @@ public class SceneOverlay extends Overlay
 	ItemManager itemManager;
 	@Inject
 	HotColdService hotCold;
+	@Inject
+	SceneObjects sceneObjects;
 
 	int crossingFrom = NOT_CROSSING;
 	int enteringFrom = NOT_CROSSING;
@@ -157,11 +159,22 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
+	/**
+	 * Between a new clue and its plan the guide still shows the step before's line, while the clue's targets are already
+	 * the new step's: the two together lead somewhere neither goes.
+	 */
+	private boolean isLineOfStepBefore()
+	{
+		Step guided = guide.getRouteStep();
+		Step clue = clueLink.getCurrentStep();
+		return guided != null && clue != null && !guided.getKey().equals(clue.getKey());
+	}
+
 	/** @return whether a path line was drawn */
 	private boolean drawGuide(Graphics2D graphics, WorldView view)
 	{
 		noteConversationStep();
-		if (!config.pathLine() || isTalkingOnThisStep())
+		if (!config.pathLine() || isTalkingOnThisStep() || isLineOfStepBefore())
 		{
 			return false;
 		}
@@ -583,19 +596,19 @@ public class SceneOverlay extends Overlay
 	private Predicate<NPC> actNpc(SubStep act)
 	{
 		Step step = clueLink.getCurrentStep();
-		Predicate<NPC> own = npc -> act.getNpcIds().contains(npc.getId());
+		Predicate<NPC> own = sceneObjects.npcOf(act.getNpcIds());
 		if (step == null)
 		{
 			return own;
 		}
-		Predicate<NPC> atStep = own.or(npc -> isNamed(npc, step.getNpcsAtStep()));
+		Predicate<NPC> atStep = own.or(npc -> SceneObjects.isNamed(npc, step.getNpcsAtStep()));
 		return isKillForKey(act) ? atStep.or(keyHolder(step, act.getStage())) : atStep;
 	}
 
 	/** The NPC dropping the key: the stage's own (the Mercenary Captain), else core's for the clue. */
-	private static Predicate<NPC> keyHolder(Step step, Stage kill)
+	private Predicate<NPC> keyHolder(Step step, Stage kill)
 	{
-		return kill.getNpcIds().isEmpty() ? npc -> isNamed(npc, step.getNpcs()) : npc -> kill.getNpcIds().contains(npc.getId());
+		return kill.getNpcIds().isEmpty() ? npc -> SceneObjects.isNamed(npc, step.getNpcs()) : sceneObjects.npcOf(kill.getNpcIds());
 	}
 
 	private static WorldPoint nearestNamedNpc(WorldView view, List<String> names, WorldPoint at)
@@ -604,12 +617,7 @@ public class SceneOverlay extends Overlay
 		{
 			return null;
 		}
-		return nearestNpc(view, npc -> isNamed(npc, names), at);
-	}
-
-	private static boolean isNamed(NPC npc, List<String> names)
-	{
-		return npc.getName() != null && names.stream().anyMatch(name -> name.equalsIgnoreCase(npc.getName()));
+		return nearestNpc(view, npc -> SceneObjects.isNamed(npc, names), at);
 	}
 
 	private static WorldPoint nearestNpc(WorldView view, Predicate<NPC> wanted, WorldPoint at)
@@ -673,8 +681,7 @@ public class SceneOverlay extends Overlay
 	private boolean approachOutlined()
 	{
 		SubStep current = guide.getCurrent();
-		boolean boarding = current != null && current.getKind() == SubStep.Kind.TELEPORT && current.getRow() != null
-			&& current.getRow().isLocated();
+		boolean boarding = current != null && current.getKind() == SubStep.Kind.TELEPORT && current.getRow().isLocated();
 		boolean banker = current != null && current.getKind() == SubStep.Kind.BANK;
 		return (guide.isApproach() || boarding || banker || guide.isExit()) && guide.getHighlightObjects().isEmpty()
 			&& !guide.getHighlightNpcs().isEmpty();
@@ -1001,7 +1008,7 @@ public class SceneOverlay extends Overlay
 	}
 
 	/** Client thread. The items used on objects the line leads through: a strange old lockpick on a Barrows door. */
-	public Set<Integer> pathItems()
+	Set<Integer> pathItems()
 	{
 		if (pathObjects.isEmpty())
 		{
@@ -1073,7 +1080,7 @@ public class SceneOverlay extends Overlay
 	 */
 	private void drawLine(Graphics2D graphics, WorldView view, List<WorldPoint> ahead)
 	{
-		pathObjects.forEach((object, option) -> highlighter.object(graphics, object, leftClicks.isLeftClick(object, option)));
+		pathObjects.forEach((object, option) -> highlighter.object(graphics, object, leftClicks.does(object, option)));
 		pathObjects.keySet().forEach(object -> drawItemUsedOn(graphics, object));
 		shownLine = ahead;
 		lineLaid = true;

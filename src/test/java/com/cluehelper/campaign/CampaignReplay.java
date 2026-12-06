@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntPredicate;
@@ -167,6 +168,8 @@ public final class CampaignReplay
 		/** Lists the sub-steps of a route for the step, reading the recording's tape; null in {@link #guides}. */
 		@With
 		SubSteps lister;
+		/** The STASH units whose items a walk of the guide took out, as the client's unit memory records them. */
+		Set<Integer> emptiedStashes;
 	}
 
 	/**
@@ -205,7 +208,9 @@ public final class CampaignReplay
 		Client client = (variant.isLenient() ? ClientTape.replaying(recording.client, key -> fromSnapshot(key, player, variant.getNames()))
 			: ClientTape.replaying(recording.client)).client();
 		Step travel = StageTarget.travelStep(asLive(resolve(recording, client), player, banked), StageTarget.owned(player, banked));
-		StepNeeds needs = new StepNeeds(client, id -> stashState(recording, id, variant),
+		Set<Integer> emptiedStashes = new HashSet<>();
+		StepNeeds needs = new StepNeeds(client,
+			id -> emptiedStashes.contains(id) ? StashMemory.State.EMPTY : stashState(recording, id, variant),
 			(bonus, owned) -> gearPieces(recording, bonus.name(), owned, variant), () -> StepNeeds.ownedItemIds(player, banked),
 			player::finished, () -> new WorldPoint(recording.startTile[0], recording.startTile[1], recording.startTile[2]));
 		AvailabilityEngine engine = new AvailabilityEngine(runes,
@@ -231,9 +236,9 @@ public final class CampaignReplay
 			.build();
 		Plan plan = Planner.plan(input);
 		SubSteps subSteps = new SubSteps(client, () -> player, id -> onlyInBankedKit(recording, id, variant), needs, () -> start,
-			(carrier, depth) -> variant.isLenient() ? null : recording.risk, id -> false, catalog::getTeleports, id -> null);
+			(carrier, depth) -> variant.isLenient() ? null : recording.risk, id -> false, catalog::getTeleports, id -> null, runes::staves);
 		List<SubStep> guide = plan.getBest() == null ? List.of() : subSteps.of(plan.getBest(), travel);
-		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide, subSteps);
+		return new Guide(recording.key, travel, needs, player, recordedNames(recording), input, plan, guide, subSteps, emptiedStashes);
 	}
 
 	private static Map<Integer, String> recordedNames(CampaignRecording recording)

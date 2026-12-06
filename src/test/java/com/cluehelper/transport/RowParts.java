@@ -41,6 +41,23 @@ final class RowParts
 	/** The patch objects are multilocs on their transmit varbits; the grown tree is the form they show. */
 	private static final Set<Integer> PLANTED_SPIRIT_TREES = Tables.idSet("planted spirit trees");
 	private static final String BOOK_ROW_PREFIX = "Master scroll book: ";
+	/** Teleports that land anywhere in a place, by name: how far from the catalog's landing tile a landing still counts. */
+	private static final Map<String, Integer> SCATTERED_LANDING_TILES = Map.of("Dorgesh-kaan sphere", 120);
+	/**
+	 * Tabs whose Break goes wherever Toggle last set it, so each row picks the game's own option for its place: the
+	 * catalog names the plain row's place not at all, and the other one differently ("GE"). Seen in the client on
+	 * 2026-12-06: Break, Varrock, Grand Exchange, Use, Toggle.
+	 */
+	private static final Map<String, List<String>> TOGGLED_TAB_OPTIONS = Map.of(
+		"Varrock tablet", List.of("Varrock"),
+		"Varrock tablet: GE", List.of("Grand Exchange"));
+	/**
+	 * The obelisks' destinations as the destination varbit numbers them, from 1, rather than their lines in the list. A
+	 * row's line id is its destination's number.
+	 */
+	private static final List<String> OBELISK_DESTINATIONS = List.of(
+		"Level 44 Wilderness", "Level 27 Wilderness", "Level 35 Wilderness",
+		"Level 13 Wilderness", "Level 19 Wilderness", "Level 50 Wilderness");
 
 	/** The line's colours only mark where the key and the grey part are, to split the line the way the plugin joins it. */
 	private static final String GREY = "<col=bebebe>";
@@ -77,7 +94,9 @@ final class RowParts
 			.spell(isSpell(row) ? spellName(row.getName()) : null)
 			.spellWidget(isSpell(row) ? spellWidget(spellName(row.getName()), row.getRequirements().getBook()) : -1)
 			.scroll(row.getName().startsWith(BOOK_ROW_PREFIX) ? row.getName().substring(BOOK_ROW_PREFIX.length()).split(": ", 2)[0] : null)
-			.opensMenu(menu != null && (OPENS_MENU.matcher(menu).find() || menu.contains(MENU_STEP)));
+			.opensMenu(menu != null && (OPENS_MENU.matcher(menu).find() || menu.contains(MENU_STEP)))
+			.variant(row.getOrigin() == null && row.getCode() == null ? variantKey(row) : null)
+			.landingTiles(SCATTERED_LANDING_TILES.getOrDefault(row.getName(), 0));
 		line(parts, row, menu);
 		if (row.isLocated())
 		{
@@ -132,6 +151,10 @@ final class RowParts
 			parts.line(MenuLine.MINIGAME).lineName(row.getName().replace(MINIGAME_SUFFIX, ""));
 			return;
 		}
+		if (row.getCategory() == Category.WILDERNESS_OBELISK)
+		{
+			parts.lineId(obeliskDestination(row));
+		}
 		String[] cell = menu == null ? new String[]{""} : menu.split(" ", 2);
 		switch (cell[0])
 		{
@@ -156,6 +179,21 @@ final class RowParts
 			default:
 				break;
 		}
+	}
+
+	private static String variantKey(CatalogRow row)
+	{
+		return row.getCategory() + "|" + row.getName() + "|" + row.getDestination() + "|" + row.getRequirements().getBook();
+	}
+
+	private static int obeliskDestination(CatalogRow row)
+	{
+		int at = OBELISK_DESTINATIONS.indexOf(row.getName().substring(row.getName().indexOf(": ") + 2));
+		if (at < 0)
+		{
+			throw new IllegalStateException("no destination number for " + row.getName());
+		}
+		return at + 1;
 	}
 
 	/** The row's object or NPC, with the clicks its catalog line names. */
@@ -484,6 +522,10 @@ final class RowParts
 	/** The options the row's name lists after its item, one per colon. */
 	private static List<String> optionPath(CatalogRow row)
 	{
+		if (TOGGLED_TAB_OPTIONS.containsKey(row.getName()))
+		{
+			return TOGGLED_TAB_OPTIONS.get(row.getName());
+		}
 		String[] parts = row.getName().split(": ");
 		return parts.length < 2 ? List.of() : List.of(parts).subList(1, parts.length);
 	}

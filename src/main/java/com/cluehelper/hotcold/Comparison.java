@@ -1,7 +1,7 @@
 package com.cluehelper.hotcold;
 
 /** "Than last time": the exact Chebyshev distance against the step's previous reading (exact in 93 of 93 recorded readings). */
-public enum Comparison
+enum Comparison
 {
 	WARMER,
 	SAME,

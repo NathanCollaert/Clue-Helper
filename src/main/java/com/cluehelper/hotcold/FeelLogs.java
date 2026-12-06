@@ -53,7 +53,7 @@ public final class FeelLogs
 	}
 
 	/** The most recent step of the tier with a log, or null. */
-	public String latestKey(String tierPrefix)
+	String latestKey(String tierPrefix)
 	{
 		String latest = null;
 		for (String key : steps.keySet())

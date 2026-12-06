@@ -85,7 +85,7 @@ public class CheckLines
 		return m.find() ? Integer.parseInt(m.group(1).replace(",", "")) : null;
 	}
 
-	public static final class Checked
+	static final class Checked
 	{
 		public int charges;
 	}

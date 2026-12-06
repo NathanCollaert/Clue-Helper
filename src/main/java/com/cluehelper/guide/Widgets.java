@@ -19,7 +19,7 @@ public final class Widgets
 	}
 
 	/** The widget and everything under it, depth first. */
-	public static List<Widget> descendants(Widget widget)
+	static List<Widget> descendants(Widget widget)
 	{
 		List<Widget> out = new ArrayList<>();
 		if (widget == null)

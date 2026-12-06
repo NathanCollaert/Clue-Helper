@@ -23,9 +23,6 @@ public class AvailabilityService
 	volatile Catalog catalog = Catalog.EMPTY;
 	@Getter
 	volatile AvailabilitySet carried = AvailabilitySet.EMPTY;
-	/** Empty when no bank counts. */
-	@Getter
-	volatile AvailabilitySet banked = AvailabilitySet.EMPTY;
 	/** Null when no bank counts. */
 	@Getter
 	volatile PlayerSnapshot bankedSnapshot;
@@ -46,7 +43,6 @@ public class AvailabilityService
 			unregister = null;
 		}
 		carried = AvailabilitySet.EMPTY;
-		banked = AvailabilitySet.EMPTY;
 		bankedSnapshot = null;
 	}
 
@@ -75,14 +71,13 @@ public class AvailabilityService
 		}
 		long now = nowMinutes();
 		boolean bankChanged = bankMemory.getVersion() != judgedBankVersion;
-		if (stale || bankChanged || now >= carried.getValidUntilMinute() || now >= banked.getValidUntilMinute())
+		if (stale || bankChanged || now >= carried.getValidUntilMinute())
 		{
 			stale = false;
 			judgedBankVersion = bankMemory.getVersion();
 			AvailabilityEngine engine = new AvailabilityEngine(runes, this::itemName);
 			carried = engine.carried(catalog.getTeleports(), snapshot, now);
 			bankedSnapshot = withBank(snapshot);
-			banked = bankedSnapshot == null ? AvailabilitySet.EMPTY : engine.carried(catalog.getTeleports(), bankedSnapshot, now);
 		}
 	}
 

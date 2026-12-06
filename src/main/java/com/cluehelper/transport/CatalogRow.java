@@ -71,6 +71,13 @@ public class CatalogRow
 	boolean opensMenu;
 	/** Its items teleport nowhere else, so any left click of their own is this teleport. */
 	boolean singleLanding;
+	/**
+	 * Home and minigame rows come once per animation override: the rows that differ only by it share this key. Null for
+	 * a row used where it stands and for a fairy-ring landing.
+	 */
+	String variant;
+	/** A teleport that lands anywhere in a place: how far from the landing tile a landing still counts; 0 for the usual. */
+	int landingTiles;
 
 	public boolean isInHouse()
 	{

@@ -5,7 +5,7 @@ import lombok.*;
 
 /** Core's bands, measured exact for both tiers: Chebyshev distance to the spot's centre. */
 @RequiredArgsConstructor
-public enum Band
+enum Band
 {
 	SHAKING("visibly shaking", 3, 4),
 	INCREDIBLY_HOT("incredibly hot", 29, 29),
@@ -34,7 +34,7 @@ public enum Band
 	}
 
 	/** Tiles from the centre within which a dig finds the casket or the master's enemy. */
-	public static int digRadius(HotColdTier tier)
+	static int digRadius(HotColdTier tier)
 	{
 		return tier == HotColdTier.BEGINNER ? SHAKING.beginnerMax : SHAKING.masterMax;
 	}

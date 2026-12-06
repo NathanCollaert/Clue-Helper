@@ -55,23 +55,36 @@ public final class SceneObjects
 		return at == null ? List.of() : npcs(npc -> offers(npc, option) && npc.getWorldLocation().distanceTo2D(at) <= radius);
 	}
 
-	/** By the names menus show, normalised. */
 	List<NPC> npcsNamed(Set<String> names)
 	{
-		return npcs(npc -> npc.getName() != null && names.contains(MenuLabels.normalise(npc.getName())));
+		return npcs(npc -> isNamed(npc, names));
+	}
+
+	/** By the name menus show, both sides normalised: core's "Ali the Kebab seller" is a menu's "ali the kebab seller". */
+	public static boolean isNamed(NPC npc, Collection<String> names)
+	{
+		String name = MenuLabels.normalise(npc.getName());
+		return !name.isEmpty() && names.stream().map(MenuLabels::normalise).anyMatch(name::equals);
 	}
 
 	List<NPC> npcs(Set<Integer> ids)
 	{
+		return npcs(npcOf(ids));
+	}
+
+	/** One of these NPCs, in any form it shows as. */
+	public Predicate<NPC> npcOf(Set<Integer> ids)
+	{
 		Set<Integer> forms = withNpcForms(ids);
-		return npcs(npc -> isNpcOf(npc, forms));
+		return npc -> forms.contains(npc.getId())
+			|| npc.getTransformedComposition() != null && forms.contains(npc.getTransformedComposition().getId());
 	}
 
 	/**
 	 * The ids with the NPCs their multi-NPC forms show as: a clue's Viggora (6122) is the Mysterious ghost (3455) that
 	 * spawns.
 	 */
-	Set<Integer> withNpcForms(Set<Integer> ids)
+	private Set<Integer> withNpcForms(Set<Integer> ids)
 	{
 		Set<Integer> forms = new HashSet<>(ids);
 		for (int id : ids)
@@ -84,11 +97,6 @@ public final class SceneObjects
 			}
 		}
 		return forms;
-	}
-
-	static boolean isNpcOf(NPC npc, Set<Integer> ids)
-	{
-		return ids.contains(npc.getId()) || npc.getTransformedComposition() != null && ids.contains(npc.getTransformedComposition().getId());
 	}
 
 	List<NPC> npcs(Predicate<NPC> wanted)
@@ -165,7 +173,7 @@ public final class SceneObjects
 	 * By its own id, or any form it can show: a trapdoor (12266) shows as closed (12267) or open (12268), and stays the
 	 * step's while it is open.
 	 */
-	boolean isFormOf(int objectId, Set<Integer> ids)
+	public boolean isFormOf(int objectId, Set<Integer> ids)
 	{
 		if (ids.contains(objectId))
 		{

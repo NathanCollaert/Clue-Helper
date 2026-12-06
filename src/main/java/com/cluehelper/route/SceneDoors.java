@@ -62,12 +62,12 @@ public final class SceneDoors
 	@Inject
 	Client client;
 
-	public void setCarried(Set<Integer> carriedIds)
+	void setCarried(Set<Integer> carriedIds)
 	{
 		carriedLockpick = carriedIds.stream().filter(LOCKPICKS::contains).findFirst().orElse(-1);
 	}
 
-	public void setSaveConsumables(SaveConsumables save)
+	void setSaveConsumables(SaveConsumables save)
 	{
 		lockedDoorTiles = save == SaveConsumables.OFF ? 0 : LOCKPICK_FEE;
 	}
@@ -103,8 +103,8 @@ public final class SceneDoors
 	}
 
 	/**
-	 * Client thread only. A copy of {@code scene}, a capture of {@code view}, with the walls of closed doors cleared and
-	 * the sides they open through recorded. A door that {@code table} crosses by a row (one that shuts behind the
+	 * Client thread only. {@code scene}, a fresh capture of {@code view} that this changes, with the walls of closed doors
+	 * cleared and the sides they open through recorded. A door that {@code table} crosses by a row (one that shuts behind the
 	 * player, its opening animated) stays shut, so its row's time counts.
 	 */
 	public LoadedScene withDoorsOpen(WorldView view, LoadedScene scene, WalkTable table)
@@ -114,7 +114,7 @@ public final class SceneDoors
 			return null;
 		}
 		Tile[][][] tiles = view.getScene().getTiles();
-		int[][][] flags = LoadedScene.copy(scene.getFlags());
+		int[][][] flags = scene.getFlags();
 		int[][][] doorSides = new int[flags.length][][];
 		for (int plane = 0; plane < Math.min(tiles.length, flags.length); plane++)
 		{
@@ -146,12 +146,7 @@ public final class SceneDoors
 	}
 
 	/** Client thread only. A door, web, fence or doorway the path can go through with one click. */
-	public boolean opensOnClick(WallObject wall)
-	{
-		return opensHere(wall);
-	}
-
-	private boolean opensHere(TileObject object)
+	public boolean opensOnClick(TileObject object)
 	{
 		return opens(object.getId()) && !locked.contains(new Door(object.getId(), object.getWorldLocation()));
 	}
@@ -171,7 +166,7 @@ public final class SceneDoors
 		}
 		for (GameObject object : tile.getGameObjects())
 		{
-			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opensHere(object))
+			if (object != null && (object.getConfig() & OBJECT_TYPE_MASK) == DIAGONAL_WALL && opensOnClick(object))
 			{
 				return object;
 			}

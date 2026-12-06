@@ -31,12 +31,12 @@ public class ItemClause
 		/** The varbit after {@code VARBIT_} whose value does without the items (the Viyeldi caves' long rope, tied). */
 		VarCheck var;
 
-		public boolean isUnlock()
+		boolean isUnlock()
 		{
 			return unlock != null;
 		}
 
-		public boolean isQuest()
+		boolean isQuest()
 		{
 			return quest != null;
 		}

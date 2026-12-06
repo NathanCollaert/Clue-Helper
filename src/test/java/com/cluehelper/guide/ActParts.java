@@ -42,14 +42,10 @@ public final class ActParts
 	{
 	}
 
-	/** The acts as the entry holds them: an emote's after its prefix, none for a skill challenge's hand-in. */
+	/** The acts as the entry holds them: an emote's after its prefix. */
 	public static List<SubStep> baked(Step step, StepSource.Entry source)
 	{
 		List<SubStep> acts = actsOf(step, source, false);
-		if (ClueTypes.SKILL.equals(step.getType()))
-		{
-			return List.of();
-		}
 		if (ClueTypes.EMOTE.equals(step.getType()))
 		{
 			acts = acts.subList(acts.size() - 2, acts.size());
@@ -361,15 +357,16 @@ public final class ActParts
 		return SubStep.of(Kind.ACT, "Use " + (handInItems.isEmpty() ? "the item" : String.join(" and ", handInItems)) + " on Falo the Bard");
 	}
 
-	/** Charlie's item is listed by name, as the withdraw and equip steps list theirs. */
+	/** Charlie's item is used on him, as Falo's are: the guide lists it by name, as the withdraw and equip steps list theirs. */
 	private static SubStep handIn(Step step, List<String> handInItems)
 	{
 		if (!"beginner".equals(step.getTier()))
 		{
-			return act("Talk to Sherlock", null);
+			return talkTo(act("Talk to Sherlock", null).toBuilder(), "Sherlock").npcIds(targetNpcs(step)).build();
 		}
-		return handInItems.isEmpty() ? act("Give Charlie the item", null)
-			: SubStep.of(Kind.ACT, "Give Charlie:").items(handInItems).build();
+		SubStep.SubStepBuilder give = handInItems.isEmpty() ? SubStep.of(Kind.ACT, "Give Charlie the item")
+			: SubStep.of(Kind.ACT, "Give Charlie:").items(handInItems);
+		return give.option(USE_OPTION).npcIds(targetNpcs(step)).build();
 	}
 
 	private static List<SubStep> talkThenChallenge(Step step, StepSource.Entry source)

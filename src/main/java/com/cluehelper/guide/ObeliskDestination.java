@@ -20,13 +20,6 @@ final class ObeliskDestination
 {
 	private static final String SET = "Set Destination";
 	private static final String TELEPORT = "Teleport to Destination";
-	/**
-	 * Each value of the destination varbit, from 1, names a destination rather than its line in the list. It reads 0
-	 * for a moment at login and on a hop, before the game sends it, which matches no destination.
-	 */
-	private static final List<String> DESTINATIONS = List.of(
-		"Level 44 Wilderness", "Level 27 Wilderness", "Level 35 Wilderness",
-		"Level 13 Wilderness", "Level 19 Wilderness", "Level 50 Wilderness");
 	/** The jump follows the portal animation within a tick or two. */
 	private static final int LANDING_TICKS = 4;
 	/** An obelisk row's origin is its platform's south-west tile; the pillars stand a tile out from the platform's corners. */
@@ -37,6 +30,10 @@ final class ObeliskDestination
 	Client client;
 	@Inject
 	SceneObjects sceneObjects;
+	/**
+	 * The destination varbit's value, an obelisk row's line id. It reads 0 for a moment at login and on a hop, before the
+	 * game sends it, which matches no row.
+	 */
 	int destination;
 	boolean changed;
 	/** The step's obelisk is activated: Teleport to Destination clicked from afar only walks there, so its pillars tell. */
@@ -44,13 +41,6 @@ final class ObeliskDestination
 	boolean lit;
 	int litTick = ActWatcher.NEVER;
 	int portalTick = ActWatcher.NEVER;
-
-	/** The list line a Set Destination target picks; null for any other target. */
-	static String listLine(MenuTarget target)
-	{
-		List<String> path = target.getPath();
-		return path.size() == 2 && SET.equals(path.get(0)) ? path.get(1) : null;
-	}
 
 	/**
 	 * Teleport to Destination once the obelisks already lead where the target's list line would set them, and nothing
@@ -62,9 +52,8 @@ final class ObeliskDestination
 		{
 			return MenuTarget.NONE;
 		}
-		String line = listLine(target);
-		boolean set = line != null && destination > 0 && destination <= DESTINATIONS.size()
-			&& line.endsWith(DESTINATIONS.get(destination - 1));
+		List<String> path = target.getPath();
+		boolean set = path.size() == 2 && SET.equals(path.get(0)) && destination > 0 && target.getLineId() == destination;
 		return set ? target.toBuilder().path(List.of(TELEPORT)).build() : target;
 	}
 

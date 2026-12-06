@@ -37,7 +37,7 @@ public class GuideBox
 
 	/** What the player is asked to do once, so that what they own counts. */
 	@Value
-	public static class Prompts
+	static class Prompts
 	{
 		boolean openBank;
 		/** The house is known only from the nexus varbits. */
@@ -70,7 +70,7 @@ public class GuideBox
 	}
 
 	/** At the step itself nothing is travelled: no notes about routes. */
-	public GuideBox atTheStep()
+	GuideBox atTheStep()
 	{
 		List<String> kept = notes.stream().filter(note -> !ROUTE_NOTES.contains(note)).collect(toList());
 		return toBuilder().notes(List.copyOf(kept)).build();
@@ -106,7 +106,7 @@ public class GuideBox
 		}
 		if (f2pBook != null)
 		{
-			notes.add("You're on " + bookName(f2pBook) + "; F2P worlds can't change book");
+			notes.add("You're on " + f2pBook.label() + "; F2P worlds can't change book");
 		}
 		notes.addAll(plan.getRequirementNotes());
 		if (prompts.isOpenBank())
@@ -135,11 +135,6 @@ public class GuideBox
 			return text;
 		}
 		return next.getItems().isEmpty() ? text.substring(0, text.length() - 1) : text + " " + String.join(", ", next.getItems());
-	}
-
-	private static String bookName(Book book)
-	{
-		return capitalise(book.name().toLowerCase(Locale.ROOT));
 	}
 
 	private static String capitalise(String text)

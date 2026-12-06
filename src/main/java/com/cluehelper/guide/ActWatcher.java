@@ -7,20 +7,16 @@ import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.util.Text;
 
 /** Client thread only. The events that end an act, each kept with the tick it was last seen. */
 @Singleton
 public class ActWatcher
 {
 	static final int NEVER = Integer.MIN_VALUE;
-	private static final String WITHDRAW_LINE = "You withdraw your items from the STASH unit.";
-	private static final String DEPOSIT_LINE = "You deposit your items into the STASH unit.";
 	private static final String URI = "Uri";
 	/** Uri and the double agents appear beside the player who called them. */
 	private static final int SPAWN_TILES = 5;
@@ -34,8 +30,6 @@ public class ActWatcher
 	Client client;
 	@Inject
 	PlayerModel player;
-	int withdrawTick = NEVER;
-	int depositTick = NEVER;
 	int uriTick = NEVER;
 	int challengeTick = NEVER;
 	int enemyTick = NEVER;
@@ -51,23 +45,6 @@ public class ActWatcher
 	/** The carried box was seen solved while open; a solved box opens solved again. */
 	@Getter(AccessLevel.PACKAGE)
 	boolean boxSolved;
-
-	public void onChatMessage(ChatMessage message)
-	{
-		if (message.getType() != ChatMessageType.GAMEMESSAGE && message.getType() != ChatMessageType.SPAM)
-		{
-			return;
-		}
-		String text = Text.removeTags(message.getMessage());
-		if (WITHDRAW_LINE.equals(text))
-		{
-			withdrawTick = client.getTickCount();
-		}
-		else if (DEPOSIT_LINE.equals(text))
-		{
-			depositTick = client.getTickCount();
-		}
-	}
 
 	/** Call once per tick with the step being guided. */
 	void onGameTick(Step step)
@@ -142,25 +119,17 @@ public class ActWatcher
 			&& Arrays.stream(bulbs).noneMatch(bulb -> bulb.getItemId() == ItemID.TRAIL_LIGHT_UNLIT);
 	}
 
-	/** Items came out of a STASH unit since {@code since} and none went back in after. */
-	boolean holdsStashItems(int since)
-	{
-		return withdrawTick >= since && withdrawTick > depositTick;
-	}
-
 	/** Only the ends this watcher sees as events; the guide checks the others against what the player carries. */
 	boolean isDone(SubStep.Done done, int since)
 	{
 		switch (done)
 		{
-			case STASH_WITHDRAWN:
-				return holdsStashItems(since);
-			case STASH_DEPOSITED:
-				return depositTick >= since;
 			case URI_HERE:
 				return uriTick >= since;
 			case CHALLENGE_ITEM:
 				return challengeTick >= since || challengeCarried;
+			case STASH_WITHDRAWN:
+			case STASH_DEPOSITED:
 			case STEP_CHANGES:
 			case ITEM_CARRIED:
 			case ITEM_GONE:

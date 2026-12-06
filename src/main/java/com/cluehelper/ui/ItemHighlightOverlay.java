@@ -2,10 +2,10 @@ package com.cluehelper.ui;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.*;
+import com.cluehelper.memory.BankMemory;
 import com.cluehelper.step.SubStep;
 import java.awt.Graphics2D;
 import javax.inject.Inject;
-import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
@@ -13,7 +13,7 @@ import net.runelite.client.ui.overlay.WidgetItemOverlay;
 public class ItemHighlightOverlay extends WidgetItemOverlay
 {
 	@Inject
-	Client client;
+	BankMemory bankMemory;
 	@Inject
 	StepGuide guide;
 	@Inject
@@ -54,6 +54,6 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	private boolean isUsedAfterTheBank()
 	{
 		SubStep current = guide.getCurrent();
-		return Widgets.shown(client, InterfaceID.Bankmain.UNIVERSE) && (current == null || !current.isDeposit());
+		return bankMemory.isBankOpen() && (current == null || !current.isDeposit());
 	}
 }

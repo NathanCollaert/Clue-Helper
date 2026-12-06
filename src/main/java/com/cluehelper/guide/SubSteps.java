@@ -64,6 +64,8 @@ public final class SubSteps
 	final Supplier<List<CatalogRow>> catalog;
 	/** For an item's weight and slot; null for one with no stats. */
 	final IntFunction<ItemStats> itemStats;
+	/** The staves that stand in for runes; none before the rune data loads. */
+	final Supplier<Set<Integer>> staves;
 
 	@Inject
 	SubSteps(Client client, PlayerModel player, BankMemory bankMemory, StepNeeds stepNeeds, RoutePlanner routes, CombatGear gear,
@@ -71,7 +73,7 @@ public final class SubSteps
 	{
 		this(client, player::now, bankMemory::onlyInBankedKit, stepNeeds, routes::getStart,
 			risk::atRisk, gear::isWeaponOrArmour, () -> availability.getCatalog().getTeleports(),
-			itemManager::getItemStats);
+			itemManager::getItemStats, () -> player.getRuneModel() == null ? Set.of() : player.getRuneModel().staves());
 	}
 
 	/** Client thread only. The route's legs as sub-steps, then the step's own acts. */
@@ -84,6 +86,7 @@ public final class SubSteps
 		steps = withGearOnArrival(steps);
 		steps = withEntranaDeposits(steps);
 		steps = withRideItemsWorn(route, steps);
+		steps = withStaffWielded(route, steps, step);
 		steps = withWeightCut(route, steps, step);
 		steps = withRiskBanked(route, steps, step);
 		steps = withBankTasksShown(steps);
@@ -144,7 +147,7 @@ public final class SubSteps
 	/** Where the route goes, or with no legs yet the step's targets: a step with spawns outside it (green dragons) may not. */
 	private static int wildernessDepth(Route route, Step step)
 	{
-		List<Leg> legs = route == null ? List.of() : route.getLegs();
+		List<Leg> legs = route.getLegs();
 		Stream<WorldPoint> tiles = legs.isEmpty() ? step.getTargets().stream() : legs.stream().map(Leg::getTo).filter(Objects::nonNull);
 		return tiles.mapToInt(PositionRules::wildernessLevel).max().orElse(0);
 	}
@@ -209,7 +212,7 @@ public final class SubSteps
 
 	private double withdrawnWeight(Route route)
 	{
-		return route == null ? 0 : route.getWithdraw().stream().mapToDouble(use -> carriedWeight(use.getItemId(), use.getQuantity())).sum();
+		return route.getWithdraw().stream().mapToDouble(use -> carriedWeight(use.getItemId(), use.getQuantity())).sum();
 	}
 
 	/** Teleport items and gear go only when nothing else is enough. */
@@ -443,6 +446,26 @@ public final class SubSteps
 	}
 
 	/**
+	 * A task cast on a staff's runes (enchanting dragonstone) wields the staff the route brings first, as a line of its
+	 * own: the one withdrawn, else the one carried, as the plan counts only that staff's runes. None when it brings runes
+	 * instead or the staff is wielded already.
+	 */
+	private List<SubStep> withStaffWielded(Route route, List<SubStep> steps, Step step)
+	{
+		PlayerSnapshot player = snapshot.get();
+		Set<Integer> withdrawn = withdrawnIds(route);
+		Set<Integer> stepStaves = staves.get().stream().filter(id -> StepHighlights.isStepItem(step, id)).collect(toUnmodifiableSet());
+		if (stepStaves.stream().anyMatch(player.getWorn()::containsKey))
+		{
+			return steps;
+		}
+		Set<Integer> withdrawnStaff = stepStaves.stream().filter(withdrawn::contains).collect(toUnmodifiableSet());
+		Set<Integer> staff = !withdrawnStaff.isEmpty() ? withdrawnStaff
+			: stepStaves.stream().filter(player.getInventory()::containsKey).collect(toUnmodifiableSet());
+		return staff.isEmpty() ? steps : withBefore(steps, sub -> sub.isTask() ? List.of(equip(staff, withdrawn)) : List.of());
+	}
+
+	/**
 	 * Each of the row's must-be-worn clauses, as its items, that the player wears none of and cannot do without (the
 	 * Lumbridge elite diary lets them use fairy rings with no staff).
 	 */
@@ -462,7 +485,7 @@ public final class SubSteps
 
 	private static Set<Integer> withdrawnIds(Route route)
 	{
-		return route == null ? Set.of() : route.getWithdraw().stream().map(ItemUse::getItemId).collect(toSet());
+		return route.getWithdraw().stream().map(ItemUse::getItemId).collect(toSet());
 	}
 
 	/** Each sub-step, with the ones {@code before} gives for it ahead of it. */
@@ -490,7 +513,7 @@ public final class SubSteps
 	/** The ship or a balloon: every row landing on Entrana. */
 	private static boolean isEntranaCrossing(SubStep step)
 	{
-		return step.getKind() == Kind.TELEPORT && step.getRow() != null && ENTRANA.equals(step.getRow().getPick());
+		return step.getKind() == Kind.TELEPORT && ENTRANA.equals(step.getRow().getPick());
 	}
 
 	private SubStep entranaDeposit(Set<Integer> banned)
@@ -526,7 +549,7 @@ public final class SubSteps
 	}
 
 	/** The step's items wait in its filled STASH unit, and the player has none of them on. */
-	public boolean takeFromStash(Step step)
+	boolean takeFromStash(Step step)
 	{
 		if (step == null || step.getData().getStash() == null)
 		{
@@ -544,7 +567,7 @@ public final class SubSteps
 	{
 		PlanStart from = start.get();
 		boolean fromHere = from != null && PositionRules.near(leg.getFrom(), from.getTile(), START_DRIFT_TILES);
-		Exit seen = from != null && from.getKind() == PlanStart.Kind.SCENE && fromHere ? from.getWalk().firstExitTo(leg.getTo()) : null;
+		Exit seen = from != null && from.getKind() == PlanStart.Kind.SCENE && fromHere ? from.getWalk().exitTo(leg.getTo()) : null;
 		List<Exit> exits = new ArrayList<>(leg.getExits());
 		if (seen != null)
 		{
@@ -801,7 +824,7 @@ public final class SubSteps
 	}
 
 	/** The step's way in, when the player is on it: near its start, any floor, and not yet inside. */
-	public static SubStep goingIn(Step step, WorldPoint at)
+	static SubStep goingIn(Step step, WorldPoint at)
 	{
 		StepIndex.WayIn way = step == null ? null : step.getData().getWayIn();
 		boolean byStart = way != null && at != null && way.getTile() != null && at.distanceTo2D(way.getTile()) <= ON_WAY_IN_TILES;
@@ -816,7 +839,7 @@ public final class SubSteps
 	private static boolean boardedThere(Leg next)
 	{
 		return next != null && (next.getKind() == Leg.Kind.FAIRY_RING || next.getKind() == Leg.Kind.BANK
-			|| next.getKind() == Leg.Kind.TELEPORT && next.getRow() != null && next.getRow().isLocated() && !next.getRow().isInHouse());
+			|| next.getKind() == Leg.Kind.TELEPORT && next.getRow().isLocated() && !next.getRow().isInHouse());
 	}
 
 	/** The lectern makes again the tablet the player last made there in one click: the task's tablet skips its list. */
@@ -1050,12 +1073,12 @@ public final class SubSteps
 
 	/** Client thread only. Weapons and armour as the Entrana monks see them: any attack, defence or strength bonus. */
 	@Singleton
-	public static class CombatGear
+	static class CombatGear
 	{
 		@Inject
 		ItemManager itemManager;
 
-		public boolean isWeaponOrArmour(int itemId)
+		boolean isWeaponOrArmour(int itemId)
 		{
 			ItemStats stats = itemManager.getItemStats(itemId);
 			ItemEquipmentStats bonuses = stats == null || !stats.isEquipable() ? null : stats.getEquipment();

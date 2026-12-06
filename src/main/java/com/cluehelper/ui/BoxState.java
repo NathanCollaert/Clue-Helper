@@ -4,7 +4,7 @@ import lombok.*;
 
 @Getter
 @RequiredArgsConstructor
-public enum BoxState
+enum BoxState
 {
 	/** No clue to guide: none open or not read yet, the Clue Scroll plugin off, or the plugin dormant. */
 	NO_CLUE(null, null),
@@ -23,7 +23,7 @@ public enum BoxState
 	 * While the Clue Scroll plugin shows a clue, and after the last one while its STASH items are owed: the guide's
 	 * steps are on screen.
 	 */
-	public boolean showsRoutes()
+	boolean showsRoutes()
 	{
 		return this == WORKING || this == ROUTES || this == PUT_BACK;
 	}

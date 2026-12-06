@@ -10,7 +10,7 @@ import net.runelite.client.config.ConfigManager;
 
 /** Client thread only. The {@code CHARGES_*_QUANTITY} varbits are never a source: they always read 0. */
 @Singleton
-public class ChargeReader
+class ChargeReader
 {
 	private static final String ITEM_CHARGES_GROUP = "itemCharge";
 	private static final Pattern CHARGES_IN_NAME = Pattern.compile("\\s?\\(t?(\\d+)\\)$");

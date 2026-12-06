@@ -80,14 +80,14 @@ class TravelWatcher
 		{
 			travelClickTick = client.getTickCount();
 		}
-		if (current == null || current.getKind() != Kind.TELEPORT || current.getRow() == null)
+		if (current == null || current.getKind() != Kind.TELEPORT)
 		{
 			return;
 		}
 		boolean onItem = (target.getItemIds().contains(event.getItemId())
 			|| target.getItemNames().contains(MenuLabels.normalise(event.getMenuTarget())))
 			&& menuLines.isTeleportClick(target, Text.removeTags(event.getMenuOption()));
-		boolean onObject = StepGuide.isObjectClick(event) && target.getObjectIds().contains(event.getId());
+		boolean onObject = StepGuide.isObjectClick(event) && sceneObjects.isFormOf(event.getId(), target.getObjectIds());
 		boolean onMapButton = menuLines.isMapButton(target, event.getWidget());
 		if ((onItem || onObject || onMapButton) && !current.getRow().isOpensMenu())
 		{
@@ -99,7 +99,7 @@ class TravelWatcher
 	void onChatMessage(ChatMessage message, SubStep current)
 	{
 		boolean gameLine = message.getType() == ChatMessageType.GAMEMESSAGE || message.getType() == ChatMessageType.MESBOX;
-		if (gameLine && current != null && current.getKind() == Kind.TELEPORT && current.getRow() != null)
+		if (gameLine && current != null && current.getKind() == Kind.TELEPORT)
 		{
 			teleportRefusal.onGameLine(current.getRow().getName(), client.getTickCount());
 		}

@@ -12,7 +12,7 @@ public class VarCheck
 	}
 
 	@RequiredArgsConstructor
-	public enum Op
+	enum Op
 	{
 		EQUAL("="), GREATER(">"), SMALLER("<"), BIT_SET("&"),
 		/** The var holds the epoch minute a cooldown started; it passes once more than {@code value} minutes have gone by. */
@@ -47,7 +47,7 @@ public class VarCheck
 	}
 
 	/** The first epoch minute a failing cooldown passes; {@link Long#MAX_VALUE} for every other clause. */
-	public long passesFrom(int current)
+	long passesFrom(int current)
 	{
 		return op == Op.COOLDOWN_MINUTES ? (long) current + value + 1 : Long.MAX_VALUE;
 	}

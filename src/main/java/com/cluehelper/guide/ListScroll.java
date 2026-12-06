@@ -35,10 +35,11 @@ public class ListScroll
 	/** Run every frame, so a list the game builds after it opens is scrolled once its row is there. */
 	public void refresh()
 	{
+		MenuTarget target = guide.getHighlights().getMenuTarget();
 		boolean listOpen = scrollTo(InterfaceID.FairyringsLog.CONTENTS, InterfaceID.FairyringsLog.SCROLLBAR, this::fairyLogRow)
-			|| scrollTo(InterfaceID.Minigames.MINIGAMES, InterfaceID.Minigames.SCROLLBAR, this::minigameCard)
+			|| scrollTo(InterfaceID.Minigames.MINIGAMES, InterfaceID.Minigames.SCROLLBAR, () -> menuLines.minigameCard(target))
 			|| scrollTo(InterfaceID.TeletabsCraftIf.TABLETS_SCROLL_LAYER, InterfaceID.TeletabsCraftIf.TABLETS_SCROLLBAR, guide::getListedTablet)
-			|| scrollTo(InterfaceID.TelenexusTeleport.SCROLLING1, InterfaceID.TelenexusTeleport.SCROLLBAR1, this::nexusLine);
+			|| scrollTo(InterfaceID.TelenexusTeleport.SCROLLING1, InterfaceID.TelenexusTeleport.SCROLLBAR1, () -> menuLines.nexusLine(target));
 		if (!listOpen)
 		{
 			scrolledRow = NONE;
@@ -96,15 +97,5 @@ public class ListScroll
 	{
 		String search = client.getVarcStrValue(VarClientID.FAIRYRINGS_SEARCHSTRING);
 		return search != null && !search.isBlank();
-	}
-
-	private Widget minigameCard()
-	{
-		return menuLines.minigameCard(guide.getHighlights().getMenuTarget());
-	}
-
-	private Widget nexusLine()
-	{
-		return menuLines.nexusLine(guide.getHighlights().getMenuTarget());
 	}
 }

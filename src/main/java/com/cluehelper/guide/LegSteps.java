@@ -16,8 +16,6 @@ final class LegSteps
 	/** A feel's information depends on its exact tile, so the walk ends on the marker. */
 	private static final int PROBE_ARRIVE_TILES = 0;
 	private static final String CODE_SEPARATOR = "-";
-	/** Teleports that land anywhere in a place, by name: how far from the catalog's landing tile a landing still counts. */
-	private static final Map<String, Integer> SCATTERED_LANDING_TILES = Map.of("Dorgesh-kaan sphere", 120);
 	static final String WITHDRAW = "Withdraw from the bank:";
 
 	private LegSteps()
@@ -137,7 +135,7 @@ final class LegSteps
 		CatalogRow row = leg.getRow();
 		WorldPoint standsAt = row.isLocated() && !row.isInHouse() ? leg.getFrom() : null;
 		return SubStep.of(Kind.TELEPORT, travelLine(row, key(row, house))).detail(row.getDetail())
-			.waypoint(standsAt).goal(leg.getTo()).radius(SCATTERED_LANDING_TILES.getOrDefault(row.getName(), SubSteps.LANDING_TILES))
+			.waypoint(standsAt).goal(leg.getTo()).radius(row.getLandingTiles() > 0 ? row.getLandingTiles() : SubSteps.LANDING_TILES)
 			.row(row).build();
 	}
 

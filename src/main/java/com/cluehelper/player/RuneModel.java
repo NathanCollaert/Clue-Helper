@@ -42,7 +42,7 @@ public final class RuneModel
 	}
 
 	/** -1 for an unknown pouch type. */
-	public int pouchRune(int pouchType)
+	int pouchRune(int pouchType)
 	{
 		return pouchRunes.getOrDefault(pouchType, -1);
 	}

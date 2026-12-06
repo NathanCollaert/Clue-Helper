@@ -126,8 +126,9 @@ public final class WalkLoader
 		json.put("gates", gates);
 		json.put("banks", banks);
 		json.put("rowsByOrigin", rowsByOrigin());
-		json.put("rowIsExit", rowIsExit(exits));
-		json.put("exits", exits);
+		Map<Integer, Exit> exitsByRow = exitsByRow(exits);
+		json.put("rowIsExit", rowIsExit(exitsByRow));
+		json.put("exits", exitsByRow);
 		json.put("rowObjects", rowObjects);
 		json.put("rowObjectsAt", rowObjectsAt(rowObjects));
 		json.put("slashGate", slashGate(rowObjects));
@@ -359,13 +360,24 @@ public final class WalkLoader
 		return rows;
 	}
 
-	private boolean[] rowIsExit(Map<Long, Exit> exits)
+	private Map<Integer, Exit> exitsByRow(Map<Long, Exit> exits)
 	{
-		boolean[] isExit = new boolean[rowOrigin.length];
+		Map<Integer, Exit> byRow = new TreeMap<>();
 		for (int row = 0; row < rowOrigin.length; row++)
 		{
-			isExit[row] = exits.containsKey(WalkTable.exitKey(rowOrigin[row], rowDest[row]));
+			Exit exit = exits.get(WalkTable.exitKey(rowOrigin[row], rowDest[row]));
+			if (exit != null)
+			{
+				byRow.put(row, exit);
+			}
 		}
+		return byRow;
+	}
+
+	private boolean[] rowIsExit(Map<Integer, Exit> exitsByRow)
+	{
+		boolean[] isExit = new boolean[rowOrigin.length];
+		exitsByRow.keySet().forEach(row -> isExit[row] = true);
 		return isExit;
 	}
 

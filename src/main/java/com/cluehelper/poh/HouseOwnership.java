@@ -36,7 +36,7 @@ public final class HouseOwnership
 	long pendingAt;
 
 	/** Only clicks outside a house count: inside, a stranger's portal offers the owner's options. */
-	public void observeClick(String option, String target)
+	void observeClick(String option, String target)
 	{
 		if (inHouse)
 		{
@@ -100,7 +100,7 @@ public final class HouseOwnership
 	}
 
 	/** One-way: build mode can prove "mine", never "not mine". */
-	public void buildModeSeen()
+	void buildModeSeen()
 	{
 		if (inHouse)
 		{
@@ -108,7 +108,7 @@ public final class HouseOwnership
 		}
 	}
 
-	public void startedInside(boolean buildMode)
+	void startedInside(boolean buildMode)
 	{
 		inHouse = true;
 		pending = Entry.UNKNOWN;

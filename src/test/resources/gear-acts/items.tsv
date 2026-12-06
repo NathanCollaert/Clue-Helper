@@ -152,12 +152,14 @@
 1379	Staff	3	|Wield|||Drop
 1381	Staff of air	3	|Wield|||Drop
 1383	Staff of water	3	|Wield|||Drop
+1385	Staff of earth	3	|Wield|||Drop
 1391	Battlestaff	3	|Wield|||Drop
 1393	Fire battlestaff	3	|Wield|||Drop
 1395	Water battlestaff	3	|Wield|||Drop
 1397	Air battlestaff	3	|Wield|||Drop
 1399	Earth battlestaff	3	|Wield|||Drop
 1401	Mystic fire staff	3	|Wield|||Drop
+1403	Mystic water staff	3	|Wield|||Drop
 1405	Mystic air staff	3	|Wield|||Drop
 1407	Mystic earth staff	3	|Wield|||Drop
 1409	Iban's staff	3	|Wield||Check|Drop
@@ -344,7 +346,12 @@
 4587	Dragon scimitar	3	|Wield|||Drop
 4657	Ring of visibility	12	|Wear|||Destroy
 4675	Ancient staff	3	|Wield|||Drop
+4694	Steam rune	-1	||||Drop
+4695	Mist rune	-1	||||Drop
+4696	Dust rune	-1	||||Drop
 4697	Smoke rune	-1	||||Drop
+4698	Mud rune	-1	||||Drop
+4699	Lava rune	-1	||||Drop
 4708	Ahrim's hood	0	|Wear|Check||Drop
 4710	Ahrim's staff	3	|Wield|Check||Drop
 4712	Ahrim's robetop	4	|Wear|Check||Drop
@@ -520,6 +527,8 @@
 6522	Toktz-xil-ul	3	|Wield|||Drop
 6524	Toktz-ket-xil	5	|Wield|||Drop
 6528	Tzhaar-ket-om	3	|Wield|||Drop
+6562	Mud battlestaff	3	|Wield|||Drop
+6563	Mystic mud staff	3	|Wield|||Drop
 6568	Obsidian cape	1	|Wear|||Drop
 6570	Fire cape	1	|Wear|||Drop
 6707	Camulet	2	|Wear|Check-charge|Rub|Drop
@@ -660,6 +669,8 @@
 11283	Dragonfire shield	5	|Wield|Inspect|Empty|Drop
 11334	Fish offcuts	-1	||||Drop
 11664	Void ranger helm	0	|Wear|||Drop
+11787	Steam battlestaff	3	|Wield|||Drop
+11789	Mystic steam staff	3	|Wield|||Drop
 11804	Bandos godsword	3	|Wield|Dismantle||Drop
 11806	Saradomin godsword	3	|Wield|Dismantle||Drop
 11808	Zamorak godsword	3	|Wield|Dismantle||Drop
@@ -743,6 +754,8 @@
 12774	Frozen abyssal whip	3	|Wield|||Drop
 12785	Ring of wealth (i)	12	|Wear|Features|Rub|Drop
 12788	Magic shortbow (i)	3	|Wield|||Drop
+12795	Steam battlestaff	3	|Wield|||Revert
+12796	Mystic steam staff	3	|Wield|||Revert
 12797	Dragon pickaxe	3	|Wield|||Revert
 12809	Saradomin's blessed sword	3	|Wield|Check||Revert
 12821	Spectral spirit shield	5	|Wield|||Drop
@@ -911,6 +924,10 @@
 20657	Ring of suffering (ri)	12	|Wear|Uncharge|Check|Recoil settings
 20706	Pyromancer robe	7	|Wear|||Drop
 20714	Tome of Fire	5	|Wield|Check|Pages|Drop
+20730	Mist battlestaff	3	|Wield|||Drop
+20733	Mystic mist staff	3	|Wield|||Drop
+20736	Dust battlestaff	3	|Wield|||Drop
+20739	Mystic dust staff	3	|Wield|||Drop
 20786	Ring of wealth (i5)	12	|Wear|Features|Rub|Drop
 20787	Ring of wealth (i4)	12	|Wear|Features|Rub|Drop
 20788	Ring of wealth (i3)	12	|Wear|Features|Rub|Drop
@@ -947,6 +964,7 @@
 21177	Expeditious bracelet	9	|Wear|Check|Break|Drop
 21183	Bracelet of slaughter	9	|Wear|Check|Break|Drop
 21198	Lava battlestaff	3	|Wield|||Revert
+21200	Mystic lava staff	3	|Wield|||Revert
 21264	Purple slayer helmet	0	|Wear|Check|Disassemble|Drop
 21266	Purple slayer helmet (i)	0	|Wear|Check|Disassemble|Drop
 21268	Slayer ring (eternal)	12	Wear|Rub|Teleport|Check|Drop
@@ -1085,6 +1103,7 @@
 25551	Golden prospector jacket	4	|Wear|||Drop
 25553	Golden prospector legs	7	|Wear|||Drop
 25555	Golden prospector boots	10	|Wear|||Drop
+25574	Tome of water	5	|Wield|Check|Pages|Drop
 25592	Spirit angler headband	0	|Wear|||Drop
 25594	Spirit angler top	4	|Wear|||Drop
 25596	Spirit angler waders	7	|Wear|||Drop

@@ -80,7 +80,7 @@ public final class WalkGates
 	}
 
 	/** For an entry no walk takes, each of its gated ways as the gates that shut it: the full path's, then the alternative's. */
-	public List<List<Requirements>> shutWays(int entry)
+	List<List<Requirements>> shutWays(int entry)
 	{
 		if (cost(entry) != WalkTable.NO_PATH)
 		{
@@ -117,7 +117,7 @@ public final class WalkGates
 	}
 
 	/** Each gate's stored items, sorted, once per distinct set. */
-	public List<int[]> storedGateTools()
+	List<int[]> storedGateTools()
 	{
 		Map<String, int[]> tools = new LinkedHashMap<>();
 		for (int g = 1; g < gateWithdraw.length; g++)
@@ -131,7 +131,7 @@ public final class WalkGates
 	}
 
 	/** The webs' gate passes: on a snapshot without a bank, only a carried or worn blade passes it. */
-	public boolean canSlash()
+	boolean canSlash()
 	{
 		return gatePass[table.getSlashGate()];
 	}

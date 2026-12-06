@@ -72,7 +72,7 @@ final class Acts
 	private static List<SubStep> actsOf(Step step, boolean takeFromStash, List<String> handInItems)
 	{
 		List<SubStep> baked = step.getData().getActs().stream().map(act -> named(step, act)).collect(toUnmodifiableList());
-		if (step.getWaypointAct() != null || baked.isEmpty() && !ClueTypes.SKILL.equals(step.getType()))
+		if (step.getWaypointAct() != null || baked.isEmpty())
 		{
 			return List.of(act(step));
 		}
@@ -84,7 +84,8 @@ final class Acts
 				return handInItems.isEmpty() ? baked
 					: List.of(baked.get(0).toBuilder().text("Use " + String.join(" and ", inLine(handInItems)) + " on Falo the Bard").detail(null).build());
 			case ClueTypes.SKILL:
-				return List.of(handIn(step, handInItems));
+				return handInItems.isEmpty() || !"beginner".equals(step.getTier()) ? baked
+					: List.of(baked.get(0).toBuilder().text("Give Charlie:").items(handInItems).build());
 			default:
 				return baked;
 		}
@@ -189,17 +190,6 @@ final class Acts
 			.done(SubStep.Done.WORN).tab(SubStep.Tab.INVENTORY).build();
 	}
 
-	/** Charlie's item is listed by name, as the withdraw and equip steps list theirs. */
-	private static SubStep handIn(Step step, List<String> handInItems)
-	{
-		if (!"beginner".equals(step.getTier()))
-		{
-			return SubStep.of(Kind.ACT, "Talk to Sherlock").build();
-		}
-		return handInItems.isEmpty() ? SubStep.of(Kind.ACT, "Give Charlie the item").build()
-			: SubStep.of(Kind.ACT, "Give Charlie:").items(handInItems).build();
-	}
-
 	/**
 	 * The talk that handed over a box while the box is carried: the box to open, nothing to click while it is open (core
 	 * solves it), then the talk again once it is solved.
@@ -211,6 +201,6 @@ final class Acts
 			return talk.toBuilder().text(talk.getText() + " again").build();
 		}
 		return open ? SubStep.of(Kind.ACT, "Solve the " + box).build()
-			: talk.toBuilder().text("Open the " + box).actItemNamed(box).option(null).npcNames(Set.of()).npcIds(Set.of()).build();
+			: talk.toBuilder().text("Open the " + box).actItemNamed(box).actOption(StepHighlights.OPEN_OPTION).option(null).npcNames(Set.of()).npcIds(Set.of()).build();
 	}
 }

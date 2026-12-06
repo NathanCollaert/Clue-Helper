@@ -15,7 +15,7 @@ import static java.util.stream.Collectors.*;
  */
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @FieldDefaults(level = AccessLevel.PACKAGE)
-public final class Hypotheses
+final class Hypotheses
 {
 	/** 133 of 140 cache centres equal core's, so a spot's prior sits mostly on its centre. */
 	private static final double CENTRE_SHARE = 0.5;
@@ -191,13 +191,13 @@ public final class Hypotheses
 		return centre ? CENTRE_SHARE : (1 - CENTRE_SHARE) / (side * side - 1);
 	}
 
-	public boolean isExact()
+	boolean isExact()
 	{
 		return misses == 0;
 	}
 
 	/** Each kept spot's share of the posterior, largest first, ties in spot order. */
-	public Map<String, Double> spotShares()
+	Map<String, Double> spotShares()
 	{
 		double[] mass = spotMasses();
 		List<Integer> order = new ArrayList<>();
@@ -217,7 +217,7 @@ public final class Hypotheses
 		return shares;
 	}
 
-	public List<Spot> keptSpots()
+	List<Spot> keptSpots()
 	{
 		return spotShares().keySet().stream().map(this::spot).collect(toList());
 	}
@@ -232,7 +232,7 @@ public final class Hypotheses
 	 * it from anywhere, while any other tile is reached only from within the loaded scene. Otherwise the tile nearest,
 	 * by Chebyshev, to the farthest kept tile: a dig there covers them all if any tile does.
 	 */
-	public WorldPoint digTile(String spotName)
+	WorldPoint digTile(String spotName)
 	{
 		Spot target = spot(spotName);
 		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE;

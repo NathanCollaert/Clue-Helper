@@ -5,7 +5,7 @@ import java.util.List;
 import static java.util.stream.Collectors.*;
 
 /** Core's spots, as the step data bakes them from its enum, never from its solver. */
-public final class Spots
+final class Spots
 {
 	private Spots()
 	{

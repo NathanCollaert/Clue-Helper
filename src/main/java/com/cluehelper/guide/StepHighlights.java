@@ -6,11 +6,11 @@ import com.cluehelper.player.*;
 import com.cluehelper.step.*;
 import com.cluehelper.transport.*;
 import java.util.*;
+import java.util.stream.Stream;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.api.gameval.ObjectID;
 import static java.util.stream.Collectors.*;
 import com.cluehelper.step.SubStep.Tab;
 
@@ -28,13 +28,7 @@ final class StepHighlights
 	private static final String USE_OPTION = "Use";
 	static final String BANK_OPTION = "Bank";
 	private static final String CAST_OPTION = "Cast";
-	private static final String CLOSE_OPTION = "Close";
 	private static final Set<Integer> FAIRY_RING_OBJECTS = Tables.idSet("fairy ring objects");
-	/** The house's spiritual fairy tree lists its ring options above "Tree", so a left click never opens the tree list. */
-	private static final Set<Integer> NOT_FILLED_UNHOVERED = Set.of(ObjectID.POH_SPIRIT_RING, ObjectID.LEAGUE_5_POH_SPIRIT_RING,
-		ObjectID.XMAS20_POH_SPIRIT_RING);
-	/** Left clicks of teleport items that don't teleport. */
-	private static final Set<String> NOT_TELEPORTS = Set.copyOf(Tables.keys("not teleports"));
 
 	@Inject
 	Client client;
@@ -46,6 +40,8 @@ final class StepHighlights
 	LeftClicks leftClicks;
 	@Inject
 	RowTargets rowTargets;
+	@Inject
+	ItemClicks itemClicks;
 	@Inject
 	TaskActs taskActs;
 	@Inject
@@ -158,11 +154,9 @@ final class StepHighlights
 			return objects;
 		}
 		String objectOption = shown.getObjectOption();
-		// Filled until a hover shows otherwise: most left clicks do the step, and a hover is kept for later sessions
 		if (objectOption != null)
 		{
-			return objects.stream().filter(object -> isFilledUnhovered(object) || leftClicks.isLeftClick(object, objectOption))
-				.collect(toUnmodifiableList());
+			return objects.stream().filter(object -> leftClicks.does(object, objectOption)).collect(toUnmodifiableList());
 		}
 		MenuTarget menuTarget = shown.getMenuTarget();
 		boolean ring = menuTarget.getLine() == MenuLine.FAIRY_CODE && menuTarget.getLineKey() != null;
@@ -170,41 +164,10 @@ final class StepHighlights
 		String label = shown.getOneClickLabel();
 		boolean houseList = menuTarget.getLine() == MenuLine.NEXUS || menuTarget.getLine() == MenuLine.BOX;
 		return objects.stream()
-			.filter(object -> isFilledUnhovered(object) || (ring ? ringGoesTo(leftClicks.object(object), menuTarget.getLineKey())
-				: oneClickTo(leftClicks.object(object), label, firstClick) || isOpenedAlready(object, firstClick)
-				|| houseList && MenuLabels.isOpener(leftClicks.object(object))))
+			.filter(object -> ring ? ringGoesTo(leftClicks.object(object), menuTarget.getLineKey())
+				: oneClickTo(object, label, firstClick) || leftClicks.goesThroughOpened(object.getId(), leftClicks.object(object), firstClick)
+				|| houseList && MenuLabels.isOpener(leftClicks.object(object)))
 			.collect(toUnmodifiableList());
-	}
-
-	/** Someone opened it already, so its left click now goes on through it ("Go-down" on an open trapdoor), unless it shuts it. */
-	private boolean isOpenedAlready(TileObject object, String firstClick)
-	{
-		return OPEN_OPTION.equalsIgnoreCase(firstClick) && !leftClicks.offers(object, OPEN_OPTION)
-			&& !CLOSE_OPTION.equalsIgnoreCase(leftClicks.object(object));
-	}
-
-	/** An object with no left click but Walk here (only a fifth option) is never filled. */
-	private boolean isFilledUnhovered(TileObject object)
-	{
-		return !leftClicks.isLearned(object) && !NOT_FILLED_UNHOVERED.contains(object.getId()) && leftClicks.object(object) != null;
-	}
-
-	/**
-	 * The act's items whose left click does the act: put on, taken off (a Max cape left-clicking "Home" isn't), the act's
-	 * own option (Drop), else all.
-	 */
-	private Set<Integer> actItemFill(SubStep act)
-	{
-		if (act.getActOption() != null)
-		{
-			return act.getActItems().stream().filter(id -> act.getActOption().equalsIgnoreCase(leftClicks.item(id))).collect(toUnmodifiableSet());
-		}
-		if (takesOff(act))
-		{
-			return act.getActItems().stream().filter(leftClicks::removes).collect(toUnmodifiableSet());
-		}
-		return act.getDone() == SubStep.Done.WORN ? act.getActItems().stream().filter(leftClicks::wears).collect(toUnmodifiableSet())
-			: act.getActItems();
 	}
 
 	private boolean takesOff(SubStep act)
@@ -212,24 +175,22 @@ final class StepHighlights
 		return act.getDone() == SubStep.Done.SLOTS_EMPTY || isAllWornAlready(act);
 	}
 
-	/** Booths and chests whose left click opens the bank: "Bank", or "Use" on a chest. */
+	/** Booths and chests whose left click opens the bank: "Bank", or "Use" on a chest that has no Bank. */
 	List<TileObject> fillBanks(List<TileObject> banks)
 	{
-		return banks.stream().filter(bank -> leftClicks.isLeftClick(bank, BANK_OPTION) || leftClicks.isLeftClick(bank, USE_OPTION))
+		return banks.stream().filter(bank -> leftClicks.does(bank, leftClicks.offers(bank, BANK_OPTION) ? BANK_OPTION : USE_OPTION))
 			.collect(toUnmodifiableList());
 	}
 
 	/** Bankers whose left click is "Bank": "Talk-to" until a swap puts it first. */
 	List<NPC> fillBankers(List<NPC> bankers)
 	{
-		return bankers.stream().filter(banker -> BANK_OPTION.equalsIgnoreCase(leftClicks.npc(banker))).collect(toUnmodifiableList());
+		return bankers.stream().filter(banker -> leftClicks.does(banker, BANK_OPTION)).collect(toUnmodifiableList());
 	}
 
 	List<NPC> fillNpcs(List<NPC> npcs, String npcOption)
 	{
-		return npcOption == null ? List.of()
-			: npcs.stream().filter(npc -> !leftClicks.isLearned(npc) || npcOption.equalsIgnoreCase(leftClicks.npc(npc)))
-				.collect(toUnmodifiableList());
+		return npcs.stream().filter(npc -> leftClicks.does(npc, npcOption)).collect(toUnmodifiableList());
 	}
 
 	/** The ground item the sub-step picks up: a dropped key, or the rocks part way into the Mogre Camp. */
@@ -253,16 +214,7 @@ final class StepHighlights
 		}
 		if (!current.getActItems().isEmpty() && !waitsForDepositBox(current) && isAtWaypoint(current))
 		{
-			boolean takesOff = takesOff(current);
-			// Deposited items are clicked in the deposit box, which shows the inventory and worn items itself
-			boolean deposits = current.getDone() == SubStep.Done.ITEMS_GONE;
-			shown.items(current.getActItems()).fillItems(actItemFill(current))
-				.tab(takesOff ? Tab.EQUIPMENT : deposits ? Tab.NONE : Tab.INVENTORY);
-			if (takesOff || current.getActOption() != null)
-			{
-				return shown.menuTarget(rowTargets.items(current.getActItems(), takesOff ? REMOVE_OPTION : current.getActOption())).build();
-			}
-			return (current.getDone() == SubStep.Done.WORN ? shown.menuTarget(wearTargets(current.getActItems())) : shown).build();
+			return actItems(shown, current).build();
 		}
 		if (usesItemOnNpc(current, step))
 		{
@@ -273,6 +225,33 @@ final class StepHighlights
 			shown.menuTarget(withStageDialogue(current));
 		}
 		return withOneClick(shown.build(), current);
+	}
+
+	/** Taken off (gear counting against a bonus), deposited, or clicked with the act's own option or put on. */
+	private Highlights.HighlightsBuilder actItems(Highlights.HighlightsBuilder shown, SubStep act)
+	{
+		Set<Integer> items = act.getActItems();
+		if (takesOff(act))
+		{
+			return itemClicks.show(shown, items, Container.WORN, id -> REMOVE_OPTION);
+		}
+		if (act.getDone() == SubStep.Done.ITEMS_GONE)
+		{
+			// The deposit box and the open bank show the items themselves, and deposit whichever is left-clicked
+			return shown.items(items).fillItems(items).tab(Tab.NONE);
+		}
+		return itemClicks.show(shown, items, Container.INVENTORY, id -> actItemOption(act, id));
+	}
+
+	/** What a click on the act's item must do: the act's own option (Drop), else put it on; null when the act names none. */
+	private String actItemOption(SubStep act, int itemId)
+	{
+		if (act.getActOption() != null)
+		{
+			return act.getActOption();
+		}
+		boolean putsOn = act.getDone() == SubStep.Done.WORN && player.inventoryIds().contains(itemId);
+		return putsOn ? leftClicks.wearOption(itemId) : null;
 	}
 
 	/** A line at a marked tile (a feel, a drop, the remembered mound) uses its item only once the player stands on that tile. */
@@ -329,8 +308,9 @@ final class StepHighlights
 		if (!current.getActItems().isEmpty())
 		{
 			// The remembered mound: the spade, once the player stands on it
-			return isAtWaypoint(current) ? shown.items(current.getActItems()).fillItems(actItemFill(current)).tab(Tab.INVENTORY)
-				.menuTarget(rowTargets.items(current.getActItems(), current.getActOption())).build() : shown.build();
+			return isAtWaypoint(current)
+				? itemClicks.show(shown, current.getActItems(), Container.INVENTORY, id -> current.getActOption()).build()
+				: shown.build();
 		}
 		if (!way.getUse().isEmpty())
 		{
@@ -342,7 +322,7 @@ final class StepHighlights
 		}
 		Set<Integer> instead = carriedInsteadOfWorn(step);
 		return instead.isEmpty() ? shown.menuTarget(enterTarget(current)).build()
-			: useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), instead, Set.of());
+			: useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), instead);
 	}
 
 	private Set<Integer> carriedInsteadOfWorn(Step step)
@@ -364,7 +344,7 @@ final class StepHighlights
 	{
 		Set<Integer> items = player.inventoryIds().stream().filter(way.getUse()::contains).collect(toUnmodifiableSet());
 		shown.usedItem(items.stream().findFirst().orElse(-1));
-		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items, usedByLeftClick(items));
+		return useOn(shown, MenuTarget.builder().objectIds(Set.of(way.getObject())), items);
 	}
 
 	/** The carried item the step names until one is picked, then the NPC it is used on (Falo the Bard). */
@@ -375,26 +355,19 @@ final class StepHighlights
 		if (!client.isWidgetSelected() && items.isEmpty() && !worn.isEmpty())
 		{
 			// A worn item can't be used on him: off first (Falo's gloves)
-			return shown.items(worn).fillItems(worn.stream().filter(leftClicks::removes).collect(toUnmodifiableSet()))
-				.menuTarget(rowTargets.items(worn, REMOVE_OPTION)).tab(Tab.EQUIPMENT).build();
+			return itemClicks.show(shown, worn, Container.WORN, id -> REMOVE_OPTION).build();
 		}
-		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items, usedByLeftClick(items));
-	}
-
-	private Set<Integer> usedByLeftClick(Set<Integer> items)
-	{
-		return items.stream().filter(id -> USE_OPTION.equals(leftClicks.item(id))).collect(toUnmodifiableSet());
+		return useOn(shown, MenuTarget.builder().npcIds(current.getNpcIds()), items);
 	}
 
 	/** {@code items} to use until one is picked, then {@code usedOn}. */
-	private Highlights useOn(Highlights.HighlightsBuilder shown, MenuTarget.MenuTargetBuilder usedOn, Set<Integer> items, Set<Integer> fill)
+	private Highlights useOn(Highlights.HighlightsBuilder shown, MenuTarget.MenuTargetBuilder usedOn, Set<Integer> items)
 	{
-		List<String> use = List.of(USE_OPTION);
 		if (client.isWidgetSelected())
 		{
-			return shown.menuTarget(usedOn.path(use).build()).build();
+			return shown.menuTarget(usedOn.path(List.of(USE_OPTION)).build()).build();
 		}
-		return shown.items(items).fillItems(fill).menuTarget(MenuTarget.builder().itemIds(items).path(use).build()).tab(Tab.INVENTORY).build();
+		return itemClicks.show(shown, items, Container.INVENTORY, id -> USE_OPTION).build();
 	}
 
 	private static boolean usesItemOnNpc(SubStep current, Step step)
@@ -410,9 +383,12 @@ final class StepHighlights
 			.anyMatch(stage -> stage.isLeftClickDoesIt() && stage.getObjectIds().containsAll(current.getObjectIds()));
 	}
 
+	/** One of the items the step asks for: core's, or one only the route knows (Charlie's). */
 	static boolean isStepItem(Step step, int itemId)
 	{
-		return step.getRequirements().getItems().stream().anyMatch(item -> item.fulfilledBy(itemId));
+		StepRequirements requirements = step.getRequirements();
+		return Stream.concat(requirements.getItems().stream(), requirements.getOwnItems().stream())
+			.anyMatch(item -> item.fulfilledBy(itemId));
 	}
 
 	/** The act's click, then its chat options in turn. */
@@ -505,7 +481,7 @@ final class StepHighlights
 	private boolean isBookDefault(Set<Integer> book, CatalogRow row)
 	{
 		String label = row.getOptions().get(row.getOptions().size() - 1);
-		return book.stream().anyMatch(id -> teleportsTo(leftClicks.item(id), label));
+		return book.stream().anyMatch(id -> leftClicks.does(Container.INVENTORY, id, label));
 	}
 
 	/**
@@ -515,9 +491,8 @@ final class StepHighlights
 	private void spellOption(Highlights.HighlightsBuilder shown, CatalogRow row, int spell)
 	{
 		List<String> choice = row.getOptions();
-		String leftClick = leftClicks.spell(spell);
 		String option = choice.isEmpty() ? CAST_OPTION : choice.get(choice.size() - 1);
-		if (!MenuLabels.matches(leftClick, option))
+		if (!leftClicks.doesSpell(spell, option))
 		{
 			shown.menuTarget(MenuTarget.builder().widgetIds(Set.of(spell)).path(List.of(option)).build()).spellRightClick(true);
 		}
@@ -589,21 +564,13 @@ final class StepHighlights
 	private Set<Integer> oneClickItems(Highlights shown, SubStep current, String label)
 	{
 		boolean signals = shown.getMenuTarget().getLine() == MenuLine.QUETZAL;
-		boolean teleport = current != null && current.getKind() == SubStep.Kind.TELEPORT && current.getRow() != null;
+		boolean teleport = current != null && current.getKind() == SubStep.Kind.TELEPORT;
 		boolean oneDestination = teleport && (label == null ? current.getRow().getOptions().isEmpty() : current.getRow().isSingleLanding());
 		return shown.getHeldUses().stream()
-			.filter(use -> signals ? RowTargets.SIGNAL_OPTION.equalsIgnoreCase(leftClicks.item(use))
-				: oneDestination ? isOwnTeleport(leftClicks.item(use)) : teleportsTo(leftClicks.swappedOrLearned(use), label))
+			.filter(use -> oneDestination && !signals ? MenuLabels.isOwnTeleport(leftClicks.item(use))
+				: leftClicks.does(use.getContainer(), use.getItemId(), signals ? RowTargets.SIGNAL_OPTION : label))
 			.map(ItemUse::getItemId)
 			.collect(toUnmodifiableSet());
-	}
-
-	/** Each item's own option coloured in its menu: Wield on the axe, Wear on the boots. */
-	private MenuTarget wearTargets(Set<Integer> items)
-	{
-		List<MenuTarget> each = items.stream().filter(player.inventoryIds()::contains).filter(id -> leftClicks.wearOption(id) != null).sorted().map(id -> rowTargets.items(Set.of(id), leftClicks.wearOption(id)))
-			.collect(toList());
-		return each.isEmpty() ? MenuTarget.NONE : each.get(0).toBuilder().alternatives(List.copyOf(each.subList(1, each.size()))).build();
 	}
 
 	/** The carried item the act names, refreshed every tick as it arrives (the puzzle box, after the talk). */
@@ -618,10 +585,8 @@ final class StepHighlights
 			.filter(id -> client.getItemDefinition(id).getName().toLowerCase(Locale.ROOT).startsWith(current.getActItemNamed()))
 			.collect(toUnmodifiableSet());
 		String option = current.getActOption();
-		Highlights.HighlightsBuilder next = shown.toBuilder().items(named)
-			.fillItems(option == null ? named : named.stream().filter(id -> option.equalsIgnoreCase(leftClicks.item(id))).collect(toUnmodifiableSet()))
-			.tab(named.isEmpty() ? shown.getTab() : Tab.INVENTORY);
-		return option == null ? next.build() : takeOutFromBook(next, named, current, option);
+		Highlights.HighlightsBuilder next = itemClicks.outline(shown.toBuilder(), named, Container.INVENTORY, id -> option);
+		return takeOutFromBook(next, named, current, option);
 	}
 
 	/** The book's entry for the scroll, outlined once the book is open, and its Remove option coloured. */
@@ -637,9 +602,9 @@ final class StepHighlights
 			.build();
 	}
 
-	private static boolean oneClickTo(String leftClick, String label, String firstClick)
+	private boolean oneClickTo(TileObject object, String label, String firstClick)
 	{
-		return teleportsTo(leftClick, label) || firstClick != null && MenuLabels.matches(leftClick, firstClick);
+		return leftClicks.does(object, label) || leftClicks.does(object, firstClick);
 	}
 
 	/** Menu Entry Swapper's "Last-destination" carries no code, so the remembered last ring stands in for it. */
@@ -651,28 +616,5 @@ final class StepHighlights
 		}
 		String last = player.now().getLastFairyRing();
 		return leftClick != null && !leftClick.contains("(") && MenuLabels.isLastDestination(leftClick + " (" + last + ")", code);
-	}
-
-	/**
-	 * A list opener's click only opens the list, unless the row ends on that very option:
-	 * then nothing follows it.
-	 */
-	private static boolean teleportsTo(String option, String destination)
-	{
-		if (option == null || destination == null)
-		{
-			return false;
-		}
-		boolean rowsLastClick = MenuLabels.normalise(option).equals(MenuLabels.normalise(destination));
-		return rowsLastClick || !MenuLabels.isOpener(option) && MenuLabels.matches(option, destination);
-	}
-
-	/**
-	 * An item with one destination names no option in its row (its left click may be "Invoke" or "Teleport"), so
-	 * any left click that is an action of its own is its teleport: with one destination there is no list to open.
-	 */
-	private static boolean isOwnTeleport(String option)
-	{
-		return option != null && !NOT_TELEPORTS.contains(MenuLabels.normalise(option));
 	}
 }

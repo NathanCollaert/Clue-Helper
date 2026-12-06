@@ -6,6 +6,7 @@ import com.cluehelper.campaign.CampaignReplay;
 import com.cluehelper.memory.BankMemory;
 import com.cluehelper.memory.FakeProfileConfig;
 import com.cluehelper.memory.MemoryStore;
+import com.cluehelper.memory.StashMemory;
 import com.cluehelper.player.PlayerModel;
 import com.cluehelper.player.Position;
 import com.cluehelper.player.PlayerSnapshot;
@@ -63,9 +64,12 @@ public class StepGuideWalkTest
 	private static final int URI = 1;
 	/** Ids for items the player gains by name only (a scroll out of its book), past every real item id. */
 	private static final int NAMED_ITEMS = 1_000_000;
-	/** The vars a recording never reads but the guide does, as they stand away from their objects. */
+	/**
+	 * The vars a recording never reads but the guide does, as they stand away from their objects; the bank's Quantity
+	 * setting at the game's default (1, no X yet), which recordings made before the guide read it lack.
+	 */
 	private static final Map<Integer, Integer> UNRECORDED_VARBITS = Map.of(VarbitID.WILDERNESS_PORTAL_CHOICE, 0,
-		VarbitID.QUETZAL_LAST_DESTINATION, 0);
+		VarbitID.QUETZAL_LAST_DESTINATION, 0, VarbitID.BANK_QUANTITY_TYPE, 0, VarbitID.BANK_REQUESTEDQUANTITY, 0);
 	/** A scene is this many tiles across, with the player in its middle. */
 	private static final int SCENE_HALF = 52;
 
@@ -135,7 +139,8 @@ public class StepGuideWalkTest
 		final World world;
 		final FixedRoutes routes;
 		final StepGuide stepGuide;
-		final ActWatcher actWatcher;
+		final StashMemory stash;
+		final DepositReminder deposit;
 		final BankMemory bank;
 		List<String> problems;
 		int notified;
@@ -162,7 +167,8 @@ public class StepGuideWalkTest
 				binder.bind(ClueHelperConfig.class).toInstance(StrictFake.of(ClueHelperConfig.class, Map.of()));
 			});
 			stepGuide = injector.getInstance(StepGuide.class);
-			actWatcher = injector.getInstance(ActWatcher.class);
+			stash = injector.getInstance(StashMemory.class);
+			deposit = injector.getInstance(DepositReminder.class);
 			bank = injector.getInstance(BankMemory.class);
 		}
 
@@ -341,8 +347,11 @@ public class StepGuideWalkTest
 					return true;
 				case STASH_WITHDRAWN:
 					guide.getStep().getRequirements().getItems().forEach(need -> GearActsGoldenTest.ids(need).forEach(id -> world.inventory.put(id, 1)));
-					return chat("You withdraw your items from the STASH unit.");
+					guide.getEmptiedStashes().add(guide.getStep().getRequirements().getStashObjectId());
+					return world.tick(stepGuide);
 				case STASH_DEPOSITED:
+					MenuEntry search = StrictFake.of(MenuEntry.class, Map.of("getOption", a -> "Search", "getIdentifier", a -> deposit.getStashId()));
+					stash.onMenuOptionClicked(new MenuOptionClicked(search));
 					return chat("You deposit your items into the STASH unit.");
 				case URI_HERE:
 					world.uriBeside = true;
@@ -386,7 +395,7 @@ public class StepGuideWalkTest
 		private boolean chat(String line)
 		{
 			ChatMessage message = new ChatMessage(null, ChatMessageType.GAMEMESSAGE, "", line, "", 0);
-			actWatcher.onChatMessage(message);
+			stash.onChatMessage(message);
 			stepGuide.onChatMessage(message);
 			return world.tick(stepGuide);
 		}
@@ -640,6 +649,7 @@ public class StepGuideWalkTest
 				? StrictFake.of(Widget.class, Map.of("getText", b -> playing)) : null);
 			answers.put("getObjectDefinition", a -> StrictFake.of(ObjectComposition.class, Map.of(
 				"getImpostorIds", b -> null,
+				"getVarbitId", b -> -1,
 				"getId", b -> a[0],
 				"getName", b -> "object " + a[0],
 				"getActions", b -> new String[0])));
