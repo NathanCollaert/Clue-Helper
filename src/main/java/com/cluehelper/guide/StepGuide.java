@@ -142,9 +142,6 @@ public class StepGuide
 	/** Ground items to pick up now, by tile. */
 	@Getter
 	List<WorldPoint> pickUpTiles = List.of();
-	/** Where the way in's ground items lie, while they are still to pick up; null otherwise. */
-	@Getter
-	StepIndex.Box pickUpArea;
 	@Getter
 	Highlights highlights = Highlights.NONE;
 	SceneHighlights scene = SceneHighlights.NONE;
@@ -568,7 +565,6 @@ public class StepGuide
 	private boolean rewriteCurrent(WorldPoint tile)
 	{
 		pickUpTiles = List.of();
-		pickUpArea = null;
 		boolean changed = partWayIn(tile);
 		changed |= dropToPickUp();
 		changed |= pickUpForAct(tile);
@@ -928,7 +924,7 @@ public class StepGuide
 			.filter(npc -> !rowTargets.isLockedRideNpc(npc.getId())).collect(toUnmodifiableList());
 		List<NPC> sameName = offering.stream().filter(npc -> npc.getName() != null && npc.getName().equalsIgnoreCase(name))
 			.collect(toUnmodifiableList());
-		return sameName.isEmpty() && !isExit() ? offering : sameName;
+		return sameName.isEmpty() && !isExit() && getCurrent().getWayIn() == null ? offering : sameName;
 	}
 
 	/**
@@ -1023,7 +1019,7 @@ public class StepGuide
 		StepIndex.PickUp pickUp = way == null ? null : way.getPickUp();
 		if (pickUp != null)
 		{
-			return pickUpOnTheWay(current, pickUp, tile);
+			return pickUpOnTheWay(current, pickUp);
 		}
 		if (way == null)
 		{
@@ -1044,31 +1040,18 @@ public class StepGuide
 	}
 
 	/**
-	 * Part way in, the ground items to pick up first (the Mogre Camp's rocks): into the area they lie in, each outlined
-	 * where it lies, then on through the way.
+	 * Part way in, the ground items to pick up first (the Mogre Camp's rocks): to the tile one always lies on until the
+	 * first is picked up, each outlined where it lies, then on through the way.
 	 */
-	private boolean pickUpOnTheWay(SubStep current, StepIndex.PickUp pickUp, WorldPoint tile)
+	private boolean pickUpOnTheWay(SubStep current, StepIndex.PickUp pickUp)
 	{
 		int counted = pickUp.getVarbit() < 0 ? 0 : client.getVarbitValue(pickUp.getVarbit());
 		int carried = Math.min(pickUp.getCount(), Math.max(counted, carriedCount(pickUp.getId())));
 		boolean done = carried >= pickUp.getCount();
 		pickUpTiles = done ? List.of() : sceneObjects.groundItemTiles(pickUp.getId());
-		pickUpArea = done ? null : pickUp.getArea();
 		return replaceCurrent(current.toBuilder()
 			.text(done ? KEEP_GOING + pickUp.getThen() : "Pick up " + pickUp.getCount() + " " + pickUp.getName() + " (" + carried + "/" + pickUp.getCount() + ")")
-			.detail(null).groundItem(done ? -1 : pickUp.getId()).waypoint(done ? current.getWayIn().getTo() : intoArea(pickUpArea, tile)).build());
-	}
-
-	/** The area's tile nearest the player, for the line to lead in by; null inside it, or with no area or tile. */
-	private static WorldPoint intoArea(StepIndex.Box area, WorldPoint tile)
-	{
-		if (area == null || tile == null || tile.getPlane() != area.getPlane())
-		{
-			return null;
-		}
-		WorldPoint nearest = new WorldPoint(Math.max(area.getWest(), Math.min(area.getEast(), tile.getX())),
-			Math.max(area.getSouth(), Math.min(area.getNorth(), tile.getY())), area.getPlane());
-		return nearest.equals(tile) ? null : nearest;
+			.detail(null).groundItem(done ? -1 : pickUp.getId()).waypoint(done ? current.getWayIn().getTo() : carried == 0 ? pickUp.getTile() : null).build());
 	}
 
 	/**
@@ -1494,7 +1477,6 @@ public class StepGuide
 		fight = null;
 		boxView = null;
 		pickUpTiles = List.of();
-		pickUpArea = null;
 		deposit.clear();
 		obelisk.clear();
 		highlights = Highlights.NONE;

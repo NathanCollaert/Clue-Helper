@@ -219,7 +219,6 @@ public class SceneOverlay extends Overlay
 			drawBox(graphics, view, range.getArea());
 			drawBox(graphics, view, range.getExclude());
 		}
-		drawBox(graphics, view, guide.getPickUpArea());
 		SubStep current = guide.getCurrent();
 		for (StepIndex.Place place : current == null ? List.<StepIndex.Place>of() : current.getSpans())
 		{
@@ -370,7 +369,8 @@ public class SceneOverlay extends Overlay
 		{
 			return toObject(view);
 		}
-		NPC target = waypoint == null && current != null && current.getKind() == SubStep.Kind.ACT ? targets.npc() : null;
+		boolean followsNpc = current != null && (waypoint == null && current.getKind() == SubStep.Kind.ACT || current.getWayIn() != null);
+		NPC target = followsNpc ? targets.npc() : null;
 		if (target != null && walkableWaypoint(target.getWorldLocation(), view))
 		{
 			return approach(target);

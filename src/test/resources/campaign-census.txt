@@ -1,5 +1,5 @@
 f2p: 117 steps, 47 routed, 0 banked
-fresh: 109 steps, 58 routed, 0 banked
+fresh: 111 steps, 58 routed, 0 banked
 gim: 130 steps, 88 routed, 14 banked
 hcim: 130 steps, 89 routed, 15 banked
 maxed-main: 121 steps, 103 routed, 1 banked

@@ -84583,6 +84583,13 @@
             "east": 2995,
             "north": 9518,
             "plane": 1
+          },
+          {
+            "west": 1872,
+            "south": 4812,
+            "east": 1903,
+            "north": 4843,
+            "plane": 1
           }
         ],
         "noLine": false,
@@ -84603,11 +84610,9 @@
           "option": "Enter",
           "then": "enter the cavern",
           "varbit": 1869,
-          "area": {
-            "west": 2948,
-            "south": 9508,
-            "east": 2953,
-            "north": 9514,
+          "tile": {
+            "x": 2952,
+            "y": 9508,
             "plane": 1
           }
         },

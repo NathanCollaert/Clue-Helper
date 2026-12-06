@@ -2092,6 +2092,39 @@
   worn [32386] inv [7534, 7535, 21723] done
 -- worn
   worn [7534, 21723, 32386] inv [7535] done
+== map:19782 #3 Equip the Fishbowl helmet and Diving apparatus
+-- recorded
+  worn [13342] inv [995]
+   -> Equip: [Fishbowl helmet, Diving apparatus]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- bare
+  worn [] inv []
+   -> Equip: [Fishbowl helmet, Diving apparatus]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [7534, 7535, 21723, 32386]
+   -> Equip: [Medallion of the Deep]
+   outline [32386] fill [32386] tab INVENTORY menu [[Wear]@[32386]]
+  worn [32386] inv [7534, 7535, 21723] done
+-- worn
+  worn [7534, 21723, 32386] inv [7535] done
+== map:19782 #1 Equip the Fishbowl helmet and Diving apparatus
+-- recorded
+  worn [13342, 32386] inv [952, 995] done
+-- bare
+  worn [] inv []
+   -> Equip: [Fishbowl helmet, Diving apparatus]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [7534, 7535, 21723, 32386]
+   -> Equip: [Medallion of the Deep]
+   outline [32386] fill [32386] tab INVENTORY menu [[Wear]@[32386]]
+  worn [32386] inv [7534, 7535, 21723] done
+-- worn
+  worn [7534, 21723, 32386] inv [7535] done
 == skill:SHERLOCK:catch a mottled eel with aerial fishing in lake molch. #3 Take off your weapon, shield and gloves
 -- recorded
   worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 1203, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]

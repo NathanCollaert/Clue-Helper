@@ -518,8 +518,8 @@ public final class StepIndex
 		String then;
 		/** Where the game counts them when they don't go to the inventory (under water); -1 for none. */
 		int varbit = -1;
-		/** Where they lie, edged on the ground: the line leads into it, and each one in sight is outlined. */
-		Box area;
+		/** Where one always lies: the line leads there until the first is picked up. */
+		WorldPoint tile;
 	}
 
 	@Getter
