@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Clue Helper: what it does</title>
+	<link rel="stylesheet" href="clue-helper.css">
+	<style>
+		.features {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: var(--space-3);
+		}
+
+		.feature {
+			display: flex;
+			gap: var(--space-3);
+			align-items: flex-start;
+			padding: var(--space-4);
+		}
+
+		.feature.wide {
+			grid-column: 1 / -1;
+			align-items: center;
+		}
+
+		.feature .name {
+			margin-bottom: var(--space-1);
+		}
+	</style>
+</head>
+<body>
+<div class="card">
+	<header class="card-header">
+		<div>
+			<div class="kicker">Clue Helper</div>
+			<h1>What it does</h1>
+		</div>
+	</header>
+
+	<div class="features">
+		<div class="feature panel wide">
+			<svg class="icon"><use href="icons.svg#route"/></svg>
+			<div>
+				<div class="name">Routes</div>
+				<div class="description">The fastest way there from every teleport you carry, wear, bank or have in your house.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#bank"/></svg>
+			<div>
+				<div class="name">Bank stops</div>
+				<div class="description">A bank trip only when it's faster, with a tab of just the items to withdraw.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#spellbook"/></svg>
+			<div>
+				<div class="name">Spellbook</div>
+				<div class="description">Switches spellbook on the way when that's faster and you have the runes.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#cursor"/></svg>
+			<div>
+				<div class="name">Guidance</div>
+				<div class="description">Every click highlighted, with a path line to where to go next, in the scene and on the minimap.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#scroll"/></svg>
+			<div>
+				<div class="name">Every type</div>
+				<div class="description">Emotes, STASH units, Charlie, Falo, Sherlock, keys and the ways in, all guided.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#flame"/></svg>
+			<div>
+				<div class="name">Hot/cold</div>
+				<div class="description">Where to feel the strange device next, then the route to the dig.</div>
+			</div>
+		</div>
+		<div class="feature panel">
+			<svg class="icon"><use href="icons.svg#three-step"/></svg>
+			<div>
+				<div class="name">Three-steps</div>
+				<div class="description">Keeps your quickest master three-step aside and guides combining its pieces onto slower ones.</div>
+			</div>
+		</div>
+	</div>
+</div>
+<script src="header.js"></script>
+</body>
+</html>

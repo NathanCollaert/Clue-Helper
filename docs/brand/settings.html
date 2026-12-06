@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Clue Helper: settings</title>
+	<link rel="stylesheet" href="clue-helper.css">
+	<style>
+		.section + .section {
+			margin-top: var(--space-6);
+		}
+
+		.section-title {
+			display: flex;
+			align-items: center;
+			gap: var(--space-3);
+			margin-bottom: var(--space-3);
+		}
+
+		.section-title .icon {
+			width: 40px;
+			height: 40px;
+		}
+
+		.section-title h2 {
+			font-family: "RuneScape Bold", sans-serif;
+			font-weight: normal;
+			font-size: 24px;
+			color: var(--title);
+		}
+
+		.setting {
+			display: flex;
+			gap: var(--space-4);
+			justify-content: space-between;
+			align-items: flex-start;
+			padding: var(--space-3) var(--space-4);
+		}
+
+		.setting + .setting {
+			border-top: 1px solid var(--edge);
+		}
+
+		.setting .name {
+			margin-bottom: 2px;
+		}
+
+		.options {
+			display: grid;
+			grid-template-columns: max-content 1fr;
+			gap: var(--space-1) var(--space-3);
+			align-items: baseline;
+			margin-top: var(--space-2);
+		}
+
+		.default {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+			gap: 2px;
+			padding-top: 1px;
+		}
+
+		.defaults-label {
+			margin-left: auto;
+			padding-right: var(--space-4);
+			font-family: "RuneScape Small", sans-serif;
+			color: var(--upcoming);
+		}
+	</style>
+</head>
+<body>
+<div class="card">
+	<header class="card-header">
+		<div>
+			<div class="kicker">Clue Helper</div>
+			<h1>Settings</h1>
+		</div>
+	</header>
+
+	<section class="section">
+		<div class="section-title">
+			<svg class="icon"><use href="icons.svg#route"/></svg>
+			<h2>Routes</h2>
+			<span class="description">How routes are ranked</span>
+			<span class="defaults-label">Default</span>
+		</div>
+		<div class="panel">
+			<div class="setting">
+				<div>
+					<div class="name">Avoid Wilderness</div>
+					<div class="description">How routes treat the Wilderness.</div>
+					<div class="options">
+						<span class="chip">Never</span><span class="description">No limit.</span>
+						<span class="chip plain">Avoid</span><span class="description">Wilderness routes only for clues in the Wilderness.</span>
+						<span class="chip plain">Always</span><span class="description">A red warning instead of a route into it.</span>
+					</div>
+				</div>
+				<div class="default"><span class="chip">Never</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Wilderness risk</div>
+					<div class="description">Before a step in the Wilderness, bank what a death to another player would lose above this many coins (0 is off).</div>
+				</div>
+				<div class="default"><span class="chip">400,000</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Use the bank</div>
+					<div class="description">Count banked teleports and items, and GIM group storage.</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Save consumables</div>
+					<div class="description">Weigh what a teleport uses up against its speed.</div>
+				</div>
+				<div class="default"><span class="chip">Flat fee</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Spellbook changes</div>
+					<div class="description">Which spellbook changes routes may use: none, Spellbook Swap only, or all.</div>
+				</div>
+				<div class="default"><span class="chip">All</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Three-step swaps</div>
+					<div class="description">Keep your quickest master three-step and guide combining its pieces onto slower ones.</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Three-step to keep</div>
+					<div class="description">Score three-steps by the teleports you have now, or as a maxed account would.</div>
+				</div>
+				<div class="default"><span class="chip">Quickest now</span></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="section">
+		<div class="section-title">
+			<svg class="icon"><use href="icons.svg#cursor"/></svg>
+			<h2>Guidance</h2>
+			<span class="description">What the box shows and the plugin draws</span>
+			<span class="defaults-label">Default</span>
+		</div>
+		<div class="panel">
+			<div class="setting">
+				<div>
+					<div class="name">Highlight</div>
+					<div class="description">Every item, spell, menu line, object and NPC to click.</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Withdraw tab</div>
+					<div class="description">Open a bank tab with only the items to withdraw (uses Bank Tags).</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Path</div>
+					<div class="description">Draw the path line to where to go next, in the scene and on the minimap.</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Overlay</div>
+					<div class="description">How the Clue Helper box is shown.</div>
+					<div class="options">
+						<span class="chip plain">None</span><span class="description">No box.</span>
+						<span class="chip plain">Separate</span><span class="description">Its own overlay under Clue Scroll's.</span>
+						<span class="chip">Combined</span><span class="description">One overlay with Clue Scroll's text on top.</span>
+						<span class="chip plain">Helper only</span><span class="description">Clue Scroll's overlay hidden.</span>
+					</div>
+				</div>
+				<div class="default"><span class="chip">Combined</span></div>
+			</div>
+			<div class="setting">
+				<div>
+					<div class="name">Show the next step</div>
+					<div class="description">Show the action after the current one in the box.</div>
+				</div>
+				<div class="default"><span class="chip">On</span></div>
+			</div>
+		</div>
+	</section>
+</div>
+<script src="header.js"></script>
+</body>
+</html>

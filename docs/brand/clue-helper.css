@@ -1,0 +1,165 @@
+@font-face { font-family: "RuneScape"; src: url("fonts/runescape.ttf"); }
+@font-face { font-family: "RuneScape Bold"; src: url("fonts/runescape_bold.ttf"); }
+@font-face { font-family: "RuneScape Small"; src: url("fonts/runescape_small.ttf"); }
+
+:root {
+	--route: rgb(64, 208, 255);
+	--route-fill: rgba(64, 208, 255, 0.16);
+	--route-glow: rgba(64, 208, 255, 0.35);
+	--warning: rgb(255, 170, 60);
+	--danger: rgb(255, 60, 60);
+	--title: #ff981f;
+	--text: #ffffff;
+	--muted: #bebebe;
+	--upcoming: #878787;
+
+	--brass: #c9a24b;
+	--brass-dark: #6b5527;
+	--surface: #1d1b18;
+	--surface-raised: #282521;
+	--surface-sunken: #141210;
+	--edge: #3d362b;
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--radius: 10px;
+	--radius-small: 6px;
+
+	--width: 930px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { background: transparent; }
+
+body {
+	width: var(--width);
+	font-family: "RuneScape", sans-serif;
+	font-size: 16px;
+	line-height: 1.25;
+	color: var(--text);
+	text-shadow: 1px 1px 0 #000;
+	-webkit-font-smoothing: none;
+}
+
+.card {
+	position: relative;
+	overflow: hidden;
+	border-radius: var(--radius);
+	border: 1px solid var(--brass-dark);
+	background:
+		radial-gradient(120% 80% at 100% 0%, rgba(64, 208, 255, 0.07), transparent 60%),
+		linear-gradient(180deg, var(--surface-raised), var(--surface));
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+	padding: var(--space-6);
+}
+
+.card-header {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding-bottom: var(--space-4);
+	margin-bottom: var(--space-6);
+	border-bottom: 1px solid var(--edge);
+}
+
+.card-header .logo {
+	width: 48px;
+	height: 48px;
+	image-rendering: pixelated;
+}
+
+.card-header h1 {
+	font-family: "RuneScape Bold", sans-serif;
+	font-weight: normal;
+	font-size: 32px;
+	color: var(--title);
+	text-shadow: 2px 2px 0 #000;
+}
+
+.card-header .kicker {
+	font-family: "RuneScape Small", sans-serif;
+	font-size: 16px;
+	color: var(--brass);
+	letter-spacing: 1px;
+	text-transform: uppercase;
+}
+
+.card-header .path-line {
+	position: absolute;
+	right: 0;
+	top: 0;
+	height: 48px;
+	width: 300px;
+}
+
+.path-line polyline {
+	fill: none;
+	stroke: var(--route);
+	stroke-width: 2.5;
+	stroke-linejoin: round;
+	filter: drop-shadow(0 0 3px var(--route-glow));
+}
+
+.path-line .target {
+	fill: var(--route-fill);
+	stroke: var(--route);
+	stroke-width: 2;
+}
+
+.path-line .start {
+	fill: none;
+	stroke: var(--route);
+	stroke-width: 2;
+	stroke-dasharray: 3 3;
+	stroke-dashoffset: 1.5;
+}
+
+.icon {
+	flex: none;
+	width: 48px;
+	height: 48px;
+}
+
+.name {
+	font-family: "RuneScape Bold", sans-serif;
+	font-size: 16px;
+	color: var(--text);
+}
+
+.description {
+	color: var(--muted);
+}
+
+.panel {
+	border-radius: var(--radius-small);
+	border: 1px solid var(--edge);
+	background: var(--surface-sunken);
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 24px;
+	padding: 2px var(--space-3) 0;
+	line-height: 1;
+	border-radius: 999px;
+	border: 1px solid var(--route);
+	background: var(--route-fill);
+	color: var(--route);
+	font-family: "RuneScape Small", sans-serif;
+	font-size: 16px;
+	white-space: nowrap;
+}
+
+.chip.plain {
+	border-color: var(--edge);
+	background: var(--surface-raised);
+	color: var(--muted);
+}

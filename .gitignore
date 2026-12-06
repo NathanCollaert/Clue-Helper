@@ -49,3 +49,6 @@ demo/
 
 # Claude Code's local skills and session worktrees belong to this machine
 .claude/
+
+# RuneScape fonts the brand render extracts from the RuneLite client jar
+docs/brand/fonts/

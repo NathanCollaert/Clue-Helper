@@ -15,7 +15,7 @@ Helper tells you the quickest way to *get there* with what's in your inventory, 
 spellbook, and highlights every click on the way.
 
 <p>
-  <img src="docs/images/talk-to-ned.webp" alt="The Clue Helper box under Clue Scroll's says &quot;Talk to Ned&quot;; a path line leads through the outlined door to Ned in Draynor Village">
+  <img src="docs/images/talk-to-ned.webp" width="820" alt="The Clue Helper box under Clue Scroll's says &quot;Talk to Ned&quot;; a path line leads through the outlined door to Ned in Draynor Village">
 </p>
 
 
@@ -28,24 +28,16 @@ spellbook, and highlights every click on the way.
 A small **Clue Helper** box appears under Clue Scroll's: what to do now, the items it needs, and the step after it.
 
 <p>
-  <img src="docs/images/max-cape.webp" alt="The Clue Helper box says &quot;Max cape: Tele to POH&quot; and the worn Max cape is outlined in the equipment panel">
+  <img src="docs/images/max-cape.webp" width="820" alt="The Clue Helper box says &quot;Max cape: Tele to POH&quot; and the worn Max cape is outlined in the equipment panel">
 </p>
 
 
-## What it does
-
-| | |
-|---|---|
-| 🧭 **Routes** | The fastest way there from every teleport you carry, wear, bank or have in your house. |
-| 🏦 **Bank stops** | A bank trip only when it's faster, with a tab of just the items to withdraw. |
-| 📖 **Spellbook** | Switches spellbook on the way when that's faster and you have the runes. |
-| 🖱️ **Guidance** | Every click highlighted, with a path line to where to go next, in the scene and on the minimap. |
-| 📜 **Every type** | Emotes, STASH units, Charlie, Falo, Sherlock, keys and the ways in, all guided. |
-| 🔥 **Hot/cold** | Where to feel the strange device next, then the route to the dig. |
-| 🧩 **Three-steps** | Keeps your quickest master three-step aside and guides combining its pieces onto slower ones. |
+<p>
+  <img src="docs/images/features.webp" width="930" alt="What it does: routes from every teleport you carry, wear, bank or have in your house; bank stops only when faster, with a withdraw tab; spellbook changes on the way; every click highlighted with a path line; every clue type guided, including emotes, STASH units, Charlie, Falo, Sherlock and keys; hot/cold guidance to the dig; and keeping your quickest master three-step">
+</p>
 
 <p>
-  <img src="docs/images/fairy-ring.webp" alt="A fairy ring clue: the box says &quot;Fairy ring: River Salve - BIP&quot; and a path line leads to the outlined fairy ring in the player's house">
+  <img src="docs/images/fairy-ring.webp" width="820" alt="A fairy ring clue: the box says &quot;Fairy ring: River Salve - BIP&quot; and a path line leads to the outlined fairy ring in the player's house">
 </p>
 
 
@@ -70,37 +62,15 @@ can't come back.
 Something else wrong? [Open an issue](https://github.com/NathanCollaert/Clue-Helper/issues/new?template=issue.yml).
 
 
-## Settings
-
-| Setting                               | What it does                                                                                                                                              | Default      |
-|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| Avoid Wilderness                      | Never: no limit. Avoid: Wilderness routes only for clues in the Wilderness. Always: a red warning instead of a route into it                              | Never        |
-| Wilderness risk                       | Before a step in the Wilderness, bank what a death to another player would lose above this many coins (0 is off)                                          | 400,000      |
-| Use the bank                          | Count banked teleports and items, and GIM group storage                                                                                                   | On           |
-| Save consumables                      | Weigh what a teleport uses up against its speed                                                                                                           | Flat fee     |
-| Spellbook changes                     | Which spellbook changes routes may use: none, Spellbook Swap only, or all                                                                                 | All          |
-| Three-step swaps                      | Keep your quickest master three-step and guide combining its pieces onto slower ones                                                                      | On           |
-| Three-step to keep                    | Score three-steps by the teleports you have now, or as a maxed account would                                                                              | Quickest now |
-| Highlight                             | Every item, spell, menu line, object and NPC to click                                                                                                     | On           |
-| Withdraw tab                          | Open a bank tab with only the items to withdraw (uses Bank Tags)                                                                                          | On           |
-| Path                                  | Draw the path line to where to go next, in the scene and on the minimap                                                                                   | On           |
-| Overlay                               | None, Separate (its own overlay under Clue Scroll's), Combined (one overlay with Clue Scroll's text on top) or Helper only (Clue Scroll's overlay hidden) | Combined     |
-| Show the next step                    | Show the action after the current one in the box                                                                                                          | On           |
+<p>
+  <img src="docs/images/settings.webp" width="930" alt="Settings with their defaults. Routes: Avoid Wilderness (Never), Wilderness risk (400,000), Use the bank (On), Save consumables (Flat fee), Spellbook changes (All), Three-step swaps (On), Three-step to keep (Quickest now). Guidance: Highlight (On), Withdraw tab (On), Path (On), Overlay (Combined), Show the next step (On)">
+</p>
 
 ## Good to know
 
 - Clue Helper stays off on seasonal, Deadman, beta and other special worlds.
 - On free-to-play worlds, a path can still lead through members-only areas and shortcuts.
 - Routes don't use your own Sailing boat yet; Sailing-only spots show a note to sail there.
-
-
-## Privacy
-
-Clue Helper makes no network calls. What it remembers (your bank, house, STASH units, grown spirit trees, unlocks such as Xeric's Honour and similar)
-is saved in your RuneLite profile like any other plugin setting. It reads, without changing anything, the Clue Scroll
-plugin's current clue, Time Tracking's farming patches and the names Easy Teleports
-gives teleport places. A route report only leaves
-your computer when you paste it somewhere yourself.
 
 
 ## How it works
