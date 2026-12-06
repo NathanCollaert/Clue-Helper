@@ -558,10 +558,17 @@ public final class SubSteps
 		return exits.stream().filter(exit -> !isWayIn(exit, way)).collect(toUnmodifiableList());
 	}
 
-	/**
-	 * "2 x Green dragon leather" while more than one is still to take, else the name alone. A step need's use carries the whole banked stack, so its amount is what the need still lacks; a teleport's use
-	 * carries what the teleport spends (its runes).
-	 */
+	/** The withdraw list, with how many of each item the player carries once what is still to take is taken. */
+	private SubStep withdraw(Step step, Route route)
+	{
+		Map<Integer, Integer> carried = snapshot.get().carriedItems();
+		return LegSteps.withdraw(route, use -> withdrawLine(step, use)).toBuilder()
+			.carriedAfterBank(route.getWithdraw().stream().collect(toUnmodifiableMap(ItemUse::getItemId,
+				use -> carried.getOrDefault(use.getItemId(), 0) + toTake(step, use), Integer::sum)))
+			.build();
+	}
+
+	/** "2 x Green dragon leather" while more than one is still to take, else the name alone. */
 	private String withdrawLine(Step step, ItemUse use)
 	{
 		int itemId = use.getItemId();
@@ -570,8 +577,14 @@ public final class SubSteps
 		{
 			return client.getItemDefinition(ItemID.HUNTSMANS_KIT).getName() + " (" + name + " inside)";
 		}
-		int amount = isStepNeed(step, itemId) ? stillToTake(step, itemId) : use.getQuantity();
+		int amount = toTake(step, use);
 		return amount > 1 ? amount + " x " + name : name;
+	}
+
+	/** A step need's use carries the whole banked stack, so what the need still lacks; a teleport's use, what it spends (its runes). */
+	private int toTake(Step step, ItemUse use)
+	{
+		return isStepNeed(step, use.getItemId()) ? stillToTake(step, use.getItemId()) : use.getQuantity();
 	}
 
 	private boolean isStepNeed(Step step, int itemId)
@@ -622,7 +635,7 @@ public final class SubSteps
 		{
 			if (route.isOpenBankStart() && !route.getWithdraw().isEmpty())
 			{
-				steps.add(LegSteps.withdraw(route, use -> withdrawLine(step, use)));
+				steps.add(withdraw(step, route));
 			}
 			List<Stage> stages = step.getStages().stream().filter(stage -> !stage.getTiles().isEmpty()).collect(toList());
 			List<Leg> legs = route.getLegs();
@@ -706,7 +719,7 @@ public final class SubSteps
 					break;
 				case BANK:
 					steps.add(LegSteps.openBank(leg.getTo()));
-					steps.add(LegSteps.withdraw(route, use -> withdrawLine(step, use)));
+					steps.add(withdraw(step, route));
 					break;
 				default:
 					throw new IllegalArgumentException("unhandled leg kind " + leg.getKind());

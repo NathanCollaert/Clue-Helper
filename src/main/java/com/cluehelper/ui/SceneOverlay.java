@@ -139,7 +139,7 @@ public class SceneOverlay extends Overlay
 		{
 			drawAreas(graphics, view);
 		}
-		if (config.highlightMenus())
+		if (config.highlight())
 		{
 			drawTargets(graphics, view);
 		}
@@ -278,6 +278,10 @@ public class SceneOverlay extends Overlay
 		{
 			BufferedImage pile = usedItem < 0 ? null : itemManager.getImage(usedItem, guide.getItemUsedOnObjectsQuantity(usedItem), false);
 			drawItemOn(graphics, guide.getHighlightObjects(), pile);
+		}
+		else if (object != null && guide.isRockDepleted())
+		{
+			highlighter.warning(graphics, object);
 		}
 		else if (object != null)
 		{

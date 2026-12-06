@@ -6,6 +6,7 @@ import com.cluehelper.memory.StashMemory;
 import com.cluehelper.step.Stage;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;
+import com.cluehelper.step.StepRequirements;
 import com.google.gson.Gson;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -17,11 +18,17 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.gameval.ItemID;
+import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirement;
+import net.runelite.client.plugins.cluescrolls.clues.item.ItemRequirements;
 import org.junit.Test;
 
 /** The route planner replans whenever a step's needs differ from the last tick's, so needs built twice must be equal. */
 public class ReplanTriggerTest
 {
+	private static final StepRequirements CORE_ITEM = StepRequirements.none()
+		.plus(ItemRequirements.any("Abyssal whip", ItemRequirements.item(ItemID.ABYSSAL_WHIP), ItemRequirements.item(ItemID.LEAGUE_3_WHIP)));
+
 	@Test
 	public void theSameStepGivesEqualNeeds() throws IOException
 	{
@@ -31,7 +38,8 @@ public class ReplanTriggerTest
 		List<String> unstable = new ArrayList<>();
 		for (Step core : DriftSteps.read().values())
 		{
-			Step step = core.toBuilder().data(Objects.requireNonNullElse(index.entry(core.getKey()), StepIndex.Entry.NONE)).build();
+			Step step = core.toBuilder().requirements(CORE_ITEM)
+				.data(Objects.requireNonNullElse(index.entry(core.getKey()), StepIndex.Entry.NONE)).build();
 			Step keyOwned = step.toBuilder().stages(step.getStages().stream()
 				.filter(stage -> stage.getKind() != Stage.Kind.KEY).collect(Collectors.toList())).build();
 			if (!needs.of(step).equals(needs.of(step)))

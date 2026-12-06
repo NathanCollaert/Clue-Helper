@@ -284,7 +284,7 @@ public class MenuLines
 		Matcher tag = text == null ? null : COLOUR_TAG.matcher(text);
 		while (tag != null && tag.find())
 		{
-			if (Integer.parseInt(tag.group(1), 16) != TEXT_COLOUR)
+			if (Long.parseLong(tag.group(1), 16) != TEXT_COLOUR)
 			{
 				return true;
 			}

@@ -240,7 +240,7 @@ public class ClueHelperDevPlugin extends Plugin
 		List<Object> timingTraces = List.of(lockWatch, animationTrace, new WorldProbe(client),
 			new LegTimingTrace(client, service(StepGuide.class), gson, timingLog, windows, lockWatch),
 			new CrossingTrace(client, gson, timingLog, windows, lockWatch), new BankStopTrace(client, gson, timingLog), actTrace,
-			new StashTrace(client, gson, timingLog, windows), new BookScrollTrace(client, gson, timingLog),
+			new StashTrace(client, gson, timingLog), new BookScrollTrace(client, gson, timingLog),
 			new WindowTrace(client, service(PohService.class), service(StepGuide.class), windows), new WalkTrace(client, service(StepGuide.class), gson, timingLog));
 		timingTraces.forEach(eventBus::register);
 		unregister.add(() ->

@@ -95,7 +95,8 @@ final class PlanContext
 		startPending = book != null && book.isPendingRevert() && in.getRevertTicksLeft() > 0 && book.getBook() != Book.LUNAR;
 		startBook = book == null || book.getBook() == null ? Book.STANDARD : book.isPendingRevert() && !startPending ? Book.LUNAR : book.getBook();
 		homeBook = book != null && book.isPendingRevert() ? Book.LUNAR : startBook;
-		boolean targetInWilderness = in.getStep().getTargets().stream().anyMatch(this::isWilderness);
+		boolean targetInWilderness = in.getStep().getTargets().stream().anyMatch(this::isWilderness)
+			|| in.getStep().getStages().stream().anyMatch(stage -> stage.getTiles().stream().anyMatch(this::isWilderness));
 		onlyInWilderness = allInWilderness(in.getStep().getTargets())
 			|| in.getStep().getStages().stream().anyMatch(stage -> allInWilderness(stage.getTiles()));
 		avoidsWilderness = in.getSettings().isAvoidWilderness() && !onlyInWilderness && !startsInWilderness(in.getStart());
@@ -246,12 +247,16 @@ final class PlanContext
 		return !depositsFirst && !tooHeavy && !required.isFromBank();
 	}
 
-	/** Arriving at this target: the book is deposited first only where the target is in the Wilderness. */
-	boolean arrivesWithoutBank(int node)
+	/** Arriving at this target, of any leg: the book is deposited first only where the target is in the Wilderness. */
+	boolean depositsBefore(int node)
 	{
 		WorldPoint at = tile(node);
-		boolean deposits = depositsFirst && (at == null || isWilderness(at));
-		return !deposits && !tooHeavy && !required.isFromBank();
+		return depositsFirst && (at == null || isWilderness(at));
+	}
+
+	boolean arrivesWithoutBank(int node)
+	{
+		return !depositsBefore(node) && !tooHeavy && !required.isFromBank();
 	}
 
 	/** Not yet in or on the way in, whose weight limit the player is at or over. */

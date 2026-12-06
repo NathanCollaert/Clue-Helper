@@ -32,7 +32,7 @@ spell	Civitas illa Fortis Teleport		1681 3133 0			EARTH_RUNE=1&FIRE_RUNE=1&LAW_R
 spell	Watchtower Teleport		2546 3112 0			EARTH_RUNE=2&LAW_RUNE=2	58 Magic	Watchtower		212=14	20	4	0	F	runes	Standard	Y				varp:212=ITWATCHTOWER
 spell	Watchtower Teleport: Yanille		2584 3097 0			EARTH_RUNE=2&LAW_RUNE=2	58 Magic	Watchtower	4460=1	212=14	20	4	1	F	runes	Standard	Y				varbit:4460=ARDOUGNE_DIARY_HARD_COMPLETE varp:212=ITWATCHTOWER
 spell	Trollheim Teleport		2890 3679 0			FIRE_RUNE=2&LAW_RUNE=2	61 Magic	Eadgar's Ruse			20	4	0	F	runes	Standard	Y				
-spell	Ape Atoll Teleport		2797 2798 1			FIRE_RUNE=2&WATER_RUNE=2&LAW_RUNE=2&1963=1	64 Magic	Recipe for Disaster - King Awowogei			20	4	0	F	runes;item	Standard	Y				item:1963=BANANA
+spell	Ape Atoll Teleport		2797 2798 1			FIRE_RUNE=2&WATER_RUNE=2&LAW_RUNE=2&1963=1	64 Magic	Recipe for Disaster - King Awowogei			20	4	0	F	runes	Standard	Y				item:1963=BANANA
 spell	Paddewwa Teleport		3097 9881 0			AIR_RUNE=1&FIRE_RUNE=1&LAW_RUNE=2	54 Magic	Desert Treasure I			20	5	0	F	runes	Ancient	Y				
 spell	Senntisten Teleport		3320 3337 0			LAW_RUNE=2&SOUL_RUNE=1	60 Magic	Desert Treasure I			20	5	0	F	runes	Ancient	Y				
 spell	Kharyrll Teleport		3494 3473 0			LAW_RUNE=2&BLOOD_RUNE=1	66 Magic	Desert Treasure I			20	5	0	F	runes	Ancient	Y				

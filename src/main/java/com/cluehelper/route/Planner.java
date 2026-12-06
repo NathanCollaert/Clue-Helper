@@ -639,8 +639,6 @@ public final class Planner
 				.rankHalfTicks(goal.rank - goal.choicePenalty + extra)
 				.banked(banked)
 				.withdraw(withdraw)
-				.carriedAfterBank(withdraw.stream().collect(toUnmodifiableMap(ItemUse::getItemId,
-					use -> ctx.in.getPlayer().carried(use.getItemId()) + use.getQuantity(), Integer::sum)))
 				.depositFirst(depositFirst)
 				.openBankStart(banked && !bankLeg)
 				.startBook(ctx.homeBook)

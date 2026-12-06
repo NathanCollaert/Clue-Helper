@@ -83,6 +83,12 @@ public class CatalogSchemaTest
 		{
 			fail.add(at + "spell name " + row.getSpell() + " on a " + row.getCategory() + " row");
 		}
+		long witnessSpends = row.getSpends().stream()
+			.filter(spend -> spend.getKind() == Spend.Kind.RUNES || spend.getKind() == Spend.Kind.ITEM).count();
+		if (witnessSpends > 1)
+		{
+			fail.add(at + "its items spent once for each of its " + witnessSpends + " runes and item spends");
+		}
 		if (row.getScroll() != null && !SCROLLS.contains(row.getScroll()))
 		{
 			fail.add(at + "scroll " + row.getScroll() + " isn't in the scrolls table");

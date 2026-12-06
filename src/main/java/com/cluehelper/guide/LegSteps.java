@@ -68,8 +68,7 @@ final class LegSteps
 		List<String> items = route.getWithdraw().stream().map(use -> itemLine(use, itemLines)).collect(toList());
 		String text = route.isDepositFirst() ? "Deposit to free slots, then withdraw:" : WITHDRAW;
 		return SubStep.of(Kind.WITHDRAW, text).items(List.copyOf(items))
-			.bankItems(route.getWithdraw().stream().map(ItemUse::getItemId).collect(toUnmodifiableSet()))
-			.carriedAfterBank(route.getCarriedAfterBank()).build();
+			.bankItems(route.getWithdraw().stream().map(ItemUse::getItemId).collect(toUnmodifiableSet())).build();
 	}
 
 	/** The bank to open, at {@code bank}; null for the one the player is at. */

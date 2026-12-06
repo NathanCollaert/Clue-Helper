@@ -28,7 +28,7 @@ public class MenuLineOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (!config.highlightMenus())
+		if (!config.highlight())
 		{
 			return null;
 		}

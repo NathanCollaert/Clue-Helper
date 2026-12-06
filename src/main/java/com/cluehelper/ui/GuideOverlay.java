@@ -29,7 +29,6 @@ public class GuideOverlay extends OverlayPanel
 	private static final String TITLE = "Clue Helper";
 	private static final Color TEXT = Color.WHITE;
 	private static final Color MUTED = new Color(190, 190, 190);
-	private static final Color WARNING = new Color(255, 170, 60);
 	private static final Color DANGER = new Color(255, 60, 60);
 	/** Dimmer than the item lines, so the step after this one reads as not yet. */
 	private static final Color UPCOMING = new Color(135, 135, 135);
@@ -150,7 +149,7 @@ public class GuideOverlay extends OverlayPanel
 			gap();
 		}
 		line(shown.getDanger(), DANGER);
-		shown.getNotes().forEach(note -> line(note, WARNING));
+		shown.getNotes().forEach(note -> line(note, Highlighter.WARNING));
 		if (shown.getNext() != null)
 		{
 			gap();
@@ -172,7 +171,7 @@ public class GuideOverlay extends OverlayPanel
 	private void hotCold(HotColdView view)
 	{
 		line(view.getTitle(), TEXT);
-		view.getWarnings().forEach(warning -> line(warning, WARNING));
+		view.getWarnings().forEach(warning -> line(warning, Highlighter.WARNING));
 	}
 
 	private boolean hasTextUnder(int title)
@@ -200,11 +199,12 @@ public class GuideOverlay extends OverlayPanel
 	/**
 	 * LineComponent measures a word with its colour tags when it wraps, so a coloured hotkey wraps a line early. Such a
 	 * line is wrapped here on its visible text, each piece held together by non-breaking spaces. A colour still open
-	 * at a break (a place of two words) opens again on the next line.
+	 * at a break (a place of two words) opens again on the next line. A box the player resized wraps at its own width.
 	 */
-	private static List<String> wrapTagged(String text, FontMetrics metrics)
+	private List<String> wrapTagged(String text, FontMetrics metrics)
 	{
-		int width = ComponentConstants.STANDARD_WIDTH - 2 * ComponentConstants.STANDARD_BORDER;
+		Dimension resized = getPreferredSize();
+		int width = (resized == null ? ComponentConstants.STANDARD_WIDTH : resized.width) - 2 * ComponentConstants.STANDARD_BORDER;
 		List<String> lines = new ArrayList<>();
 		StringBuilder line = new StringBuilder();
 		for (String word : text.split(" "))

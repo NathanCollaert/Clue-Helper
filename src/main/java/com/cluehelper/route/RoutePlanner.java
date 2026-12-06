@@ -455,7 +455,8 @@ public class RoutePlanner
 		long sceneBase = sceneBase(view);
 		boolean sceneReloaded = sceneBase != lastSceneBase;
 		List<WorldPoint> targets = step.getTargets();
-		if (position.getTile().equals(lastTile) && targets.equals(startTargets) && (start != null || startRunner.isWorking()) && !sceneReloaded)
+		if (position.getTile().equals(lastTile) && targets.equals(startTargets) && (start != null || startRunner.isWorking()) && !sceneReloaded
+			&& gatesVersion == snapshot.getVersion())
 		{
 			return;
 		}

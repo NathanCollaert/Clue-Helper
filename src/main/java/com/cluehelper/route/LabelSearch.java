@@ -198,6 +198,10 @@ final class LabelSearch
 		int[] staged = sortedUnion(from.withdrawn, ctx.stageWithdraw(from.node, from.b));
 		if (!lastLeg)
 		{
+			if (from.b == PlanContext.NOT_BANKED && ctx.depositsBefore(from.node))
+			{
+				return;
+			}
 			int half = withdrawHalfTicks(from, staged);
 			offer(from, from.node, from.b, k, from.t, from.leg + 1, half, half, null, from.spent, staged);
 			return;

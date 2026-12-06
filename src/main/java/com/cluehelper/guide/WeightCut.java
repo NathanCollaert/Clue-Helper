@@ -56,9 +56,12 @@ final class WeightCut
 	 */
 	static Optional<Cut> pick(double over, List<Item> carried, Map<Integer, Item> worn, Map<Integer, Piece> pieces)
 	{
-		List<List<Option>> choices = carried.stream().map(item -> List.of(deposit(item))).collect(toList());
-		Stream.concat(worn.keySet().stream(), pieces.keySet().stream()).distinct().sorted()
-			.forEach(slot -> choices.add(slotOptions(worn.get(slot), pieces.get(slot))));
+		Set<Integer> pieceIds = pieces.values().stream().map(Piece::getItemId).collect(toSet());
+		Map<Integer, Item> carriedById = carried.stream().collect(toMap(Item::getItemId, item -> item));
+		List<List<Option>> choices = carried.stream().filter(item -> !pieceIds.contains(item.itemId))
+			.map(item -> List.of(deposit(item))).collect(toList());
+		Stream.concat(worn.keySet().stream(), pieces.keySet().stream()).distinct().sorted().forEach(slot -> choices.add(
+			slotOptions(worn.get(slot), pieces.get(slot), pieces.containsKey(slot) ? carriedById.get(pieces.get(slot).itemId) : null)));
 		Map<Integer, Cut> bestByChanges = new TreeMap<>(Map.of(0, NONE));
 		for (List<Option> options : choices)
 		{
@@ -70,16 +73,31 @@ final class WeightCut
 		return bestByChanges.values().stream().filter(cut -> cut.saving > over).findFirst();
 	}
 
-	/** A slot's worn item deposited, or a piece put on there, over the worn item if there is one. */
-	private static List<Option> slotOptions(Item worn, Piece piece)
+	/**
+	 * A slot's worn item deposited, or a piece put on there, over the worn item if there is one. A carried piece is a
+	 * choice of the slot too, so it is either put on or deposited, never counted for both.
+	 */
+	private static List<Option> slotOptions(Item worn, Piece piece, Item carriedPiece)
 	{
-		if (worn == null)
+		List<Option> options = new ArrayList<>();
+		if (worn != null)
 		{
-			return List.of(new Option(1, new Cut(List.of(), List.of(piece.itemId), piece.saving)));
+			options.add(deposit(worn));
 		}
-		Option deposit = deposit(worn);
-		return piece == null ? List.of(deposit)
-			: List.of(deposit, new Option(2, new Cut(List.of(worn.itemId), List.of(piece.itemId), worn.weight + piece.saving)));
+		if (piece != null)
+		{
+			options.add(worn == null ? new Option(1, new Cut(List.of(), List.of(piece.itemId), piece.saving))
+				: new Option(2, new Cut(List.of(worn.itemId), List.of(piece.itemId), worn.weight + piece.saving)));
+		}
+		if (carriedPiece != null)
+		{
+			options.add(deposit(carriedPiece));
+			if (worn != null)
+			{
+				options.add(new Option(2, plus(deposit(worn).cut, deposit(carriedPiece).cut)));
+			}
+		}
+		return options;
 	}
 
 	private static Option deposit(Item item)

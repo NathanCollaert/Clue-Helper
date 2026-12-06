@@ -16,6 +16,7 @@ import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.util.Text;
@@ -34,6 +35,13 @@ public class StepGuide
 	private static final int TASK_OBJECT_TILES = 2;
 
 	private static final int OBJECT_REFRESH_TICKS = 5;
+	private static final String MINE_OPTION = "Mine";
+	/** What the rocks of the mining tasks turn into once mined: most ores' shared forms, Prifddinas's and nickel's own. */
+	private static final Set<Integer> DEPLETED_ROCKS = Set.of(ObjectID.ROCKS1, ObjectID.ROCKS2, ObjectID.ROCKS3,
+		ObjectID.PRIF_MINE_ROCKS1_EMPTY, ObjectID.NICKELROCK1_EMPTY);
+	/** How far from the walk's goal, or from the player at the act, a depleted rock still counts as one of the task's. */
+	private static final int DEPLETED_ROCK_TILES = 10;
+	private static final String HOP_WARNING = "Every rock here is mined: hop worlds";
 	/** The counts the bank's menu offers as an option of their own. */
 	private static final Set<Integer> BANK_COUNTS = Set.of(1, 5, 10);
 	/** A bank node sits on the walkable tile in front of its booth, chest or banker. */
@@ -121,6 +129,9 @@ public class StepGuide
 	Waiting waiting;
 	/** While an enemy attacks during a dig or an emote. */
 	Fight fight;
+	/** The sub-step a drop to pick up stands in for, back if the drop goes unpicked (despawned, or taken by another player). */
+	SubStep beforePickUp;
+	SubStep dropPickUp;
 	boolean onActTile;
 	/** The list was built at the step: its acts, maybe after a walk back to a STASH. */
 	boolean actsListed;
@@ -152,6 +163,12 @@ public class StepGuide
 			unregister = null;
 		}
 		clear();
+	}
+
+	/** Items owed to a STASH unit are the last account's. */
+	public void onProfileChanged()
+	{
+		deposit.clear();
 	}
 
 	/** Listeners run on the client thread. */
@@ -237,11 +254,23 @@ public class StepGuide
 		return routeStep.getData().getPlantItems().stream().findFirst().orElse(-1);
 	}
 
+	/** A warning for the box: to hop worlds when a mining task's rocks are all mined, else {@link #prayerWarning}. */
+	public String getWarning()
+	{
+		return isRockDepleted() ? HOP_WARNING : prayerWarning();
+	}
+
+	/** Every rock of a mining task is mined: the highlighted object is the nearest depleted one. */
+	public boolean isRockDepleted()
+	{
+		return scene.isDepleted() && !scene.getObjects().isEmpty();
+	}
+
 	/**
 	 * While a prayer task is left and the prayer book's filters hide its prayer, a warning naming it; null otherwise. The
 	 * prayer's button is found by its name: the book's component order isn't the prayers' order.
 	 */
-	public String getPrayerWarning()
+	private String prayerWarning()
 	{
 		Prayer prayer = routeStep == null ? null : routeStep.getData().getPrayer();
 		if (prayer == null || !Stages.taskLeft(routeStep))
@@ -743,12 +772,41 @@ public class StepGuide
 	private SceneHighlights searchScene(SubStep current, MenuTarget target, boolean bank, int tick)
 	{
 		List<TileObject> found = objectsFor(current, target, bank);
+		boolean depleted = !bank && found.isEmpty() && MINE_OPTION.equals(current.getOption()) && !current.getObjectIds().isEmpty();
+		if (depleted)
+		{
+			found = nearestDepletedRock(current.getGoal());
+		}
 		List<NPC> npcs = bank ? bankerIfNearer(current.getWaypoint(), found) : npcsFor(target);
 		List<TileObject> objects = bank && !npcs.isEmpty() ? List.of() : found;
 		String npcOption = bank || target.getPath().isEmpty() ? null : target.getPath().get(0);
 		return withFills(SceneHighlights.builder().foundTick(tick)
 			.emptySearches(scene.getFoundTick() == ActWatcher.NEVER ? 0 : scene.getEmptySearches() + 1)
-			.objects(objects).npcs(npcs).bank(bank).npcOption(npcOption).build());
+			.objects(objects).npcs(npcs).bank(bank).npcOption(npcOption).depleted(depleted).build());
+	}
+
+	/**
+	 * Where ore comes back: the depleted rock nearest the player, as the crow flies, around the walk's goal; around the
+	 * player at the act, which has no tile of its own once at the step.
+	 */
+	private List<TileObject> nearestDepletedRock(WorldPoint goal)
+	{
+		Player self = client.getLocalPlayer();
+		if (self == null)
+		{
+			return List.of();
+		}
+		WorldPoint at = self.getWorldLocation();
+		WorldPoint around = goal != null ? goal : at;
+		return sceneObjects.find(DEPLETED_ROCKS).stream().filter(rock -> rock.getWorldLocation().distanceTo(around) <= DEPLETED_ROCK_TILES)
+			.min(Comparator.comparingInt(rock -> squaredDistance(rock.getWorldLocation(), at))).map(List::of).orElse(List.of());
+	}
+
+	private static int squaredDistance(WorldPoint a, WorldPoint b)
+	{
+		int dx = a.getX() - b.getX();
+		int dy = a.getY() - b.getY();
+		return dx * dx + dy * dy;
 	}
 
 	/** The banker nearest the player, where one is nearer than every booth or chest: the bank is opened at what is nearest. */
@@ -994,7 +1052,7 @@ public class StepGuide
 		int counted = pickUp.getVarbit() < 0 ? 0 : client.getVarbitValue(pickUp.getVarbit());
 		int carried = Math.min(pickUp.getCount(), Math.max(counted, carriedCount(pickUp.getId())));
 		boolean done = carried >= pickUp.getCount();
-		pickUpTiles = sceneObjects.groundItemTiles(pickUp.getId());
+		pickUpTiles = done ? List.of() : sceneObjects.groundItemTiles(pickUp.getId());
 		pickUpArea = done ? null : pickUp.getArea();
 		return replaceCurrent(current.toBuilder()
 			.text(done ? KEEP_GOING + pickUp.getThen() : "Pick up " + pickUp.getCount() + " " + pickUp.getName() + " (" + carried + "/" + pickUp.getCount() + ")")
@@ -1020,6 +1078,10 @@ public class StepGuide
 	private boolean dropToPickUp()
 	{
 		SubStep current = getCurrent();
+		if (current != null && current.equals(dropPickUp) && sceneObjects.groundItemTiles(current.getGroundItem()).isEmpty())
+		{
+			return replaceCurrent(beforePickUp);
+		}
 		Stage stage = current == null || current.getGroundItem() >= 0 ? null
 			: current.getKind() == Kind.ACT ? current.getStage() : SubSteps.isWalk(current) && leadsToKillForItem() ? listedAt(index + 1).getStage() : null;
 		if (stage == null || stage.getKind() != Stage.Kind.KEY)
@@ -1032,8 +1094,10 @@ public class StepGuide
 			return false;
 		}
 		String name = stage.getItemName() != null ? stage.getItemName() : client.getItemDefinition(dropped).getName();
-		return replaceCurrent(SubStep.of(Kind.ACT, "Pick up the " + name.toLowerCase(Locale.ROOT)).groundItem(dropped)
-			.heldWhenDone(Set.copyOf(stage.getItemIds())).done(SubStep.Done.ITEM_HELD).build());
+		beforePickUp = current;
+		dropPickUp = SubStep.of(Kind.ACT, "Pick up the " + name.toLowerCase(Locale.ROOT)).groundItem(dropped)
+			.heldWhenDone(Set.copyOf(stage.getItemIds())).done(SubStep.Done.ITEM_HELD).build();
+		return replaceCurrent(dropPickUp);
 	}
 
 	/** An act's ground item (king worms): outlined where it lies, the nearest as the waypoint. */
@@ -1682,6 +1746,8 @@ public class StepGuide
 		boolean bank;
 		/** The option an outlined NPC is filled for when it is its left click (the Guardian mummy's Start-minigame). */
 		String npcOption;
+		/** No rock of a mining task has ore: the objects are its nearest depleted rock. */
+		boolean depleted;
 		/** The tick of the last search; {@link ActWatcher#NEVER} forces one. */
 		@Builder.Default
 		int foundTick = ActWatcher.NEVER;

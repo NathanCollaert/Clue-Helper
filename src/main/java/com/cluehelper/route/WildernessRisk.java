@@ -114,7 +114,7 @@ public class WildernessRisk
 		{
 			List<Integer> byRank = new ArrayList<>(left.keySet());
 			byRank.sort(Comparator.<Integer, Long>comparing(rankValues::get).reversed()
-				.thenComparing(itemId -> !alwaysKept.contains(itemId)));
+				.thenComparing(itemId -> !alwaysKept.contains(itemId)).thenComparing(itemId -> itemId));
 			Map<Integer, Integer> keptUnits = new HashMap<>();
 			int keptLeft = kept;
 			for (int itemId : byRank)

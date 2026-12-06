@@ -17,6 +17,7 @@ import com.cluehelper.player.PositionRules;
 import com.cluehelper.player.RuneModel;
 import com.cluehelper.player.SpellbookState;
 import com.cluehelper.step.ClueTypes;
+import com.cluehelper.step.Stage;
 import com.cluehelper.step.Step;
 import com.cluehelper.step.StepIndex;
 import com.cluehelper.step.TargetKind;
@@ -532,6 +533,26 @@ public class EdgeCaseRoutesTest
 	private static RequiredItems required(StashMemory.State stash, RequiredItems.Need... needs)
 	{
 		return RequiredItems.builder().needs(List.of(needs)).stash(stash).build();
+	}
+
+	/**
+	 * A stage walked into the Wilderness before the step's last place still banks the scroll book first: teleports there
+	 * wait for a bank on every leg, the arrival on foot did only on the last.
+	 */
+	@Test
+	public void bookBankedBeforeWalkingIntoAnEarlyWildernessStage()
+	{
+		PlayerSnapshot maxed = Loadouts.ready(Loadouts.load("maxed-main").getCarried());
+		Step pirates = step("cryptic:search the upstairs drawers of a house in a village where pirates are known to have a good time.");
+		WorldPoint pastTheDitch = new WorldPoint(3173, 3556, 0);
+		Step walkedIn = pirates.toBuilder().stages(pirates.getStages().stream()
+			.map(stage -> stage.getKind() == Stage.Kind.FINAL ? stage : stage.toBuilder().tiles(List.of(pastTheDitch)).build())
+			.collect(Collectors.toList())).build();
+		PlannerSettings bookOut = PlannerSettings.builder().bankEdge(true).bankBeforeWilderness(true).build();
+		Route best = checked(input(maxed, walkedIn, PlanStart.teleportOnly(ANYWHERE), bookOut).banked(maxed).build())
+			.getPlan().getBest();
+		assertTrue("a bank stop before the ditch: " + best.describe(),
+			best.getLegs().stream().anyMatch(leg -> leg.getKind() == Leg.Kind.BANK));
 	}
 
 	private static PlayerSnapshot alsoCarrying(PlayerSnapshot player, int itemId)

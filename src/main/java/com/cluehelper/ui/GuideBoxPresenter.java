@@ -50,7 +50,7 @@ public class GuideBoxPresenter
 	/** Call each tick: the box again once the planner starts or stops working, or a line from outside the plan changes. */
 	public void refreshIfChanged()
 	{
-		List<Object> lines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes(), guide.getPrayerWarning());
+		List<Object> lines = Arrays.asList(threeStepSwap.headline(), threeStepSwap.notes(), guide.getWarning());
 		if (planner.isWorking() != shownWorking || !lines.equals(shownLines))
 		{
 			shownWorking = planner.isWorking();
@@ -66,10 +66,10 @@ public class GuideBoxPresenter
 		GuideBox atStep = guide.isAtStep() ? box.atTheStep() : box;
 		List<String> notes = new ArrayList<>(atStep.getNotes());
 		notes.addAll(threeStepSwap.notes());
-		String prayerWarning = guide.getPrayerWarning();
-		if (prayerWarning != null)
+		String warning = guide.getWarning();
+		if (warning != null)
 		{
-			notes.add(prayerWarning);
+			notes.add(warning);
 		}
 		GuideBox.GuideBoxBuilder shown = atStep.toBuilder().headline(threeStepSwap.headline()).notes(List.copyOf(notes));
 		if (repeatsCoreSolution(atStep.getNowDetail()))
@@ -92,14 +92,8 @@ public class GuideBoxPresenter
 
 	private BoxState boxState()
 	{
-		return BoxState.of(isDormant(), clueLink.isActive(), bundledData.isUnreadable(), clueLink.hasStep(),
+		return BoxState.of(playerModel.isDormant(), clueLink.isActive(), bundledData.isUnreadable(), clueLink.hasStep(),
 			guide.owesStashPutBack(), planner.isWorking());
-	}
-
-	private boolean isDormant()
-	{
-		PlayerSnapshot snapshot = playerModel.getSnapshot();
-		return snapshot != null && snapshot.getDormantReason() != null;
 	}
 
 	private HotColdView hotColdView()

@@ -45,7 +45,10 @@ public class WithdrawTab
 	/** In the order they joined, which is their place in the layout. */
 	List<Integer> shownItems = List.of();
 	boolean bankOpen;
-	/** The tag the player had open when ours opened over it, reopened when ours closes; null for the main bank. */
+	/**
+	 * The tag the player had open when ours opened over it, reopened when ours closes; null for the main bank. Kept over a
+	 * bank closed with ours open, which Bank Tags then remembers and reopens.
+	 */
 	String previousTag;
 
 	public void start()
@@ -64,18 +67,9 @@ public class WithdrawTab
 		});
 	}
 
-	public void onWidgetLoaded(WidgetLoaded event)
-	{
-		if (event.getGroupId() == InterfaceID.BANKMAIN)
-		{
-			bankOpen = true;
-			refresh();
-		}
-	}
-
 	/**
-	 * Bank Tags reopens its remembered tab as the bank initialises, over ours, so ours opens again once the init is over:
-	 * opening a tab runs a script, which can't run inside another.
+	 * Bank Tags reopens its remembered tab as the bank initialises, so ours opens once the init is over: opening a tab runs
+	 * a script, which can't run inside another.
 	 */
 	public void onScriptPostFired(ScriptPostFired event)
 	{
@@ -93,7 +87,6 @@ public class WithdrawTab
 		{
 			bankOpen = false;
 			forgetItems();
-			previousTag = null;
 		}
 	}
 

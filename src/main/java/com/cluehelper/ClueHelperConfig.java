@@ -106,13 +106,13 @@ public interface ClueHelperConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "highlightItems",
-		name = "Highlight items",
-		description = "Highlight the item the current sub-step uses",
+		keyName = "highlight",
+		name = "Highlight",
+		description = "Highlight every item, spell, menu line, object and NPC to click",
 		section = guidanceSection,
 		position = 0
 	)
-	default boolean highlightItems()
+	default boolean highlight()
 	{
 		return true;
 	}
@@ -130,35 +130,11 @@ public interface ClueHelperConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "highlightSpells",
-		name = "Highlight spells",
-		description = "Highlight the spell the current sub-step casts",
-		section = guidanceSection,
-		position = 2
-	)
-	default boolean highlightSpells()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "highlightMenus",
-		name = "Highlight menu lines",
-		description = "Highlight the destination in teleport menus such as the portal nexus and jewellery box",
-		section = guidanceSection,
-		position = 3
-	)
-	default boolean highlightMenus()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "pathLine",
 		name = "Path",
 		description = "Draw the path to where to go next",
 		section = guidanceSection,
-		position = 4
+		position = 2
 	)
 	default boolean pathLine()
 	{
@@ -170,7 +146,7 @@ public interface ClueHelperConfig extends Config
 		name = "Overlay",
 		description = "Show no box, a separate box, one combined with Clue Scroll's, or only this one",
 		section = guidanceSection,
-		position = 5
+		position = 3
 	)
 	default GuideBoxStyle guideBox()
 	{
@@ -182,7 +158,7 @@ public interface ClueHelperConfig extends Config
 		name = "Show the next step",
 		description = "Show the step after the current one in the box",
 		section = guidanceSection,
-		position = 6
+		position = 4
 	)
 	default boolean showNextStep()
 	{

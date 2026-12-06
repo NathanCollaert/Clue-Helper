@@ -39,7 +39,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		boolean usedOnPath = !inBank && sceneOverlay.pathItems().contains(itemId);
 		boolean marked = inBank ? guide.getHighlights().getBankItems().contains(itemId)
 			: guide.getHighlights().getItems().contains(itemId) || usedOnPath;
-		if (!config.highlightItems() || !marked || !inBank && (guide.isTravelling() || isUsedAfterTheBank()))
+		if (!config.highlight() || !marked || !inBank && (guide.isTravelling() || isUsedAfterTheBank()))
 		{
 			return;
 		}

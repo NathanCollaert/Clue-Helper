@@ -2850,10 +2850,6 @@
         {
           "kind": "RUNES",
           "var": -1
-        },
-        {
-          "kind": "ITEM",
-          "var": -1
         }
       ],
       "requirements": {

@@ -33,6 +33,9 @@ public class Highlighter
 	static final Color COLOUR = new Color(64, 208, 255);
 	private static final Color FILL = new Color(64, 208, 255, 40);
 	static final Color ONE_CLICK_FILL = new Color(64, 208, 255, 90);
+	/** The box's warning orange; filled, a target that can't be used yet (a mined rock). */
+	static final Color WARNING = new Color(255, 170, 60);
+	private static final Color WARNING_FILL = new Color(255, 170, 60, 115);
 	private static final int RIPPLE_ALPHA = 140;
 	private static final int RIPPLES = 2;
 	private static final long RIPPLE_MILLIS = 3200;
@@ -103,10 +106,33 @@ public class Highlighter
 		}
 		catch (NullPointerException e)
 		{
-			if (unmodelled.add(object.getId()))
-			{
-				log.warn("No model to highlight object {} at {}", object.getId(), object.getWorldLocation(), e);
-			}
+			warnUnmodelled(object, e);
+		}
+	}
+
+	/** An object filled in the warning orange, with no outline: unlike every target that can be used. */
+	public void warning(Graphics2D graphics, TileObject object)
+	{
+		if (!onPlayersFloor(object.getPlane()))
+		{
+			return;
+		}
+		try
+		{
+			graphics.setColor(WARNING_FILL);
+			graphics.fill(silhouette.of(object));
+		}
+		catch (NullPointerException e)
+		{
+			warnUnmodelled(object, e);
+		}
+	}
+
+	private void warnUnmodelled(TileObject object, NullPointerException e)
+	{
+		if (unmodelled.add(object.getId()))
+		{
+			log.warn("No model to highlight object {} at {}", object.getId(), object.getWorldLocation(), e);
 		}
 	}
 

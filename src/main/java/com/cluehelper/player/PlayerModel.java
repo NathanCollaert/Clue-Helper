@@ -123,6 +123,13 @@ public class PlayerModel
 		position = Position.NONE;
 	}
 
+	/** On a Leagues, Deadman, speedrun, beta or tournament world, where the plugin guides nothing. */
+	public boolean isDormant()
+	{
+		PlayerSnapshot current = snapshot;
+		return current != null && current.getDormantReason() != null;
+	}
+
 	public Runnable addListener(Consumer<PlayerSnapshot> listener)
 	{
 		listeners.add(listener);
@@ -288,11 +295,12 @@ public class PlayerModel
 
 	/**
 	 * Every memory write marks the model dirty, many about nothing the snapshot holds (a learned left click): the last
-	 * snapshot then stays, so nothing plans again.
+	 * snapshot then stays, so nothing plans again. A tile walked since is no change either: only its kind is.
 	 */
 	private static boolean isUnchanged(PlayerSnapshot last, PlayerSnapshot built)
 	{
-		return last != null && built.toBuilder().version(last.getVersion()).build().equals(last);
+		return last != null && built.getPosition().getKind() == last.getPosition().getKind()
+			&& built.toBuilder().version(last.getVersion()).position(last.getPosition()).build().equals(last);
 	}
 
 	private void trackPendingRevert(PlayerSnapshot last, PlayerSnapshot built)

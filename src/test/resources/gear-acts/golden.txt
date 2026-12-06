@@ -36,7 +36,7 @@
   worn [1635, 1654] inv [] done
 == emote:cheer at iffie nitter. equip a chef hat and a red cape. #3 Equip the items
 -- recorded
-  worn [13342] inv [952, 995]
+  worn [13342] inv [995, 1203, 19476]
    -> Equip: [Chef's hat, Red cape]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -54,7 +54,7 @@
   worn [1007, 1949] inv [] done
 == emote:cheer at iffie nitter. equip a chef hat and a red cape. #5 Equip the items
 -- recorded
-  worn [13342] inv [952, 995]
+  worn [13342] inv [995, 1203, 19476]
    -> Equip: [Chef's hat, Red cape]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
@@ -2074,6 +2074,24 @@
   worn [32386] inv [7534, 7535, 21723] done
 -- worn
   worn [7534, 21723, 32386] inv [7535] done
+== map:19782 #3 Equip the Fishbowl helmet and Diving apparatus
+-- recorded
+  worn [] inv [995, 1203, 13280, 19476]
+   -> Equip: [Fishbowl helmet, Diving apparatus]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- bare
+  worn [] inv []
+   -> Equip: [Fishbowl helmet, Diving apparatus]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [7534, 7535, 21723, 32386]
+   -> Equip: [Medallion of the Deep]
+   outline [32386] fill [32386] tab INVENTORY menu [[Wear]@[32386]]
+  worn [32386] inv [7534, 7535, 21723] done
+-- worn
+  worn [7534, 21723, 32386] inv [7535] done
 == skill:SHERLOCK:catch a mottled eel with aerial fishing in lake molch. #3 Take off your weapon, shield and gloves
 -- recorded
   worn [2503, 7462, 12926, 13115, 13132, 13136, 13140, 13342, 21268, 22947] inv [952, 1203, 2444, 12625, 12695, 13068, 13103, 13111, 13222, 13441, 13652, 19476, 19939, 25818]
@@ -3769,6 +3787,42 @@
   worn [1052, 4151, 6135] inv [12006, 12773, 12774, 26482, 26484] done
 -- worn
   worn [1052, 6135, 26484] inv [4151, 12006, 12773, 12774, 26482] done
+== emote:show your anger at the wise old man. beware of double agents! equip an abyssal whip, a legend's cape and some spined chaps. #4 Equip the items
+-- recorded
+  worn [32386] inv [952, 995, 1203, 13280, 19476]
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- bare
+  worn [] inv []
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [1052, 4151, 6135, 12006, 12773, 12774, 26482, 26484]
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [1052, 4151, 6135] fill [1052, 4151, 6135] tab INVENTORY menu [[Wear]@[1052], [Wield]@[4151], [Wear]@[6135]]
+  worn [1052, 4151, 6135] inv [12006, 12773, 12774, 26482, 26484] done
+-- worn
+  worn [1052, 6135, 26484] inv [4151, 12006, 12773, 12774, 26482] done
+== emote:show your anger at the wise old man. beware of double agents! equip an abyssal whip, a legend's cape and some spined chaps. #6 Equip the items
+-- recorded
+  worn [32386] inv [952, 995, 1203, 13280, 19476]
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- bare
+  worn [] inv []
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [1052, 4151, 6135, 12006, 12773, 12774, 26482, 26484]
+   -> Equip: [Abyssal whip, Cape of Legends, Spined chaps]
+   outline [1052, 4151, 6135] fill [1052, 4151, 6135] tab INVENTORY menu [[Wear]@[1052], [Wield]@[4151], [Wear]@[6135]]
+  worn [1052, 4151, 6135] inv [12006, 12773, 12774, 26482, 26484] done
+-- worn
+  worn [1052, 6135, 26484] inv [4151, 12006, 12773, 12774, 26482] done
 == emote:show your anger towards the statue of saradomin in ellamaria's garden. beware of double agents! equip a zamorak godsword. #4 Equip the items
 -- recorded
   worn [13342] inv [556, 952, 954, 1623, 4587, 11943, 13069, 13140, 21389, 21555, 22322, 24855, 25932]
@@ -4135,6 +4189,21 @@
    -> Equip: [Prospector kit]
    outline [] fill [] tab INVENTORY menu [[]@[]]
    stuck
+-- bare
+  worn [] inv []
+   -> Equip: [Prospector kit]
+   outline [] fill [] tab INVENTORY menu [[]@[]]
+   stuck
+-- carried
+  worn [] inv [1265, 1267, 1269, 1271, 1273, 1275, 11920, 12013, 12014, 12015, 12016, 12297, 12797, 13107, 13243, 13244, 20014, 23276, 23677, 23680, 23682, 25063, 25112, 25369, 25376, 25549, 25551, 25553, 25555, 30345, 30346, 30351]
+   -> Equip: [Prospector helmet, Prospector jacket, Prospector legs, Prospector boots, Varrock armour 4, Golden prospector helmet, Golden prospector jacket, Golden prospector legs, Golden prospector boots]
+   outline [12013, 12014, 12015, 12016, 13107, 25549, 25551, 25553, 25555] fill [12013, 12014, 12015, 12016, 13107, 25549, 25551, 25553, 25555] tab INVENTORY menu [[Wear]@[12013], [Wear]@[12014], [Wear]@[12015], [Wear]@[12016], [Wear]@[13107], [Wear]@[25549], [Wear]@[25551], [Wear]@[25553], [Wear]@[25555]]
+  worn [25549, 25551, 25553, 25555] inv [1265, 1267, 1269, 1271, 1273, 1275, 11920, 12013, 12014, 12015, 12016, 12297, 12797, 13107, 13243, 13244, 20014, 23276, 23677, 23680, 23682, 25063, 25112, 25369, 25376, 30345, 30346, 30351] done
+-- worn
+  worn [25549, 25551, 25553, 25555, 30351] inv [1265, 1267, 1269, 1271, 1273, 1275, 11920, 12013, 12014, 12015, 12016, 12297, 12797, 13107, 13243, 13244, 20014, 23276, 23677, 23680, 23682, 25063, 25112, 25369, 25376, 30345, 30346] done
+== skill:SHERLOCK:mine a piece of runite ore whilst sporting the finest mining gear. #0 Equip:
+-- recorded
+  worn [882, 19720, 21776, 25549, 25551, 25553, 25555, 27275, 28313, 31106] inv [13140, 21024, 23680, 24664, 24666, 24855, 31097] done
 -- bare
   worn [] inv []
    -> Equip: [Prospector kit]

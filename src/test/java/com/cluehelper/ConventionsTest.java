@@ -52,7 +52,7 @@ public class ConventionsTest
 
 	private static final Set<String> CONFIG_KEYS = new TreeSet<>(Arrays.asList(
 		"avoidWilderness", "wildernessRiskLimit",
-		"highlightItems", "withdrawTab", "highlightSpells", "highlightMenus",
+		"highlight", "withdrawTab",
 		"pathLine", "guideBox", "showNextStep",
 		"spellbookChanges", "useBank", "saveConsumables", "threeStepSwaps", "threeStepKeep"));
 

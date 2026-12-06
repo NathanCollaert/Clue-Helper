@@ -35,6 +35,15 @@ public class WeightCutTest
 	}
 
 	@Test
+	public void aCarriedPieceIsPutOnOrDepositedNotBoth()
+	{
+		WeightCut.Item carriedTop = new WeightCut.Item(GRACEFUL_TOP.getItemId(), 5.0);
+		WeightCut.Piece carriedTopPutOn = new WeightCut.Piece(GRACEFUL_TOP.getItemId(), 10.0);
+		assertCut(List.of(4, 2), List.of(11),
+			WeightCut.pick(12, List.of(carriedTop, LOGS, SPADE), Map.of(), Map.of(BODY, carriedTopPutOn)));
+	}
+
+	@Test
 	public void nothingWhenEverythingTogetherIsNotEnough()
 	{
 		assertFalse(WeightCut.pick(30, List.of(SPADE), Map.of(BODY, RUNE_PLATEBODY), Map.of(BODY, GRACEFUL_TOP)).isPresent());

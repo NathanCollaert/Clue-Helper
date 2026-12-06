@@ -183,9 +183,10 @@ final class StepHighlights
 			&& !CLOSE_OPTION.equalsIgnoreCase(leftClicks.object(object));
 	}
 
+	/** An object with no left click but Walk here (only a fifth option) is never filled. */
 	private boolean isFilledUnhovered(TileObject object)
 	{
-		return !leftClicks.isLearned(object) && !NOT_FILLED_UNHOVERED.contains(object.getId());
+		return !leftClicks.isLearned(object) && !NOT_FILLED_UNHOVERED.contains(object.getId()) && leftClicks.object(object) != null;
 	}
 
 	/**

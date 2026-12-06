@@ -44,28 +44,18 @@ public class WidgetHighlightOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (menuLines.showing(guide.getHighlights().getMenuTarget()) || guide.isTravelling())
+		if (!config.highlight() || menuLines.showing(guide.getHighlights().getMenuTarget()) || guide.isTravelling())
 		{
 			return null;
 		}
-		if (config.highlightSpells())
-		{
-			outlineSpell(graphics, guide.getHighlights());
-		}
+		outlineSpell(graphics, guide.getHighlights());
 		// A product scrolled out of its list has no place on screen yet
 		guide.getHighlightChoice().stream().map(Widgets::clipped).filter(shown -> !shown.isEmpty())
 			.forEach(shown -> highlighter.box(graphics, shown));
-		if (config.highlightMenus())
-		{
-			outlineEntry(graphics, guide.getHighlights().getScroll(), guide.getHighlights().isScrollLeftClick());
-		}
-		if (config.highlightItems())
-		{
-			outlinePrayer(graphics);
-		}
+		outlineEntry(graphics, guide.getHighlights().getScroll(), guide.getHighlights().isScrollLeftClick());
+		outlinePrayer(graphics);
 		Tab tab = guide.getHighlights().getTab();
-		boolean wanted = tab == Tab.MAGIC ? config.highlightSpells() : config.highlightItems();
-		if (tab != Tab.NONE && wanted && !Widgets.shown(client, TAB_CONTENT.get(tab)))
+		if (tab != Tab.NONE && !Widgets.shown(client, TAB_CONTENT.get(tab)))
 		{
 			outline(graphics, tabStone(TAB_STONES.get(tab)));
 		}

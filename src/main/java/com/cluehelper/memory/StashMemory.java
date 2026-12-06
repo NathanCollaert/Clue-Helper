@@ -26,8 +26,6 @@ public class StashMemory
 	static final String KEY = "stash";
 	private static final String WITHDRAWN = "You withdraw your items from the STASH unit.";
 	private static final String DEPOSITED = "You deposit your items into the STASH unit.";
-	/** A Search line lands 0–3 ticks after the click, or 8 when the first Search of a session asks for the PIN. */
-	private static final int SEARCH_LINE_TICKS = 8;
 	private static final String SEARCH = "Search";
 	private static final int BUILT = 1;
 	private static final int NOT_SEEN = -1;
@@ -38,8 +36,8 @@ public class StashMemory
 	Client client;
 	MemorySlot<Units> remembered;
 	final Map<Integer, Integer> builtVarbits = new HashMap<>();
+	/** Held until its line comes: a Search clicked from afar is answered on arrival, and only a Search makes the line. */
 	int lastSearchObject = NOT_SEEN;
-	int lastSearchTick;
 
 	@Inject
 	void init(MemoryStore memory)
@@ -62,14 +60,12 @@ public class StashMemory
 		if (SEARCH.equals(Text.removeTags(event.getMenuOption())) && UNIT_OBJECTS.contains(event.getId()))
 		{
 			lastSearchObject = event.getId();
-			lastSearchTick = client.getTickCount();
 		}
 	}
 
 	public void onChatMessage(ChatMessage message)
 	{
-		if (message.getType() != ChatMessageType.GAMEMESSAGE || lastSearchObject == NOT_SEEN
-			|| client.getTickCount() - lastSearchTick > SEARCH_LINE_TICKS)
+		if (message.getType() != ChatMessageType.GAMEMESSAGE || lastSearchObject == NOT_SEEN)
 		{
 			return;
 		}

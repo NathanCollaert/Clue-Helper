@@ -43,7 +43,7 @@ public class StepNeeds
 	final Predicate<Quest> finishedQuests;
 	/** Where the player stands; null while unknown. */
 	final Supplier<WorldPoint> playerTile;
-	/** One requirement per hand-data entry, so a re-plan's needs equal the last ones. */
+	/** One requirement per hand-data entry or core item less its rejects, so a re-plan's needs equal the last ones. */
 	final Map<Object, ItemRequirement> wayInItems = new HashMap<>();
 	/** By whether the player is at the place, which a made-there alternative depends on. */
 	final Map<Map.Entry<StepIndex.Alternative, Boolean>, ItemRequirement> widened = new HashMap<>();
@@ -173,7 +173,8 @@ public class StepNeeds
 	private ItemRequirement withAlternatives(ItemRequirement accepted, Step step)
 	{
 		StepIndex.Entry data = step.getData();
-		ItemRequirement item = data.getRejects().isEmpty() ? accepted : withoutRejected(accepted, data.getRejects());
+		ItemRequirement item = data.getRejects().isEmpty() ? accepted
+			: wayInItems.computeIfAbsent(List.of(accepted, data.getRejects()), key -> withoutRejected(accepted, data.getRejects()));
 		StepIndex.Alternative other = data.getAlternatives().stream()
 			.filter(alternative -> item.fulfilledBy(alternative.getInstead())).findFirst().orElse(null);
 		if (other == null)

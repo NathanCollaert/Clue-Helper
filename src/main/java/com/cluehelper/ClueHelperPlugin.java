@@ -142,6 +142,8 @@ public class ClueHelperPlugin extends Plugin
 
 
 	final List<Runnable> unregister = new ArrayList<>();
+	/** As the core box was last merged: on a dormant world core's box stays whole. */
+	boolean mergedDormant;
 
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
@@ -228,6 +230,10 @@ public class ClueHelperPlugin extends Plugin
 		menuLines.takeFreshList(grownPatches::onListMenu);
 		unlocks.onGameTick();
 		playerModel.onGameTick();
+		if (playerModel.isDormant() != mergedDormant)
+		{
+			mergeCoreBox();
+		}
 		availability.onGameTick();
 		routes.onGameTick();
 		hotCold.onGameTick();
@@ -248,7 +254,6 @@ public class ClueHelperPlugin extends Plugin
 	{
 		bankMemory.onWidgetLoaded(event);
 		guide.onWidgetLoaded(event);
-		withdrawTab.onWidgetLoaded(event);
 	}
 
 	@Subscribe
@@ -268,7 +273,7 @@ public class ClueHelperPlugin extends Plugin
 
 	private void colourMenuLines()
 	{
-		if (config.highlightMenus())
+		if (config.highlight())
 		{
 			menuLines.colourLines(guide.getHighlights().getMenuTarget(), guide.getHighlights().getScroll());
 		}
@@ -307,7 +312,7 @@ public class ClueHelperPlugin extends Plugin
 	@Subscribe(priority = -1)
 	public void onMenuOpened(MenuOpened event)
 	{
-		if (!config.highlightMenus())
+		if (!config.highlight())
 		{
 			return;
 		}
@@ -436,6 +441,7 @@ public class ClueHelperPlugin extends Plugin
 		bankMemory.onProfileChanged();
 		poh.onProfileChanged();
 		hotCold.onProfileChanged();
+		guide.onProfileChanged();
 	}
 
 	/** Stop Wilderness clues on becomes Always; Hardcore only becomes Avoid. */
@@ -461,7 +467,15 @@ public class ClueHelperPlugin extends Plugin
 	/** Reads core's state when it runs, so a call queued before shutDown finds core inactive and changes nothing. */
 	private void mergeCoreBox()
 	{
-		coreBoxMerge.apply(clueLink.isActive() ? clueLink.getCore() : null);
+		mergedDormant = playerModel.isDormant();
+		if (mergedDormant)
+		{
+			coreBoxMerge.giveBack(clueLink.isActive());
+		}
+		else
+		{
+			coreBoxMerge.apply(clueLink.isActive() ? clueLink.getCore() : null);
+		}
 	}
 
 	private Overlay[] overlays()

@@ -53,8 +53,6 @@ final class WaitWindows
 		ENTERING("com.cluehelper.ui.SceneOverlay", "ENTERING_TICKS", Bound.UP_TO),
 		/** An object or NPC the guide targets appearing to the guide outlining it. */
 		OBJECT_REFRESH("com.cluehelper.guide.StepGuide", "OBJECT_REFRESH_TICKS", Bound.UP_TO),
-		/** STASH Search click to its withdraw or deposit line. */
-		STASH_LINE("com.cluehelper.memory.StashMemory", "SEARCH_LINE_TICKS", Bound.UP_TO),
 		/** Check click to the charge line. */
 		CHECK_LINE("com.cluehelper.player.CheckLines", "LINE_TICKS", Bound.UP_TO),
 		/** Seeing the player in a house to the last furniture object loading. */

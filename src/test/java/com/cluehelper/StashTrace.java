@@ -47,17 +47,15 @@ final class StashTrace
 	private final Client client;
 	private final Gson gson;
 	private final TimingLog timingLog;
-	private final WaitWindows windows;
 	private Searched searched;
 	private WorldPoint tileAtClick;
 	private final Map<WorldPoint, Integer> firstSeen = new HashMap<>();
 
-	StashTrace(Client client, Gson gson, TimingLog timingLog, WaitWindows windows)
+	StashTrace(Client client, Gson gson, TimingLog timingLog)
 	{
 		this.client = client;
 		this.gson = gson;
 		this.timingLog = timingLog;
-		this.windows = windows;
 	}
 
 	@Subscribe(priority = -3)
@@ -124,8 +122,6 @@ final class StashTrace
 		searched.clickToLine = line + 1 - searched.clickTick;
 		int standing = Objects.equals(tile, tileAtClick) ? searched.clickTick : firstSeen.getOrDefault(tile, line) + 1;
 		searched.standToLine = line + 1 - standing;
-		windows.sample(WaitWindows.Window.STASH_LINE, line - searched.clickTick, (searched.withdrew ? "withdraw" : "deposit")
-			+ (searched.pin ? " with PIN" : ""));
 		String json = gson.toJson(searched);
 		log.info("{} {}", TAG, json);
 		timingLog.append(LOG, json, SUMMARY, lines -> StashTimings.tsv(lines.stream()
