@@ -58679,7 +58679,8 @@
             "plane": 0
           },
           "npcs": [
-            13646
+            13646,
+            13647
           ],
           "key": -1
         }
@@ -58714,7 +58715,8 @@
           "option": "Talk-to",
           "objectIds": [],
           "npcIds": [
-            13646
+            13646,
+            13647
           ],
           "npcNames": [
             "npcname"
@@ -58742,7 +58744,8 @@
         "option": "Talk-to",
         "objectIds": [],
         "npcIds": [
-          13646
+          13646,
+          13647
         ],
         "npcNames": [
           "npcname"
@@ -58793,7 +58796,8 @@
         "beforeThere": [],
         "objectIds": [],
         "npcIds": [
-          13646
+          13646,
+          13647
         ],
         "uses": {},
         "option": "Talk-to",

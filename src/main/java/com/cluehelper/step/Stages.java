@@ -25,7 +25,10 @@ public final class Stages
 		return stages.stream().flatMap(stage -> stage.getTiles().stream()).collect(toUnmodifiableList());
 	}
 
-	/** Core's unsolved parts, each with its step data entry ({@code entryOf}), null for a part the data lacks. */
+	/**
+	 * Core's unsolved parts, each with its step data entry ({@code entryOf}), null for a part the data lacks. A baked part
+	 * brings what its act is done on (the NPC and its Talk-to), at core's tile and named as core names it.
+	 */
 	static List<Stage> parts(List<CrypticClue> parts, ClueScrollPlugin plugin, Function<CrypticClue, StepIndex.Entry> entryOf)
 	{
 		List<Stage> stages = new ArrayList<>();
@@ -35,8 +38,10 @@ public final class Stages
 			if (at != null)
 			{
 				StepIndex.Entry entry = entryOf.apply(part);
-				stages.add(Stage.builder().kind(Stage.Kind.PART).act(partAct(part, plugin, entry)).tiles(List.of(at))
-					.worn(entry == null ? List.of() : entry.getWornNeeds()).build());
+				Stage.StageBuilder stage = entry == null || entry.getPart() == null
+					? Stage.builder().kind(Stage.Kind.PART).worn(entry == null ? List.of() : entry.getWornNeeds())
+					: entry.getPart().toBuilder();
+				stages.add(stage.act(partAct(part, plugin, entry)).tiles(List.of(at)).build());
 			}
 		}
 		return List.copyOf(stages);
