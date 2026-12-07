@@ -41,6 +41,10 @@ import com.cluehelper.transport.AvailabilityService;
 import com.cluehelper.transport.CatalogRow;
 import com.cluehelper.ui.GuideOverlay;
 import com.cluehelper.ui.SceneOverlay;
+import com.cluehelper.ui.LineLatency;
+import com.cluehelper.perf.PluginMeter;
+import com.cluehelper.route.RunnerClock;
+import com.cluehelper.route.ThreeStepScorer;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -107,6 +111,9 @@ import org.slf4j.LoggerFactory;
 public class ClueHelperDevPlugin extends Plugin
 {
 	private static final String TAG = "[CH-TEST]";
+	/** Set by {@code gradlew dev -Pperf}: see {@link #startPerf}. */
+	static final boolean PERF = System.getProperty(ClueHelperPluginTest.PERF) != null;
+	private static final File PERF_DIR = new File("build/perf");
 	private static final File STEP_FRAMES = new File("build/steps");
 	private static final File PLAYER_FRAMES = new File("build/player");
 	private static final File LANDING_FRAMES = new File("build/landings");
@@ -187,8 +194,8 @@ public class ClueHelperDevPlugin extends Plugin
 	private ExecutorService campaignFiles;
 	/** PNG encoding takes seconds of CPU a minute: off RuneLite's shared executor, which other plugins' tasks wait on. */
 	private ExecutorService frameWriter;
-	private OverlayFrameTime frameTime;
 	private PerfWatch perfWatch;
+	private PluginMeter meter;
 
 	@Override
 	protected void startUp()
@@ -219,6 +226,30 @@ public class ClueHelperDevPlugin extends Plugin
 		unregister.add(() -> clientThread.invokeLater(() -> forgetFakeKey()));
 		unregister.add(service(RoutePlanner.class).addListener(this::onPlanned));
 		unregister.add(service(StepGuide.class).addListener(this::saveGuideFrames));
+		if (PERF)
+		{
+			startPerf();
+		}
+		else
+		{
+			startTraces(gson);
+		}
+		Map<Class<?>, Object> perfServices = new HashMap<>();
+		for (Class<?> type : List.of(PlayerModel.class, AvailabilityService.class, RoutePlanner.class, com.cluehelper.guide.SceneObjects.class,
+			com.cluehelper.route.SceneDoors.class, com.cluehelper.route.StepNeeds.class, PohService.class, StepGuide.class, MenuLines.class))
+		{
+			perfServices.put(type, service(type));
+		}
+		perfWatch = new PerfWatch(client, perfServices);
+		PlanTrace planTrace = new PlanTrace(client, service(RoutePlanner.class));
+		unregister.add(planTrace::stop);
+		addDevPanel();
+		log.info("{} dev plugin up", TAG);
+	}
+
+	/** The traces that write frames and timing summaries; a perf run leaves them off, so they cost it nothing. */
+	private void startTraces(Gson gson)
+	{
 		BankTrace bankTrace = new BankTrace(client, service(BankMemory.class), service(StepGuide.class),
 			clueHelper.getInjector().getInstance(BankTagsService.class),
 			file -> requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, file))));
@@ -260,26 +291,39 @@ public class ClueHelperDevPlugin extends Plugin
 			eventBus.unregister(dialTrace);
 			overlayManager.remove(dialTrace);
 		});
-		OverlayFrameTime frameTime = new OverlayFrameTime(client, clueHelper);
-		overlayManager.add(frameTime);
-		unregister.add(() -> overlayManager.remove(frameTime));
-		this.frameTime = frameTime;
-		Map<Class<?>, Object> perfServices = new HashMap<>();
-		for (Class<?> type : List.of(PlayerModel.class, AvailabilityService.class, RoutePlanner.class, com.cluehelper.guide.SceneObjects.class,
-			com.cluehelper.route.SceneDoors.class, com.cluehelper.route.StepNeeds.class, PohService.class, StepGuide.class, MenuLines.class))
-		{
-			perfServices.put(type, service(type));
-		}
-		perfWatch = new PerfWatch(client, perfServices);
-		eventBus.register(perfWatch);
-		unregister.add(() -> eventBus.unregister(perfWatch));
 		HotColdTrace hotColdTrace = new HotColdTrace(client, service(HotColdService.class), name ->
 			requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, new File(HotColdTrace.FRAMES, name + "-game.png")))));
 		unregister.add(hotColdTrace::stop);
-		PlanTrace planTrace = new PlanTrace(client, service(RoutePlanner.class));
-		unregister.add(planTrace::stop);
-		addDevPanel();
-		log.info("{} dev plugin up", TAG);
+	}
+
+	/**
+	 * {@code gradlew dev -Pperf}: the plugin's handlers and overlays timed by the meter, its runners by the clock, and each
+	 * step or landing timed to its first path line. Reports go to {@code build/perf}.
+	 */
+	private void startPerf()
+	{
+		String started = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+		RunnerClock runners = new RunnerClock(new File(PERF_DIR, "plans-" + started + ".tsv"));
+		unregister.add(runners.timeRoutes(service(RoutePlanner.class), service(ThreeStepScorer.class), client::getTickCount));
+		runners.time("hot/cold", service(HotColdService.class), "runner");
+		LineLatency latency = new LineLatency(client, clueHelper.getInjector(), timeline::latency);
+		latency.timeWalkRunners(runners);
+		eventBus.register(latency);
+		unregister.add(() ->
+		{
+			eventBus.unregister(latency);
+			latency.stop();
+		});
+		meter = new PluginMeter(client, eventBus, overlayManager, pluginManager, clueHelper, service(ClueLink.class), runners,
+			new File(PERF_DIR, "meter-" + started + ".txt"));
+		meter.install();
+		eventBus.register(meter);
+		unregister.add(() ->
+		{
+			eventBus.unregister(meter);
+			meter.uninstall();
+		});
+		log.info("{} perf run: frames and traces off, reports in {}", TAG, PERF_DIR.getAbsolutePath());
 	}
 
 	/** Their debug lines are what the hot/cold, fairy ring and spirit tree traces read in the log. */
@@ -768,10 +812,10 @@ public class ClueHelperDevPlugin extends Plugin
 		requestFrame(frame -> frameWriter.execute(() -> writeFrame(frame, new File(LANDING_FRAMES, name))));
 	}
 
-	/** Never a frame of the bank PIN keypad. */
+	/** Never a frame of the bank PIN keypad, and none in a perf run. */
 	private void requestFrame(Consumer<Image> listener)
 	{
-		if (client.getWidget(InterfaceID.BANKPIN_KEYPAD, 0) == null)
+		if (!PERF && client.getWidget(InterfaceID.BANKPIN_KEYPAD, 0) == null)
 		{
 			drawManager.requestNextFrameListener(listener);
 		}
@@ -935,9 +979,9 @@ public class ClueHelperDevPlugin extends Plugin
 			// Commands arrive inside the chat script, and core's clue providers run quest scripts, which can't nest.
 			clientThread.invokeLater(() -> mockClues.run(event.getArguments()));
 		}
-		if (event.getCommand().equalsIgnoreCase(OverlayFrameTime.COMMAND))
+		if (event.getCommand().equalsIgnoreCase(PluginMeter.COMMAND) && meter != null)
 		{
-			clientThread.invokeLater(frameTime::start);
+			clientThread.invokeLater(() -> meter.command(event.getArguments()));
 		}
 		if (event.getCommand().equalsIgnoreCase(PerfWatch.COMMAND))
 		{

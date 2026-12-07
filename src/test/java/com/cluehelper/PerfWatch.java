@@ -29,40 +29,23 @@ import net.runelite.api.Client;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.ObjectID;
-import net.runelite.client.eventbus.Subscribe;
 
 /**
- * B65 probe, {@code ::ch-perf}: times each piece of client-thread work the PERF items name against the live scene,
- * then counts over the next {@value #WINDOW_TICKS} ticks how often the plugin did the costly things (new snapshots,
- * judgements, plans, start walks) and what the client and background threads spent.
+ * {@code ::ch-perf}: times each named piece of client-thread work against the live scene, {@value #RUNS} times: median,
+ * worst and KB a call. What the plugin costs a tick and a frame in play is the perf run's {@code ::ch-meter}.
  */
 @Slf4j
 final class PerfWatch
 {
 	static final String COMMAND = "ch-perf";
 	private static final String TAG = "[CH-PERF]";
-	private static final int WINDOW_TICKS = 100;
 	private static final int RUNS = 20;
 	private static final int COINS = 995;
 	private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
 
 	private final Client client;
 	private final Map<Class<?>, Object> services;
-	private int ticksLeft;
-	private long startVersion;
-	private int judged;
-	private int plans;
-	private int startWalks;
-	private Object lastCarried;
-	private Object lastTrigger;
-	private Object lastStart;
-	private long clientCpu0;
-	private long clientAlloc0;
-	private long backgroundCpu0;
-	private long backgroundAlloc0;
-	private long clientThreadId;
 
 	PerfWatch(Client client, Map<Class<?>, Object> services)
 	{
@@ -73,63 +56,7 @@ final class PerfWatch
 	/** Client thread. */
 	void start()
 	{
-		clientThreadId = Thread.currentThread().getId();
 		timeEach();
-		ticksLeft = WINDOW_TICKS;
-		judged = 0;
-		plans = 0;
-		startWalks = 0;
-		PlayerSnapshot snapshot = service(PlayerModel.class).getSnapshot();
-		startVersion = snapshot == null ? 0 : snapshot.getVersion();
-		lastCarried = service(AvailabilityService.class).getCarried();
-		lastTrigger = field(service(RoutePlanner.class), "lastTrigger");
-		lastStart = service(RoutePlanner.class).getStart();
-		clientCpu0 = THREADS.getThreadCpuTime(clientThreadId);
-		clientAlloc0 = THREADS.getThreadAllocatedBytes(clientThreadId);
-		long background = backgroundThread();
-		backgroundCpu0 = background < 0 ? 0 : THREADS.getThreadCpuTime(background);
-		backgroundAlloc0 = background < 0 ? 0 : THREADS.getThreadAllocatedBytes(background);
-		log.info("{} counting over {} ticks", TAG, WINDOW_TICKS);
-	}
-
-	@Subscribe(priority = -Float.MAX_VALUE)
-	public void onGameTick(GameTick tick)
-	{
-		if (ticksLeft <= 0)
-		{
-			return;
-		}
-		Object carried = service(AvailabilityService.class).getCarried();
-		judged += carried != lastCarried ? 1 : 0;
-		lastCarried = carried;
-		Object trigger = field(service(RoutePlanner.class), "lastTrigger");
-		plans += trigger != lastTrigger && trigger != null ? 1 : 0;
-		lastTrigger = trigger;
-		Object start = service(RoutePlanner.class).getStart();
-		startWalks += start != lastStart && start != null ? 1 : 0;
-		lastStart = start;
-		if (--ticksLeft == 0)
-		{
-			report();
-		}
-	}
-
-	private void report()
-	{
-		PlayerSnapshot snapshot = service(PlayerModel.class).getSnapshot();
-		long versions = snapshot == null ? 0 : snapshot.getVersion() - startVersion;
-		long background = backgroundThread();
-		log.info("{} per {} ticks: {} new snapshots, {} judgements, {} plans submitted, {} start walks", TAG, WINDOW_TICKS, versions,
-			judged, plans, startWalks);
-		log.info("{} client thread: cpu {} ms per tick, alloc {} KB per tick", TAG,
-			ms((THREADS.getThreadCpuTime(clientThreadId) - clientCpu0) / WINDOW_TICKS),
-			(THREADS.getThreadAllocatedBytes(clientThreadId) - clientAlloc0) / 1024 / WINDOW_TICKS);
-		if (background >= 0)
-		{
-			log.info("{} background thread: cpu {} ms per tick, alloc {} KB per tick", TAG,
-				ms((THREADS.getThreadCpuTime(background) - backgroundCpu0) / WINDOW_TICKS),
-				(THREADS.getThreadAllocatedBytes(background) - backgroundAlloc0) / 1024 / WINDOW_TICKS);
-		}
 	}
 
 	private void timeEach()
@@ -212,12 +139,6 @@ final class PerfWatch
 	private <T> T service(Class<T> type)
 	{
 		return (T) services.get(type);
-	}
-
-	private static long backgroundThread()
-	{
-		return Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().equals("clue-helper")).mapToLong(Thread::getId)
-			.findFirst().orElse(-1);
 	}
 
 	private static Object field(Object owner, String name)

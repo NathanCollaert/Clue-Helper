@@ -89,7 +89,16 @@ public final class PlanReplay
 		{
 			PlanRecording recording = gson.fromJson(recordingJson(file), PlanRecording.class);
 			PlanInput input = replay.input(recording, sceneBeside(file));
-			report(file.getName(), recording, input);
+			try
+			{
+				report(file.getName(), recording, input);
+			}
+			catch (RuntimeException e)
+			{
+				// A recording made before a field of the player's state existed reads it as null.
+				System.out.println(file.getName() + ": can't replay, " + e);
+				continue;
+			}
 			if (file.getName().endsWith(REPORT))
 			{
 				System.out.println("  " + Files.readAllLines(file.toPath(), StandardCharsets.UTF_8).stream()

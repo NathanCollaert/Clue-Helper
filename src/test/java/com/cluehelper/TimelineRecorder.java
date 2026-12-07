@@ -183,6 +183,12 @@ final class TimelineRecorder
 		event("mark", "tile", PlayerTiles.text(PlayerTiles.tile(client)));
 	}
 
+	/** A step or landing timed to its first path line, by the perf run's latency clock. Client thread. */
+	void latency(Map<String, Object> stages)
+	{
+		write("latency", stages);
+	}
+
 	void stop()
 	{
 		pluginLogger.detachAppender(warnings);
@@ -658,6 +664,7 @@ final class TimelineRecorder
 			planned.put("danger", plan.getDanger());
 			planned.put("requirementNotes", plan.getRequirementNotes());
 			planned.put("searchMs", plan.getSearchNanos() / 1_000_000);
+			planned.put("labels", plan.getLabels());
 		}
 		return planned;
 	}

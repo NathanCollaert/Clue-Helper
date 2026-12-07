@@ -109,10 +109,21 @@ tasks.register('dev', JavaExec) {
 	description = 'Launch a dev client with Clue Helper: gradlew dev'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.ClueHelperPluginTest'
-	// RuneLite refuses to load a builtin plugin without assertions on.
-	// Core's GPU plugin trips its own assert in ModelUploader.uploadSortedModel (1.13.2, seen drawing
-	// the bank), which stops the client; assertions stay on everywhere else.
-	jvmArgs '-ea', '-da:net.runelite.client.plugins.gpu...', '-Xmx1g'
+	if (project.hasProperty('perf')) {
+		// A player's client: the launcher's flags (bootstrap.json), assertions only in the two classes that refuse to
+		// start without them, and a flight recording of the whole run in build/perf. -Pperf=plain loads Clue Helper alone.
+		def perf = file('build/perf')
+		doFirst { perf.mkdirs() }
+		jvmArgs '-Xmx768m', '-Xss2m', '-XX:CompileThreshold=1500',
+			'-ea:net.runelite.client.RuneLite', '-ea:net.runelite.client.externalplugins.ExternalPluginManager',
+			"-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${perf}"
+		systemProperty 'cluehelper.perf', project.perf ?: 'on'
+	} else {
+		// RuneLite refuses to load a builtin plugin without assertions on.
+		// Core's GPU plugin trips its own assert in ModelUploader.uploadSortedModel (1.13.2, seen drawing
+		// the bank), which stops the client; assertions stay on everywhere else.
+		jvmArgs '-ea', '-da:net.runelite.client.plugins.gpu...', '-Xmx1g'
+	}
 	// The ::ch-* commands exist only in developer mode.
 	args '--developer-mode'
 }
@@ -132,6 +143,16 @@ tasks.register('planReplay', JavaExec) {
 	mainClass = 'com.cluehelper.PlanReplay'
 	args project.findProperty('plans') ?: 'build/plans'
 	systemProperty 'faster', project.findProperty('faster') ?: ''
+}
+
+tasks.register('jfrReport', JavaExec) {
+	group = 'tools'
+	description = "Print the plugin's share of a flight recording's samples and allocation, and the collector's work: gradlew jfrReport -Pjfr=<file> [-Pfrom=<s>] [-Pto=<s>]"
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.cluehelper.perf.JfrReport'
+	maxHeapSize = '2g'
+	args project.findProperty('jfr') ?: '', sourceSets.main.output.classesDirs.singleFile, sourceSets.test.output.classesDirs.singleFile,
+		project.findProperty('from') ?: '', project.findProperty('to') ?: ''
 }
 
 tasks.register('spellbookTimings', JavaExec) {
