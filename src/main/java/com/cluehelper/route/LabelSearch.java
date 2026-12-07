@@ -45,6 +45,7 @@ final class LabelSearch
 	final int rankLimit;
 	final Label[] slots;
 	final LowerBound[] bounds;
+	final int[] laterLegs;
 	final boolean[][] targets;
 	/**
 	 * An exact tie goes to the route that uses nothing up, then to the one that stays on its book, then to the one without
@@ -96,6 +97,23 @@ final class LabelSearch
 				targets[leg][target] = true;
 			}
 		}
+		this.laterLegs = laterLegs();
+	}
+
+	/**
+	 * Per leg, the least the legs after it can take: from the nearest of its targets to the next leg's, and so on. Added to
+	 * a label's bound, a three-step's first leg no longer looks as cheap as the whole route.
+	 */
+	private int[] laterLegs()
+	{
+		int[] later = new int[bounds.length];
+		for (int leg = bounds.length - 2; leg >= 0 && bounds[leg + 1] != null; leg--)
+		{
+			LowerBound next = bounds[leg + 1];
+			int nearest = Arrays.stream(legTargets.get(leg)).map(next::of).min().orElse(LowerBound.UNREACHABLE);
+			later[leg] = Math.min(LowerBound.UNREACHABLE, nearest + later[leg + 1]);
+		}
+		return later;
 	}
 
 	void run()
@@ -679,7 +697,7 @@ final class LabelSearch
 	/** Drops the label when dominated, or when its state is full of labels that rank or tie better. */
 	private void offer(Label label)
 	{
-		int bound = bounds[label.leg] == null ? 0 : bounds[label.leg].of(label.node);
+		int bound = bounds[label.leg] == null ? 0 : bounds[label.leg].of(label.node) + laterLegs[label.leg];
 		if (bound >= LowerBound.UNREACHABLE)
 		{
 			return;

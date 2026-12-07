@@ -42,6 +42,8 @@ public class GuideOverlay extends OverlayPanel
 	volatile ClueScrollOverlay coreBox;
 	volatile ClueScrollPlugin corePlugin;
 	FontMetrics metrics;
+	List<Object> builtFor;
+	List<LayoutableRenderableEntity> built = List.of();
 
 	@Inject
 	GuideOverlay(ClueHelperPlugin plugin, ClueHelperConfig config, RouteReport report)
@@ -123,7 +125,23 @@ public class GuideOverlay extends OverlayPanel
 		panelComponent.getChildren().addAll(lines);
 	}
 
+	/** Wrapping and colouring the lines is most of the box's own work a frame, so it is done once per box, width and font. */
 	private void guide(Graphics2D graphics, GuideBox shown)
+	{
+		List<LayoutableRenderableEntity> children = panelComponent.getChildren();
+		List<Object> key = Arrays.asList(shown, children.isEmpty(), getPreferredSize(), graphics.getFont());
+		if (!key.equals(builtFor))
+		{
+			int from = children.size();
+			build(graphics, shown);
+			built = List.copyOf(children.subList(from, children.size()));
+			builtFor = key;
+			return;
+		}
+		children.addAll(built);
+	}
+
+	private void build(Graphics2D graphics, GuideBox shown)
 	{
 		metrics = graphics.getFontMetrics();
 		if (!panelComponent.getChildren().isEmpty())

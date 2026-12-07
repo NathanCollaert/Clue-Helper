@@ -675,7 +675,7 @@ public class StepGuide
 	/** Whether this bank visit asked to withdraw the item, so its count stays once it is carried. */
 	public boolean isWantedThisVisit(int itemId)
 	{
-		return wantedThisVisit.containsKey(itemId);
+		return !wantedThisVisit.isEmpty() && wantedThisVisit.containsKey(itemId);
 	}
 
 	/** How many of the item the current step still has to take from the bank. */

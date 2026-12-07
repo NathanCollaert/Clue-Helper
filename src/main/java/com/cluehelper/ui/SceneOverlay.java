@@ -109,6 +109,8 @@ public class SceneOverlay extends Overlay
 	List<WorldPoint> shownLine = List.of();
 	/** A line was laid this frame, though it may be held back (beside an Abyss obstacle, the line waits until through). */
 	boolean lineLaid;
+	/** Read once a frame: each read of the config allocates. */
+	boolean pathLine;
 	Map<TileObject, String> pathObjects = Map.of();
 	/** The object the line leads to first and runs into, as into a shortcut; null when it leads on to the goal. */
 	TileObject usedFirst;
@@ -130,6 +132,7 @@ public class SceneOverlay extends Overlay
 	public Dimension render(Graphics2D graphics)
 	{
 		WorldView view = client.getTopLevelWorldView();
+		pathLine = config.pathLine();
 		drawGuideLine(graphics, view);
 		if (!lineLaid)
 		{
@@ -140,7 +143,7 @@ public class SceneOverlay extends Overlay
 		{
 			return null;
 		}
-		if (config.pathLine())
+		if (pathLine)
 		{
 			drawAreas(graphics, view);
 		}
@@ -177,7 +180,7 @@ public class SceneOverlay extends Overlay
 	private boolean drawGuide(Graphics2D graphics, WorldView view)
 	{
 		noteConversationStep();
-		if (!config.pathLine() || isTalkingOnThisStep() || isLineOfStepBefore())
+		if (!pathLine || isTalkingOnThisStep() || isLineOfStepBefore())
 		{
 			return false;
 		}

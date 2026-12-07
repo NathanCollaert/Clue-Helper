@@ -173,7 +173,7 @@ public class MenuLines
 	/** Whether any of the target's lines is on screen, coloured or outlined: the menu is open at the teleport's line. */
 	public boolean showing(MenuTarget target)
 	{
-		return !lineWidgets(target).widgets.isEmpty();
+		return target != MenuTarget.NONE && !lineWidgets(target).widgets.isEmpty();
 	}
 
 	/**
