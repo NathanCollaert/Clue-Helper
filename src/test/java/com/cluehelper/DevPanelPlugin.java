@@ -11,6 +11,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.events.GameStateChanged;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginChanged;
 import net.runelite.client.plugins.Plugin;
@@ -29,6 +32,7 @@ import net.runelite.client.ui.PluginPanel;
 public class DevPanelPlugin extends Plugin
 {
 	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
+	private static final String WORLD_LINE = "World";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
@@ -48,6 +52,9 @@ public class DevPanelPlugin extends Plugin
 		"................",
 		"................",
 	};
+
+	@Inject
+	private Client client;
 
 	@Inject
 	private ClientToolbar clientToolbar;
@@ -70,6 +77,7 @@ public class DevPanelPlugin extends Plugin
 			.build();
 		clientToolbar.addNavigation(navigationButton);
 		showWhetherMainPluginIsOn();
+		panel.show(WORLD_LINE, worldLine(client.getGameState()));
 	}
 
 	@Override
@@ -87,11 +95,33 @@ public class DevPanelPlugin extends Plugin
 		}
 	}
 
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		panel.show(WORLD_LINE, worldLine(event.getGameState()));
+	}
+
 	private void showWhetherMainPluginIsOn()
 	{
-		boolean on = pluginManager.getPlugins().stream()
-			.anyMatch(plugin -> plugin instanceof ClueHelperPlugin && pluginManager.isPluginActive(plugin));
-		panel.show(MAIN_PLUGIN_LINE, on ? "on" : "off");
+		panel.show(MAIN_PLUGIN_LINE, pluginManager.isPluginActive(mainPlugin()) ? "on" : "off");
+	}
+
+	private String worldLine(GameState state)
+	{
+		if (state != GameState.LOGGED_IN)
+		{
+			return "not logged in";
+		}
+		return mainPlugin().onSpecialWorld() ? "special, the plugin stays off" : "normal";
+	}
+
+	private ClueHelperPlugin mainPlugin()
+	{
+		return pluginManager.getPlugins().stream()
+			.filter(ClueHelperPlugin.class::isInstance)
+			.map(ClueHelperPlugin.class::cast)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException("ClueHelperPlugin is not loaded"));
 	}
 
 	private static BufferedImage sidebarIcon()
