@@ -41,3 +41,16 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
 	maxHeapSize = '256m'
 }
+
+// Development only (test sources are never shipped): `gradlew dev` starts a client with the plugin
+// and its development panel loaded as builtins.
+tasks.register('dev', JavaExec) {
+	group = 'application'
+	description = 'Start a development client with the plugin: gradlew dev'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.cluehelper.ClueHelperPluginTest'
+	// RuneLite refuses to load a builtin plugin without assertions on. Core's GPU plugin trips its
+	// own assert in ModelUploader.uploadSortedModel, which stops the client, so that package is
+	// left out; assertions stay on everywhere else.
+	jvmArgs '-ea', '-da:net.runelite.client.plugins.gpu...', '-Xmx1g'
+}

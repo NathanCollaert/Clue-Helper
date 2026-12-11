@@ -1,0 +1,156 @@
+package com.cluehelper;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.GridLayout;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
+import javax.inject.Inject;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.PluginChanged;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.PluginPanel;
+
+@PluginDescriptor(
+	name = "Clue Helper development panel",
+	description = "Shows what each part of Clue Helper has built so far"
+)
+public class DevPanelPlugin extends Plugin
+{
+	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
+	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
+	private static final String[] SIDEBAR_ICON_ROWS = {
+		"................",
+		"................",
+		"....#######.....",
+		"...#########....",
+		"...###...###....",
+		".........###....",
+		"........####....",
+		".......####.....",
+		"......####......",
+		".....####.......",
+		"....####........",
+		"...####.........",
+		"...#########....",
+		"...#########....",
+		"................",
+		"................",
+	};
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
+	@Inject
+	private PluginManager pluginManager;
+
+	private DevPanel panel;
+	private NavigationButton navigationButton;
+
+	@Override
+	protected void startUp()
+	{
+		panel = new DevPanel();
+		navigationButton = NavigationButton.builder()
+			.tooltip("Clue Helper development")
+			.icon(sidebarIcon())
+			.priority(LAST_IN_SIDEBAR)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navigationButton);
+		showWhetherMainPluginIsOn();
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		clientToolbar.removeNavigation(navigationButton);
+	}
+
+	@Subscribe
+	public void onPluginChanged(PluginChanged event)
+	{
+		if (event.getPlugin() instanceof ClueHelperPlugin)
+		{
+			showWhetherMainPluginIsOn();
+		}
+	}
+
+	private void showWhetherMainPluginIsOn()
+	{
+		boolean on = pluginManager.getPlugins().stream()
+			.anyMatch(plugin -> plugin instanceof ClueHelperPlugin && pluginManager.isPluginActive(plugin));
+		panel.show(MAIN_PLUGIN_LINE, on ? "on" : "off");
+	}
+
+	private static BufferedImage sidebarIcon()
+	{
+		BufferedImage icon = new BufferedImage(
+			SIDEBAR_ICON_ROWS[0].length(), SIDEBAR_ICON_ROWS.length, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < icon.getHeight(); y++)
+		{
+			for (int x = 0; x < icon.getWidth(); x++)
+			{
+				if (SIDEBAR_ICON_ROWS[y].charAt(x) == '#')
+				{
+					icon.setRGB(x, y, ColorScheme.BRAND_ORANGE.getRGB());
+				}
+			}
+		}
+		return icon;
+	}
+
+	private static final class DevPanel extends PluginPanel
+	{
+		private static final int EDGE = 8;
+		private static final int GAP_BETWEEN_LINES = 4;
+
+		private final Map<String, JLabel> valueByName = new HashMap<>();
+
+		private DevPanel()
+		{
+			setLayout(new GridLayout(0, 1, 0, GAP_BETWEEN_LINES));
+			setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
+			setBackground(ColorScheme.DARK_GRAY_COLOR);
+		}
+
+		// Callers may be on any thread: the line is set on the Swing thread.
+		private void show(String name, String value)
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				valueByName.computeIfAbsent(name, this::addLine).setText(value);
+				revalidate();
+			});
+		}
+
+		private JLabel addLine(String name)
+		{
+			JLabel nameLabel = new JLabel(name);
+			nameLabel.setFont(FontManager.getRunescapeSmallFont());
+			nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+
+			JLabel valueLabel = new JLabel();
+			valueLabel.setFont(FontManager.getRunescapeFont());
+			valueLabel.setForeground(Color.WHITE);
+
+			JPanel line = new JPanel(new BorderLayout());
+			line.setOpaque(false);
+			line.add(nameLabel, BorderLayout.WEST);
+			line.add(valueLabel, BorderLayout.EAST);
+			add(line);
+			return valueLabel;
+		}
+	}
+}
