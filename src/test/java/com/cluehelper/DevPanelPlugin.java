@@ -1,11 +1,15 @@
 package com.cluehelper;
 
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.model.Area;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.swing.JComboBox;
@@ -13,9 +17,12 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.client.eventbus.Subscribe;
@@ -39,6 +46,9 @@ public class DevPanelPlugin extends Plugin
 {
 	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
 	private static final String WORLD_LINE = "World";
+	private static final String TILE_LINE = "Tile";
+	private static final String AREA_LINE = "Example area";
+	private static final String EXAMPLE_AREAS_FILE = "example-areas";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final String STRIP_PICKER = "Strip";
@@ -83,6 +93,14 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private HighlightMockWidgetOverlay highlightWidgetOverlay;
 
+	@Inject
+	private BakedFile bakedFile;
+
+	@Inject
+	private ScheduledExecutorService executor;
+
+	private volatile List<ExampleArea> exampleAreas = List.of();
+
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private DevPanel panel;
 	private NavigationButton navigationButton;
@@ -106,6 +124,8 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker(STRIP_PICKER, StripMockStep.ALL, this::showStripStep);
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
+		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
+		executor.execute(() -> exampleAreas = bakedFile.load(EXAMPLE_AREAS_FILE, ExampleArea.class));
 	}
 
 	@Override
@@ -130,6 +150,14 @@ public class DevPanelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		panel.show(WORLD_LINE, worldLine(event.getGameState()));
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		WorldPoint tile = client.getLocalPlayer().getWorldLocation();
+		panel.show(TILE_LINE, tile.getX() + " " + tile.getY() + " " + tile.getPlane());
+		panel.show(AREA_LINE, areaLine(tile));
 	}
 
 	@Subscribe
@@ -169,6 +197,15 @@ public class DevPanelPlugin extends Plugin
 		return mainPlugin().onSpecialWorld() ? "special, the plugin stays off" : "normal";
 	}
 
+	private String areaLine(WorldPoint tile)
+	{
+		return exampleAreas.stream()
+			.filter(example -> example.getArea().contains(tile))
+			.map(ExampleArea::getName)
+			.findFirst()
+			.orElse("none");
+	}
+
 	private ClueHelperPlugin mainPlugin()
 	{
 		return pluginManager.getPlugins().stream()
@@ -193,6 +230,14 @@ public class DevPanelPlugin extends Plugin
 			}
 		}
 		return icon;
+	}
+
+	// One row of the example table. The generator in tools has a twin of this class; both go together.
+	@Value
+	private static class ExampleArea
+	{
+		String name;
+		Area area;
 	}
 
 	private static final class DevPanel extends PluginPanel

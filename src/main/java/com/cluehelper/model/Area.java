@@ -1,0 +1,54 @@
+package com.cluehelper.model;
+
+import java.util.List;
+import java.util.stream.*;
+import lombok.Value;
+import net.runelite.api.coords.WorldPoint;
+
+@Value
+public class Area
+{
+	List<Rectangle> rectangles;
+
+	public boolean contains(WorldPoint tile)
+	{
+		return rectangles.stream().anyMatch(rectangle -> rectangle.contains(tile));
+	}
+
+	public List<WorldPoint> edgeTiles()
+	{
+		return rectangles.stream()
+			.flatMap(Rectangle::tiles)
+			.filter(this::hasNeighbourOutside)
+			.distinct()
+			.collect(Collectors.toList());
+	}
+
+	private boolean hasNeighbourOutside(WorldPoint tile)
+	{
+		return Stream.of(tile.dx(-1), tile.dx(1), tile.dy(-1), tile.dy(1)).anyMatch(neighbour -> !contains(neighbour));
+	}
+
+	@Value
+	public static class Rectangle
+	{
+		int west;
+		int south;
+		int east;
+		int north;
+		int plane;
+
+		private boolean contains(WorldPoint tile)
+		{
+			return tile.getPlane() == plane
+				&& west <= tile.getX() && tile.getX() <= east
+				&& south <= tile.getY() && tile.getY() <= north;
+		}
+
+		private Stream<WorldPoint> tiles()
+		{
+			return IntStream.rangeClosed(west, east).boxed()
+				.flatMap(x -> IntStream.rangeClosed(south, north).mapToObj(y -> new WorldPoint(x, y, plane)));
+		}
+	}
+}
