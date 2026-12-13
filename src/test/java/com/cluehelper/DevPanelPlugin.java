@@ -6,7 +6,9 @@ import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.inject.Inject;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -24,6 +26,7 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
 	name = "Clue Helper development panel",
@@ -33,6 +36,7 @@ public class DevPanelPlugin extends Plugin
 {
 	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
 	private static final String WORLD_LINE = "World";
+	private static final String BOX_PICKER = "Box";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
@@ -62,6 +66,12 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private BoxMockOverlay boxMockOverlay;
+
 	private DevPanel panel;
 	private NavigationButton navigationButton;
 
@@ -78,11 +88,14 @@ public class DevPanelPlugin extends Plugin
 		clientToolbar.addNavigation(navigationButton);
 		showWhetherMainPluginIsOn();
 		panel.show(WORLD_LINE, worldLine(client.getGameState()));
+		panel.addPicker(BOX_PICKER, BoxMockCase.ALL, boxMockOverlay::show);
+		overlayManager.add(boxMockOverlay);
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		overlayManager.remove(boxMockOverlay);
 		clientToolbar.removeNavigation(navigationButton);
 	}
 
@@ -161,6 +174,27 @@ public class DevPanelPlugin extends Plugin
 			SwingUtilities.invokeLater(() ->
 			{
 				valueByName.computeIfAbsent(name, this::addLine).setText(value);
+				revalidate();
+			});
+		}
+
+		private <T> void addPicker(String name, T[] choices, Consumer<T> onPick)
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				JComboBox<T> picker = new JComboBox<>(choices);
+				picker.addActionListener(event -> onPick.accept(picker.getItemAt(picker.getSelectedIndex())));
+
+				JLabel nameLabel = new JLabel(name);
+				nameLabel.setFont(FontManager.getRunescapeSmallFont());
+				nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+				nameLabel.setBorder(new EmptyBorder(0, 0, 0, EDGE));
+
+				JPanel line = new JPanel(new BorderLayout());
+				line.setOpaque(false);
+				line.add(nameLabel, BorderLayout.WEST);
+				line.add(picker, BorderLayout.CENTER);
+				add(line);
 				revalidate();
 			});
 		}
