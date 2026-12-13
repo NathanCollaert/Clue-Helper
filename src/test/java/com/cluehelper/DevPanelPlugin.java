@@ -15,7 +15,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginChanged;
 import net.runelite.client.plugins.Plugin;
@@ -27,6 +29,7 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.ColorUtil;
 
 @PluginDescriptor(
 	name = "Clue Helper development panel",
@@ -37,6 +40,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
 	private static final String WORLD_LINE = "World";
 	private static final String BOX_PICKER = "Box";
+	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
@@ -72,6 +76,13 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private BoxMockOverlay boxMockOverlay;
 
+	@Inject
+	private HighlightMockSceneOverlay highlightSceneOverlay;
+
+	@Inject
+	private HighlightMockWidgetOverlay highlightWidgetOverlay;
+
+	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private DevPanel panel;
 	private NavigationButton navigationButton;
 
@@ -90,12 +101,17 @@ public class DevPanelPlugin extends Plugin
 		panel.show(WORLD_LINE, worldLine(client.getGameState()));
 		panel.addPicker(BOX_PICKER, BoxMockCase.ALL, boxMockOverlay::show);
 		overlayManager.add(boxMockOverlay);
+		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
+		overlayManager.add(highlightSceneOverlay);
+		overlayManager.add(highlightWidgetOverlay);
 	}
 
 	@Override
 	protected void shutDown()
 	{
 		overlayManager.remove(boxMockOverlay);
+		overlayManager.remove(highlightSceneOverlay);
+		overlayManager.remove(highlightWidgetOverlay);
 		clientToolbar.removeNavigation(navigationButton);
 	}
 
@@ -112,6 +128,23 @@ public class DevPanelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		panel.show(WORLD_LINE, worldLine(event.getGameState()));
+	}
+
+	@Subscribe
+	public void onMenuEntryAdded(MenuEntryAdded event)
+	{
+		MenuEntry entry = event.getMenuEntry();
+		if (highlight == HighlightMockCase.MENU_OPTION && entry.getNpc() != null)
+		{
+			entry.setOption(ColorUtil.prependColorTag(entry.getOption(), HighlightMockSceneOverlay.COLOR));
+		}
+	}
+
+	private void showHighlight(HighlightMockCase picked)
+	{
+		highlight = picked;
+		highlightSceneOverlay.show(picked);
+		highlightWidgetOverlay.show(picked);
 	}
 
 	private void showWhetherMainPluginIsOn()
