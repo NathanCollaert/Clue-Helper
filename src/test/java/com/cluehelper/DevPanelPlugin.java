@@ -41,6 +41,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String WORLD_LINE = "World";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
+	private static final String STRIP_PICKER = "Strip";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
@@ -102,6 +103,7 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker(BOX_PICKER, BoxMockCase.ALL, boxMockOverlay::show);
 		overlayManager.add(boxMockOverlay);
 		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
+		panel.addPicker(STRIP_PICKER, StripMockStep.ALL, this::showStripStep);
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 	}
@@ -138,6 +140,12 @@ public class DevPanelPlugin extends Plugin
 		{
 			entry.setOption(ColorUtil.prependColorTag(entry.getOption(), HighlightMockSceneOverlay.COLOR));
 		}
+	}
+
+	private void showStripStep(StripMockStep picked)
+	{
+		boxMockOverlay.show(picked.getBox());
+		showHighlight(picked.getHighlight());
 	}
 
 	private void showHighlight(HighlightMockCase picked)

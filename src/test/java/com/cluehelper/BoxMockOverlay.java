@@ -48,6 +48,7 @@ class BoxMockOverlay extends OverlayPanel
 	private static final int PICTURES_IN_A_ROW = INNER_WIDTH / PICTURE_WIDTH;
 	private static final float TAKEN_PICTURE_OPACITY = 0.4f;
 	private static final int OR_MARGIN = 4;
+	private static final int GAP_ABOVE_PICTURES = 4;
 	private static final String OR = "or";
 	private static final String LIST_MARK = "[-] ";
 
@@ -71,6 +72,10 @@ class BoxMockOverlay extends OverlayPanel
 	public Dimension render(Graphics2D graphics)
 	{
 		BoxMockCase drawn = boxCase;
+		if (drawn == BoxMockCase.NO_BOX)
+		{
+			return null;
+		}
 		if (drawn.isUnderClueScrollLines())
 		{
 			addClueScrollLines();
@@ -94,9 +99,17 @@ class BoxMockOverlay extends OverlayPanel
 
 	private void addLineAndItems(BoxMockCase boxCase)
 	{
+		if (boxCase.getHeadline() != null)
+		{
+			addText(boxCase.getHeadline(), KEY);
+		}
 		if (boxCase.getLine() != null)
 		{
 			add(new MarkedLine(wordsOf(boxCase.getLine(), Color.WHITE)));
+		}
+		if (!boxCase.getItems().isEmpty() || !boxCase.getMissingNeeds().isEmpty())
+		{
+			add(new ImageComponent(new BufferedImage(1, GAP_ABOVE_PICTURES, BufferedImage.TYPE_INT_ARGB)));
 		}
 		if (!boxCase.getItems().isEmpty())
 		{

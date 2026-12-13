@@ -17,6 +17,7 @@ import net.runelite.api.gameval.ItemID;
 class BoxMockCase
 {
 	String name;
+	String headline;
 	String line;
 	@Builder.Default
 	List<Item> items = List.of();
@@ -61,7 +62,9 @@ class BoxMockCase
 	private static final String WALK_TO_DIG = "Walk to the dig spot";
 	private static final String CLOSE_BANK = "Close the bank";
 
-	private static final List<Item> WITHDRAW_LIST = List.of(
+	static final BoxMockCase NO_BOX = builder().build();
+
+	static final List<Item> WITHDRAW_LIST = List.of(
 		wanted(ItemID.SPADE, "0/1"),
 		wanted(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"),
 		wanted(ItemID.NATURERUNE, "0/3"));
@@ -71,7 +74,7 @@ class BoxMockCase
 		wanted(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"),
 		wanted(ItemID.NATURERUNE, "0/3"));
 
-	private static final List<Item> OUTFIT = List.of(
+	static final List<Item> OUTFIT = List.of(
 		wanted(ItemID.RUNE_FULL_HELM, null),
 		wanted(ItemID.BLUE_DRAGONHIDE_CHAPS, null),
 		wanted(ItemID.FIRE_BATTLESTAFF, null));
@@ -125,7 +128,7 @@ class BoxMockCase
 			.build(),
 	};
 
-	private static Item wanted(int id, String count)
+	static Item wanted(int id, String count)
 	{
 		return new Item(id, count, ItemState.WANTED);
 	}
