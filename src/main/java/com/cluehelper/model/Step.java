@@ -12,11 +12,8 @@ public class Step
 	Kind kind;
 	/** Null for a step that has no one place. */
 	WorldPoint tile;
-
-	public enum Tier
-	{
-		BEGINNER, EASY, MEDIUM, HARD, ELITE, MASTER
-	}
+	/** Where the step's act counts. Null where no source says: the act then counts on the tile. */
+	Area area;
 
 	public enum Kind
 	{

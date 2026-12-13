@@ -1,7 +1,8 @@
 package com.cluehelper;
 
 import com.cluehelper.data.BakedFile;
-import com.cluehelper.model.Area;
+import com.cluehelper.model.HotColdSpot;
+import com.cluehelper.model.Step;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -11,13 +12,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
-import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
@@ -47,8 +50,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String MAIN_PLUGIN_LINE = "Clue Helper";
 	private static final String WORLD_LINE = "World";
 	private static final String TILE_LINE = "Tile";
-	private static final String AREA_LINE = "Example area";
-	private static final String EXAMPLE_AREAS_FILE = "example-areas";
+	private static final String AREA_LINE = "In the area of";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final String STRIP_PICKER = "Strip";
@@ -99,7 +101,8 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private ScheduledExecutorService executor;
 
-	private volatile List<ExampleArea> exampleAreas = List.of();
+	private volatile List<Step> steps = List.of();
+	private volatile List<HotColdSpot> hotColdSpots = List.of();
 
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private DevPanel panel;
@@ -125,7 +128,11 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
-		executor.execute(() -> exampleAreas = bakedFile.load(EXAMPLE_AREAS_FILE, ExampleArea.class));
+		executor.execute(() ->
+		{
+			steps = bakedFile.load("steps", Step.class);
+			hotColdSpots = bakedFile.load("hot-cold-spots", HotColdSpot.class);
+		});
 	}
 
 	@Override
@@ -199,11 +206,14 @@ public class DevPanelPlugin extends Plugin
 
 	private String areaLine(WorldPoint tile)
 	{
-		return exampleAreas.stream()
-			.filter(example -> example.getArea().contains(tile))
-			.map(ExampleArea::getName)
-			.findFirst()
-			.orElse("none");
+		Stream<String> stepKeys = steps.stream()
+			.filter(step -> step.getArea() != null && step.getArea().contains(tile))
+			.map(Step::getKey);
+		Stream<String> spotNames = hotColdSpots.stream()
+			.filter(spot -> spot.getArea().contains(tile))
+			.map(HotColdSpot::getName);
+		String names = Stream.concat(stepKeys, spotNames).collect(Collectors.joining(", "));
+		return names.isEmpty() ? "none" : names;
 	}
 
 	private ClueHelperPlugin mainPlugin()
@@ -232,14 +242,6 @@ public class DevPanelPlugin extends Plugin
 		return icon;
 	}
 
-	// One row of the example table. The generator in tools has a twin of this class; both go together.
-	@Value
-	private static class ExampleArea
-	{
-		String name;
-		Area area;
-	}
-
 	private static final class DevPanel extends PluginPanel
 	{
 		private static final int EDGE = 8;
@@ -259,7 +261,10 @@ public class DevPanelPlugin extends Plugin
 		{
 			SwingUtilities.invokeLater(() ->
 			{
-				valueByName.computeIfAbsent(name, this::addLine).setText(value);
+				JLabel valueLabel = valueByName.computeIfAbsent(name, this::addLine);
+				valueLabel.setText(value);
+				// A value wider than the line is cut short there; hovering shows all of it.
+				valueLabel.setToolTipText(value);
 				revalidate();
 			});
 		}
@@ -290,15 +295,16 @@ public class DevPanelPlugin extends Plugin
 			JLabel nameLabel = new JLabel(name);
 			nameLabel.setFont(FontManager.getRunescapeSmallFont());
 			nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			nameLabel.setBorder(new EmptyBorder(0, 0, 0, EDGE));
 
-			JLabel valueLabel = new JLabel();
+			JLabel valueLabel = new JLabel("", SwingConstants.RIGHT);
 			valueLabel.setFont(FontManager.getRunescapeFont());
 			valueLabel.setForeground(Color.WHITE);
 
 			JPanel line = new JPanel(new BorderLayout());
 			line.setOpaque(false);
 			line.add(nameLabel, BorderLayout.WEST);
-			line.add(valueLabel, BorderLayout.EAST);
+			line.add(valueLabel, BorderLayout.CENTER);
 			add(line);
 			return valueLabel;
 		}
