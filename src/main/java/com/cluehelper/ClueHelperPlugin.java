@@ -1,20 +1,37 @@
 package com.cluehelper;
 
+import com.cluehelper.player.ClueInHand;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.client.config.RuneScapeProfileType;
-import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.*;
+import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 
 @PluginDescriptor(
 	name = "Clue Helper",
 	description = "A click-by-click guide to every clue step, routed from what you own",
 	tags = {"clue", "scroll", "treasure", "trail", "route", "teleport", "guide"}
 )
+@PluginDependency(ClueScrollPlugin.class)
 public class ClueHelperPlugin extends Plugin
 {
 	@Inject
 	Client client;
+
+	@Inject
+	ClueInHand clueInHand;
+
+	@Override
+	protected void startUp()
+	{
+		clueInHand.start();
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		clueInHand.stop();
+	}
 
 	public boolean onSpecialWorld()
 	{

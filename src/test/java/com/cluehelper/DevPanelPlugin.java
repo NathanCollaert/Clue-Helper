@@ -1,5 +1,6 @@
 package com.cluehelper;
 
+import com.cluehelper.player.ClueInHand;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
@@ -10,14 +11,17 @@ import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -28,6 +32,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginChanged;
 import net.runelite.client.plugins.Plugin;
@@ -51,6 +56,11 @@ public class DevPanelPlugin extends Plugin
 	private static final String WORLD_LINE = "World";
 	private static final String TILE_LINE = "Tile";
 	private static final String AREA_LINE = "In the area of";
+	private static final String CLUE_LINE = "Clue in hand";
+	private static final String MOCK_CLUE_FIELD = "Mock clue";
+	private static final String MOCK_CLUE_LINE = "Mock clue is";
+	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
+	private static final float AFTER_THE_MAIN_PLUGIN = -2;
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final String STRIP_PICKER = "Strip";
@@ -96,6 +106,15 @@ public class DevPanelPlugin extends Plugin
 	private HighlightMockWidgetOverlay highlightWidgetOverlay;
 
 	@Inject
+	private ClueInHandOverlay clueInHandOverlay;
+
+	@Inject
+	private MockClue mockClue;
+
+	@Inject
+	private EventBus eventBus;
+
+	@Inject
 	private BakedFile bakedFile;
 
 	@Inject
@@ -127,6 +146,9 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker(STRIP_PICKER, StripMockStep.ALL, this::showStripStep);
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
+		overlayManager.add(clueInHandOverlay);
+		eventBus.register(mockClue);
+		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
 		{
@@ -141,6 +163,8 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.remove(boxMockOverlay);
 		overlayManager.remove(highlightSceneOverlay);
 		overlayManager.remove(highlightWidgetOverlay);
+		overlayManager.remove(clueInHandOverlay);
+		eventBus.unregister(mockClue);
 		clientToolbar.removeNavigation(navigationButton);
 	}
 
@@ -159,12 +183,23 @@ public class DevPanelPlugin extends Plugin
 		panel.show(WORLD_LINE, worldLine(event.getGameState()));
 	}
 
-	@Subscribe
+	@Subscribe(priority = AFTER_THE_MAIN_PLUGIN)
 	public void onGameTick(GameTick event)
 	{
 		WorldPoint tile = client.getLocalPlayer().getWorldLocation();
 		panel.show(TILE_LINE, tile.getX() + " " + tile.getY() + " " + tile.getPlane());
 		panel.show(AREA_LINE, areaLine(tile));
+		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
+		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
+			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
+		clueInHandOverlay.show(stepsOfTheClueInHand);
+	}
+
+	private void setMockClue(String key)
+	{
+		Set<String> stepKeys = steps.stream().map(Step::getKey).collect(Collectors.toSet());
+		boolean set = mockClue.set(key.trim(), stepKeys);
+		panel.show(MOCK_CLUE_LINE, set ? "set" : key.isBlank() ? "not set" : "no step has this key");
 	}
 
 	@Subscribe
@@ -275,19 +310,33 @@ public class DevPanelPlugin extends Plugin
 			{
 				JComboBox<T> picker = new JComboBox<>(choices);
 				picker.addActionListener(event -> onPick.accept(picker.getItemAt(picker.getSelectedIndex())));
-
-				JLabel nameLabel = new JLabel(name);
-				nameLabel.setFont(FontManager.getRunescapeSmallFont());
-				nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-				nameLabel.setBorder(new EmptyBorder(0, 0, 0, EDGE));
-
-				JPanel line = new JPanel(new BorderLayout());
-				line.setOpaque(false);
-				line.add(nameLabel, BorderLayout.WEST);
-				line.add(picker, BorderLayout.CENTER);
-				add(line);
-				revalidate();
+				addNamed(name, picker);
 			});
+		}
+
+		private void addField(String name, Consumer<String> onEnter)
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				JTextField field = new JTextField();
+				field.addActionListener(event -> onEnter.accept(field.getText()));
+				addNamed(name, field);
+			});
+		}
+
+		private void addNamed(String name, JComponent control)
+		{
+			JLabel nameLabel = new JLabel(name);
+			nameLabel.setFont(FontManager.getRunescapeSmallFont());
+			nameLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			nameLabel.setBorder(new EmptyBorder(0, 0, 0, EDGE));
+
+			JPanel line = new JPanel(new BorderLayout());
+			line.setOpaque(false);
+			line.add(nameLabel, BorderLayout.WEST);
+			line.add(control, BorderLayout.CENTER);
+			add(line);
+			revalidate();
 		}
 
 		private JLabel addLine(String name)
