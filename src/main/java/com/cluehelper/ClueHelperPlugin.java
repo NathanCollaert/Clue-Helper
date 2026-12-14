@@ -1,6 +1,6 @@
 package com.cluehelper;
 
-import com.cluehelper.player.ClueInHand;
+import com.cluehelper.player.*;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -21,9 +21,13 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	ClueInHand clueInHand;
 
+	@Inject
+	PlayerReader playerReader;
+
 	@Override
 	protected void startUp()
 	{
+		playerReader.start();
 		clueInHand.start();
 	}
 
@@ -31,6 +35,7 @@ public class ClueHelperPlugin extends Plugin
 	protected void shutDown()
 	{
 		clueInHand.stop();
+		playerReader.stop();
 	}
 
 	public boolean onSpecialWorld()

@@ -33,6 +33,9 @@ public class ClueInHand
 	@Inject
 	EventBus eventBus;
 
+	@Inject
+	Remembered remembered;
+
 	volatile Map<String, Step> stepByKey = Map.of();
 	ClueScroll clue;
 	List<Step> steps = List.of();
@@ -68,6 +71,10 @@ public class ClueInHand
 		if (stepByKey.isEmpty() || clueNow == clue && !partsCanHaveChanged)
 		{
 			return;
+		}
+		if (clueNow != clue)
+		{
+			remembered.forgetTheStep();
 		}
 		clue = clueNow;
 		steps = stepsOf(clueNow);

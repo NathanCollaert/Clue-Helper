@@ -1,0 +1,213 @@
+package com.cluehelper.player;
+
+import java.util.*;
+import java.util.stream.*;
+import javax.inject.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.*;
+import net.runelite.api.events.*;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.client.eventbus.*;
+
+/** Reads the player from the client once a tick. Nothing else in the plugin asks the client about the player. */
+@Singleton
+public class PlayerReader
+{
+	// After the plugin's listeners that learn or forget in this tick, so the state holds what they did.
+	private static final float AFTER_WHAT_IS_LEARNED_THIS_TICK = -2;
+	private static final int INVENTORY_SLOTS = 28;
+	private static final long MILLIS_PER_MINUTE = 60_000;
+	private static final String FOLLOWER_OUT = "follower out";
+	private static final Map<Integer, String> SEEN_WHILE_OPEN = Map.of(
+		InterfaceID.BANKMAIN, "bank open",
+		InterfaceID.BANKPIN_KEYPAD, "bank pin asked");
+
+	@Inject
+	Client client;
+
+	@Inject
+	EventBus eventBus;
+
+	@Inject
+	Remembered remembered;
+
+	PlayerState state;
+	int ticksSinceLogin;
+	boolean questsMayHaveChanged;
+	Set<Integer> startedQuests = Set.of();
+	Set<Integer> finishedQuests = Set.of();
+	Set<String> openInterfaces = new HashSet<>();
+
+	public void start()
+	{
+		forgetTheLogin();
+		eventBus.register(this);
+	}
+
+	public void stop()
+	{
+		eventBus.unregister(this);
+		state = null;
+	}
+
+	/** Empty from a login or a hop until its first tick: until then the client's vars read 0, which is not the truth. */
+	public Optional<PlayerState> state()
+	{
+		return Optional.ofNullable(state);
+	}
+
+	@Subscribe(priority = AFTER_WHAT_IS_LEARNED_THIS_TICK)
+	public void onGameTick(GameTick event)
+	{
+		if (ticksSinceLogin == 0)
+		{
+			remembered.load();
+		}
+		ticksSinceLogin++;
+		if (questsMayHaveChanged)
+		{
+			readQuests();
+			questsMayHaveChanged = false;
+		}
+		state = read();
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		GameState gameState = event.getGameState();
+		if (gameState == GameState.LOGGING_IN || gameState == GameState.HOPPING || gameState == GameState.LOGIN_SCREEN)
+		{
+			forgetTheLogin();
+		}
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		String seen = SEEN_WHILE_OPEN.get(event.getGroupId());
+		if (seen != null)
+		{
+			openInterfaces.add(seen);
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		openInterfaces.remove(SEEN_WHILE_OPEN.get(event.getGroupId()));
+	}
+
+	// A quest's state is worked out from vars by a client script, 213 scripts in all: too many to run every tick.
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		questsMayHaveChanged = true;
+	}
+
+	private void forgetTheLogin()
+	{
+		state = null;
+		ticksSinceLogin = 0;
+		questsMayHaveChanged = true;
+		openInterfaces.clear();
+	}
+
+	private PlayerState read()
+	{
+		Player player = client.getLocalPlayer();
+		Item[] carried = itemsIn(InventoryID.INV);
+		Item[] worn = itemsIn(InventoryID.WORN);
+		int[] varps = client.getVarps().clone();
+		return PlayerState.builder()
+			.tile(tileOf(player))
+			.inInstance(client.getTopLevelWorldView().isInstance())
+			.aboardBoat(!player.getWorldView().isTopLevel())
+			.carried(amountsOf(carried))
+			.worn(amountsOf(worn))
+			.filledSlots(filledSlots(worn))
+			.freeInventorySlots(INVENTORY_SLOTS - (int) stacksIn(carried))
+			.realLevels(client.getRealSkillLevels().clone())
+			.boostedLevels(client.getBoostedSkillLevels().clone())
+			.totalLevel(client.getTotalLevel())
+			.varps(varps)
+			.varbits(varbit -> client.getVarbitValue(varps, varbit))
+			.startedQuests(startedQuests)
+			.finishedQuests(finishedQuests)
+			.membersWorld(client.getWorldType().contains(WorldType.MEMBERS))
+			.minuteNow(System.currentTimeMillis() / MILLIS_PER_MINUTE)
+			.seenNow(seenNow())
+			.remembered(remembered.values())
+			.ticksSinceLogin(ticksSinceLogin)
+			.build();
+	}
+
+	private WorldPoint tileOf(Player player)
+	{
+		WorldView mainMap = client.getTopLevelWorldView();
+		WorldView around = player.getWorldView();
+		if (around.isTopLevel() && !mainMap.isInstance())
+		{
+			return player.getWorldLocation();
+		}
+		LocalPoint place = player.getLocalLocation();
+		if (!around.isTopLevel())
+		{
+			// Aboard a boat the player's own coordinates are the boat's deck, which stays still while it sails.
+			place = mainMap.worldEntities().byIndex(around.getId()).transformToMainWorld(place);
+		}
+		return WorldPoint.fromLocalInstance(client, place);
+	}
+
+	private Item[] itemsIn(int container)
+	{
+		ItemContainer items = client.getItemContainer(container);
+		return items == null ? new Item[0] : items.getItems();
+	}
+
+	private Map<Integer, Integer> amountsOf(Item[] items)
+	{
+		return Stream.of(items)
+			.filter(item -> item.getId() > 0)
+			.collect(Collectors.toUnmodifiableMap(Item::getId, Item::getQuantity, Integer::sum));
+	}
+
+	private long stacksIn(Item[] items)
+	{
+		return Stream.of(items).filter(item -> item.getId() > 0).count();
+	}
+
+	private Set<EquipmentInventorySlot> filledSlots(Item[] worn)
+	{
+		return Stream.of(EquipmentInventorySlot.values())
+			.filter(slot -> slot.getSlotIdx() < worn.length && worn[slot.getSlotIdx()].getId() > 0)
+			.collect(Collectors.toUnmodifiableSet());
+	}
+
+	private void readQuests()
+	{
+		Set<Integer> started = new HashSet<>();
+		Set<Integer> finished = new HashSet<>();
+		for (Quest quest : Quest.values())
+		{
+			QuestState questState = quest.getState(client);
+			if (questState != QuestState.NOT_STARTED)
+			{
+				(questState == QuestState.FINISHED ? finished : started).add(quest.getId());
+			}
+		}
+		startedQuests = Collections.unmodifiableSet(started);
+		finishedQuests = Collections.unmodifiableSet(finished);
+	}
+
+	private Set<String> seenNow()
+	{
+		Set<String> seen = new HashSet<>(openInterfaces);
+		if (client.getFollower() != null)
+		{
+			seen.add(FOLLOWER_OUT);
+		}
+		return Collections.unmodifiableSet(seen);
+	}
+}

@@ -1,0 +1,61 @@
+package com.cluehelper.player;
+
+import java.util.*;
+import java.util.function.IntUnaryOperator;
+import lombok.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.WorldPoint;
+
+/** Everything a condition can ask about the player, as it was at one tick's read. It never changes. */
+@Value
+@Builder
+public class PlayerState
+{
+	/** In an instance the tile the instance was copied from; aboard a boat the player's place on the main map. */
+	WorldPoint tile;
+	boolean inInstance;
+	boolean aboardBoat;
+	Map<Integer, Integer> carried;
+	Map<Integer, Integer> worn;
+	Set<EquipmentInventorySlot> filledSlots;
+	int freeInventorySlots;
+	@Getter(AccessLevel.NONE)
+	int[] realLevels;
+	@Getter(AccessLevel.NONE)
+	int[] boostedLevels;
+	int totalLevel;
+	@Getter(AccessLevel.NONE)
+	int[] varps;
+	/** Works a varbit out from this state's own varps. It asks the client for the varbit's place in them, so it is for the client thread. */
+	@Getter(AccessLevel.NONE)
+	IntUnaryOperator varbits;
+	Set<Integer> startedQuests;
+	Set<Integer> finishedQuests;
+	boolean membersWorld;
+	long minuteNow;
+	/** Names a fact leaf can ask for that hold at this tick only, such as the bank being open. */
+	Set<String> seenNow;
+	Map<String, Remembered.Value> remembered;
+	/** 1 at the first tick after a login or a hop. Some vars are not sent yet in the first ticks. */
+	int ticksSinceLogin;
+
+	public int level(Skill skill)
+	{
+		return realLevels[skill.ordinal()];
+	}
+
+	public int boostedLevel(Skill skill)
+	{
+		return boostedLevels[skill.ordinal()];
+	}
+
+	public int varp(int id)
+	{
+		return varps[id];
+	}
+
+	public int varbit(int id)
+	{
+		return varbits.applyAsInt(id);
+	}
+}

@@ -1,6 +1,9 @@
 package com.cluehelper;
 
 import com.cluehelper.player.ClueInHand;
+import com.cluehelper.player.PlayerReader;
+import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
@@ -12,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -28,10 +32,14 @@ import javax.swing.border.EmptyBorder;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginChanged;
@@ -60,7 +68,9 @@ public class DevPanelPlugin extends Plugin
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
 	private static final String MOCK_CLUE_LINE = "Mock clue is";
 	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
-	private static final float AFTER_THE_MAIN_PLUGIN = -2;
+	private static final float AFTER_THE_MAIN_PLUGIN = -3;
+	private static final String REMEMBER_FIELD = "Remember";
+	private static final String REMEMBER_HINT = "name value life, as: test charges 5 FOR_GOOD";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final String STRIP_PICKER = "Strip";
@@ -120,6 +130,12 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private ScheduledExecutorService executor;
 
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private ItemManager itemManager;
+
 	private volatile List<Step> steps = List.of();
 	private volatile List<HotColdSpot> hotColdSpots = List.of();
 
@@ -149,6 +165,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(clueInHandOverlay);
 		eventBus.register(mockClue);
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
+		panel.addField(REMEMBER_FIELD, this::remember);
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
 		{
@@ -186,13 +203,64 @@ public class DevPanelPlugin extends Plugin
 	@Subscribe(priority = AFTER_THE_MAIN_PLUGIN)
 	public void onGameTick(GameTick event)
 	{
-		WorldPoint tile = client.getLocalPlayer().getWorldLocation();
-		panel.show(TILE_LINE, tile.getX() + " " + tile.getY() + " " + tile.getPlane());
-		panel.show(AREA_LINE, areaLine(tile));
+		mainPlugin().getInjector().getInstance(PlayerReader.class).state().ifPresent(this::showState);
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
+	}
+
+	private void showState(PlayerState state)
+	{
+		WorldPoint tile = state.getTile();
+		panel.show(TILE_LINE, tile.getX() + " " + tile.getY() + " " + tile.getPlane()
+			+ (state.isInInstance() ? ", in an instance" : "") + (state.isAboardBoat() ? ", aboard a boat" : ""));
+		panel.show(AREA_LINE, areaLine(tile));
+		panel.show("Carried", itemsLine(state.getCarried()) + "; " + state.getFreeInventorySlots() + " slots free");
+		panel.show("Worn", itemsLine(state.getWorn()));
+		panel.show("Worn slots filled", state.getFilledSlots().toString());
+		panel.show("Levels a boost changed", boostedLevelsLine(state));
+		panel.show("Total level", String.valueOf(state.getTotalLevel()));
+		panel.show("Spellbook", String.valueOf(state.varbit(VarbitID.SPELLBOOK)));
+		panel.show("Quests", state.getFinishedQuests().size() + " finished, "
+			+ state.getStartedQuests().size() + " started");
+		panel.show("Members' world", state.isMembersWorld() ? "yes" : "no");
+		panel.show("Minute now", String.valueOf(state.getMinuteNow()));
+		panel.show("Seen now", state.getSeenNow().toString());
+		panel.show("Remembered", new TreeMap<>(state.getRemembered()).toString());
+		panel.show("Ticks since login", String.valueOf(state.getTicksSinceLogin()));
+	}
+
+	private String itemsLine(Map<Integer, Integer> amounts)
+	{
+		String items = amounts.entrySet().stream()
+			.map(item -> item.getValue() + " " + itemManager.getItemComposition(item.getKey()).getName())
+			.collect(Collectors.joining(", "));
+		return items.isEmpty() ? "nothing" : items;
+	}
+
+	private String boostedLevelsLine(PlayerState state)
+	{
+		String levels = Stream.of(Skill.values())
+			.filter(skill -> state.boostedLevel(skill) != state.level(skill))
+			.map(skill -> skill.getName() + " " + state.boostedLevel(skill) + " of " + state.level(skill))
+			.collect(Collectors.joining(", "));
+		return levels.isEmpty() ? "none" : levels;
+	}
+
+	private void remember(String typed)
+	{
+		String[] words = typed.trim().split(" ");
+		if (words.length < 3)
+		{
+			panel.show(REMEMBER_FIELD + " takes", REMEMBER_HINT);
+			return;
+		}
+		String name = String.join(" ", List.of(words).subList(0, words.length - 2));
+		int value = Integer.parseInt(words[words.length - 2]);
+		Remembered.Life life = Remembered.Life.valueOf(words[words.length - 1]);
+		Remembered remembered = mainPlugin().getInjector().getInstance(Remembered.class);
+		clientThread.invoke(() -> remembered.learn(name, value, life));
 	}
 
 	private void setMockClue(String key)
