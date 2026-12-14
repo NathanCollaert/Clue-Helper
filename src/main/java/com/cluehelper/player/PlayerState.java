@@ -15,6 +15,7 @@ public class PlayerState
 	WorldPoint tile;
 	boolean inInstance;
 	boolean aboardBoat;
+	/** What is in the inventory, and the runes in a rune pouch that is in the inventory. */
 	Map<Integer, Integer> carried;
 	Map<Integer, Integer> worn;
 	Set<EquipmentInventorySlot> filledSlots;
@@ -24,6 +25,7 @@ public class PlayerState
 	@Getter(AccessLevel.NONE)
 	int[] boostedLevels;
 	int totalLevel;
+	int combatLevel;
 	@Getter(AccessLevel.NONE)
 	int[] varps;
 	/** Works a varbit out from this state's own varps. It asks the client for the varbit's place in them, so it is for the client thread. */

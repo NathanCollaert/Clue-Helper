@@ -15,10 +15,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import lombok.Value;
 import net.runelite.api.Quest;
 import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 
@@ -37,6 +40,7 @@ public final class TheJudge
 
 	private final ClassLoader classes;
 	private final Object engine;
+	private final List<?> teleports;
 
 	private TheJudge(ClassLoader classes)
 	{
@@ -44,6 +48,7 @@ public final class TheJudge
 		IntFunction<String> itemNames = id -> "item " + id;
 		this.engine = make(TRANSPORT + "AvailabilityEngine",
 			callStatic(PLAYER + "RuneModel", "read", RuneLiteAPI.GSON), itemNames);
+		this.teleports = (List<?>) call(callStatic(TRANSPORT + "Catalog", "read", RuneLiteAPI.GSON), "getTeleports");
 	}
 
 	/** The judge, or nothing on a PC that does not have the recordings repository. */
@@ -80,13 +85,48 @@ public final class TheJudge
 		return isAvailable(judged(account, oneOf(item)));
 	}
 
-	/** Whether the account has the item carried or worn. */
+	/** Whether the account has the item with it: not in the bank or the group storage. */
 	public boolean hasWithIt(MadeUpAccount account, int item)
 	{
-		Object availability = judged(account, oneOf(item));
+		return isAvailableWithWhatIsWithIt(judged(account, oneOf(item)));
+	}
+
+	/**
+	 * The teleports of the judge's own catalog that the account may use from anywhere with what it carries, wears
+	 * or has in its rune pouch.
+	 * Those of the player's house are left out: v2 has no house yet.
+	 */
+	public List<Teleport> usableTeleports(MadeUpAccount account)
+	{
+		Object player = playerOf(account);
+		return teleportsFromAnywhere()
+			.filter(row -> isAvailableWithWhatIsWithIt(call(engine, "judge", row, player, NOW)))
+			.map(TheJudge::teleportOf)
+			.collect(Collectors.toList());
+	}
+
+	public List<Teleport> everyTeleport()
+	{
+		return teleportsFromAnywhere().map(TheJudge::teleportOf).collect(Collectors.toList());
+	}
+
+	private Stream<?> teleportsFromAnywhere()
+	{
+		return teleports.stream()
+			.filter(row -> !(boolean) call(row, "isLocated") && !(boolean) call(row, "isInHouse"))
+			.filter(row -> call(row, "getDestination") != null);
+	}
+
+	private static Teleport teleportOf(Object row)
+	{
+		return new Teleport((String) call(row, "getName"), (WorldPoint) call(row, "getDestination"));
+	}
+
+	private static boolean isAvailableWithWhatIsWithIt(Object availability)
+	{
 		List<?> itemsTheJudgeWouldUse = (List<?>) call(availability, "getWitness");
 		return isAvailable(availability) && itemsTheJudgeWouldUse.stream()
-			.allMatch(use -> (boolean) call(call(use, "getContainer"), "isCarried"));
+			.noneMatch(use -> (boolean) call(call(use, "getContainer"), "isStored"));
 	}
 
 	private Object oneOf(int item)
@@ -132,17 +172,27 @@ public final class TheJudge
 		call(player, "accountType", callStatic(PLAYER + "AccountType", "of", kindOfAccount));
 		call(player, "inventory", account.getCarried());
 		call(player, "worn", account.getWorn());
+		call(player, "pouch", account.getPouch());
 		call(player, "bank", account.getBanked());
 		call(player, "groupStorage", account.getGroupStorage());
 		call(player, "realLevels", account.getLevels());
 		call(player, "boostedLevels", account.getLevels());
 		call(player, "totalLevel", account.totalLevel());
+		call(player, "combatLevel", account.combatLevel());
+		call(player, "spellbook", spellbookOf(account));
 		call(player, "questsRead", true);
 		call(player, "quests", quests);
 		call(player, "varbits", account.getVarbits());
 		call(player, "varps", account.getVarps());
 		call(player, "freeInventorySlots", account.playerState().getFreeInventorySlots());
 		return call(player, "build");
+	}
+
+	/** The account's book, with no way to change it: v2 does not plan a change of book yet. */
+	private Object spellbookOf(MadeUpAccount account)
+	{
+		Object book = callStatic(PLAYER + "Book", "of", account.getVarbits().getOrDefault(VarbitID.SPELLBOOK, 0));
+		return make(PLAYER + "SpellbookState", book, false, 0, false, false, false);
 	}
 
 	private Object constant(String type, String name)
@@ -215,6 +265,14 @@ public final class TheJudge
 	}
 
 	/** Loads the plugin's own packages from the judge's jar, never from v2, and everything else as usual. */
+	/** A teleport as the judge's catalog names it. */
+	@Value
+	public static class Teleport
+	{
+		String name;
+		WorldPoint destination;
+	}
+
 	private static final class OwnClassesFirst extends URLClassLoader
 	{
 		private static final String PLUGIN_PACKAGES = "com.cluehelper.";

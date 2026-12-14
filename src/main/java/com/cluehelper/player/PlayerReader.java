@@ -8,6 +8,8 @@ import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.*;
 
 /** Reads the player from the client once a tick. Nothing else in the plugin asks the client about the player. */
@@ -18,6 +20,13 @@ public class PlayerReader
 	private static final float AFTER_WHAT_IS_LEARNED_THIS_TICK = -2;
 	private static final int INVENTORY_SLOTS = 28;
 	private static final long MILLIS_PER_MINUTE = 60_000;
+	private static final Set<Integer> RUNE_POUCHES = Set.of(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER,
+		ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER);
+	private static final int[] POUCH_SLOT_KINDS = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2,
+		VarbitID.RUNE_POUCH_TYPE_3, VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
+	private static final int[] POUCH_SLOT_AMOUNTS = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2,
+		VarbitID.RUNE_POUCH_QUANTITY_3, VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5,
+		VarbitID.RUNE_POUCH_QUANTITY_6};
 	private static final String FOLLOWER_OUT = "follower out";
 	private static final Map<Integer, String> SEEN_WHILE_OPEN = Map.of(
 		InterfaceID.BANKMAIN, "bank open",
@@ -124,13 +133,14 @@ public class PlayerReader
 			.tile(tileOf(player))
 			.inInstance(client.getTopLevelWorldView().isInstance())
 			.aboardBoat(!player.getWorldView().isTopLevel())
-			.carried(amountsOf(carried))
+			.carried(withRunesOfACarriedPouch(amountsOf(carried), varps))
 			.worn(amountsOf(worn))
 			.filledSlots(filledSlots(worn))
 			.freeInventorySlots(INVENTORY_SLOTS - (int) stacksIn(carried))
 			.realLevels(client.getRealSkillLevels().clone())
 			.boostedLevels(client.getBoostedSkillLevels().clone())
 			.totalLevel(client.getTotalLevel())
+			.combatLevel(player.getCombatLevel())
 			.varps(varps)
 			.varbits(varbit -> client.getVarbitValue(varps, varbit))
 			.startedQuests(startedQuests)
@@ -171,6 +181,27 @@ public class PlayerReader
 		return Stream.of(items)
 			.filter(item -> item.getId() > 0)
 			.collect(Collectors.toUnmodifiableMap(Item::getId, Item::getQuantity, Integer::sum));
+	}
+
+	// The pouch's vars keep its runes while it is banked: they count only with the pouch in the inventory.
+	private Map<Integer, Integer> withRunesOfACarriedPouch(Map<Integer, Integer> carried, int[] varps)
+	{
+		if (Collections.disjoint(carried.keySet(), RUNE_POUCHES))
+		{
+			return carried;
+		}
+		EnumComposition itemOfARuneKind = client.getEnum(EnumID.RUNEPOUCH_RUNE);
+		Map<Integer, Integer> withRunes = new HashMap<>(carried);
+		for (int slot = 0; slot < POUCH_SLOT_KINDS.length; slot++)
+		{
+			int amount = client.getVarbitValue(varps, POUCH_SLOT_AMOUNTS[slot]);
+			if (amount > 0)
+			{
+				int rune = itemOfARuneKind.getIntValue(client.getVarbitValue(varps, POUCH_SLOT_KINDS[slot]));
+				withRunes.merge(rune, amount, Integer::sum);
+			}
+		}
+		return Collections.unmodifiableMap(withRunes);
 	}
 
 	private long stacksIn(Item[] items)

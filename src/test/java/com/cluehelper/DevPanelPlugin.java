@@ -9,6 +9,7 @@ import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
+import com.cluehelper.travel.Transports;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -22,7 +23,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.swing.JComboBox;
@@ -81,6 +84,8 @@ public class DevPanelPlugin extends Plugin
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final String STRIP_PICKER = "Strip";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
+	private static final long NANOS_PER_MICRO = 1_000;
+	private static final int DEEPEST_WILDERNESS_LEVEL = 56;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
 		"................",
@@ -99,6 +104,8 @@ public class DevPanelPlugin extends Plugin
 		"................",
 		"................",
 	};
+
+	private long slowestJudgingMicros;
 
 	@Inject
 	private Client client;
@@ -213,6 +220,7 @@ public class DevPanelPlugin extends Plugin
 	{
 		Optional<PlayerState> state = mainPlugin().getInjector().getInstance(PlayerReader.class).state();
 		state.ifPresent(this::showState);
+		state.ifPresent(this::showUsableTransports);
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
@@ -231,6 +239,8 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Worn slots filled", state.getFilledSlots().toString());
 		panel.show("Levels a boost changed", boostedLevelsLine(state));
 		panel.show("Total level", String.valueOf(state.getTotalLevel()));
+		panel.show("Combat level", String.valueOf(state.getCombatLevel()));
+		panel.show("Wilderness level", String.valueOf(wildernessLevel(state)));
 		panel.show("Spellbook", String.valueOf(state.varbit(VarbitID.SPELLBOOK)));
 		panel.show("Quests", state.getFinishedQuests().size() + " finished, "
 			+ state.getStartedQuests().size() + " started");
@@ -246,6 +256,41 @@ public class DevPanelPlugin extends Plugin
 				.map(missing -> "missing: " + textOf(missing))
 				.orElse("holds"));
 		}
+	}
+
+	private void showUsableTransports(PlayerState state)
+	{
+		long before = System.nanoTime();
+		List<Transports.Usable> usable = mainPlugin().getInjector().getInstance(Transports.class).usable(state);
+		long micros = (System.nanoTime() - before) / NANOS_PER_MICRO;
+		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
+		panel.show("Judging every transport", micros + " µs this tick, " + slowestJudgingMicros + " µs at the slowest");
+		panel.show("Teleports usable", namesOf(usable, use -> use.getTransport().getStart() == null && use.isOnPlayersSpellbook()));
+		panel.show("Teleports on another book", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
+		panel.show("Rides from this tile", namesOf(usable, use -> use.getTransport().getStart() != null
+			&& use.getTransport().getStart().contains(state.getTile())));
+	}
+
+	private static String namesOf(List<Transports.Usable> usable, Predicate<Transports.Usable> shown)
+	{
+		List<String> names = usable.stream()
+			.filter(shown)
+			.map(Transports.Usable::getTransport)
+			.map(transport -> transport.getDestination() == null ? transport.getName()
+				: transport.getName() + " to " + transport.getDestination())
+			.distinct()
+			.collect(Collectors.toList());
+		return names.size() + ": " + String.join(", ", names);
+	}
+
+	/** The level the evaluator works out for the player's tile, found by asking it level after level. */
+	private int wildernessLevel(PlayerState state)
+	{
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		return IntStream.rangeClosed(0, DEEPEST_WILDERNESS_LEVEL)
+			.filter(level -> evaluator.holds(Condition.builder().place(new Condition.Place(null, level, false)).build(), state))
+			.findFirst()
+			.orElse(DEEPEST_WILDERNESS_LEVEL);
 	}
 
 	private String whatTheStepsLack(List<Step> stepsOfTheClueInHand, PlayerState state)
@@ -291,7 +336,7 @@ public class DevPanelPlugin extends Plugin
 		}
 		return Stream.of(condition.getLevel(), condition.getQuest(), condition.getVar(), condition.getHas(),
 				condition.getWears(), condition.getEmpty(), condition.getPlace(), condition.getTotal(),
-				condition.getCooldown(), condition.getFact())
+				condition.getCooldown(), condition.getCombatLevel(), condition.getFact())
 			.filter(Objects::nonNull)
 			.map(leaf -> leaf.toString().replace("Condition.", ""))
 			.findFirst()

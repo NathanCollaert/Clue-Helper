@@ -22,6 +22,7 @@
 {"name":"A sum of two levels","written":"total Attack + Strength 130","condition":{"total":{"skills":["ATTACK","STRENGTH"],"atLeast":130}}},
 {"name":"The total level","written":"total 1500","condition":{"total":{"skills":[],"atLeast":1500}}},
 {"name":"A cooldown","written":"cooldown 30 since varp AIDE_TELE_TIMER","condition":{"cooldown":{"varp":true,"id":892,"minutes":30}}},
+{"name":"A combat level","written":"combat level 40","condition":{"combatLevel":40}},
 {"name":"A fact","written":"fact enemy killed","condition":{"fact":"enemy killed"}},
 {"name":"A fairy ring\u0027s staff or diary","written":"any(wears DRAMEN_STAFF, wears LUNAR_MOONCLAN_LIMINAL_STAFF, varbit LUMBRIDGE_DIARY_ELITE_COMPLETE \u003d 1)","condition":{"any":[{"wears":{"items":[772],"count":1}},{"wears":{"items":[9084],"count":1}},{"var":{"varp":false,"id":4498,"test":"IS","value":1}}]}},
 {"name":"An item that is gone","written":"none(has SPADE)","condition":{"none":[{"has":{"items":[952],"count":1,"worn":false,"banked":false}}]}},

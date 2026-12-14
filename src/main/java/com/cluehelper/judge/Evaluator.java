@@ -108,6 +108,10 @@ public class Evaluator
 			int minuteLastUsed = valueOf(cooldown.isVarp(), cooldown.getId(), player);
 			return player.getMinuteNow() - minuteLastUsed >= cooldown.getMinutes();
 		}
+		if (leaf.getCombatLevel() != null)
+		{
+			return player.getCombatLevel() >= leaf.getCombatLevel();
+		}
 		if (leaf.getFact() != null)
 		{
 			Remembered.Value remembered = player.getRemembered().get(leaf.getFact());

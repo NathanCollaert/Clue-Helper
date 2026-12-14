@@ -1,6 +1,7 @@
 package com.cluehelper;
 
 import com.cluehelper.player.*;
+import com.cluehelper.travel.Transports;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -24,10 +25,14 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	PlayerReader playerReader;
 
+	@Inject
+	Transports transports;
+
 	@Override
 	protected void startUp()
 	{
 		playerReader.start();
+		transports.load();
 		clueInHand.start();
 	}
 

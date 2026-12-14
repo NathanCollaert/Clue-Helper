@@ -18,6 +18,8 @@ public class Condition
 	Place place;
 	Total total;
 	Cooldown cooldown;
+	/** The combat level the player has at least. */
+	Integer combatLevel;
 	/** The name of something that happened and that the plugin remembers. */
 	String fact;
 	List<Condition> all;

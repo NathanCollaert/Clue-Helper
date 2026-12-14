@@ -2,12 +2,13 @@ package com.cluehelper;
 
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.player.PlayerState;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.Getter;
 import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.http.api.RuneLiteAPI;
@@ -19,6 +20,8 @@ public class MadeUpAccount
 	private static final int INVENTORY_SLOTS = 28;
 	// Long enough after a login that every var has been sent.
 	private static final int TICKS_SINCE_LOGIN = 100;
+	// A varp the account's table does not name reads 0, as it does in the client.
+	private static final int MORE_THAN_ANY_VARP = 10_000;
 
 	private String name;
 	private boolean membersWorld;
@@ -27,6 +30,8 @@ public class MadeUpAccount
 	private Set<Integer> finishedQuests;
 	private Set<Integer> startedQuests;
 	private Map<Integer, Integer> carried;
+	/** The runes in the rune pouch. An account that has any carries a pouch. */
+	private Map<Integer, Integer> pouch;
 	private Map<Integer, Integer> worn;
 	private Set<EquipmentInventorySlot> filledSlots;
 	/** For the judge only, until v2 reads the bank. */
@@ -46,17 +51,18 @@ public class MadeUpAccount
 	{
 		int[] levelBySkill = new int[Skill.values().length];
 		levels.forEach((skill, level) -> levelBySkill[skill.ordinal()] = level);
-		int[] varpById = new int[varps.isEmpty() ? 0 : Collections.max(varps.keySet()) + 1];
+		int[] varpById = new int[MORE_THAN_ANY_VARP];
 		varps.forEach((id, value) -> varpById[id] = value);
 		return PlayerState.builder()
 			.tile(tile)
-			.carried(carried)
+			.carried(carriedWithThePouchsRunes())
 			.worn(worn)
 			.filledSlots(filledSlots)
 			.freeInventorySlots(INVENTORY_SLOTS - carried.size())
 			.realLevels(levelBySkill)
 			.boostedLevels(levelBySkill)
 			.totalLevel(totalLevel())
+			.combatLevel(combatLevel())
 			.varps(varpById)
 			.varbits(id -> varbits.getOrDefault(id, 0))
 			.startedQuests(startedQuests)
@@ -66,6 +72,19 @@ public class MadeUpAccount
 			.remembered(Map.of())
 			.ticksSinceLogin(TICKS_SINCE_LOGIN)
 			.build();
+	}
+
+	private Map<Integer, Integer> carriedWithThePouchsRunes()
+	{
+		Map<Integer, Integer> withRunes = new HashMap<>(carried);
+		pouch.forEach((rune, amount) -> withRunes.merge(rune, amount, Integer::sum));
+		return withRunes;
+	}
+
+	public int combatLevel()
+	{
+		return Experience.getCombatLevel(levels.get(Skill.ATTACK), levels.get(Skill.STRENGTH), levels.get(Skill.DEFENCE),
+			levels.get(Skill.HITPOINTS), levels.get(Skill.MAGIC), levels.get(Skill.RANGED), levels.get(Skill.PRAYER));
 	}
 
 	public int totalLevel()
