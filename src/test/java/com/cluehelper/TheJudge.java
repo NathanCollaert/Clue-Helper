@@ -1,0 +1,248 @@
+package com.cluehelper;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.IntFunction;
+import java.util.stream.Stream;
+import net.runelite.api.Quest;
+import net.runelite.api.QuestState;
+import net.runelite.api.Skill;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.http.api.RuneLiteAPI;
+
+/**
+ * The frozen build of v1 that v2 is compared with. Its classes have the names of v2's own packages, so they are
+ * loaded apart from v2's and asked by their names.
+ */
+public final class TheJudge
+{
+	/** In the recordings repository, which lies beside the plugin's folder on a PC that develops the plugin. */
+	public static final Path JAR = Path.of("..", "Clue-Helper-Recordings", "judge", "clue-helper-v1-29c3a36.jar");
+	private static final String PLAYER = "com.cluehelper.player.";
+	private static final String TRANSPORT = "com.cluehelper.transport.";
+	private static final int ONE = 1;
+	private static final long NOW = 0;
+
+	private final ClassLoader classes;
+	private final Object engine;
+
+	private TheJudge(ClassLoader classes)
+	{
+		this.classes = classes;
+		IntFunction<String> itemNames = id -> "item " + id;
+		this.engine = make(TRANSPORT + "AvailabilityEngine",
+			callStatic(PLAYER + "RuneModel", "read", RuneLiteAPI.GSON), itemNames);
+	}
+
+	/** The judge, or nothing on a PC that does not have the recordings repository. */
+	public static Optional<TheJudge> onThisPc()
+	{
+		if (!Files.exists(JAR))
+		{
+			return Optional.empty();
+		}
+		try
+		{
+			return Optional.of(new TheJudge(new OwnClassesFirst(JAR.toUri().toURL())));
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("The judge at " + JAR + " cannot be opened", e);
+		}
+	}
+
+	public boolean hasLevel(MadeUpAccount account, Skill skill, int level)
+	{
+		Object need = callStatic(TRANSPORT + "LevelNeed", "ofSkill", skill, level);
+		return isAvailable(judged(account, call(requirements(), "levels", List.of(need))));
+	}
+
+	public boolean hasFinished(MadeUpAccount account, Quest quest)
+	{
+		return isAvailable(judged(account, call(requirements(), "quests", Set.of(quest))));
+	}
+
+	/** Whether the account has the item anywhere the judge looks: carried, worn, banked or in the group storage. */
+	public boolean owns(MadeUpAccount account, int item)
+	{
+		return isAvailable(judged(account, oneOf(item)));
+	}
+
+	/** Whether the account has the item carried or worn. */
+	public boolean hasWithIt(MadeUpAccount account, int item)
+	{
+		Object availability = judged(account, oneOf(item));
+		List<?> itemsTheJudgeWouldUse = (List<?>) call(availability, "getWitness");
+		return isAvailable(availability) && itemsTheJudgeWouldUse.stream()
+			.allMatch(use -> (boolean) call(call(use, "getContainer"), "isCarried"));
+	}
+
+	private Object oneOf(int item)
+	{
+		Object branch = make(TRANSPORT + "ItemClause$Branch", List.of(item), ONE, null, null, null);
+		Object clause = make(TRANSPORT + "ItemClause", List.of(branch), false, null);
+		return call(requirements(), "items", List.of(clause));
+	}
+
+	private Object requirements()
+	{
+		return callStatic(TRANSPORT + "Requirements", "builder");
+	}
+
+	/** Has the judge say whether the account may use a transport that asks only this, and with which items. */
+	private Object judged(MadeUpAccount account, Object requirements)
+	{
+		Object row = callStatic(TRANSPORT + "CatalogRow", "builder");
+		call(row, "name", "asked by a test");
+		call(row, "category", constant(TRANSPORT + "Category", "ITEM"));
+		call(row, "requirements", call(requirements, "build"));
+		return call(engine, "judge", call(row, "build"), playerOf(account), NOW);
+	}
+
+	private static boolean isAvailable(Object availability)
+	{
+		return (boolean) call(availability, "isAvailable");
+	}
+
+	/** The account as the judge reads a player. */
+	private Object playerOf(MadeUpAccount account)
+	{
+		Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
+		for (Quest quest : Quest.values())
+		{
+			quests.put(quest, account.getFinishedQuests().contains(quest.getId()) ? QuestState.FINISHED
+				: account.getStartedQuests().contains(quest.getId()) ? QuestState.IN_PROGRESS : QuestState.NOT_STARTED);
+		}
+		int kindOfAccount = account.getVarbits().getOrDefault(VarbitID.IRONMAN, 0);
+		Object player = callStatic(PLAYER + "PlayerSnapshot", "builder");
+		call(player, "position", make(PLAYER + "Position", account.getTile(), constant(PLAYER + "Position$Kind", "WORLD")));
+		call(player, "membersWorld", account.isMembersWorld());
+		call(player, "accountType", callStatic(PLAYER + "AccountType", "of", kindOfAccount));
+		call(player, "inventory", account.getCarried());
+		call(player, "worn", account.getWorn());
+		call(player, "bank", account.getBanked());
+		call(player, "groupStorage", account.getGroupStorage());
+		call(player, "realLevels", account.getLevels());
+		call(player, "boostedLevels", account.getLevels());
+		call(player, "totalLevel", account.totalLevel());
+		call(player, "questsRead", true);
+		call(player, "quests", quests);
+		call(player, "varbits", account.getVarbits());
+		call(player, "varps", account.getVarps());
+		call(player, "freeInventorySlots", account.playerState().getFreeInventorySlots());
+		return call(player, "build");
+	}
+
+	private Object constant(String type, String name)
+	{
+		return Stream.of(typeOf(type).getEnumConstants())
+			.filter(constant -> ((Enum<?>) constant).name().equals(name))
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException("The judge's " + type + " has no " + name));
+	}
+
+	private Object make(String type, Object... arguments)
+	{
+		Constructor<?> constructor = Stream.of(typeOf(type).getConstructors())
+			.filter(candidate -> candidate.getParameterCount() == arguments.length)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException(
+				"The judge's " + type + " is not made from " + arguments.length + " things"));
+		try
+		{
+			return constructor.newInstance(arguments);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException("The judge's " + type + " could not be made", causeOf(e));
+		}
+	}
+
+	private Object callStatic(String type, String method, Object... arguments)
+	{
+		return invoke(typeOf(type), null, method, arguments);
+	}
+
+	private static Object call(Object target, String method, Object... arguments)
+	{
+		return invoke(target.getClass(), target, method, arguments);
+	}
+
+	private static Object invoke(Class<?> type, Object target, String name, Object... arguments)
+	{
+		Method method = Stream.of(type.getMethods())
+			.filter(candidate -> candidate.getName().equals(name) && candidate.getParameterCount() == arguments.length)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException(
+				"The judge's " + type.getName() + " has no " + name + " that takes " + arguments.length + " things"));
+		try
+		{
+			return method.invoke(target, arguments);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException("The judge's " + type.getName() + "." + name + " failed", causeOf(e));
+		}
+	}
+
+	private static Throwable causeOf(ReflectiveOperationException e)
+	{
+		return e instanceof InvocationTargetException ? e.getCause() : e;
+	}
+
+	private Class<?> typeOf(String name)
+	{
+		try
+		{
+			return classes.loadClass(name);
+		}
+		catch (ClassNotFoundException e)
+		{
+			throw new IllegalStateException("The judge has no class " + name, e);
+		}
+	}
+
+	/** Loads the plugin's own packages from the judge's jar, never from v2, and everything else as usual. */
+	private static final class OwnClassesFirst extends URLClassLoader
+	{
+		private static final String PLUGIN_PACKAGES = "com.cluehelper.";
+
+		private OwnClassesFirst(URL jar)
+		{
+			super(new URL[]{jar}, TheJudge.class.getClassLoader());
+		}
+
+		@Override
+		protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException
+		{
+			if (!name.startsWith(PLUGIN_PACKAGES))
+			{
+				return super.loadClass(name, resolve);
+			}
+			synchronized (getClassLoadingLock(name))
+			{
+				Class<?> loaded = findLoadedClass(name);
+				return loaded != null ? loaded : findClass(name);
+			}
+		}
+
+		@Override
+		public URL getResource(String name)
+		{
+			URL own = findResource(name);
+			return own != null ? own : super.getResource(name);
+		}
+	}
+}
