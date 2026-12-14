@@ -1,0 +1,178 @@
+package com.cluehelper.judge;
+
+import com.cluehelper.model.Condition;
+import com.cluehelper.player.*;
+import java.util.*;
+import java.util.stream.Collectors;
+import javax.inject.Singleton;
+import net.runelite.api.coords.WorldPoint;
+
+/** The one place that says whether a condition holds for a player, and what is missing when it does not. */
+@Singleton
+public class Evaluator
+{
+	private static final int WILDERNESS_WEST = 2944;
+	private static final int WILDERNESS_EAST = 3391;
+	private static final int WILDERNESS_SOUTH = 3520;
+	private static final int WILDERNESS_NORTH = 3967;
+	private static final int TILES_PER_WILDERNESS_LEVEL = 8;
+	// The Wilderness's dungeons lie this far north of the surface above them.
+	private static final int UNDERGROUND_OFFSET = 6400;
+
+	public boolean holds(Condition condition, PlayerState player)
+	{
+		return missing(condition, player).isEmpty();
+	}
+
+	/**
+	 * What is left of a condition when everything that holds is taken out: the missing parts of an "all", every
+	 * way of an "any" none of whose ways holds, a "none" or a leaf as it is. Empty when the condition holds.
+	 */
+	public Optional<Condition> missing(Condition condition, PlayerState player)
+	{
+		if (condition.getAll() != null)
+		{
+			List<Condition> missing = missingOf(condition.getAll(), player);
+			return oneOrJoined(missing, Condition.builder().all(missing));
+		}
+		if (condition.getAny() != null)
+		{
+			List<Condition> missing = missingOf(condition.getAny(), player);
+			boolean aWayHolds = missing.size() < condition.getAny().size();
+			return aWayHolds ? Optional.empty() : oneOrJoined(missing, Condition.builder().any(missing));
+		}
+		boolean holds = condition.getNone() != null
+			? condition.getNone().stream().noneMatch(part -> holds(part, player))
+			: leafHolds(condition, player);
+		return holds ? Optional.empty() : Optional.of(condition);
+	}
+
+	private List<Condition> missingOf(List<Condition> parts, PlayerState player)
+	{
+		return parts.stream().flatMap(part -> missing(part, player).stream()).collect(Collectors.toList());
+	}
+
+	private Optional<Condition> oneOrJoined(List<Condition> missing, Condition.ConditionBuilder joined)
+	{
+		return missing.size() > 1 ? Optional.of(joined.build()) : missing.stream().findFirst();
+	}
+
+	private boolean leafHolds(Condition leaf, PlayerState player)
+	{
+		if (leaf.getLevel() != null)
+		{
+			Condition.Level level = leaf.getLevel();
+			int has = level.isBoosted() ? player.boostedLevel(level.getSkill()) : player.level(level.getSkill());
+			return has >= level.getAtLeast();
+		}
+		if (leaf.getQuest() != null)
+		{
+			int quest = leaf.getQuest().getQuest();
+			return player.getFinishedQuests().contains(quest)
+				|| leaf.getQuest().isStarted() && player.getStartedQuests().contains(quest);
+		}
+		if (leaf.getVar() != null)
+		{
+			return varHolds(leaf.getVar(), player);
+		}
+		if (leaf.getHas() != null)
+		{
+			return hasHolds(leaf.getHas(), player);
+		}
+		if (leaf.getWears() != null)
+		{
+			Condition.Wears wears = leaf.getWears();
+			return wears.getItems().stream().filter(player.getWorn()::containsKey).count() >= wears.getCount();
+		}
+		if (leaf.getEmpty() != null)
+		{
+			Condition.Empty empty = leaf.getEmpty();
+			return empty.getSlot() != null
+				? !player.getFilledSlots().contains(empty.getSlot())
+				: player.getFreeInventorySlots() >= empty.getInventorySlots();
+		}
+		if (leaf.getPlace() != null)
+		{
+			return placeHolds(leaf.getPlace(), player);
+		}
+		if (leaf.getTotal() != null)
+		{
+			Condition.Total total = leaf.getTotal();
+			int has = total.getSkills().isEmpty() ? player.getTotalLevel()
+				: total.getSkills().stream().mapToInt(player::level).sum();
+			return has >= total.getAtLeast();
+		}
+		if (leaf.getCooldown() != null)
+		{
+			Condition.Cooldown cooldown = leaf.getCooldown();
+			int minuteLastUsed = valueOf(cooldown.isVarp(), cooldown.getId(), player);
+			return player.getMinuteNow() - minuteLastUsed >= cooldown.getMinutes();
+		}
+		if (leaf.getFact() != null)
+		{
+			Remembered.Value remembered = player.getRemembered().get(leaf.getFact());
+			return player.getSeenNow().contains(leaf.getFact()) || remembered != null && remembered.getValue() > 0;
+		}
+		throw new IllegalArgumentException("A condition with nothing set cannot be judged");
+	}
+
+	private boolean varHolds(Condition.Var var, PlayerState player)
+	{
+		int value = valueOf(var.isVarp(), var.getId(), player);
+		switch (var.getTest())
+		{
+			case IS:
+				return value == var.getValue();
+			case ABOVE:
+				return value > var.getValue();
+			case BELOW:
+				return value < var.getValue();
+			case HAS_BIT:
+				return (value >> var.getValue() & 1) == 1;
+		}
+		throw new IllegalArgumentException("No rule for the test " + var.getTest());
+	}
+
+	private int valueOf(boolean varp, int id, PlayerState player)
+	{
+		return varp ? player.varp(id) : player.varbit(id);
+	}
+
+	// The bank is not counted yet: the player state has none until the plugin reads the bank.
+	private boolean hasHolds(Condition.Has has, PlayerState player)
+	{
+		int amount = amountIn(player.getCarried(), has.getItems());
+		if (has.isWorn())
+		{
+			amount += amountIn(player.getWorn(), has.getItems());
+		}
+		return amount >= has.getCount();
+	}
+
+	private int amountIn(Map<Integer, Integer> amounts, List<Integer> items)
+	{
+		return items.stream().mapToInt(item -> amounts.getOrDefault(item, 0)).sum();
+	}
+
+	private boolean placeHolds(Condition.Place place, PlayerState player)
+	{
+		if (place.getArea() != null)
+		{
+			return place.getArea().contains(player.getTile());
+		}
+		if (place.getWildernessAtMost() != null)
+		{
+			return wildernessLevelOf(player.getTile()) <= place.getWildernessAtMost();
+		}
+		return player.isMembersWorld();
+	}
+
+	/** 0 outside the Wilderness. */
+	private int wildernessLevelOf(WorldPoint tile)
+	{
+		int y = tile.getY() > UNDERGROUND_OFFSET ? tile.getY() - UNDERGROUND_OFFSET : tile.getY();
+		boolean inside = WILDERNESS_WEST <= tile.getX() && tile.getX() <= WILDERNESS_EAST
+			&& WILDERNESS_SOUTH <= y && y <= WILDERNESS_NORTH;
+		return inside ? (y - WILDERNESS_SOUTH) / TILES_PER_WILDERNESS_LEVEL + 1 : 0;
+	}
+}

@@ -5,6 +5,8 @@ import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
+import com.cluehelper.model.Condition;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
 import java.awt.BorderLayout;
@@ -14,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,6 +32,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
@@ -138,6 +142,7 @@ public class DevPanelPlugin extends Plugin
 
 	private volatile List<Step> steps = List.of();
 	private volatile List<HotColdSpot> hotColdSpots = List.of();
+	private volatile List<ExampleCondition> exampleConditions = List.of();
 
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private DevPanel panel;
@@ -171,6 +176,7 @@ public class DevPanelPlugin extends Plugin
 		{
 			steps = bakedFile.load("steps", Step.class);
 			hotColdSpots = bakedFile.load("hot-cold-spots", HotColdSpot.class);
+			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
 		});
 	}
 
@@ -229,6 +235,13 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Seen now", state.getSeenNow().toString());
 		panel.show("Remembered", new TreeMap<>(state.getRemembered()).toString());
 		panel.show("Ticks since login", String.valueOf(state.getTicksSinceLogin()));
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		for (ExampleCondition example : exampleConditions)
+		{
+			panel.show(example.getName(), evaluator.missing(example.getCondition(), state)
+				.map(missing -> "missing: " + textOf(missing))
+				.orElse("holds"));
+		}
 	}
 
 	private String itemsLine(Map<Integer, Integer> amounts)
@@ -246,6 +259,34 @@ public class DevPanelPlugin extends Plugin
 			.map(skill -> skill.getName() + " " + state.boostedLevel(skill) + " of " + state.level(skill))
 			.collect(Collectors.joining(", "));
 		return levels.isEmpty() ? "none" : levels;
+	}
+
+	private static String textOf(Condition condition)
+	{
+		if (condition.getAll() != null)
+		{
+			return joined("all", condition.getAll());
+		}
+		if (condition.getAny() != null)
+		{
+			return joined("any", condition.getAny());
+		}
+		if (condition.getNone() != null)
+		{
+			return joined("none", condition.getNone());
+		}
+		return Stream.of(condition.getLevel(), condition.getQuest(), condition.getVar(), condition.getHas(),
+				condition.getWears(), condition.getEmpty(), condition.getPlace(), condition.getTotal(),
+				condition.getCooldown(), condition.getFact())
+			.filter(Objects::nonNull)
+			.map(leaf -> leaf.toString().replace("Condition.", ""))
+			.findFirst()
+			.orElse("nothing");
+	}
+
+	private static String joined(String join, List<Condition> parts)
+	{
+		return parts.stream().map(DevPanelPlugin::textOf).collect(Collectors.joining(", ", join + "(", ")"));
 	}
 
 	private void remember(String typed)
@@ -343,6 +384,14 @@ public class DevPanelPlugin extends Plugin
 			}
 		}
 		return icon;
+	}
+
+	@Value
+	private static class ExampleCondition
+	{
+		String name;
+		String written;
+		Condition condition;
 	}
 
 	private static final class DevPanel extends PluginPanel
