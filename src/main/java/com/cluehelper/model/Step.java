@@ -14,6 +14,8 @@ public class Step
 	WorldPoint tile;
 	/** Where the step's act counts. Null where no source says: the act then counts on the tile. */
 	Area area;
+	/** What the player must have to do the step. Null for a step that asks nothing. */
+	Condition needs;
 
 	public enum Kind
 	{

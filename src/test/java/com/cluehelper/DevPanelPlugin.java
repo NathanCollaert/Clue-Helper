@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
@@ -69,6 +70,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String TILE_LINE = "Tile";
 	private static final String AREA_LINE = "In the area of";
 	private static final String CLUE_LINE = "Clue in hand";
+	private static final String STEP_LACKS_LINE = "Its step lacks";
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
 	private static final String MOCK_CLUE_LINE = "Mock clue is";
 	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
@@ -209,10 +211,12 @@ public class DevPanelPlugin extends Plugin
 	@Subscribe(priority = AFTER_THE_MAIN_PLUGIN)
 	public void onGameTick(GameTick event)
 	{
-		mainPlugin().getInjector().getInstance(PlayerReader.class).state().ifPresent(this::showState);
+		Optional<PlayerState> state = mainPlugin().getInjector().getInstance(PlayerReader.class).state();
+		state.ifPresent(this::showState);
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
+		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
 	}
 
@@ -242,6 +246,16 @@ public class DevPanelPlugin extends Plugin
 				.map(missing -> "missing: " + textOf(missing))
 				.orElse("holds"));
 		}
+	}
+
+	private String whatTheStepsLack(List<Step> stepsOfTheClueInHand, PlayerState state)
+	{
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		return stepsOfTheClueInHand.isEmpty() ? "no clue in hand" : stepsOfTheClueInHand.stream()
+			.map(step -> step.getNeeds() == null ? "asks nothing" : evaluator.missing(step.getNeeds(), state)
+				.map(DevPanelPlugin::textOf)
+				.orElse("nothing"))
+			.collect(Collectors.joining("; "));
 	}
 
 	private String itemsLine(Map<Integer, Integer> amounts)
