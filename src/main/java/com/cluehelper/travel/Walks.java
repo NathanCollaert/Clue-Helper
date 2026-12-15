@@ -6,6 +6,7 @@ import java.io.*;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import javax.inject.*;
+import lombok.Value;
 
 /** The walks of the world, worked out from its collision map, which is read once. */
 @Singleton
@@ -19,18 +20,41 @@ public class Walks
 	/** Null until the map is read. */
 	volatile CollisionMap map;
 
+	/** The last flood, with what it was made for. Null until one is made. */
+	volatile Kept last;
+
 	public void load()
 	{
 		executor.execute(() -> map = readMap());
 	}
 
 	/**
-	 * What the walk to an area costs from every tile that reaches it on foot. Worked out on the thread that asks, and
-	 * slow: never to be asked on the client thread. Nothing until the map is read.
+	 * What the way to an area costs from every tile that reaches it, on foot and by the rows that are open. The last
+	 * answer is kept and given again while the area and every row's yes or no are the same. Anything else is worked out
+	 * on the thread that asks, and slow: never to be asked on the client thread. Nothing until the map is read.
 	 */
-	public Optional<WalkCosts> costsTo(Area area)
+	public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 	{
-		return Optional.ofNullable(map).map(read -> new Flood(read).to(area));
+		CollisionMap read = map;
+		if (read == null)
+		{
+			return Optional.empty();
+		}
+		Kept kept = last;
+		if (kept == null || !kept.getArea().equals(area) || !kept.getRows().equals(rows))
+		{
+			kept = new Kept(area, rows, new Flood(read, rows).to(area));
+			last = kept;
+		}
+		return Optional.of(kept.getCosts());
+	}
+
+	@Value
+	private static class Kept
+	{
+		Area area;
+		OpenRows rows;
+		WalkCosts costs;
 	}
 
 	private static CollisionMap readMap()

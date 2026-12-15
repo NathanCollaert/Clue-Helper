@@ -171,6 +171,7 @@ public class DevPanelPlugin extends Plugin
 
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private static final Path PANEL_FILE = Path.of("build", "dev-panel.txt");
+	private static final Path CLOSED_ROWS_FILE = Path.of("build", "dev-closed-rows.tsv");
 	private static final Path GAME_LOG = Path.of("build", "dev-game-log.txt");
 	private static final int TICKS_BETWEEN_PANEL_FILES = 5;
 
@@ -251,15 +252,36 @@ public class DevPanelPlugin extends Plugin
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
-		walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class));
-		state.ifPresent(known -> panel.show("Flood", walkCostOverlay.line(known.getTile())));
+		state.ifPresent(known ->
+		{
+			walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class),
+				mainPlugin().getInjector().getInstance(Transports.class), known);
+			panel.show("Flood", walkCostOverlay.line(known.getTile()));
+			panel.show("Walk", walkCostOverlay.walkLine(known.getTile()));
+			panel.show("Rows", walkCostOverlay.rowsLine());
+		});
 		if (client.getTickCount() % TICKS_BETWEEN_PANEL_FILES == 0)
 		{
 			String lines = panel.textByName.entrySet().stream()
 				.map(line -> line.getKey() + "\t" + line.getValue())
 				.collect(Collectors.joining("\n"));
 			write(PANEL_FILE, lines, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+			state.ifPresent(known -> write(CLOSED_ROWS_FILE, closedRowsWithWhatEachLacks(known),
+				StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING));
 		}
+	}
+
+	/** A line for every closed row and what the player lacks for it, with how many rows share both. */
+	private String closedRowsWithWhatEachLacks(PlayerState state)
+	{
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		Map<String, Long> countByRowAndLack = walkCostOverlay.closedRows().stream()
+			.collect(Collectors.groupingBy(row -> row.getName() + "\t" + evaluator.missing(row.getNeeds(), state)
+				.map(lack -> lack.toString().replaceAll("\\w+=null(, )?", ""))
+				.orElse("nothing"), TreeMap::new, Collectors.counting()));
+		return countByRowAndLack.entrySet().stream()
+			.map(rowAndLack -> rowAndLack.getValue() + "\t" + rowAndLack.getKey())
+			.collect(Collectors.joining("\n"));
 	}
 
 	@Subscribe

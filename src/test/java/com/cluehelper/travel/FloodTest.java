@@ -18,11 +18,12 @@ public class FloodTest
 		"|. . . . .|",
 		"+-+-+-+-+-+");
 	private static final int TILES_NOT_SHUT_IN = 12;
+	private static final OpenRows NO_ROWS = OpenRows.of(List.of(), row -> true);
 
 	@Test
 	public void aRunCostsAHalfTickATileStraightOrDiagonal()
 	{
-		WalkCosts costs = new Flood(MAP).to(area(100, 100, 100, 100));
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(100, 100, 100, 100));
 
 		assertEquals(0, costs.from(100, 100, 0));
 		assertEquals(4, costs.from(104, 100, 0));
@@ -33,7 +34,7 @@ public class FloodTest
 	@Test
 	public void aWalkGoesRoundAWallAndNotDiagonallyPastItsCorner()
 	{
-		WalkCosts costs = new Flood(MAP).to(area(100, 100, 100, 100));
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(100, 100, 100, 100));
 
 		assertEquals("up the west side and along the top", 3, costs.from(102, 102, 0));
 		assertEquals("round the chest by the south", 4, costs.from(103, 101, 0));
@@ -42,7 +43,7 @@ public class FloodTest
 	@Test
 	public void whatNoWalkReachesIsNotReached()
 	{
-		WalkCosts costs = new Flood(MAP).to(area(100, 100, 100, 100));
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(100, 100, 100, 100));
 
 		assertEquals("a room with no way in", WalkCosts.NOT_REACHED, costs.from(104, 102, 0));
 		assertEquals("a tile that cannot be stood on", WalkCosts.NOT_REACHED, costs.from(102, 101, 0));
@@ -53,7 +54,7 @@ public class FloodTest
 	@Test
 	public void anAreaOfSeveralTilesCostsNothingOnEachAndCountsFromTheNearest()
 	{
-		WalkCosts costs = new Flood(MAP).to(area(100, 100, 100, 102));
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(100, 100, 100, 102));
 
 		assertEquals(0, costs.from(100, 102, 0));
 		assertEquals(2, costs.from(102, 102, 0));
@@ -63,7 +64,7 @@ public class FloodTest
 	@Test
 	public void aTargetThatCannotBeStoodOnIsReachedFromBesideItAndNotThroughItsWall()
 	{
-		WalkCosts costs = new Flood(MAP).to(area(102, 101, 102, 101));
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(102, 101, 102, 101));
 
 		assertEquals(0, costs.from(101, 101, 0));
 		assertEquals(0, costs.from(103, 101, 0));

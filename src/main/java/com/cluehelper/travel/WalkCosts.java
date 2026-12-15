@@ -3,7 +3,7 @@ package com.cluehelper.travel;
 import lombok.Getter;
 
 /**
- * What a flood gives: the cost of the walk to its area from every tile it reached, in half ticks, so that a run of
+ * What a flood gives: the cost of the way to its area from every tile it reached, in half ticks, so that a run of
  * one tile costs 1. Never changes once the flood has ended.
  */
 public final class WalkCosts
@@ -44,8 +44,13 @@ public final class WalkCosts
 		{
 			costsOfRegionAndPlane[block] = new short[TILES_OF_A_REGIONS_PLANE];
 		}
-		costsOfRegionAndPlane[block][tileInBlock(x, y)] = (short) (halfTicks + 1);
-		tilesReached++;
+		int tile = tileInBlock(x, y);
+		// A tile can be reached again at a lower cost.
+		if (costsOfRegionAndPlane[block][tile] == 0)
+		{
+			tilesReached++;
+		}
+		costsOfRegionAndPlane[block][tile] = (short) (halfTicks + 1);
 	}
 
 	private static int block(int x, int y, int plane)

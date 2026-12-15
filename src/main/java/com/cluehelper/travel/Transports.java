@@ -11,11 +11,12 @@ import javax.inject.*;
 import lombok.Value;
 import net.runelite.api.gameval.VarbitID;
 
-/** The baked catalog of teleports and rides, and which of them a player can use. */
+/** The baked catalog of teleports, rides and crossings, and which of them a player can use. */
 @Singleton
 public class Transports
 {
 	private static final String TRANSPORTS_FILE = "transports";
+	private static final String CROSSINGS_FILE = "crossings";
 
 	@Inject
 	BakedFile bakedFile;
@@ -28,9 +29,27 @@ public class Transports
 
 	volatile List<Transport> all = List.of();
 
+	/** What a walk can follow: the rides, which have a start, and the crossings. */
+	volatile List<Transport> followedOnAWalk = List.of();
+
 	public void load()
 	{
-		executor.execute(() -> all = bakedFile.load(TRANSPORTS_FILE, Transport.class));
+		executor.execute(() ->
+		{
+			all = bakedFile.load(TRANSPORTS_FILE, Transport.class);
+			List<Transport> followed = all.stream().filter(transport -> transport.getStart() != null).collect(Collectors.toList());
+			followed.addAll(bakedFile.load(CROSSINGS_FILE, Transport.class));
+			followedOnAWalk = followed;
+		});
+	}
+
+	/**
+	 * Which rides and crossings the player can use, each judged once. Asked on the client thread, where a var is read;
+	 * the flood that follows them asks no condition.
+	 */
+	public OpenRows openRows(PlayerState player)
+	{
+		return OpenRows.of(followedOnAWalk, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
 	}
 
 	/** Every transport whose needs hold, wherever it starts. None until the catalog is loaded. */

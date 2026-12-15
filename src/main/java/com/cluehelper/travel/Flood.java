@@ -7,8 +7,9 @@ import lombok.RequiredArgsConstructor;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * One search outward from an area over the collision map, a step a time and with no bound: what the walk to the
- * area costs from every tile that reaches it on foot. It takes long enough to stay off the client thread.
+ * One search outward from an area, with no bound: what the way to the area costs from every tile that reaches it, on
+ * foot over the collision map and by the crossings and rides that are open. It takes long enough to stay off the
+ * client thread.
  */
 @RequiredArgsConstructor
 public final class Flood
@@ -21,45 +22,76 @@ public final class Flood
 	private static final int[] SIDE_Y = {1, 0, -1, 0};
 	private static final int BITS_OF_X_OR_Y = 14;
 	private static final int HIGHEST_X_OR_Y = (1 << BITS_OF_X_OR_Y) - 1;
-	private static final int ROOM_AT_FIRST = 1 << BITS_OF_X_OR_Y;
+	// The map cannot tell whether a door stands open, so every doorway costs the tick of opening it.
+	private static final int HALF_TICKS_OF_A_DOOR = 2;
 
 	final CollisionMap map;
+	final OpenRows rows;
 
 	public WalkCosts to(Area area)
 	{
 		WalkCosts costs = new WalkCosts();
-		// Every reached tile once, in the order it was reached: a tile's neighbours are looked at when its turn comes.
-		int[] reached = new int[ROOM_AT_FIRST];
-		int reachedCount = 0;
+		TilesByCost reached = new TilesByCost();
+		OpenRows.ByLanding openRows = rows.byLanding();
 		for (WorldPoint start : startTiles(area))
 		{
-			costs.set(start.getX(), start.getY(), start.getPlane(), 0);
-			reached[reachedCount++] = packed(start.getX(), start.getY(), start.getPlane());
+			reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
 		}
-		for (int turn = 0; turn < reachedCount; turn++)
+		// The search runs from the area backwards: from a tile to the tiles a step or a row leads to it from.
+		for (int cost = 0; cost < reached.costs; cost++)
 		{
-			int x = reached[turn] & HIGHEST_X_OR_Y;
-			int y = reached[turn] >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y;
-			int plane = reached[turn] >> 2 * BITS_OF_X_OR_Y;
-			int costOfAStepMore = costs.from(x, y, plane) + 1;
-			// A step can be taken back the way it came, so the steps from a tile are also the steps to it.
-			int steps = map.stepsFrom(x, y, plane);
-			for (int step = 0; step < STEP_X.length; step++)
+			for (int turn = 0; turn < reached.countOfCost[cost]; turn++)
 			{
-				int fromX = x + STEP_X[step];
-				int fromY = y + STEP_Y[step];
-				if ((steps & 1 << step) != 0 && costs.from(fromX, fromY, plane) == WalkCosts.NOT_REACHED)
+				int tile = reached.tilesOfCost[cost][turn];
+				// A tile reached again at a lower cost has had its turn there.
+				if (costOf(tile, costs) == cost)
 				{
-					costs.set(fromX, fromY, plane, costOfAStepMore);
-					if (reachedCount == reached.length)
+					reachByAStep(tile, cost, costs, reached);
+					for (OpenRows.Way way : openRows.waysLandingOn(tile))
 					{
-						reached = Arrays.copyOf(reached, reached.length * 2);
+						for (int startTile : way.getStartTiles())
+						{
+							reach(startTile, cost + way.getHalfTicks(), costs, reached);
+						}
 					}
-					reached[reachedCount++] = packed(fromX, fromY, plane);
 				}
 			}
 		}
 		return costs;
+	}
+
+	private void reachByAStep(int tile, int cost, WalkCosts costs, TilesByCost reached)
+	{
+		int x = tile & HIGHEST_X_OR_Y;
+		int y = tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y;
+		int plane = tile >> 2 * BITS_OF_X_OR_Y;
+		// A step can be taken back the way it came, so the steps from a tile are also the steps to it.
+		int steps = map.stepsFrom(x, y, plane);
+		// A wall on an edge that is open is a door. A wall's bit is the bit of the step over its edge.
+		int doorways = steps & map.walls(x, y, plane);
+		for (int step = 0; step < STEP_X.length; step++)
+		{
+			if ((steps & 1 << step) != 0)
+			{
+				int costOfTheStep = (doorways & 1 << step) != 0 ? 1 + HALF_TICKS_OF_A_DOOR : 1;
+				reach(packed(x + STEP_X[step], y + STEP_Y[step], plane), cost + costOfTheStep, costs, reached);
+			}
+		}
+	}
+
+	private static void reach(int tile, int cost, WalkCosts costs, TilesByCost reached)
+	{
+		int costSoFar = costOf(tile, costs);
+		if (costSoFar == WalkCosts.NOT_REACHED || cost < costSoFar)
+		{
+			costs.set(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y, cost);
+			reached.add(cost, tile);
+		}
+	}
+
+	private static int costOf(int tile, WalkCosts costs)
+	{
+		return costs.from(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y);
 	}
 
 	/** The area's tiles a player can stand on. Where there is none, as for a chest's tile, the tiles to act on it from. */
@@ -91,8 +123,35 @@ public final class Flood
 		return new ArrayList<>(beside);
 	}
 
-	private static int packed(int x, int y, int plane)
+	static int packed(int x, int y, int plane)
 	{
 		return plane << 2 * BITS_OF_X_OR_Y | y << BITS_OF_X_OR_Y | x;
+	}
+
+	/** The tiles reached, a list for each cost, so the search takes them in the order of their cost. */
+	private static final class TilesByCost
+	{
+		private static final int[] NO_TILES = {};
+
+		int[][] tilesOfCost = new int[64][];
+		int[] countOfCost = new int[64];
+		int costs;
+
+		void add(int cost, int tile)
+		{
+			if (cost >= tilesOfCost.length)
+			{
+				tilesOfCost = Arrays.copyOf(tilesOfCost, Math.max(cost + 1, tilesOfCost.length * 2));
+				countOfCost = Arrays.copyOf(countOfCost, tilesOfCost.length);
+			}
+			int[] tiles = tilesOfCost[cost] == null ? NO_TILES : tilesOfCost[cost];
+			if (countOfCost[cost] == tiles.length)
+			{
+				tiles = Arrays.copyOf(tiles, Math.max(16, tiles.length * 2));
+				tilesOfCost[cost] = tiles;
+			}
+			tiles[countOfCost[cost]++] = tile;
+			costs = Math.max(costs, cost + 1);
+		}
 	}
 }

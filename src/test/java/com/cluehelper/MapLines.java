@@ -78,7 +78,7 @@ final class MapLines
 			+ "; steps " + String.join(" ", stepNames) + "; " + String.join(", ", edges);
 	}
 
-	private static Object fieldOf(Object holder, String name)
+	static Object fieldOf(Object holder, String name)
 	{
 		try
 		{
