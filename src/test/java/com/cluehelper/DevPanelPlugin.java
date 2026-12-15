@@ -10,6 +10,7 @@ import com.cluehelper.model.Condition;
 import com.cluehelper.model.Fact;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
+import com.cluehelper.model.Transport;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.Walks;
 import java.awt.BorderLayout;
@@ -21,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +88,8 @@ public class DevPanelPlugin extends Plugin
 	private static final String CLUE_LINE = "Clue in hand";
 	private static final String STEP_LACKS_LINE = "Its step lacks";
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
+	private static final String WALK_OVERLAY_ON = "on";
+	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final String MOCK_CLUE_LINE = "Mock clue is";
 	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
 	private static final float AFTER_THE_MAIN_PLUGIN = -3;
@@ -200,6 +204,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(clueInHandOverlay);
 		overlayManager.add(walkCostOverlay);
 		eventBus.register(mockClue);
+		panel.addPicker("Walk overlay", new String[]{WALK_OVERLAY_ON, "off"}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
@@ -210,6 +215,7 @@ public class DevPanelPlugin extends Plugin
 			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
 			facts = bakedFile.load("facts", Fact.class);
 			panel.show("Map", MapLines.timedRead());
+			panel.show("Tables", timedReadOfTheTables());
 		});
 	}
 
@@ -259,6 +265,8 @@ public class DevPanelPlugin extends Plugin
 			panel.show("Flood", walkCostOverlay.line(known.getTile()));
 			panel.show("Walk", walkCostOverlay.walkLine(known.getTile()));
 			panel.show("Rows", walkCostOverlay.rowsLine());
+			panel.show("Floods", walkCostOverlay.floodTimesLine());
+			panel.show("Walk overlay's frames", walkCostOverlay.framesLine());
 			panel.show("Course", walkCostOverlay.courseLine(known.getTile()));
 			panel.show("Ticks since stood still", walkCostOverlay.ticksSinceStoodStillLine(known.getTile()));
 		});
@@ -407,6 +415,19 @@ public class DevPanelPlugin extends Plugin
 				.map(DevPanelPlugin::textOf)
 				.orElse("nothing"))
 			.collect(Collectors.joining("; "));
+	}
+
+	/** Reads the two baked tables of rows once more, to time it: the plugin's own read has passed when the panel starts. */
+	private String timedReadOfTheTables()
+	{
+		List<String> read = new ArrayList<>();
+		for (String table : List.of("transports", "crossings"))
+		{
+			long before = System.nanoTime();
+			int rows = bakedFile.load(table, Transport.class).size();
+			read.add(table + ": " + rows + " rows in " + (System.nanoTime() - before) / NANOS_PER_MILLI + " ms");
+		}
+		return String.join("; ", read);
 	}
 
 	private String itemsLine(Map<Integer, Integer> amounts)

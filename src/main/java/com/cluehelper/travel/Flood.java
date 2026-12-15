@@ -4,6 +4,7 @@ import com.cluehelper.model.Area;
 import java.util.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 
 /**
@@ -22,15 +23,20 @@ public final class Flood
 	private static final int[] SIDE_Y = {1, 0, -1, 0};
 	private static final int BITS_OF_X_OR_Y = 14;
 	private static final int HIGHEST_X_OR_Y = (1 << BITS_OF_X_OR_Y) - 1;
-	// The map cannot tell whether a door stands open, so every doorway costs the tick of opening it.
-	static final int HALF_TICKS_OF_A_DOOR = 2;
 
 	final CollisionMap map;
 	final OpenRows rows;
 
+	/**
+	 * The map cannot tell whether a door stands open, so every doorway costs the tick of opening it. Not final: a
+	 * test counts as Shortest Path does, which adds nothing for a door.
+	 */
+	@PackagePrivate
+	int halfTicksOfADoor = 2;
+
 	public WalkCosts to(Area area)
 	{
-		WalkCosts costs = new WalkCosts(map, rows.byStart());
+		WalkCosts costs = new WalkCosts(map, rows.byStart(), halfTicksOfADoor);
 		TilesByCost reached = new TilesByCost();
 		OpenRows.RowsByTile rowsByLanding = rows.byLanding();
 		for (WorldPoint start : startTiles(area))
@@ -73,7 +79,7 @@ public final class Flood
 		{
 			if ((steps & 1 << step) != 0)
 			{
-				int costOfTheStep = (doorways & 1 << step) != 0 ? 1 + HALF_TICKS_OF_A_DOOR : 1;
+				int costOfTheStep = (doorways & 1 << step) != 0 ? 1 + halfTicksOfADoor : 1;
 				reach(packed(x + STEP_X[step], y + STEP_Y[step], plane), cost + costOfTheStep, costs, reached);
 			}
 		}

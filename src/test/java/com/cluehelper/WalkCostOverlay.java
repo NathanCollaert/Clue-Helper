@@ -16,8 +16,10 @@ import java.awt.Polygon;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
@@ -43,6 +45,10 @@ class WalkCostOverlay extends Overlay
 	private static final Color RIDE = new Color(0, 255, 255, 200);
 	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final long NANOS_PER_MICRO = 1_000;
+	private static final long BYTES_PER_KB = 1_000;
+	private static final int BYTES_OF_AN_ARRAYS_HEAD = 16;
+	private static final int BYTES_OF_A_REFERENCE = 4;
+	private static final int FLOODS_AFTER_THE_FIRST = 5;
 
 	@Inject
 	private Client client;
@@ -59,6 +65,12 @@ class WalkCostOverlay extends Overlay
 	private WorldPoint tileLastTick;
 	private int ticksSinceStoodStill;
 	private volatile String howItWasMade = "no clue in hand";
+	private volatile String floodTimes = "no flood yet";
+	private boolean firstFloodMade;
+	private volatile boolean drawn = true;
+	private int framesThisTick;
+	private long nanosDrawingThisTick;
+	private long slowestFrameNanosThisTick;
 
 	@Inject
 	private WalkCostOverlay()
@@ -99,11 +111,19 @@ class WalkCostOverlay extends Overlay
 			return;
 		}
 		howItWasMade = "flooding";
+		boolean isTheFirst = !firstFloodMade;
+		firstFloodMade = true;
+		WorldPoint elsewhere = player.getTile();
 		executor.execute(() ->
 		{
 			long before = System.nanoTime();
 			Optional<WalkCosts> made = walks.costsTo(area.get(), rows);
 			long millis = (System.nanoTime() - before) / NANOS_PER_MILLI;
+			if (isTheFirst && made.isPresent())
+			{
+				floodTimes = "the first in " + millis + " ms, then " + millisOfFloodsAfterIt(walks, area.get(), rows, elsewhere)
+					+ "; the costs hold " + bytesOf(made.get()) / BYTES_PER_KB + " kB";
+			}
 			costs = made.orElse(null);
 			howItWasMade = made.map(reached -> reached.getTilesReached() + " tiles reached in " + millis + " ms on "
 				+ Thread.currentThread().getName()).orElse("the plugin has no map yet");
@@ -130,6 +150,57 @@ class WalkCostOverlay extends Overlay
 	String rowsLine()
 	{
 		return rowsLine;
+	}
+
+	/**
+	 * The area flooded five more times. `Walks` keeps only its last flood, so a flood to the player's own tile is made
+	 * between two: its time is not counted. The last one leaves the area's costs kept, as the overlay expects.
+	 */
+	private static String millisOfFloodsAfterIt(Walks walks, Area area, OpenRows rows, WorldPoint elsewhere)
+	{
+		Area playersTile = new Area(List.of(new Area.Rectangle(
+			elsewhere.getX(), elsewhere.getY(), elsewhere.getX(), elsewhere.getY(), elsewhere.getPlane())));
+		List<String> millis = new ArrayList<>();
+		for (int flood = 0; flood < FLOODS_AFTER_THE_FIRST; flood++)
+		{
+			walks.costsTo(playersTile, rows);
+			long before = System.nanoTime();
+			walks.costsTo(area, rows);
+			millis.add(String.valueOf((System.nanoTime() - before) / NANOS_PER_MILLI));
+		}
+		return String.join(", ", millis) + " ms";
+	}
+
+	private static long bytesOf(WalkCosts costs)
+	{
+		short[][] costsOfRegionAndPlane = (short[][]) MapLines.fieldOf(costs, "costsOfRegionAndPlane");
+		return BYTES_OF_AN_ARRAYS_HEAD + (long) costsOfRegionAndPlane.length * BYTES_OF_A_REFERENCE
+			+ Stream.of(costsOfRegionAndPlane).filter(Objects::nonNull)
+				.mapToLong(block -> BYTES_OF_AN_ARRAYS_HEAD + (long) block.length * Short.BYTES)
+				.sum();
+	}
+
+	String floodTimesLine()
+	{
+		return floodTimes;
+	}
+
+	void draw(boolean isDrawn)
+	{
+		drawn = isDrawn;
+	}
+
+	/** Called every tick on the client thread: what the frames since the last tick spent in this overlay. */
+	String framesLine()
+	{
+		String line = !drawn ? "overlay off"
+			: framesThisTick == 0 ? "nothing drawn"
+			: framesThisTick + " frames a tick, " + nanosDrawingThisTick / framesThisTick / NANOS_PER_MICRO + " µs each, "
+				+ slowestFrameNanosThisTick / NANOS_PER_MICRO + " µs the slowest";
+		framesThisTick = 0;
+		nanosDrawingThisTick = 0;
+		slowestFrameNanosThisTick = 0;
+		return line + "; the client says " + client.getFPS() + " frames a second";
 	}
 
 	/** The cost from the player's tile to the first step of the clue in hand, in ticks. */
@@ -200,10 +271,11 @@ class WalkCostOverlay extends Overlay
 	public Dimension render(Graphics2D graphics)
 	{
 		WalkCosts made = costs;
-		if (made == null || client.getLocalPlayer() == null)
+		if (!drawn || made == null || client.getLocalPlayer() == null)
 		{
 			return null;
 		}
+		long before = System.nanoTime();
 		WorldPoint player = client.getLocalPlayer().getWorldLocation();
 		for (int east = -TILES_DRAWN_EACH_WAY; east <= TILES_DRAWN_EACH_WAY; east++)
 		{
@@ -217,7 +289,11 @@ class WalkCostOverlay extends Overlay
 				}
 			}
 		}
-		course.ifPresent(drawn -> drawCourse(graphics, drawn));
+		course.ifPresent(read -> drawCourse(graphics, read));
+		long nanos = System.nanoTime() - before;
+		framesThisTick++;
+		nanosDrawingThisTick += nanos;
+		slowestFrameNanosThisTick = Math.max(slowestFrameNanosThisTick, nanos);
 		return null;
 	}
 

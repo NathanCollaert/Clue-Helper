@@ -29,6 +29,7 @@ public final class WalkCosts
 	/** What the flood followed, to read a course back by. */
 	final CollisionMap map;
 	final OpenRows.RowsByTile rowsByStart;
+	final int halfTicksOfADoor;
 
 	@Getter
 	int tilesReached;
@@ -153,7 +154,7 @@ public final class WalkCosts
 		int stepBack = 1 << (step + Flood.STEP_X.length / 2) % Flood.STEP_X.length;
 		boolean canBeStepped = (map.stepsFrom(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
 		boolean isADoorway = (map.walls(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
-		int costOfTheStep = isADoorway ? 1 + Flood.HALF_TICKS_OF_A_DOOR : 1;
+		int costOfTheStep = isADoorway ? 1 + halfTicksOfADoor : 1;
 		return canBeStepped && from(nearer) != NOT_REACHED && from(nearer) == from(tile) - costOfTheStep;
 	}
 

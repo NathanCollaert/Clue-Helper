@@ -15,6 +15,7 @@ import lombok.*;
 public final class OpenRows
 {
 	private static final Link[] NO_LINKS = {};
+	private static final int HALF_TICKS_A_TICK = 2;
 
 	/** The rides first, then the crossings. */
 	final List<Transport> rows;
@@ -26,6 +27,10 @@ public final class OpenRows
 	@EqualsAndHashCode.Include
 	final BitSet open;
 
+	/** What a tick of a row costs. A test counts as Shortest Path does: a tick as much as a tile. */
+	@With(AccessLevel.PACKAGE)
+	final int halfTicksATick;
+
 	/** Asks about every row once, in the order given. */
 	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen)
 	{
@@ -35,7 +40,7 @@ public final class OpenRows
 		{
 			open.set(place, isOpen.test(rows.get(place)));
 		}
-		return new OpenRows(rows, rides.size(), open);
+		return new OpenRows(rows, rides.size(), open, HALF_TICKS_A_TICK);
 	}
 
 	/** The open rows by the tile each lands on, each with the tiles it starts on. Takes a while: the flood's to make. */
@@ -96,9 +101,9 @@ public final class OpenRows
 		return links;
 	}
 
-	private static Link link(Transport row, Transport boarded, boolean isCrossing)
+	private Link link(Transport row, Transport boarded, boolean isCrossing)
 	{
-		int halfTicks = 2 * (row.getTicksBefore() + row.getTicks());
+		int halfTicks = halfTicksATick * (row.getTicksBefore() + row.getTicks());
 		return new Link(row, tilesOf(boarded.getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
 	}
 

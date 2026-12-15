@@ -39,6 +39,8 @@ tasks.withType(JavaCompile).configureEach {
 
 // The unit tests are small; a small heap lets them run next to an open development client.
 tasks.named('test') {
+	// A list a test writes only when asked for: gradlew test --tests '*StepsNoWalkReachesTest' -DlistStepsNoWalkReaches=true
+	systemProperty 'listStepsNoWalkReaches', System.getProperty('listStepsNoWalkReaches', 'false')
 	maxHeapSize = '256m'
 }
 
