@@ -24,7 +24,7 @@ import net.runelite.client.plugins.cluescrolls.clues.HotColdClue;
  * under test then finds it as it finds a clue that was read.
  */
 @Singleton
-class MockClue
+public class MockClue
 {
 	private static final String CLUE_PACKAGE = "net.runelite.client.plugins.cluescrolls.clues.";
 	private static final String[] CLASSES_WITH_A_LIST = {
@@ -85,7 +85,7 @@ class MockClue
 		}
 	}
 
-	private static List<ClueScroll> everyEntry()
+	public static List<ClueScroll> everyEntry()
 	{
 		try
 		{

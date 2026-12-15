@@ -41,6 +41,8 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
 	// A list a test writes only when asked for: gradlew test --tests '*StepsNoWalkReachesTest' -DlistStepsNoWalkReaches=true
 	systemProperty 'listStepsNoWalkReaches', System.getProperty('listStepsNoWalkReaches', 'false')
+	// The judge's routes, written into the recordings repository only when asked for: gradlew test --tests '*RoutesAgainstTheJudgeTest' -DwriteTheJudgesRoutes=true
+	systemProperty 'writeTheJudgesRoutes', System.getProperty('writeTheJudgesRoutes', 'false')
 	maxHeapSize = '256m'
 }
 

@@ -9,13 +9,16 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.Value;
 import net.runelite.api.Quest;
@@ -23,6 +26,7 @@ import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.http.api.RuneLiteAPI;
 
 /**
@@ -35,12 +39,17 @@ public final class TheJudge
 	public static final Path JAR = Path.of("..", "Clue-Helper-Recordings", "judge", "clue-helper-v1-29c3a36.jar");
 	private static final String PLAYER = "com.cluehelper.player.";
 	private static final String TRANSPORT = "com.cluehelper.transport.";
+	private static final String ROUTE = "com.cluehelper.route.";
+	private static final String STEP = "com.cluehelper.step.";
+	private static final String NO_NODE = "NO_NODE";
 	private static final int ONE = 1;
 	private static final long NOW = 0;
 
 	private final ClassLoader classes;
 	private final Object engine;
 	private final List<?> teleports;
+	private final Object catalog;
+	private RoutePlanner routePlanner;
 
 	private TheJudge(ClassLoader classes)
 	{
@@ -48,7 +57,8 @@ public final class TheJudge
 		IntFunction<String> itemNames = id -> "item " + id;
 		this.engine = make(TRANSPORT + "AvailabilityEngine",
 			callStatic(PLAYER + "RuneModel", "read", RuneLiteAPI.GSON), itemNames);
-		this.teleports = (List<?>) call(callStatic(TRANSPORT + "Catalog", "read", RuneLiteAPI.GSON), "getTeleports");
+		this.catalog = callStatic(TRANSPORT + "Catalog", "read", RuneLiteAPI.GSON);
+		this.teleports = (List<?>) call(catalog, "getTeleports");
 	}
 
 	/** The judge, or nothing on a PC that does not have the recordings repository. */
@@ -110,6 +120,32 @@ public final class TheJudge
 		return teleportsFromAnywhere().map(TheJudge::teleportOf).collect(Collectors.toList());
 	}
 
+	/**
+	 * The judge's route for the account from a start to a clue's step, with what it carries and wears only: no bank
+	 * stop, no change of book, nothing weighed for what a move uses up.
+	 */
+	public Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
+	{
+		if (routePlanner == null)
+		{
+			routePlanner = new RoutePlanner();
+		}
+		return routePlanner.route(account, clue, start);
+	}
+
+	/**
+	 * The tile the judge can start a walk from that lies nearest to a tile on its plane: the tile itself where its
+	 * table of walks has it.
+	 */
+	public WorldPoint nearestStart(WorldPoint tile)
+	{
+		if (routePlanner == null)
+		{
+			routePlanner = new RoutePlanner();
+		}
+		return routePlanner.nearestStart(tile);
+	}
+
 	private Stream<?> teleportsFromAnywhere()
 	{
 		return teleports.stream()
@@ -159,6 +195,12 @@ public final class TheJudge
 	/** The account as the judge reads a player. */
 	private Object playerOf(MadeUpAccount account)
 	{
+		return call(playerAt(account, account.getTile()), "build");
+	}
+
+	/** The account standing on a tile, as a builder of the judge's player. */
+	private Object playerAt(MadeUpAccount account, WorldPoint tile)
+	{
 		Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
 		for (Quest quest : Quest.values())
 		{
@@ -167,7 +209,7 @@ public final class TheJudge
 		}
 		int kindOfAccount = account.getVarbits().getOrDefault(VarbitID.IRONMAN, 0);
 		Object player = callStatic(PLAYER + "PlayerSnapshot", "builder");
-		call(player, "position", make(PLAYER + "Position", account.getTile(), constant(PLAYER + "Position$Kind", "WORLD")));
+		call(player, "position", make(PLAYER + "Position", tile, constant(PLAYER + "Position$Kind", "WORLD")));
 		call(player, "membersWorld", account.isMembersWorld());
 		call(player, "accountType", callStatic(PLAYER + "AccountType", "of", kindOfAccount));
 		call(player, "inventory", account.getCarried());
@@ -185,7 +227,7 @@ public final class TheJudge
 		call(player, "varbits", account.getVarbits());
 		call(player, "varps", account.getVarps());
 		call(player, "freeInventorySlots", account.playerState().getFreeInventorySlots());
-		return call(player, "build");
+		return player;
 	}
 
 	/** The account's book, with no way to change it: v2 does not plan a change of book yet. */
@@ -262,6 +304,136 @@ public final class TheJudge
 		{
 			throw new IllegalStateException("The judge has no class " + name, e);
 		}
+	}
+
+	/** The judge's search for a route, with its own table of walks: loaded only for the tests that ask a route. */
+	private final class RoutePlanner
+	{
+		private final Object walkTable = callStatic(ROUTE + "WalkTable", "load", RuneLiteAPI.GSON);
+		private final Object noTeleportAreas = callStatic(ROUTE + "NoTeleportAreas", "load");
+		private final Object stepResolver;
+		private final Object settings;
+		private final int noNode;
+
+		private RoutePlanner()
+		{
+			Object stepIndex = callStatic(STEP + "StepIndex", "read", RuneLiteAPI.GSON);
+			Supplier<Object> theIndex = () -> stepIndex;
+			this.stepResolver = make(STEP + "StepResolver", theIndex);
+			Object withTheBankAndBookChangesOff = callStatic(ROUTE + "PlannerSettings", "builder");
+			call(withTheBankAndBookChangesOff, "spellbookChanges", constant("com.cluehelper.SpellbookChanges", "OFF"));
+			call(withTheBankAndBookChangesOff, "saveConsumables", constant("com.cluehelper.SaveConsumables", "OFF"));
+			call(withTheBankAndBookChangesOff, "bankEdge", false);
+			call(withTheBankAndBookChangesOff, "bankBeforeWilderness", false);
+			call(withTheBankAndBookChangesOff, "bankBeforeEntrana", false);
+			this.settings = call(withTheBankAndBookChangesOff, "build");
+			this.noNode = (int) staticField(ROUTE + "WalkTable", NO_NODE);
+		}
+
+		private int nodeOf(WorldPoint tile)
+		{
+			return (int) call(walkTable, "node", tile);
+		}
+
+		private WorldPoint nearestStart(WorldPoint tile)
+		{
+			return IntStream.range(0, (int) call(walkTable, "nodeCount"))
+				.mapToObj(node -> (WorldPoint) call(walkTable, "tile", node))
+				.filter(start -> start.getPlane() == tile.getPlane())
+				.min(Comparator.comparingInt(start -> start.distanceTo2D(tile)))
+				.orElseThrow();
+		}
+
+		private Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
+		{
+			Object player = playerAt(account, start);
+			call(player, "bank", Map.of());
+			call(player, "groupStorage", Map.of());
+			Object input = callStatic(ROUTE + "PlanInput", "builder");
+			call(input, "step", call(stepResolver, "resolve", clue, null));
+			call(input, "player", call(player, "build"));
+			call(input, "required", staticField(ROUTE + "RequiredItems", "NONE"));
+			call(input, "engine", engine);
+			call(input, "nowMinutes", NOW);
+			call(input, "catalog", catalog);
+			call(input, "table", walkTable);
+			call(input, "noTeleport", noTeleportAreas);
+			call(input, "start", callStatic(ROUTE + "PlanStart", "atNode", walkTable, nodeOf(start)));
+			call(input, "settings", settings);
+			Object plan = callStatic(ROUTE + "Planner", "plan", call(input, "build"));
+			Object best = call(plan, "getBest");
+			return best != null ? new Answer(routeOf(best), null) : new Answer(null, whyNoRoute(plan));
+		}
+	}
+
+	/** What the judge says beside a plan without a route: its note, its danger and what the step asks. */
+	private static String whyNoRoute(Object plan)
+	{
+		return Stream.concat(
+				Stream.of((String) call(plan, "getNote"), (String) call(plan, "getDanger")),
+				((List<?>) call(plan, "getRequirementNotes")).stream().map(Object::toString))
+			.filter(said -> said != null && !said.isEmpty())
+			.collect(Collectors.joining("; "));
+	}
+
+	private static Route routeOf(Object route)
+	{
+		List<Leg> legs = ((List<?>) call(route, "getLegs")).stream().map(TheJudge::legOf).collect(Collectors.toList());
+		return new Route((int) call(route, "getHalfTicks"), legs);
+	}
+
+	private static Leg legOf(Object leg)
+	{
+		Object row = call(leg, "getRow");
+		return new Leg(
+			call(leg, "getKind").toString(),
+			row == null ? null : (String) call(row, "getName"),
+			(WorldPoint) call(leg, "getFrom"),
+			(WorldPoint) call(leg, "getTo"),
+			(int) call(leg, "getHalfTicks"));
+	}
+
+	private Object staticField(String type, String name)
+	{
+		try
+		{
+			return typeOf(type).getField(name).get(null);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException("The judge's " + type + " has no " + name, e);
+		}
+	}
+
+	/** The judge's route, or what it says where it has none. */
+	@Value
+	public static class Answer
+	{
+		/** Null where the judge finds no route. */
+		Route route;
+		/** Empty where the judge has no route and says nothing. Null with a route. */
+		String whyNoRoute;
+	}
+
+	/** A route as the judge gives it, on the judge's own times. */
+	@Value
+	public static class Route
+	{
+		int halfTicks;
+		List<Leg> legs;
+	}
+
+	/** One piece of the judge's route: a walk, or what its kind names. */
+	@Value
+	public static class Leg
+	{
+		/** The judge's own word: WALK, TELEPORT, FAIRY_RING, WILDERNESS_EXIT and others. */
+		String kind;
+		/** What is clicked. Null on a walk. */
+		String name;
+		WorldPoint from;
+		WorldPoint to;
+		int halfTicks;
 	}
 
 	/** Loads the plugin's own packages from the judge's jar, never from v2, and everything else as usual. */
