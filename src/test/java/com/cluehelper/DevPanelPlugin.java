@@ -259,6 +259,8 @@ public class DevPanelPlugin extends Plugin
 			panel.show("Flood", walkCostOverlay.line(known.getTile()));
 			panel.show("Walk", walkCostOverlay.walkLine(known.getTile()));
 			panel.show("Rows", walkCostOverlay.rowsLine());
+			panel.show("Course", walkCostOverlay.courseLine(known.getTile()));
+			panel.show("Ticks since stood still", walkCostOverlay.ticksSinceStoodStillLine(known.getTile()));
 		});
 		if (client.getTickCount() % TICKS_BETWEEN_PANEL_FILES == 0)
 		{

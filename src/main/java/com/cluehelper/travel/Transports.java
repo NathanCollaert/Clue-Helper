@@ -29,17 +29,17 @@ public class Transports
 
 	volatile List<Transport> all = List.of();
 
-	/** What a walk can follow: the rides, which have a start, and the crossings. */
-	volatile List<Transport> followedOnAWalk = List.of();
+	/** What a walk can follow besides the map: the rides, which have a start, and the crossings. */
+	volatile List<Transport> rides = List.of();
+	volatile List<Transport> crossings = List.of();
 
 	public void load()
 	{
 		executor.execute(() ->
 		{
 			all = bakedFile.load(TRANSPORTS_FILE, Transport.class);
-			List<Transport> followed = all.stream().filter(transport -> transport.getStart() != null).collect(Collectors.toList());
-			followed.addAll(bakedFile.load(CROSSINGS_FILE, Transport.class));
-			followedOnAWalk = followed;
+			rides = all.stream().filter(transport -> transport.getStart() != null).collect(Collectors.toList());
+			crossings = bakedFile.load(CROSSINGS_FILE, Transport.class);
 		});
 	}
 
@@ -49,7 +49,7 @@ public class Transports
 	 */
 	public OpenRows openRows(PlayerState player)
 	{
-		return OpenRows.of(followedOnAWalk, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
+		return OpenRows.of(rides, crossings, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
 	}
 
 	/** Every transport whose needs hold, wherever it starts. None until the catalog is loaded. */

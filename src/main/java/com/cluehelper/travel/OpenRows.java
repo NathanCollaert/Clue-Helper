@@ -2,47 +2,81 @@ package com.cluehelper.travel;
 
 import com.cluehelper.model.*;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.*;
+import java.util.stream.*;
 import lombok.*;
 
 /**
- * The yes or no of every crossing and ride for a player at one moment: what a flood follows besides the map. Two of
+ * The yes or no of every ride and crossing for a player at one moment: what a flood follows besides the map. Two of
  * these are equal when every row has the same answer.
  */
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OpenRows
 {
-	private static final Way[] NO_WAYS = {};
+	private static final Link[] NO_LINKS = {};
 
+	/** The rides first, then the crossings. */
 	final List<Transport> rows;
+
+	/** The place among the rows of the first crossing. */
+	final int crossingsFrom;
 
 	/** The yes of each row, by its place among the rows. */
 	@EqualsAndHashCode.Include
 	final BitSet open;
 
 	/** Asks about every row once, in the order given. */
-	public static OpenRows of(List<Transport> rows, Predicate<Transport> isOpen)
+	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen)
 	{
+		List<Transport> rows = Stream.concat(rides.stream(), crossings.stream()).collect(Collectors.toList());
 		BitSet open = new BitSet();
 		for (int place = 0; place < rows.size(); place++)
 		{
 			open.set(place, isOpen.test(rows.get(place)));
 		}
-		return new OpenRows(rows, open);
+		return new OpenRows(rows, rides.size(), open);
 	}
 
-	/** The open rows by the tile each lands on. It takes a while to make, which is the flood's time to spend. */
-	ByLanding byLanding()
+	/** The open rows by the tile each lands on, each with the tiles it starts on. Takes a while: the flood's to make. */
+	RowsByTile byLanding()
 	{
-		SortedMap<Integer, List<Way>> waysByLandingTile = new TreeMap<>();
+		return byTile(Link::getLandingTiles, Link::getStartTiles);
+	}
+
+	/** The open rows by the tile each starts on, each with the tiles it lands on. */
+	RowsByTile byStart()
+	{
+		return byTile(Link::getStartTiles, Link::getLandingTiles);
+	}
+
+	private RowsByTile byTile(Function<Link, int[]> tilesToFindItBy, Function<Link, int[]> tilesAtItsOtherEnd)
+	{
+		SortedMap<Integer, List<Link>> linksByTile = new TreeMap<>();
+		for (Link link : links())
+		{
+			Link fromThisEnd = link.withOtherEndTiles(tilesAtItsOtherEnd.apply(link));
+			for (int tile : tilesToFindItBy.apply(link))
+			{
+				linksByTile.computeIfAbsent(tile, found -> new ArrayList<>()).add(fromThisEnd);
+			}
+		}
+		return new RowsByTile(
+			linksByTile.keySet().stream().mapToInt(Integer::intValue).toArray(),
+			linksByTile.values().stream().map(links -> links.toArray(NO_LINKS)).toArray(Link[][]::new));
+	}
+
+	/** Every start and landing an open row joins: its own, and for a stop of a network every other open stop's start. */
+	private List<Link> links()
+	{
+		List<Link> links = new ArrayList<>();
 		Map<String, List<Transport>> stopsByNetwork = new HashMap<>();
 		for (int place = open.nextSetBit(0); place >= 0; place = open.nextSetBit(place + 1))
 		{
 			Transport row = rows.get(place);
 			if (row.getNetwork() == null)
 			{
-				addWay(waysByLandingTile, row, tilesOf(row.getStart()));
+				links.add(link(row, row, place >= crossingsFrom));
 			}
 			else
 			{
@@ -51,27 +85,21 @@ public final class OpenRows
 		}
 		for (List<Transport> stops : stopsByNetwork.values())
 		{
-			for (Transport stop : stops)
+			for (Transport landedOn : stops)
 			{
 				// A stop is reached from where every other stop of its network is boarded, and never from itself.
-				addWay(waysByLandingTile, stop, stops.stream()
-					.filter(other -> other != stop)
-					.flatMapToInt(other -> Arrays.stream(tilesOf(other.getStart())))
-					.toArray());
+				stops.stream()
+					.filter(boarded -> boarded != landedOn)
+					.forEach(boarded -> links.add(link(landedOn, boarded, false)));
 			}
 		}
-		return new ByLanding(
-			waysByLandingTile.keySet().stream().mapToInt(Integer::intValue).toArray(),
-			waysByLandingTile.values().stream().map(ways -> ways.toArray(NO_WAYS)).toArray(Way[][]::new));
+		return links;
 	}
 
-	private static void addWay(SortedMap<Integer, List<Way>> waysByLandingTile, Transport row, int[] startTiles)
+	private static Link link(Transport row, Transport boarded, boolean isCrossing)
 	{
-		Way way = new Way(startTiles, 2 * (row.getTicksBefore() + row.getTicks()));
-		for (int landingTile : tilesOf(row.getLanding()))
-		{
-			waysByLandingTile.computeIfAbsent(landingTile, tile -> new ArrayList<>()).add(way);
-		}
+		int halfTicks = 2 * (row.getTicksBefore() + row.getTicks());
+		return new Link(row, tilesOf(boarded.getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
 	}
 
 	private static int[] tilesOf(Area area)
@@ -83,24 +111,31 @@ public final class OpenRows
 	}
 
 	@Value
-	static class ByLanding
+	static class RowsByTile
 	{
 		/** In rising order, so a tile is found by halving. */
-		int[] landingTiles;
-		Way[][] waysOfLandingTile;
+		int[] tiles;
+		Link[][] linksOfTile;
 
-		/** The ways that end on a tile, each with the tiles it is taken from. */
-		Way[] waysLandingOn(int packedTile)
+		Link[] linksAt(int packedTile)
 		{
-			int found = Arrays.binarySearch(landingTiles, packedTile);
-			return found < 0 ? NO_WAYS : waysOfLandingTile[found];
+			int found = Arrays.binarySearch(tiles, packedTile);
+			return found < 0 ? NO_LINKS : linksOfTile[found];
 		}
 	}
 
+	/** One open row from where it is taken to where it lands. The row of a network's stop is the stop landed on. */
 	@Value
-	static class Way
+	static class Link
 	{
+		Transport row;
 		int[] startTiles;
+		int[] landingTiles;
+		/** The tiles at the end it was not found by. */
+		@With
+		int[] otherEndTiles;
 		int halfTicks;
+		/** A crossing is part of a walk; a ride is a stretch of its own. */
+		boolean crossing;
 	}
 }

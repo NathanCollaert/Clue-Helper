@@ -1,15 +1,21 @@
 package com.cluehelper.travel;
 
-import lombok.Getter;
+import java.util.*;
+import java.util.stream.IntStream;
+import lombok.*;
+import net.runelite.api.coords.WorldPoint;
 
 /**
  * What a flood gives: the cost of the way to its area from every tile it reached, in half ticks, so that a run of
- * one tile costs 1. Never changes once the flood has ended.
+ * one tile costs 1, and the course there read back from those costs. Never changes once the flood has ended.
  */
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class WalkCosts
 {
 	public static final int NOT_REACHED = -1;
 
+	// West, east, south, north, then south-west, south-east, north-west, north-east, as places among Flood's steps.
+	private static final int[] STEPS_IN_THE_GAMES_ORDER = {6, 2, 4, 0, 5, 3, 7, 1};
 	private static final int REGIONS_ACROSS = 256;
 	private static final int TILES_ACROSS = REGIONS_ACROSS * 64;
 	private static final int PLANES = 4;
@@ -20,8 +26,141 @@ public final class WalkCosts
 	/** Two bytes a tile, in a block for each region and plane the flood touched; null where it touched none. */
 	final short[][] costsOfRegionAndPlane = new short[REGIONS_ACROSS * REGIONS_ACROSS * PLANES][];
 
+	/** What the flood followed, to read a course back by. */
+	final CollisionMap map;
+	final OpenRows.RowsByTile rowsByStart;
+
 	@Getter
 	int tilesReached;
+
+	/**
+	 * The cheapest way to the area from a tile. From a tile the map says cannot be stood on, where a player can stand
+	 * all the same, it starts at the cheapest tile beside it. Empty where the flood did not reach. The same tile always
+	 * gives the same course.
+	 */
+	public Optional<Course> courseFrom(WorldPoint tile)
+	{
+		return tileToStartFrom(tile).map(this::courseFromAReachedTile);
+	}
+
+	private Optional<WorldPoint> tileToStartFrom(WorldPoint tile)
+	{
+		if (from(tile) != NOT_REACHED)
+		{
+			return Optional.of(tile);
+		}
+		// A tile the map lets a player stand on and the flood did not reach is shut in: its neighbours are behind a wall.
+		if (map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
+		{
+			return Optional.empty();
+		}
+		return IntStream.range(0, Flood.STEP_X.length)
+			.mapToObj(step -> tile.dx(Flood.STEP_X[step]).dy(Flood.STEP_Y[step]))
+			.filter(beside -> from(beside) != NOT_REACHED)
+			.min(Comparator.comparingInt(this::from));
+	}
+
+	/** Takes the row that leads on from a tile, and walks to the next such tile or to the area where there is none. */
+	private Course courseFromAReachedTile(WorldPoint start)
+	{
+		List<Course.Stretch> stretches = new ArrayList<>();
+		List<WorldPoint> walked = new ArrayList<>(List.of(start));
+		List<Course.Crossing> crossed = new ArrayList<>();
+		for (WorldPoint tile = start; from(tile) > 0; tile = walked.get(walked.size() - 1))
+		{
+			Optional<Hop> byRow = rowOnFrom(tile);
+			if (byRow.isEmpty())
+			{
+				walked.addAll(stepsToTheNextRowOrTheArea(tile));
+			}
+			else if (byRow.get().getRow().isCrossing())
+			{
+				crossed.add(new Course.Crossing(byRow.get().getRow().getRow(), tile));
+				walked.add(byRow.get().getTo());
+			}
+			else
+			{
+				OpenRows.Link ride = byRow.get().getRow();
+				addWalk(stretches, walked, crossed);
+				stretches.add(new Course.Stretch(List.of(tile, byRow.get().getTo()), ride.getHalfTicks(), ride.getRow(), List.of()));
+				walked = new ArrayList<>(List.of(byRow.get().getTo()));
+				crossed = new ArrayList<>();
+			}
+		}
+		addWalk(stretches, walked, crossed);
+		return new Course(stretches);
+	}
+
+	/** A walk that never left its first tile is no stretch. */
+	private void addWalk(List<Course.Stretch> stretches, List<WorldPoint> walked, List<Course.Crossing> crossed)
+	{
+		if (walked.size() > 1)
+		{
+			int halfTicks = from(walked.get(0)) - from(walked.get(walked.size() - 1));
+			stretches.add(new Course.Stretch(walked, halfTicks, null, crossed));
+		}
+	}
+
+	private Optional<Hop> rowOnFrom(WorldPoint tile)
+	{
+		for (OpenRows.Link row : rowsByStart.linksAt(Flood.packed(tile.getX(), tile.getY(), tile.getPlane())))
+		{
+			for (int packedLanding : row.getOtherEndTiles())
+			{
+				WorldPoint landing = Flood.unpacked(packedLanding);
+				if (from(landing) != NOT_REACHED && from(landing) == from(tile) - row.getHalfTicks())
+				{
+					return Optional.of(new Hop(row, landing));
+				}
+			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * The tiles after this one that the game walks a player over to the nearest tile where a row leads on or the area
+	 * begins. The game looks outward from the player a step at a time, trying the steps in a fixed order, and so does
+	 * this, over the steps that each cost what the flood counted and no more.
+	 */
+	private List<WorldPoint> stepsToTheNextRowOrTheArea(WorldPoint start)
+	{
+		Map<WorldPoint, WorldPoint> cameFrom = new HashMap<>();
+		Deque<WorldPoint> toLookFrom = new ArrayDeque<>(List.of(start));
+		WorldPoint tile = start;
+		while (tile == start || from(tile) > 0 && rowOnFrom(tile).isEmpty())
+		{
+			tile = toLookFrom.remove();
+			for (int step : STEPS_IN_THE_GAMES_ORDER)
+			{
+				WorldPoint nearer = tile.dx(Flood.STEP_X[step]).dy(Flood.STEP_Y[step]);
+				if (costsOneStepLess(nearer, tile, step) && cameFrom.putIfAbsent(nearer, tile) == null)
+				{
+					toLookFrom.add(nearer);
+				}
+			}
+		}
+		LinkedList<WorldPoint> steps = new LinkedList<>();
+		for (WorldPoint walked = tile; walked != start; walked = cameFrom.get(walked))
+		{
+			steps.addFirst(walked);
+		}
+		return steps;
+	}
+
+	/** The flood counted a step from the tile nearer the area, so that tile is asked for its step back to this one. */
+	private boolean costsOneStepLess(WorldPoint nearer, WorldPoint tile, int step)
+	{
+		int stepBack = 1 << (step + Flood.STEP_X.length / 2) % Flood.STEP_X.length;
+		boolean canBeStepped = (map.stepsFrom(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
+		boolean isADoorway = (map.walls(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
+		int costOfTheStep = isADoorway ? 1 + Flood.HALF_TICKS_OF_A_DOOR : 1;
+		return canBeStepped && from(nearer) != NOT_REACHED && from(nearer) == from(tile) - costOfTheStep;
+	}
+
+	private int from(WorldPoint tile)
+	{
+		return from(tile.getX(), tile.getY(), tile.getPlane());
+	}
 
 	public int from(int x, int y, int plane)
 	{
@@ -51,6 +190,14 @@ public final class WalkCosts
 			tilesReached++;
 		}
 		costsOfRegionAndPlane[block][tile] = (short) (halfTicks + 1);
+	}
+
+	/** The row that leads on from a tile, and the tile of its landings it is taken to. */
+	@Value
+	private static class Hop
+	{
+		OpenRows.Link row;
+		WorldPoint to;
 	}
 
 	private static int block(int x, int y, int plane)

@@ -9,7 +9,7 @@ import org.junit.Test;
 public class FloodTest
 {
 	// A chest stands on 102 101 with a wall behind it, and the two tiles in the north-east are a room with no way in.
-	private static final CollisionMap MAP = HandDrawnMap.at(100, 100, 0,
+	static final CollisionMap MAP = HandDrawnMap.at(100, 100, 0,
 		"+-+-+-+-+-+",
 		"|. . .|. .|",
 		"+ + +-+-+-+",
@@ -18,7 +18,7 @@ public class FloodTest
 		"|. . . . .|",
 		"+-+-+-+-+-+");
 	private static final int TILES_NOT_SHUT_IN = 12;
-	private static final OpenRows NO_ROWS = OpenRows.of(List.of(), row -> true);
+	static final OpenRows NO_ROWS = OpenRows.of(List.of(), List.of(), row -> true);
 
 	@Test
 	public void aRunCostsAHalfTickATileStraightOrDiagonal()

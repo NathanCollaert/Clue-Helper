@@ -1,0 +1,37 @@
+package com.cluehelper.travel;
+
+import com.cluehelper.model.Transport;
+import java.util.List;
+import lombok.Value;
+import net.runelite.api.coords.WorldPoint;
+
+/** The cheapest way from a tile to a flood's area, as its tiles in order, cut into walks and rides. */
+@Value
+public class Course
+{
+	List<Stretch> stretches;
+
+	public int halfTicks()
+	{
+		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum();
+	}
+
+	/** A walk with the crossings on it, or one ride. */
+	@Value
+	public static class Stretch
+	{
+		/** Every tile stood on, the first and the last too. For a ride the tile it is boarded at and the one it lands on. */
+		List<WorldPoint> tiles;
+		int halfTicks;
+		/** Null on a walk. */
+		Transport ride;
+		List<Crossing> crossings;
+	}
+
+	@Value
+	public static class Crossing
+	{
+		Transport row;
+		WorldPoint takenAt;
+	}
+}

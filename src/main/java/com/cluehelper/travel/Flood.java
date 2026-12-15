@@ -15,24 +15,24 @@ import net.runelite.api.coords.WorldPoint;
 public final class Flood
 {
 	// In the order of the bits of CollisionMap.stepsFrom: north first, then clockwise.
-	private static final int[] STEP_X = {0, 1, 1, 1, 0, -1, -1, -1};
-	private static final int[] STEP_Y = {1, 1, 0, -1, -1, -1, 0, 1};
+	static final int[] STEP_X = {0, 1, 1, 1, 0, -1, -1, -1};
+	static final int[] STEP_Y = {1, 1, 0, -1, -1, -1, 0, 1};
 	private static final int[] SIDES = {CollisionMap.NORTH, CollisionMap.EAST, CollisionMap.SOUTH, CollisionMap.WEST};
 	private static final int[] SIDE_X = {0, 1, 0, -1};
 	private static final int[] SIDE_Y = {1, 0, -1, 0};
 	private static final int BITS_OF_X_OR_Y = 14;
 	private static final int HIGHEST_X_OR_Y = (1 << BITS_OF_X_OR_Y) - 1;
 	// The map cannot tell whether a door stands open, so every doorway costs the tick of opening it.
-	private static final int HALF_TICKS_OF_A_DOOR = 2;
+	static final int HALF_TICKS_OF_A_DOOR = 2;
 
 	final CollisionMap map;
 	final OpenRows rows;
 
 	public WalkCosts to(Area area)
 	{
-		WalkCosts costs = new WalkCosts();
+		WalkCosts costs = new WalkCosts(map, rows.byStart());
 		TilesByCost reached = new TilesByCost();
-		OpenRows.ByLanding openRows = rows.byLanding();
+		OpenRows.RowsByTile rowsByLanding = rows.byLanding();
 		for (WorldPoint start : startTiles(area))
 		{
 			reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
@@ -47,11 +47,11 @@ public final class Flood
 				if (costOf(tile, costs) == cost)
 				{
 					reachByAStep(tile, cost, costs, reached);
-					for (OpenRows.Way way : openRows.waysLandingOn(tile))
+					for (OpenRows.Link row : rowsByLanding.linksAt(tile))
 					{
-						for (int startTile : way.getStartTiles())
+						for (int startTile : row.getOtherEndTiles())
 						{
-							reach(startTile, cost + way.getHalfTicks(), costs, reached);
+							reach(startTile, cost + row.getHalfTicks(), costs, reached);
 						}
 					}
 				}
@@ -121,6 +121,11 @@ public final class Flood
 			}
 		}
 		return new ArrayList<>(beside);
+	}
+
+	static WorldPoint unpacked(int tile)
+	{
+		return new WorldPoint(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y);
 	}
 
 	static int packed(int x, int y, int plane)

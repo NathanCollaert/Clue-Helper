@@ -4,6 +4,7 @@ import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.travel.Course;
 import com.cluehelper.travel.OpenRows;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.WalkCosts;
@@ -37,6 +38,9 @@ class WalkCostOverlay extends Overlay
 	private static final int HALF_TICKS_A_BAND = 20;
 	private static final float HUE_STEP_A_BAND = 0.09f;
 	private static final int ALPHA = 80;
+	private static final Color COURSE = new Color(255, 255, 255, 170);
+	private static final Color CROSSING = new Color(255, 0, 255, 200);
+	private static final Color RIDE = new Color(0, 255, 255, 200);
 	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final long NANOS_PER_MICRO = 1_000;
 
@@ -51,6 +55,9 @@ class WalkCostOverlay extends Overlay
 	private long slowestJudgingMicros;
 	private String rowsLine = "not judged yet";
 	private volatile WalkCosts costs;
+	private volatile Optional<Course> course = Optional.empty();
+	private WorldPoint tileLastTick;
+	private int ticksSinceStoodStill;
 	private volatile String howItWasMade = "no clue in hand";
 
 	@Inject
@@ -71,7 +78,7 @@ class WalkCostOverlay extends Overlay
 		long micros = (System.nanoTime() - beforeJudging) / NANOS_PER_MICRO;
 		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
 		int open = ((BitSet) MapLines.fieldOf(rows, "open")).cardinality();
-		int all = ((List<?>) MapLines.fieldOf(transports, "followedOnAWalk")).size();
+		int all = ((List<?>) MapLines.fieldOf(rows, "rows")).size();
 		rowsLine = open + " open, " + (all - open) + " closed; judged in " + micros + " µs this tick, " + slowestJudgingMicros
 			+ " µs at the slowest";
 		if (steps.equals(floodedFor) && rows.equals(floodedWith))
@@ -81,6 +88,7 @@ class WalkCostOverlay extends Overlay
 		floodedFor = steps;
 		floodedWith = rows;
 		costs = null;
+		course = Optional.empty();
 		Optional<Area> area = steps.stream()
 			.filter(step -> step.getArea() != null || step.getTile() != null)
 			.findFirst()
@@ -136,6 +144,47 @@ class WalkCostOverlay extends Overlay
 		return halfTicks == WalkCosts.NOT_REACHED ? "no way from here" : halfTicks / 2.0 + " ticks";
 	}
 
+	/**
+	 * Called every tick: reads the course from the player's tile for the next frames, and gives the panel's "Course"
+	 * line, each crossing and ride by name with the ticks up to it.
+	 */
+	String courseLine(WorldPoint playerTile)
+	{
+		WalkCosts made = costs;
+		course = made == null ? Optional.empty() : made.courseFrom(playerTile);
+		if (course.isEmpty())
+		{
+			return made == null ? howItWasMade : "no course from here";
+		}
+		List<String> named = new ArrayList<>();
+		int halfTicksSoFar = 0;
+		for (Course.Stretch stretch : course.get().getStretches())
+		{
+			WorldPoint first = stretch.getTiles().get(0);
+			int costAtItsStart = made.from(first.getX(), first.getY(), first.getPlane());
+			for (Course.Crossing crossing : stretch.getCrossings())
+			{
+				WorldPoint at = crossing.getTakenAt();
+				int upToIt = halfTicksSoFar + costAtItsStart - made.from(at.getX(), at.getY(), at.getPlane());
+				named.add(crossing.getRow().getName() + " at " + upToIt / 2.0);
+			}
+			if (stretch.getRide() != null)
+			{
+				named.add(stretch.getRide().getName() + " to " + stretch.getRide().getDestination() + " at " + halfTicksSoFar / 2.0);
+			}
+			halfTicksSoFar += stretch.getHalfTicks();
+		}
+		return (named.isEmpty() ? "on foot" : String.join(", ", named)) + "; " + halfTicksSoFar / 2.0 + " ticks in all";
+	}
+
+	/** Called every tick: the ticks since the player last stood on the same tile two ticks running, to set beside a cost. */
+	String ticksSinceStoodStillLine(WorldPoint playerTile)
+	{
+		ticksSinceStoodStill = playerTile.equals(tileLastTick) ? 0 : ticksSinceStoodStill + 1;
+		tileLastTick = playerTile;
+		return String.valueOf(ticksSinceStoodStill);
+	}
+
 	String line(WorldPoint playerTile)
 	{
 		WalkCosts made = costs;
@@ -168,7 +217,19 @@ class WalkCostOverlay extends Overlay
 				}
 			}
 		}
+		course.ifPresent(drawn -> drawCourse(graphics, drawn));
 		return null;
+	}
+
+	/** The course's tiles in white, the tile a crossing is taken at in magenta, the two ends of a ride in cyan. */
+	private void drawCourse(Graphics2D graphics, Course drawn)
+	{
+		for (Course.Stretch stretch : drawn.getStretches())
+		{
+			Color colour = stretch.getRide() == null ? COURSE : RIDE;
+			stretch.getTiles().forEach(tile -> fillTile(graphics, tile, colour));
+			stretch.getCrossings().forEach(crossing -> fillTile(graphics, crossing.getTakenAt(), CROSSING));
+		}
 	}
 
 	private static Color colourOf(int halfTicks)
