@@ -41,9 +41,10 @@ public class CollisionMapTest
 	@Test
 	public void aDoorIsOpenAndSaidFromBothItsSides()
 	{
-		assertEquals(NORTH, MAP.walls(64, 11, 0));
-		assertEquals(SOUTH, MAP.walls(64, 12, 0));
-		assertEquals(0, MAP.walls(63, 11, 0));
+		assertEquals(NORTH | EAST | WEST, MAP.walls(64, 11, 0));
+		assertEquals(NORTH | SOUTH, MAP.walls(64, 12, 0));
+		assertEquals(EAST, MAP.walls(63, 11, 0));
+		assertEquals(0, MAP.walls(63, 10, 0));
 	}
 
 	@Test

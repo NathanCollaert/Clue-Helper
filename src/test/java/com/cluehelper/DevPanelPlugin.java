@@ -143,6 +143,9 @@ public class DevPanelPlugin extends Plugin
 	private ClueInHandOverlay clueInHandOverlay;
 
 	@Inject
+	private WalkCostOverlay walkCostOverlay;
+
+	@Inject
 	private MockClue mockClue;
 
 	@Inject
@@ -194,6 +197,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 		overlayManager.add(clueInHandOverlay);
+		overlayManager.add(walkCostOverlay);
 		eventBus.register(mockClue);
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
@@ -215,6 +219,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.remove(highlightSceneOverlay);
 		overlayManager.remove(highlightWidgetOverlay);
 		overlayManager.remove(clueInHandOverlay);
+		overlayManager.remove(walkCostOverlay);
 		eventBus.unregister(mockClue);
 		clientToolbar.removeNavigation(navigationButton);
 	}
@@ -246,6 +251,8 @@ public class DevPanelPlugin extends Plugin
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
+		walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class));
+		state.ifPresent(known -> panel.show("Flood", walkCostOverlay.line(known.getTile())));
 		if (client.getTickCount() % TICKS_BETWEEN_PANEL_FILES == 0)
 		{
 			String lines = panel.textByName.entrySet().stream()

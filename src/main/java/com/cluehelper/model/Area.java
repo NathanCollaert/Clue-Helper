@@ -45,7 +45,7 @@ public class Area
 				&& south <= tile.getY() && tile.getY() <= north;
 		}
 
-		private Stream<WorldPoint> tiles()
+		public Stream<WorldPoint> tiles()
 		{
 			return IntStream.rangeClosed(west, east).boxed()
 				.flatMap(x -> IntStream.rangeClosed(south, north).mapToObj(y -> new WorldPoint(x, y, plane)));

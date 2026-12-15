@@ -12,7 +12,8 @@ import java.util.zip.GZIPOutputStream;
 /**
  * A small collision map drawn in rows of characters, north at the top, written in the baked file's form and read as
  * the plugin reads the real one. A tile is every second character of every second row: "." can be stood on, "#"
- * cannot. Between two tiles is their edge: a space is open, "D" is open with a door on it, anything else is closed.
+ * cannot. Between two tiles is their edge: a space is open, "D" is open with a door on it, "x" is closed by what
+ * stands on a tile, anything else is closed by a wall.
  *
  * <pre>
  * +-+-+
@@ -69,7 +70,7 @@ final class HandDrawnMap
 
 	private static int flagsOfEdge(char drawn, int open, int wall)
 	{
-		return drawn == ' ' ? open : drawn == 'D' ? open | wall : 0;
+		return drawn == ' ' ? open : drawn == 'D' ? open | wall : drawn == 'x' ? 0 : wall;
 	}
 
 	private static byte[] written(Map<Integer, long[]> wordsOfRegion) throws IOException
