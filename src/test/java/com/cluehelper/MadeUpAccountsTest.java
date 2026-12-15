@@ -27,6 +27,9 @@ public class MadeUpAccountsTest
 		.has(new Condition.Has(List.of(ItemID.DRAMEN_STAFF), null, 1, true, false))
 		.build();
 
+	private static final List<String> FROM_MID_UP = List.of("mid", "maxed", "maxed, every teleport", "maxed, empty-handed",
+		"ultimate ironman", "group ironman");
+
 	private final Evaluator evaluator = new Evaluator();
 	private final List<MadeUpAccount> accounts = MadeUpAccount.all();
 
@@ -37,18 +40,18 @@ public class MadeUpAccountsTest
 		assumeTrue("Skipped: the judge is not at " + TheJudge.JAR.toAbsolutePath(), onThisPc.isPresent());
 		TheJudge judge = onThisPc.get();
 
-		assertEquals(List.of("mid", "maxed", "maxed, empty-handed", "ultimate ironman", "group ironman"),
+		assertEquals(FROM_MID_UP,
 			accountsThat(account -> judge.hasLevel(account, Skill.AGILITY, AGILITY_LEVEL)));
 		assertEquals(accountsThat(account -> judge.hasLevel(account, Skill.AGILITY, AGILITY_LEVEL)),
 			accountsThat(account -> evaluator.holds(AGILITY_70, account.playerState())));
 
-		assertEquals(List.of("mid", "maxed", "maxed, empty-handed", "ultimate ironman", "group ironman"),
+		assertEquals(FROM_MID_UP,
 			accountsThat(account -> judge.hasFinished(account, Quest.LOST_CITY)));
 		assertEquals(accountsThat(account -> judge.hasFinished(account, Quest.LOST_CITY)),
 			accountsThat(account -> evaluator.holds(LOST_CITY_FINISHED, account.playerState())));
 
 		// The bank and the group storage reach the judge: there the maxed accounts and the group ironman have a staff.
-		assertEquals(List.of("mid", "maxed", "maxed, empty-handed", "ultimate ironman", "group ironman"),
+		assertEquals(FROM_MID_UP,
 			accountsThat(account -> judge.owns(account, ItemID.DRAMEN_STAFF)));
 		assertEquals(List.of("mid", "ultimate ironman"),
 			accountsThat(account -> judge.hasWithIt(account, ItemID.DRAMEN_STAFF)));

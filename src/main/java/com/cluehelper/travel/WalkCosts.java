@@ -44,6 +44,12 @@ public final class WalkCosts
 		return tileToStartFrom(tile).map(this::courseFromAReachedTile);
 	}
 
+	/** What the way costs from where {@link #courseFrom} starts for a tile. {@link #NOT_REACHED} where there is no course. */
+	public int halfTicksFrom(WorldPoint tile)
+	{
+		return tileToStartFrom(tile).map(this::from).orElse(NOT_REACHED);
+	}
+
 	private Optional<WorldPoint> tileToStartFrom(WorldPoint tile)
 	{
 		if (from(tile) != NOT_REACHED)

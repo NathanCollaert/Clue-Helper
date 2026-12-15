@@ -4,6 +4,7 @@ import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.route.Route;
 import com.cluehelper.travel.Course;
 import com.cluehelper.travel.OpenRows;
 import com.cluehelper.travel.Transports;
@@ -62,6 +63,7 @@ class WalkCostOverlay extends Overlay
 	private String rowsLine = "not judged yet";
 	private volatile WalkCosts costs;
 	private volatile Optional<Course> course = Optional.empty();
+	private volatile Optional<Course> route = Optional.empty();
 	private WorldPoint tileLastTick;
 	private int ticksSinceStoodStill;
 	private volatile String howItWasMade = "no clue in hand";
@@ -145,6 +147,12 @@ class WalkCostOverlay extends Overlay
 			closed.add((Transport) rows.get(place));
 		}
 		return closed;
+	}
+
+	/** Draws the stretches of the route the plugin searched, on top of the course from the player's tile. */
+	void showRoute(Optional<Route> searched)
+	{
+		route = searched.map(found -> new Course(found.getStretches()));
 	}
 
 	String rowsLine()
@@ -290,6 +298,7 @@ class WalkCostOverlay extends Overlay
 			}
 		}
 		course.ifPresent(read -> drawCourse(graphics, read));
+		route.ifPresent(searched -> drawCourse(graphics, searched));
 		long nanos = System.nanoTime() - before;
 		framesThisTick++;
 		nanosDrawingThisTick += nanos;
@@ -326,7 +335,7 @@ class WalkCostOverlay extends Overlay
 	}
 
 	/** Where a step counts: its area, or its one tile as an area. */
-	private static Area areaOf(Step step)
+	static Area areaOf(Step step)
 	{
 		if (step.getArea() != null)
 		{

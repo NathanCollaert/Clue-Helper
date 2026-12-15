@@ -49,16 +49,22 @@ public class MadeUpAccount
 	/** The account as v2 reads a player: standing on the main map, nothing boosted, nothing remembered or seen. */
 	public PlayerState playerState()
 	{
+		return playerStateAt(tile);
+	}
+
+	/** The account standing somewhere else than its table says. */
+	public PlayerState playerStateAt(WorldPoint standingOn)
+	{
 		int[] levelBySkill = new int[Skill.values().length];
 		levels.forEach((skill, level) -> levelBySkill[skill.ordinal()] = level);
 		int[] varpById = new int[MORE_THAN_ANY_VARP];
 		varps.forEach((id, value) -> varpById[id] = value);
 		return PlayerState.builder()
-			.tile(tile)
+			.tile(standingOn)
 			.carried(carriedWithThePouchsRunes())
 			.worn(worn)
 			.filledSlots(filledSlots)
-			.freeInventorySlots(INVENTORY_SLOTS - carried.size())
+			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - carried.size()))
 			.realLevels(levelBySkill)
 			.boostedLevels(levelBySkill)
 			.totalLevel(totalLevel())

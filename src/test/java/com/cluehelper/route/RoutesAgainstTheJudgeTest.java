@@ -7,7 +7,17 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.MockClue;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
+import com.cluehelper.model.Transport;
+import com.cluehelper.player.PlayerState;
+import com.cluehelper.travel.CollisionMap;
+import com.cluehelper.travel.Flood;
+import com.cluehelper.travel.OpenRows;
+import com.cluehelper.travel.Transports;
+import com.cluehelper.travel.UsableTransportsTest;
+import com.cluehelper.travel.WalkCosts;
+import java.io.InputStream;
 import com.cluehelper.player.ClueKeys;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,6 +44,16 @@ public class RoutesAgainstTheJudgeTest
 	private static final int STEPS = 40;
 	private static final String HEADING = "account\tstep\tstart\thalf ticks\twhy no route\tlegs";
 	private static final String NO_ROUTE = "no route";
+	/** Every difference that has been read and explained, in the tools repository. */
+	private static final Path READ_DIFFERENCES = Path.of("..", "Clue-Helper-Tools", "hand", "judge-differences-routes.tsv");
+	private static final Path FOUND_DIFFERENCES = Path.of("build", "judge-differences-routes.tsv");
+	private static final String WALK = "WALK";
+	private static final String ONLY_THE_JUDGE = "only the judge has a route";
+	private static final String ONLY_V2 = "only v2 has a route";
+	private static final String NOT_A_MOVE_OF_V2 = "the judge's first move is none v2 can make";
+	private static final String ANOTHER_FIRST_MOVE = "another first move";
+	// The judge lands some teleports one to three tiles from where v2 does.
+	private static final int TILES_BETWEEN_THE_TWO_LANDINGS = 3;
 	private static final String BETWEEN_LEGS = " >> ";
 	private static final String WITHIN_A_LEG = " | ";
 
@@ -68,13 +88,7 @@ public class RoutesAgainstTheJudgeTest
 	public void theJudgeHasAnAnswerForEveryCase() throws IOException
 	{
 		assumeTrue("Skipped: the judge's routes are not at " + CASES.toAbsolutePath(), Files.exists(CASES));
-		List<Case> cases = Files.readAllLines(CASES).stream()
-			.filter(line -> !line.startsWith("#") && !line.equals(HEADING))
-			.map(Case::read)
-			.collect(Collectors.toList());
-		Files.createDirectories(PAGE.getParent());
-		Files.write(PAGE, List.of(pageOf(cases)));
-
+		List<Case> cases = readCases();
 		Map<String, Long> startsAnswered = cases.stream()
 			.collect(Collectors.groupingBy(aCase -> aCase.account + "\t" + aCase.step, Collectors.counting()));
 		Map<String, Long> startsAsked = new HashMap<>();
@@ -83,6 +97,115 @@ public class RoutesAgainstTheJudgeTest
 			stepsWithTheirClues().keySet().forEach(step -> startsAsked.put(account.getName() + "\t" + step, (long) STARTS.size()));
 		}
 		assertEquals("every account and step has the judge's answer from every start", startsAsked, startsAnswered);
+	}
+
+	/**
+	 * Plans every case with v2 and sets it beside the judge's answer. A case passes when v2's route is as quick, on
+	 * v2's own times, as the judge's first move followed by v2's course; that it takes another first move is listed and
+	 * no failure. A route only one side has, and a move of the judge that v2 cannot make, is a difference: it fails
+	 * until it is a row of the hand table with its why. Where the judge says the account cannot do the step, v2 routes
+	 * there all the same, and that is no difference.
+	 */
+	@Test
+	public void differsFromTheJudgeOnlyWhereThatHasBeenRead() throws Exception
+	{
+		assumeTrue("Skipped: the judge's routes are not at " + CASES.toAbsolutePath(), Files.exists(CASES));
+		Transports transports = UsableTransportsTest.loadedTransports();
+		CollisionMap map;
+		try (InputStream file = BakedFile.class.getResourceAsStream("collision-map.bin"))
+		{
+			map = CollisionMap.read(file);
+		}
+		Map<String, Step> stepByKey = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.collect(Collectors.toMap(Step::getKey, step -> step));
+		Map<String, MadeUpAccount> accountByName = MadeUpAccount.all().stream()
+			.collect(Collectors.toMap(MadeUpAccount::getName, account -> account));
+		Map<String, List<Case>> casesByStep = readCases().stream()
+			.collect(Collectors.groupingBy(Case::getStep, LinkedHashMap::new, Collectors.toList()));
+
+		List<Compared> compared = new ArrayList<>();
+		casesByStep.forEach((key, casesOfTheStep) ->
+		{
+			// One flood for the players whose rows have the same answers, and none kept beyond its step.
+			Map<OpenRows, WalkCosts> floods = new HashMap<>();
+			for (Case aCase : casesOfTheStep)
+			{
+				PlayerState player = accountByName.get(aCase.account).playerStateAt(aCase.start);
+				WalkCosts costs = floods.computeIfAbsent(transports.openRows(player),
+					rows -> new Flood(map, rows).to(areaOf(stepByKey.get(key))));
+				List<Transport> teleports = transports.usable(player).stream()
+					.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
+					.map(Transports.Usable::getTransport)
+					.collect(Collectors.toList());
+				compared.add(compared(aCase, teleports, costs));
+			}
+		});
+		Files.createDirectories(PAGE.getParent());
+		Files.write(PAGE, List.of(pageOf(compared)));
+		Set<String> found = compared.stream()
+			.filter(Compared::isADifference)
+			.map(one -> String.join("\t", one.aCase.account, one.aCase.step, written(one.aCase.start), one.verdict))
+			.collect(Collectors.toCollection(TreeSet::new));
+		Files.write(FOUND_DIFFERENCES, found);
+
+		Set<String> notRead = new TreeSet<>(found);
+		notRead.removeAll(readDifferences());
+		assertEquals("Differences with the judge's routes that are not in " + READ_DIFFERENCES + "; every one found is in "
+			+ FOUND_DIFFERENCES.toAbsolutePath() + " and on " + PAGE.toAbsolutePath(), "", String.join("\n", notRead));
+	}
+
+	private static Compared compared(Case aCase, List<Transport> teleports, WalkCosts costs)
+	{
+		Optional<Route> ofV2 = RouteSearch.quickest(aCase.start, teleports, costs);
+		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
+		if (ofTheJudge == null || ofV2.isEmpty())
+		{
+			String verdict = ofTheJudge != null ? ONLY_THE_JUDGE
+				: ofV2.isEmpty() ? "neither has a route"
+				: aCase.answer.getWhyNoRoute().isEmpty() ? ONLY_V2 : "only v2: the judge says the step cannot be done";
+			return new Compared(aCase, ofV2.orElse(null), verdict);
+		}
+		List<TheJudge.Leg> movesOfTheJudge = ofTheJudge.getLegs().stream()
+			.filter(leg -> !leg.getKind().equals(WALK))
+			.collect(Collectors.toList());
+		if (movesOfTheJudge.size() > 1)
+		{
+			return new Compared(aCase, ofV2.get(), "not compared: the judge takes " + movesOfTheJudge.size() + " moves");
+		}
+		Transport firstOfV2 = ofV2.get().getStretches().isEmpty() ? null : ofV2.get().getStretches().get(0).getMove();
+		boolean v2BeginsWithATeleport = firstOfV2 != null && firstOfV2.getStart() == null;
+		boolean theJudgeBeginsWithATeleport = !movesOfTheJudge.isEmpty() && movesOfTheJudge.get(0) == ofTheJudge.getLegs().get(0);
+		if (!theJudgeBeginsWithATeleport)
+		{
+			return new Compared(aCase, ofV2.get(), v2BeginsWithATeleport ? ANOTHER_FIRST_MOVE : "same first move");
+		}
+		WorldPoint landingOfTheJudge = movesOfTheJudge.get(0).getTo();
+		boolean v2CanMakeIt = RouteSearch.firstMoves(aCase.start, teleports, costs).stream()
+			.anyMatch(first -> first.getTeleport() != null && isNear(first.getLanding(), landingOfTheJudge));
+		boolean v2MakesIt = v2BeginsWithATeleport && isNear(ofV2.get().getStretches().get(0).getTiles().get(1), landingOfTheJudge);
+		return new Compared(aCase, ofV2.get(), v2MakesIt ? "same first move" : v2CanMakeIt ? ANOTHER_FIRST_MOVE : NOT_A_MOVE_OF_V2);
+	}
+
+	private static boolean isNear(WorldPoint landing, WorldPoint landingOfTheJudge)
+	{
+		return landing.getPlane() == landingOfTheJudge.getPlane() && landing.distanceTo2D(landingOfTheJudge) <= TILES_BETWEEN_THE_TWO_LANDINGS;
+	}
+
+	private static List<Case> readCases() throws IOException
+	{
+		return Files.readAllLines(CASES).stream()
+			.filter(line -> !line.startsWith("#") && !line.equals(HEADING))
+			.map(Case::read)
+			.collect(Collectors.toList());
+	}
+
+	/** The first four cells of each row: the account, the step, the start and the difference. The fifth says why. */
+	private static Set<String> readDifferences() throws IOException
+	{
+		return Files.readAllLines(READ_DIFFERENCES).stream()
+			.filter(line -> !line.startsWith("#") && !line.startsWith("account\t"))
+			.map(line -> String.join("\t", Arrays.copyOf(line.split("\t", -1), 4)))
+			.collect(Collectors.toSet());
 	}
 
 	/** A spread of the baked steps that have a place and a clue of the Clue Scroll plugin, each with that clue. */
@@ -105,38 +228,63 @@ public class RoutesAgainstTheJudgeTest
 		return spread;
 	}
 
+	/** Where a step counts: its area, or its one tile as an area. */
+	private static Area areaOf(Step step)
+	{
+		WorldPoint tile = step.getTile();
+		return step.getArea() != null ? step.getArea()
+			: new Area(List.of(new Area.Rectangle(tile.getX(), tile.getY(), tile.getX(), tile.getY(), tile.getPlane())));
+	}
+
 	private static boolean hasOnePlace(Step step)
 	{
 		return step.getKind() != Step.Kind.HOT_COLD && (step.getArea() != null || step.getTile() != null);
 	}
 
-	private static String pageOf(List<Case> cases)
+	private static String pageOf(List<Compared> compared)
 	{
 		Map<String, Step.Kind> kindByStep = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
 			.collect(Collectors.toMap(Step::getKey, Step::getKind));
-		List<Case> noRouteFirst = cases.stream()
-			.sorted(Comparator.comparing((Case aCase) -> aCase.answer.getRoute() != null))
+		List<Compared> whatToReadFirst = compared.stream()
+			.sorted(Comparator.comparing((Compared one) -> !one.isADifference()).thenComparing(one -> !one.verdict.equals(ANOTHER_FIRST_MOVE)))
 			.collect(Collectors.toList());
-		long withoutARoute = cases.stream().filter(aCase -> aCase.answer.getRoute() == null).count();
+		Map<String, Long> countByVerdict = compared.stream()
+			.collect(Collectors.groupingBy(one -> one.verdict.replaceAll("takes \\d+", "takes several"), TreeMap::new, Collectors.counting()));
 		StringBuilder page = new StringBuilder("<!doctype html><meta charset=\"utf-8\"><title>Routes against the judge</title>"
 			+ "<style>body{font:14px system-ui;margin:24px;background:#1e1e1e;color:#fff}table{border-collapse:collapse}"
 			+ "td,th{border:1px solid #5a5a5a;padding:4px 8px;text-align:left;vertical-align:top}th{color:#dc8a00}"
 			+ ".none{color:#ff6b6b}</style><h1>Routes against the judge</h1>");
-		page.append("<p>").append(cases.size()).append(" cases. The judge has no route for ").append(withoutARoute)
-			.append(": they come first. Times are each side's own, in ticks. v2 plans no route yet.</p>")
-			.append("<table><tr><th>Account</th><th>Step</th><th>Start</th><th>Judge, ticks</th><th>Judge's route</th>"
+		page.append("<p>").append(compared.size()).append(" cases: ").append(escaped(countByVerdict.toString()))
+			.append(". The differences come first, then the cases with another first move. Times are each side's own, in ticks.</p>")
+			.append("<table><tr><th>Account</th><th>Step</th><th>Start</th><th>Verdict</th><th>Judge, ticks</th><th>Judge's route</th>"
 				+ "<th>v2, ticks</th><th>v2's route</th></tr>");
-		for (Case aCase : noRouteFirst)
+		for (Compared one : whatToReadFirst)
 		{
-			TheJudge.Route route = aCase.answer.getRoute();
-			page.append("<tr><td>").append(escaped(aCase.account)).append("</td><td>").append(escaped(kindByStep.get(aCase.step) + " " + aCase.step))
-				.append("</td><td>").append(written(aCase.start)).append("</td>")
-				.append(route == null
-					? "<td class=\"none\">" + NO_ROUTE + "</td><td class=\"none\">" + escaped(aCase.answer.getWhyNoRoute()) + "</td>"
-					: "<td>" + (route.getHalfTicks() + 1) / 2 + "</td><td>" + escaped(inWords(route)) + "</td>")
-				.append("<td></td><td></td></tr>");
+			TheJudge.Route ofTheJudge = one.aCase.answer.getRoute();
+			page.append("<tr><td>").append(escaped(one.aCase.account)).append("</td><td>").append(escaped(kindByStep.get(one.aCase.step) + " " + one.aCase.step))
+				.append("</td><td>").append(written(one.aCase.start)).append("</td><td").append(one.isADifference() ? " class=\"none\">" : ">")
+				.append(escaped(one.verdict)).append("</td>")
+				.append(ofTheJudge == null
+					? "<td class=\"none\">" + NO_ROUTE + "</td><td class=\"none\">" + escaped(one.aCase.answer.getWhyNoRoute()) + "</td>"
+					: "<td>" + (ofTheJudge.getHalfTicks() + 1) / 2 + "</td><td>" + escaped(inWords(ofTheJudge)) + "</td>")
+				.append(one.ofV2 == null
+					? "<td class=\"none\">" + NO_ROUTE + "</td><td></td>"
+					: "<td>" + one.ofV2.ticks() + "</td><td>" + escaped(inWords(one.ofV2)) + "</td>")
+				.append("</tr>");
 		}
 		return page.append("</table>").toString();
+	}
+
+	private static String inWords(Route route)
+	{
+		return route.getStretches().stream()
+			.map(stretch -> (stretch.getMove() == null ? "Walk" : stretch.getMove().getName()
+					+ (stretch.getMove().getDestination() == null ? "" : ": " + stretch.getMove().getDestination()))
+				+ " to " + written(stretch.getTiles().get(stretch.getTiles().size() - 1)) + " (" + stretch.getHalfTicks() / 2.0 + ")"
+				+ stretch.getCrossings().stream()
+					.map(crossing -> crossing.getRow().getName() + " at " + written(crossing.getTakenAt()))
+					.collect(Collectors.joining(", ", " [", "]")).replace(" []", ""))
+			.collect(Collectors.joining(", then "));
 	}
 
 	private static String inWords(TheJudge.Route route)
@@ -160,6 +308,21 @@ public class RoutesAgainstTheJudgeTest
 	{
 		String[] parts = written.split(" ");
 		return new WorldPoint(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+	}
+
+	/** A case with v2's route beside the judge's. */
+	@Value
+	private static class Compared
+	{
+		Case aCase;
+		/** Null where v2 has no route. */
+		Route ofV2;
+		String verdict;
+
+		private boolean isADifference()
+		{
+			return verdict.equals(ONLY_THE_JUDGE) || verdict.equals(ONLY_V2) || verdict.equals(NOT_A_MOVE_OF_V2);
+		}
 	}
 
 	/** One line of the file of cases. */

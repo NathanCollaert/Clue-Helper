@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.inject.Inject;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -153,6 +154,9 @@ public class DevPanelPlugin extends Plugin
 	private MockClue mockClue;
 
 	@Inject
+	private RouteLines routeLines;
+
+	@Inject
 	private EventBus eventBus;
 
 	@Inject
@@ -207,6 +211,7 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker("Walk overlay", new String[]{WALK_OVERLAY_ON, "off"}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
+		panel.addButton("Search the route", () -> routeLines.searchAgain(mainPlugin().getInjector(), panel::show));
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
 		{
@@ -616,6 +621,17 @@ public class DevPanelPlugin extends Plugin
 				JComboBox<T> picker = new JComboBox<>(choices);
 				picker.addActionListener(event -> onPick.accept(picker.getItemAt(picker.getSelectedIndex())));
 				addNamed(name, picker);
+			});
+		}
+
+		private void addButton(String name, Runnable onPress)
+		{
+			SwingUtilities.invokeLater(() ->
+			{
+				JButton button = new JButton(name);
+				button.addActionListener(event -> onPress.run());
+				add(button);
+				revalidate();
 			});
 		}
 

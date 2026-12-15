@@ -15,7 +15,7 @@ public class FloodWithRowsTest
 {
 	// Four rooms in a row with no way between them on foot: tiles 100 and 101, 102 and 103, 104 to 106 with a door
 	// between 104 and 105, and 107 and 108. A tile with no open edge cannot be stood on, so no room is one tile.
-	static final CollisionMap MAP = HandDrawnMap.at(100, 100, 0,
+	public static final CollisionMap MAP = HandDrawnMap.at(100, 100, 0,
 		"+-+-+-+-+-+-+-+-+-+",
 		"|. .|. .|.D. .|. .|",
 		"+-+-+-+-+-+-+-+-+-+");
@@ -71,7 +71,7 @@ public class FloodWithRowsTest
 		assertEquals(false, forTheNew.equals(forTheMaxed));
 	}
 
-	static OpenRows rowsOpenTo(String account)
+	public static OpenRows rowsOpenTo(String account)
 	{
 		MadeUpAccount player = MadeUpAccount.all().stream()
 			.filter(madeUp -> madeUp.getName().equals(account))
@@ -91,7 +91,7 @@ public class FloodWithRowsTest
 		return new Transport("Fairy ring", null, tile(x), tile(x), "fairy rings", needs, null, 1, 2, null, false);
 	}
 
-	static Area tile(int x)
+	public static Area tile(int x)
 	{
 		return new Area(List.of(new Rectangle(x, 100, x, 100, 0)));
 	}

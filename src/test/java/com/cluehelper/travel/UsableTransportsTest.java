@@ -85,7 +85,7 @@ public class UsableTransportsTest
 			+ FOUND_DIFFERENCES.toAbsolutePath(), "", String.join("\n", notRead));
 	}
 
-	private static Transports loadedTransports() throws InterruptedException
+	public static Transports loadedTransports() throws InterruptedException
 	{
 		ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
 		Transports transports = Guice.createInjector(binder ->
