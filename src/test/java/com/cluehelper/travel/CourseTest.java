@@ -53,9 +53,9 @@ public class CourseTest
 		assertEquals(List.of("Open Guild door at 102"), namedWithTheirTiles(walk.getCrossings()));
 		assertEveryStepIsAllowed(walk, FloodWithRowsTest.MAP);
 		Course.Stretch ride = course.getStretches().get(1);
-		assertEquals("Fairy ring", ride.getRide().getName());
+		assertEquals("Fairy ring", ride.getMove().getName());
 		assertEquals(List.of(100, 107), xOf(ride.getTiles()));
-		assertEquals("the ring landed on is the one at the area", FloodWithRowsTest.tile(107), ride.getRide().getLanding());
+		assertEquals("the ring landed on is the one at the area", FloodWithRowsTest.tile(107), ride.getMove().getLanding());
 	}
 
 	@Test

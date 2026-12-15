@@ -239,9 +239,9 @@ class WalkCostOverlay extends Overlay
 				int upToIt = halfTicksSoFar + costAtItsStart - made.from(at.getX(), at.getY(), at.getPlane());
 				named.add(crossing.getRow().getName() + " at " + upToIt / 2.0);
 			}
-			if (stretch.getRide() != null)
+			if (stretch.getMove() != null)
 			{
-				named.add(stretch.getRide().getName() + " to " + stretch.getRide().getDestination() + " at " + halfTicksSoFar / 2.0);
+				named.add(stretch.getMove().getName() + " to " + stretch.getMove().getDestination() + " at " + halfTicksSoFar / 2.0);
 			}
 			halfTicksSoFar += stretch.getHalfTicks();
 		}
@@ -302,7 +302,7 @@ class WalkCostOverlay extends Overlay
 	{
 		for (Course.Stretch stretch : drawn.getStretches())
 		{
-			Color colour = stretch.getRide() == null ? COURSE : RIDE;
+			Color colour = stretch.getMove() == null ? COURSE : RIDE;
 			stretch.getTiles().forEach(tile -> fillTile(graphics, tile, colour));
 			stretch.getCrossings().forEach(crossing -> fillTile(graphics, crossing.getTakenAt(), CROSSING));
 		}

@@ -5,7 +5,7 @@ import java.util.List;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
-/** The cheapest way from a tile to a flood's area, as its tiles in order, cut into walks and rides. */
+/** The cheapest way from a tile to a flood's area, as its tiles in order, cut into walks and moves. */
 @Value
 public class Course
 {
@@ -16,15 +16,15 @@ public class Course
 		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum();
 	}
 
-	/** A walk with the crossings on it, or one ride. */
+	/** A walk with the crossings on it, or one move: a ride on a course, a teleport too on a route. */
 	@Value
 	public static class Stretch
 	{
-		/** Every tile stood on, the first and the last too. For a ride the tile it is boarded at and the one it lands on. */
+		/** Every tile stood on, the first and the last too. For a move the tile it is taken at and the one it lands on. */
 		List<WorldPoint> tiles;
 		int halfTicks;
 		/** Null on a walk. */
-		Transport ride;
+		Transport move;
 		List<Crossing> crossings;
 	}
 
