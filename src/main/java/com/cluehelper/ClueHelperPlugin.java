@@ -26,11 +26,15 @@ public class ClueHelperPlugin extends Plugin
 	PlayerReader playerReader;
 
 	@Inject
+	FactWatcher factWatcher;
+
+	@Inject
 	Transports transports;
 
 	@Override
 	protected void startUp()
 	{
+		factWatcher.start();
 		playerReader.start();
 		transports.load();
 		clueInHand.start();
@@ -41,6 +45,7 @@ public class ClueHelperPlugin extends Plugin
 	{
 		clueInHand.stop();
 		playerReader.stop();
+		factWatcher.stop();
 	}
 
 	public boolean onSpecialWorld()

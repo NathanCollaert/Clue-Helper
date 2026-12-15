@@ -9,6 +9,7 @@ import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.*;
 
@@ -28,6 +29,8 @@ public class PlayerReader
 		VarbitID.RUNE_POUCH_QUANTITY_3, VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5,
 		VarbitID.RUNE_POUCH_QUANTITY_6};
 	private static final String FOLLOWER_OUT = "follower out";
+	private static final String QUEST_CAPE_EARNED = "quest cape earned";
+	private static final String MUSIC_CAPE_EARNED = "music cape earned";
 	private static final Map<Integer, String> SEEN_WHILE_OPEN = Map.of(
 		InterfaceID.BANKMAIN, "bank open",
 		InterfaceID.BANKPIN_KEYPAD, "bank pin asked");
@@ -238,6 +241,15 @@ public class PlayerReader
 		if (client.getFollower() != null)
 		{
 			seen.add(FOLLOWER_OUT);
+		}
+		int questPointsThereAre = client.getVarbitValue(VarbitID.QP_MAX);
+		if (questPointsThereAre > 0 && client.getVarpValue(VarPlayerID.QP) == questPointsThereAre)
+		{
+			seen.add(QUEST_CAPE_EARNED);
+		}
+		if (client.getVarbitValue(VarbitID.MUSIC_CAPE_STATUS) > 0)
+		{
+			seen.add(MUSIC_CAPE_EARNED);
 		}
 		return Collections.unmodifiableSet(seen);
 	}

@@ -7,6 +7,7 @@ import com.cluehelper.player.Remembered;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
+import com.cluehelper.model.Fact;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
 import com.cluehelper.travel.Transports;
@@ -45,6 +46,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
@@ -153,6 +155,8 @@ public class DevPanelPlugin extends Plugin
 	private volatile List<HotColdSpot> hotColdSpots = List.of();
 	private volatile List<ExampleCondition> exampleConditions = List.of();
 
+	private volatile List<Fact> facts = List.of();
+
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private DevPanel panel;
 	private NavigationButton navigationButton;
@@ -186,6 +190,7 @@ public class DevPanelPlugin extends Plugin
 			steps = bakedFile.load("steps", Step.class);
 			hotColdSpots = bakedFile.load("hot-cold-spots", HotColdSpot.class);
 			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
+			facts = bakedFile.load("facts", Fact.class);
 		});
 	}
 
@@ -221,6 +226,7 @@ public class DevPanelPlugin extends Plugin
 		Optional<PlayerState> state = mainPlugin().getInjector().getInstance(PlayerReader.class).state();
 		state.ifPresent(this::showState);
 		state.ifPresent(this::showUsableTransports);
+		state.ifPresent(this::showWhatToShowOnce);
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
@@ -244,6 +250,8 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Spellbook", String.valueOf(state.varbit(VarbitID.SPELLBOOK)));
 		panel.show("Quests", state.getFinishedQuests().size() + " finished, "
 			+ state.getStartedQuests().size() + " started");
+		panel.show("Quest points", state.varp(VarPlayerID.QP) + " of " + state.varbit(VarbitID.QP_MAX));
+		panel.show("Music cape status", String.valueOf(state.varbit(VarbitID.MUSIC_CAPE_STATUS)));
 		panel.show("Members' world", state.isMembersWorld() ? "yes" : "no");
 		panel.show("Minute now", String.valueOf(state.getMinuteNow()));
 		panel.show("Seen now", state.getSeenNow().toString());
@@ -269,6 +277,19 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Teleports on another book", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
 		panel.show("Rides from this tile", namesOf(usable, use -> use.getTransport().getStart() != null
 			&& use.getTransport().getStart().contains(state.getTile())));
+	}
+
+	/** What the player can do once so that the plugin knows a thing it does not know yet, for the items the player has. */
+	private void showWhatToShowOnce(PlayerState state)
+	{
+		List<String> toShow = facts.stream()
+			.filter(fact -> fact.getDoOnce() != null && !state.getSeenNow().contains(fact.getName())
+				&& !state.getRemembered().containsKey(fact.getName()))
+			.filter(fact -> fact.getItems().isEmpty() || fact.getItems().stream()
+				.anyMatch(item -> state.getCarried().containsKey(item) || state.getWorn().containsKey(item)))
+			.map(fact -> fact.getName() + ": " + fact.getDoOnce())
+			.collect(Collectors.toList());
+		panel.show("To show once, or missing", toShow.size() + ": " + String.join(" ", toShow));
 	}
 
 	private static String namesOf(List<Transports.Usable> usable, Predicate<Transports.Usable> shown)
