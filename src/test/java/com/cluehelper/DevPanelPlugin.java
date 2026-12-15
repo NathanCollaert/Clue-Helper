@@ -11,6 +11,7 @@ import com.cluehelper.model.Fact;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
 import com.cluehelper.travel.Transports;
+import com.cluehelper.travel.Walks;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
@@ -203,6 +204,7 @@ public class DevPanelPlugin extends Plugin
 			hotColdSpots = bakedFile.load("hot-cold-spots", HotColdSpot.class);
 			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
 			facts = bakedFile.load("facts", Fact.class);
+			panel.show("Map", MapLines.timedRead());
 		});
 	}
 
@@ -290,6 +292,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show(TILE_LINE, tile.getX() + " " + tile.getY() + " " + tile.getPlane()
 			+ (state.isInInstance() ? ", in an instance" : "") + (state.isAboardBoat() ? ", aboard a boat" : ""));
 		panel.show(AREA_LINE, areaLine(tile));
+		panel.show("Tile on the map", MapLines.tileLine(mainPlugin().getInjector().getInstance(Walks.class), tile));
 		panel.show("Carried", itemsLine(state.getCarried()) + "; " + state.getFreeInventorySlots() + " slots free");
 		panel.show("Worn", itemsLine(state.getWorn()));
 		panel.show("Worn slots filled", state.getFilledSlots().toString());

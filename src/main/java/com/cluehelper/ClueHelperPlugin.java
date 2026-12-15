@@ -1,7 +1,7 @@
 package com.cluehelper;
 
 import com.cluehelper.player.*;
-import com.cluehelper.travel.Transports;
+import com.cluehelper.travel.*;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.client.config.RuneScapeProfileType;
@@ -31,12 +31,16 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	Transports transports;
 
+	@Inject
+	Walks walks;
+
 	@Override
 	protected void startUp()
 	{
 		factWatcher.start();
 		playerReader.start();
 		transports.load();
+		walks.load();
 		clueInHand.start();
 	}
 

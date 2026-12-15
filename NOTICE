@@ -75,6 +75,8 @@ https://github.com/Skretzo/shortest-path
 
 Taken: the teleports that work from anywhere (in src/main/resources/com/cluehelper/data/transports.json): where each
 lands, what it asks, how long it takes and whether it is used up, from its tables of transports, items and moorings.
+And the collision map of the world (src/main/resources/com/cluehelper/data/collision-map.bin): the regions of its
+collision map, packed anew, without its layers of sea and sailing.
 
 Its licence file is given here as it stands. Its copyright line is the licence's unfilled template: the authors above
 are the ones the Plugin Hub names for the plugin.
