@@ -12,6 +12,7 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.eventbus.*;
+import net.runelite.client.events.RuneScapeProfileChanged;
 
 /** Reads the player from the client once a tick. Nothing else in the plugin asks the client about the player. */
 @Singleton
@@ -54,6 +55,7 @@ public class PlayerReader
 	public void start()
 	{
 		forgetTheLogin();
+		remembered.load();
 		eventBus.register(this);
 	}
 
@@ -72,10 +74,6 @@ public class PlayerReader
 	@Subscribe(priority = AFTER_WHAT_IS_LEARNED_THIS_TICK)
 	public void onGameTick(GameTick event)
 	{
-		if (ticksSinceLogin == 0)
-		{
-			remembered.load();
-		}
 		ticksSinceLogin++;
 		if (questsMayHaveChanged)
 		{
@@ -83,6 +81,13 @@ public class PlayerReader
 			questsMayHaveChanged = false;
 		}
 		state = read();
+	}
+
+	/** Before the account's first tick, so nothing learned in that tick is saved over what was remembered. */
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		remembered.load();
 	}
 
 	@Subscribe

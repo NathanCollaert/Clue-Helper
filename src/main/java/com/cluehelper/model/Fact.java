@@ -14,7 +14,7 @@ public class Fact
 	String doOnce;
 	/** The items it belongs to. Empty for a fact of no item. */
 	List<Integer> items;
-	/** A pattern for the line of chat or dialogue that tells it; for a charge its first group is the count. Null for none. */
+	/** An unlock: words of the line of chat or dialogue that tells it. Null for none. */
 	String line;
 	/** An unlock: where the trip lands that shows it. Null when any trip with the item shows it. */
 	Area landing;
@@ -28,10 +28,20 @@ public class Fact
 	/** An unlock: the varbits that show it when one of them leaves 0 while none of the items below is held. */
 	List<Integer> shownBy;
 	List<Integer> notWhileHeld;
+	/** A charge: where other plugins save their count of it. */
+	List<SavedCount> countedBy;
+
+	/** A key of another plugin's saved settings that holds a count. */
+	@Value
+	public static class SavedCount
+	{
+		String group;
+		String key;
+	}
 
 	public enum Kind
 	{
-		/** A count, read from a line and one less with each use. */
+		/** A count, taken from the plugins that count charges. Not known means charged. */
 		CHARGE,
 		/** So for good once a line or a trip has shown it. */
 		UNLOCK,

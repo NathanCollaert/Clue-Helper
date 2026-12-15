@@ -22,6 +22,8 @@ public class Condition
 	Integer combatLevel;
 	/** The name of something that happened and that the plugin remembers. */
 	String fact;
+	/** The name of a charge that is not known to be used up: an unknown count is taken for a full one. */
+	String charged;
 	List<Condition> all;
 	List<Condition> any;
 	List<Condition> none;

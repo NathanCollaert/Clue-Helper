@@ -24,6 +24,7 @@
 {"name":"A cooldown","written":"cooldown 30 since varp AIDE_TELE_TIMER","condition":{"cooldown":{"varp":true,"id":892,"minutes":30}}},
 {"name":"A combat level","written":"combat level 40","condition":{"combatLevel":40}},
 {"name":"A fact","written":"fact enemy killed","condition":{"fact":"enemy killed"}},
+{"name":"A charge not known to be used up","written":"charged chronicle charges","condition":{"charged":"chronicle charges"}},
 {"name":"A fairy ring\u0027s staff or diary","written":"any(wears DRAMEN_STAFF, wears LUNAR_MOONCLAN_LIMINAL_STAFF, varbit LUMBRIDGE_DIARY_ELITE_COMPLETE \u003d 1)","condition":{"any":[{"wears":{"items":[772],"count":1}},{"wears":{"items":[9084],"count":1}},{"var":{"varp":false,"id":4498,"test":"IS","value":1}}]}},
 {"name":"An item that is gone","written":"none(has SPADE)","condition":{"none":[{"has":{"items":[952],"count":1,"worn":false,"banked":false}}]}},
 {"name":"A join inside a join","written":"any(all(level Agility 8, level Ranged 37, level Strength 19), level Agility 48, none(fact enemy killed, members world))","condition":{"any":[{"all":[{"level":{"skill":"AGILITY","atLeast":8,"boosted":false}},{"level":{"skill":"RANGED","atLeast":37,"boosted":false}},{"level":{"skill":"STRENGTH","atLeast":19,"boosted":false}}]},{"level":{"skill":"AGILITY","atLeast":48,"boosted":false}},{"none":[{"fact":"enemy killed"},{"place":{"members":true}}]}]}}

@@ -15,6 +15,11 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +27,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -43,7 +49,9 @@ import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.gameval.VarPlayerID;
@@ -158,6 +166,10 @@ public class DevPanelPlugin extends Plugin
 	private volatile List<Fact> facts = List.of();
 
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
+	private static final Path PANEL_FILE = Path.of("build", "dev-panel.txt");
+	private static final Path GAME_LOG = Path.of("build", "dev-game-log.txt");
+	private static final int TICKS_BETWEEN_PANEL_FILES = 5;
+
 	private DevPanel panel;
 	private NavigationButton navigationButton;
 
@@ -232,6 +244,44 @@ public class DevPanelPlugin extends Plugin
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
+		if (client.getTickCount() % TICKS_BETWEEN_PANEL_FILES == 0)
+		{
+			String lines = panel.textByName.entrySet().stream()
+				.map(line -> line.getKey() + "\t" + line.getValue())
+				.collect(Collectors.joining("\n"));
+			write(PANEL_FILE, lines, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		appendToTheGameLog(event.getType() + "\t" + event.getMessage());
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		appendToTheGameLog("CLICK\t" + event.getMenuOption() + "\t" + event.getMenuTarget());
+	}
+
+	/** What the game said and what was clicked, for reading a test in the client back without the player copying it. */
+	private void appendToTheGameLog(String line)
+	{
+		write(GAME_LOG, client.getTickCount() + "\t" + line + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+	}
+
+	private static void write(Path file, String text, StandardOpenOption... how)
+	{
+		try
+		{
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, text, how);
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException(file + " cannot be written", e);
+		}
 	}
 
 	private void showState(PlayerState state)
@@ -251,6 +301,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Quests", state.getFinishedQuests().size() + " finished, "
 			+ state.getStartedQuests().size() + " started");
 		panel.show("Quest points", state.varp(VarPlayerID.QP) + " of " + state.varbit(VarbitID.QP_MAX));
+		panel.show("Camulet charge", String.valueOf(state.varbit(VarbitID.ENAKH_CAMULET_CHARGE)));
 		panel.show("Music cape status", String.valueOf(state.varbit(VarbitID.MUSIC_CAPE_STATUS)));
 		panel.show("Members' world", state.isMembersWorld() ? "yes" : "no");
 		panel.show("Minute now", String.valueOf(state.getMinuteNow()));
@@ -357,7 +408,7 @@ public class DevPanelPlugin extends Plugin
 		}
 		return Stream.of(condition.getLevel(), condition.getQuest(), condition.getVar(), condition.getHas(),
 				condition.getWears(), condition.getEmpty(), condition.getPlace(), condition.getTotal(),
-				condition.getCooldown(), condition.getCombatLevel(), condition.getFact())
+				condition.getCooldown(), condition.getCombatLevel(), condition.getFact(), condition.getCharged())
 			.filter(Objects::nonNull)
 			.map(leaf -> leaf.toString().replace("Condition.", ""))
 			.findFirst()
@@ -480,6 +531,7 @@ public class DevPanelPlugin extends Plugin
 		private static final int GAP_BETWEEN_LINES = 4;
 
 		private final Map<String, JLabel> valueByName = new HashMap<>();
+		private final Map<String, String> textByName = new ConcurrentSkipListMap<>();
 
 		private DevPanel()
 		{
@@ -491,6 +543,7 @@ public class DevPanelPlugin extends Plugin
 		// Callers may be on any thread: the line is set on the Swing thread.
 		private void show(String name, String value)
 		{
+			textByName.put(name, value);
 			SwingUtilities.invokeLater(() ->
 			{
 				JLabel valueLabel = valueByName.computeIfAbsent(name, this::addLine);

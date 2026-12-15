@@ -4,7 +4,6 @@ import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Fact;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.regex.*;
 import java.util.stream.Collectors;
 import javax.inject.*;
 import net.runelite.api.Client;
@@ -14,24 +13,23 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.util.Text;
 
 /**
- * Learns what the game does not tell: a charge from the line after "Check", an unlock from a line or from a trip
- * that worked, a grown tree from its patch. What to watch for is the baked list of facts.
+ * Learns what the game does not tell: an unlock from a line, a trip that worked or a varbit, a grown tree from a
+ * spirit tree's list or its patch, a charge's count from the plugins that count charges. What to watch for is the
+ * baked list of facts.
  */
 @Singleton
 public class FactWatcher
 {
 	private static final String FACTS_FILE = "facts";
-	private static final String CHECK = "Check";
 	// A walk or a run moves the player two tiles a tick at most.
 	private static final int FURTHEST_STEP = 2;
 	// From the click on an item to its landing: a list to pick from and the longest teleport.
 	private static final int TICKS_A_TRIP_MAY_TAKE = 30;
-	// A check's line, and the Chronicle's after its trip, come in the tick of the click or the landing, or the next.
-	private static final int TICKS_A_LINE_MAY_TAKE = 2;
 	// On the first ticks in a region the patch's varbit can still speak of the region before.
 	private static final int TICKS_UNTIL_A_PATCH_IS_TOLD = 3;
 	// The list of places takes one of two forms, by the player's setting. Its rows are the children of these.
@@ -56,6 +54,9 @@ public class FactWatcher
 	@Inject
 	Remembered remembered;
 
+	@Inject
+	ConfigManager configManager;
+
 	volatile List<Fact> facts = List.of();
 	List<Fact> factsOfTheClickedItem = List.of();
 	int ticksSinceTheClick;
@@ -75,17 +76,6 @@ public class FactWatcher
 		eventBus.unregister(this);
 	}
 
-	/** The count a charge's line gives, 1 for a line without a count, nothing for another line. */
-	public static OptionalInt toldBy(String said, Fact fact)
-	{
-		Matcher told = Pattern.compile(fact.getLine()).matcher(said);
-		if (!told.find())
-		{
-			return OptionalInt.empty();
-		}
-		return OptionalInt.of(told.groupCount() == 0 ? 1 : Integer.parseInt(told.group(1).replace(",", "")));
-	}
-
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
@@ -97,8 +87,7 @@ public class FactWatcher
 		if (!ofTheItem.isEmpty())
 		{
 			factsOfTheClickedItem = ofTheItem;
-			// A check is no use: its line is awaited, and a jump after it is another teleport's.
-			ticksSinceTheClick = event.getMenuOption().equals(CHECK) ? TICKS_A_TRIP_MAY_TAKE : 0;
+			ticksSinceTheClick = 0;
 		}
 	}
 
@@ -108,11 +97,9 @@ public class FactWatcher
 		String said = Text.removeTags(event.getMessage());
 		for (Fact fact : facts)
 		{
-			// A line as "The amulet has 9,882 charges." is of the item that was clicked.
-			boolean mayBeOfThisFact = fact.getItems().isEmpty() || factsOfTheClickedItem.contains(fact);
-			if (fact.getLine() != null && mayBeOfThisFact)
+			if (fact.getLine() != null && said.contains(fact.getLine()))
 			{
-				toldBy(said, fact).ifPresent(count -> learn(fact, count));
+				learn(fact, 1);
 			}
 		}
 	}
@@ -158,23 +145,37 @@ public class FactWatcher
 		if (jumped && ticksSinceTheClick < TICKS_A_TRIP_MAY_TAKE)
 		{
 			factsOfTheClickedItem.forEach(fact -> learnFromATrip(fact, tile));
-			ticksSinceTheClick = TICKS_A_TRIP_MAY_TAKE;
-		}
-		else if (++ticksSinceTheClick > TICKS_A_TRIP_MAY_TAKE + TICKS_A_LINE_MAY_TAKE)
-		{
 			factsOfTheClickedItem = List.of();
 		}
+		ticksSinceTheClick++;
 		lookAtThePatch(tile);
+		facts.forEach(this::takeTheCountOfAnotherPlugin);
+	}
+
+	/** Item Charges and Item Charges Improved count charges; their saved count is the one the plugin goes by. */
+	private void takeTheCountOfAnotherPlugin(Fact fact)
+	{
+		for (Fact.SavedCount saved : fact.getCountedBy())
+		{
+			Integer count = savedCount(saved);
+			// Below 0 is their word for unknown or unlimited.
+			if (count != null && count >= 0)
+			{
+				learn(fact, count);
+			}
+		}
+	}
+
+	/** One of them saves a count for each account, the other one for all accounts together. */
+	private Integer savedCount(Fact.SavedCount saved)
+	{
+		Integer ofThisAccount = configManager.getRSProfileConfiguration(saved.getGroup(), saved.getKey(), Integer.class);
+		return ofThisAccount != null ? ofThisAccount : configManager.getConfiguration(saved.getGroup(), saved.getKey(), Integer.class);
 	}
 
 	private void learnFromATrip(Fact fact, WorldPoint landedAt)
 	{
-		Remembered.Value known = remembered.values().get(fact.getName());
-		if (fact.getKind() == Fact.Kind.CHARGE && known != null)
-		{
-			learn(fact, known.getValue() - 1);
-		}
-		else if (fact.getKind() == Fact.Kind.UNLOCK && (fact.getLanding() == null || fact.getLanding().contains(landedAt)))
+		if (fact.getKind() == Fact.Kind.UNLOCK && (fact.getLanding() == null || fact.getLanding().contains(landedAt)))
 		{
 			learn(fact, 1);
 		}

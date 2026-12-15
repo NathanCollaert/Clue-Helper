@@ -117,6 +117,11 @@ public class Evaluator
 			Remembered.Value remembered = player.getRemembered().get(leaf.getFact());
 			return player.getSeenNow().contains(leaf.getFact()) || remembered != null && remembered.getValue() > 0;
 		}
+		if (leaf.getCharged() != null)
+		{
+			Remembered.Value count = player.getRemembered().get(leaf.getCharged());
+			return count == null || count.getValue() > 0;
+		}
 		throw new IllegalArgumentException("A condition with nothing set cannot be judged");
 	}
 

@@ -84,7 +84,9 @@ public class EvaluatorTest
 			total(List.of(Skill.ATTACK, Skill.STRENGTH), 100),
 			cooldown(VARP_OF_A_CAST_TEN_MINUTES_AGO, 10),
 			fact("bank open"),
-			fact("charges"));
+			fact("charges"),
+			charged("charges"),
+			charged("never counted"));
 		for (Condition condition : holding)
 		{
 			assertTrue(condition.toString(), evaluator.holds(condition, PLAYER));
@@ -117,7 +119,8 @@ public class EvaluatorTest
 			total(List.of(Skill.ATTACK, Skill.STRENGTH), 101),
 			cooldown(VARP_OF_A_CAST_TEN_MINUTES_AGO, 11),
 			fact("ran out"),
-			fact("never happened"));
+			fact("never happened"),
+			charged("ran out"));
 		for (Condition condition : notHolding)
 		{
 			assertEquals(condition.toString(), Optional.of(condition), evaluator.missing(condition, PLAYER));
@@ -206,6 +209,11 @@ public class EvaluatorTest
 	private static Condition cooldown(int varp, int minutes)
 	{
 		return Condition.builder().cooldown(new Condition.Cooldown(true, varp, minutes)).build();
+	}
+
+	private static Condition charged(String name)
+	{
+		return Condition.builder().charged(name).build();
 	}
 
 	private static Condition fact(String name)
