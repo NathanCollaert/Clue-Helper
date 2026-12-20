@@ -3,18 +3,23 @@ package com.cluehelper.travel;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Area;
 import java.io.*;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Predicate;
+import java.util.stream.*;
 import javax.inject.*;
 import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.coords.WorldPoint;
 
 /** The walks of the world, worked out from its collision map, which is read once. */
+@Slf4j
 @Singleton
 public class Walks
 {
 	private static final String MAP_FILE = "collision-map.bin";
+	/** A route that goes round a row the player cannot pay asks at every search for the flood with the row and the one without. */
+	private static final int FLOODS_KEPT = 2;
 
 	@Inject
 	ScheduledExecutorService executor;
@@ -22,8 +27,8 @@ public class Walks
 	/** Null until the map is read. */
 	volatile CollisionMap map;
 
-	/** The last flood, with what it was made for. Null until one is made. */
-	volatile Kept last;
+	/** The last floods, the newest first, each with what it was made for. */
+	volatile List<Kept> kept = List.of();
 
 	public void load()
 	{
@@ -32,8 +37,8 @@ public class Walks
 
 	/**
 	 * What the way to an area costs from every tile that reaches it, on foot and by the rows that are open. The last
-	 * answer is kept and given again while the area and every row's yes or no are the same. Anything else is worked out
-	 * on the thread that asks, and slow: never to be asked on the client thread. Nothing until the map is read.
+	 * answers are kept, and one is given again where the area and every row's yes or no are the same. Anything else is
+	 * worked out on the thread that asks, and slow: never to be asked on the client thread. Nothing until the map is read.
 	 */
 	public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 	{
@@ -42,13 +47,17 @@ public class Walks
 		{
 			return Optional.empty();
 		}
-		Kept kept = last;
-		if (kept == null || !kept.getArea().equals(area) || !kept.getRows().equals(rows))
+		List<Kept> floods = kept;
+		Optional<Kept> made = floods.stream()
+			.filter(flood -> flood.getArea().equals(area) && flood.getRows().equals(rows))
+			.findFirst();
+		if (made.isEmpty())
 		{
-			kept = new Kept(area, rows, new Flood(read, rows).to(area));
-			last = kept;
+			made = Optional.of(new Kept(area, rows, new Flood(read, rows).to(area)));
+			log.debug("Flood made");
+			kept = Stream.concat(made.stream(), floods.stream()).limit(FLOODS_KEPT).collect(Collectors.toList());
 		}
-		return Optional.of(kept.getCosts());
+		return made.map(Kept::getCosts);
 	}
 
 	/**

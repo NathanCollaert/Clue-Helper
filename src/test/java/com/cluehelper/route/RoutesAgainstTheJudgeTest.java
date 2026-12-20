@@ -154,11 +154,11 @@ public class RoutesAgainstTheJudgeTest
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(aCase.account + written(aCase.start), asked ->
 					routes.startOf(aCase.start, teleportsOnThePlayersBook(transports, player), transports.toPutOn(player), rows));
 				Supplies supplies = new Supplies(player);
-				Optional<Route> quickest = RouteSearch.quickest(start, costs, NO_FEE);
+				Optional<Route> quickest = RouteSearch.quickest(start, costs, NO_FEE, null);
 				// The plugin's own search, with its floods, only where the quickest route spends what the account lacks.
 				Optional<Route> paid = quickest.filter(route -> supplies.firstUnpaid(route).isEmpty())
 					.or(() -> quickest.map(unpaid -> routes.answerTo(new Routes.Question(areaOf(stepByKey.get(key)), aCase.start,
-						start.getTeleports(), start.getToPutOn(), rows, supplies, ClueHelperConfig.SaveConsumables.OFF)).getRoute()));
+						start.getTeleports(), start.getToPutOn(), rows, supplies, ClueHelperConfig.SaveConsumables.OFF), null).getRoute()));
 				if (!paid.equals(quickest))
 				{
 					searchedAgain.add(aCase.account + " " + key + " " + written(aCase.start));

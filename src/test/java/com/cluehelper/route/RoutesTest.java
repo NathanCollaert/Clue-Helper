@@ -57,7 +57,7 @@ public class RoutesTest
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, List.of(), Map.of(), rows,
 			new Supplies(player), SaveConsumables.OFF);
-		return routes.answerTo(asked).getRoute().rows().stream().map(Transport::getName).collect(Collectors.toList());
+		return routes.answerTo(asked, null).getRoute().rows().stream().map(Transport::getName).collect(Collectors.toList());
 	}
 
 	private Routes routesOverTheHandDrawnMap()

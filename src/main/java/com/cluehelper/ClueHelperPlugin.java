@@ -1,6 +1,7 @@
 package com.cluehelper;
 
 import com.cluehelper.player.*;
+import com.cluehelper.route.Routes;
 import com.cluehelper.travel.*;
 import com.google.inject.Provides;
 import javax.inject.Inject;
@@ -35,6 +36,9 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	Walks walks;
 
+	@Inject
+	Routes routes;
+
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
 	{
@@ -49,11 +53,13 @@ public class ClueHelperPlugin extends Plugin
 		transports.load();
 		walks.load();
 		clueInHand.start();
+		routes.start();
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		routes.stop();
 		clueInHand.stop();
 		playerReader.stop();
 		factWatcher.stop();

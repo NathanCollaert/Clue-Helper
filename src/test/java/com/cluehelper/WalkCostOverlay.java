@@ -49,7 +49,6 @@ class WalkCostOverlay extends Overlay
 	private static final long BYTES_PER_KB = 1_000;
 	private static final int BYTES_OF_AN_ARRAYS_HEAD = 16;
 	private static final int BYTES_OF_A_REFERENCE = 4;
-	private static final int FLOODS_AFTER_THE_FIRST = 5;
 
 	@Inject
 	private Client client;
@@ -115,7 +114,6 @@ class WalkCostOverlay extends Overlay
 		howItWasMade = "flooding";
 		boolean isTheFirst = !firstFloodMade;
 		firstFloodMade = true;
-		WorldPoint elsewhere = player.getTile();
 		executor.execute(() ->
 		{
 			long before = System.nanoTime();
@@ -123,8 +121,7 @@ class WalkCostOverlay extends Overlay
 			long millis = (System.nanoTime() - before) / NANOS_PER_MILLI;
 			if (isTheFirst && made.isPresent())
 			{
-				floodTimes = "the first in " + millis + " ms, then " + millisOfFloodsAfterIt(walks, area.get(), rows, elsewhere)
-					+ "; the costs hold " + bytesOf(made.get()) / BYTES_PER_KB + " kB";
+				floodTimes = "the first in " + millis + " ms; the costs hold " + bytesOf(made.get()) / BYTES_PER_KB + " kB";
 			}
 			costs = made.orElse(null);
 			howItWasMade = made.map(reached -> reached.getTilesReached() + " tiles reached in " + millis + " ms on "
@@ -149,7 +146,7 @@ class WalkCostOverlay extends Overlay
 		return closed;
 	}
 
-	/** Draws the stretches of the route the plugin searched, on top of the course from the player's tile. */
+	/** Draws the stretches of the route the plugin searched, in place of the course from the player's tile. */
 	void showRoute(Optional<Route> searched)
 	{
 		route = searched.map(found -> new Course(found.getStretches()));
@@ -158,25 +155,6 @@ class WalkCostOverlay extends Overlay
 	String rowsLine()
 	{
 		return rowsLine;
-	}
-
-	/**
-	 * The area flooded five more times. `Walks` keeps only its last flood, so a flood to the player's own tile is made
-	 * between two: its time is not counted. The last one leaves the area's costs kept, as the overlay expects.
-	 */
-	private static String millisOfFloodsAfterIt(Walks walks, Area area, OpenRows rows, WorldPoint elsewhere)
-	{
-		Area playersTile = new Area(List.of(new Area.Rectangle(
-			elsewhere.getX(), elsewhere.getY(), elsewhere.getX(), elsewhere.getY(), elsewhere.getPlane())));
-		List<String> millis = new ArrayList<>();
-		for (int flood = 0; flood < FLOODS_AFTER_THE_FIRST; flood++)
-		{
-			walks.costsTo(playersTile, rows);
-			long before = System.nanoTime();
-			walks.costsTo(area, rows);
-			millis.add(String.valueOf((System.nanoTime() - before) / NANOS_PER_MILLI));
-		}
-		return String.join(", ", millis) + " ms";
 	}
 
 	private static long bytesOf(WalkCosts costs)
@@ -297,8 +275,8 @@ class WalkCostOverlay extends Overlay
 				}
 			}
 		}
-		course.ifPresent(read -> drawCourse(graphics, read));
-		route.ifPresent(searched -> drawCourse(graphics, searched));
+		// The course is the way with no teleport. Beside a route that begins with one it reads as the way to go.
+		route.or(() -> course).ifPresent(drawn -> drawCourse(graphics, drawn));
 		long nanos = System.nanoTime() - before;
 		framesThisTick++;
 		nanosDrawingThisTick += nanos;

@@ -18,6 +18,8 @@ import net.runelite.api.coords.WorldPoint;
 public final class RouteSearch
 {
 	private static final int HALF_TICKS_A_TICK = 2;
+	/** By how much in rank another way to begin has to beat the followed one before it takes its place: 5 ticks. */
+	private static final int MARGIN = 10;
 	private static final Comparator<FirstMove> BEST_FIRST = Comparator.comparingInt(FirstMove::rank)
 		.thenComparing(RouteSearch::nameAndDestination);
 	/** The teleport to take before another: the best to its landing, and of equal ones the one that uses up least. */
@@ -34,14 +36,23 @@ public final class RouteSearch
 	/**
 	 * The route that ranks best: the quickest, once each teleport's fee is added to its time. Empty where nothing
 	 * reaches the area: not on foot from the start and not from any teleport's landing.
+	 *
+	 * A player who follows a route keeps its way to begin while that ranks no more than a margin behind the best, so
+	 * the route does not change with every step between two teleports that are nearly as quick.
+	 *
+	 * @param followed the teleports still to take of the followed route, none for on foot; null where none is followed
 	 */
-	public static Optional<Route> quickest(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf)
+	public static Optional<Route> quickest(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf, List<Transport> followed)
 	{
 		List<FirstMove> ranked = firstMoves(start, costs, feeOf);
-		return ranked.stream()
-			.takeWhile(first -> first.rank() == ranked.get(0).rank())
-			.map(first -> routeOf(first, start, costs))
-			.min(AMONG_EQUALLY_GOOD);
+		Optional<FirstMove> stillGoodEnough = ranked.stream()
+			.filter(first -> first.teleports().equals(followed) && first.rank() <= ranked.get(0).rank() + MARGIN)
+			.findFirst();
+		return stillGoodEnough.map(first -> routeOf(first, start, costs))
+			.or(() -> ranked.stream()
+				.takeWhile(first -> first.rank() == ranked.get(0).rank())
+				.map(first -> routeOf(first, start, costs))
+				.min(AMONG_EQUALLY_GOOD));
 	}
 
 	/**
@@ -175,6 +186,15 @@ public final class RouteSearch
 		public int rank()
 		{
 			return halfTicks + fee;
+		}
+
+		/** Its teleports in the order taken, none on foot: what tells one way to begin from another. */
+		public List<Transport> teleports()
+		{
+			return Stream.of(teleportBefore, teleport)
+				.filter(Objects::nonNull)
+				.map(Transports.Usable::getTransport)
+				.collect(Collectors.toList());
 		}
 
 		private FirstMove then(Transports.Usable next, Map<Transport, List<Integer>> toPutOn, ToIntFunction<Transport> feeOf)

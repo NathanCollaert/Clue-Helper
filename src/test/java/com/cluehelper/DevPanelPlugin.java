@@ -93,7 +93,7 @@ public class DevPanelPlugin extends Plugin
 	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final String MOCK_CLUE_LINE = "Mock clue is";
 	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
-	private static final float AFTER_THE_MAIN_PLUGIN = -3;
+	private static final float AFTER_THE_MAIN_PLUGIN = -4;
 	private static final String REMEMBER_FIELD = "Remember";
 	private static final String REMEMBER_HINT = "name value life, as: test charges 5 FOR_GOOD";
 	private static final String BOX_PICKER = "Box";
@@ -211,7 +211,9 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker("Walk overlay", new String[]{WALK_OVERLAY_ON, "off"}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
-		panel.addButton("Search the route", () -> routeLines.searchAgain(mainPlugin().getInjector(), panel::show));
+		panel.addField("Refuse a row of the route", typed -> routeLines.refuse(mainPlugin().getInjector(), typed, panel::show));
+		panel.addButton("Reset the route's counts", routeLines::resetCounts);
+		routeLines.listen();
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
 		{
@@ -233,6 +235,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.remove(clueInHandOverlay);
 		overlayManager.remove(walkCostOverlay);
 		eventBus.unregister(mockClue);
+		routeLines.stopListening();
 		clientToolbar.removeNavigation(navigationButton);
 	}
 
@@ -263,6 +266,7 @@ public class DevPanelPlugin extends Plugin
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
+		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		state.ifPresent(known ->
 		{
 			walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class),
