@@ -4,6 +4,7 @@ import com.cluehelper.model.*;
 import com.cluehelper.travel.*;
 import com.cluehelper.travel.Course.Stretch;
 import java.util.*;
+import java.util.function.ToIntFunction;
 import java.util.stream.*;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
@@ -11,43 +12,47 @@ import net.runelite.api.coords.WorldPoint;
 /**
  * Picks the quickest route to a flood's area: the course from where the player stands, or a teleport and the course
  * from its landing. Deep in the Wilderness a teleport may work only after a walk out, and a second one only where the
- * first lands. Past the first landing no further teleport can help, and every ride is in the flood.
+ * first lands. Past the first landing no further teleport can help, and every ride is in the flood. A teleport can
+ * carry a fee: it ranks a route and is no part of its time.
  */
 public final class RouteSearch
 {
 	private static final int HALF_TICKS_A_TICK = 2;
-	private static final Comparator<FirstMove> QUICKEST_FIRST = Comparator.comparingInt(FirstMove::getHalfTicks)
+	private static final Comparator<FirstMove> BEST_FIRST = Comparator.comparingInt(FirstMove::rank)
 		.thenComparing(RouteSearch::nameAndDestination);
-	/** The teleport to take before another: the quickest to its landing, and of equally quick ones one that spends nothing. */
-	private static final Comparator<FirstMove> BEST_BEFORE_ANOTHER = Comparator.comparingInt(FirstMove::getHalfTicks)
-		.thenComparing(first -> usesSomethingUp(first.getTeleport().getTransport()))
+	/** The teleport to take before another: the best to its landing, and of equal ones the one that uses up least. */
+	private static final Comparator<FirstMove> BEST_BEFORE_ANOTHER = Comparator.comparingInt(FirstMove::rank)
+		.thenComparingInt(first -> first.getTeleport().getTransport().getFee())
 		.thenComparing(RouteSearch::nameAndDestination);
-	private static final Comparator<Route> AMONG_EQUALLY_QUICK = Comparator.comparingLong(RouteSearch::moves)
-		.thenComparing(RouteSearch::usesSomethingUp);
+	private static final Comparator<Route> AMONG_EQUALLY_GOOD = Comparator.comparingLong(RouteSearch::moves)
+		.thenComparingInt(RouteSearch::fees);
 
 	private RouteSearch()
 	{
 	}
 
-	/** Empty where nothing reaches the area: not on foot from the start and not from any teleport's landing. */
-	public static Optional<Route> quickest(Start start, WalkCosts costs)
+	/**
+	 * The route that ranks best: the quickest, once each teleport's fee is added to its time. Empty where nothing
+	 * reaches the area: not on foot from the start and not from any teleport's landing.
+	 */
+	public static Optional<Route> quickest(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf)
 	{
-		List<FirstMove> ranked = firstMoves(start, costs);
+		List<FirstMove> ranked = firstMoves(start, costs, feeOf);
 		return ranked.stream()
-			.takeWhile(first -> first.getHalfTicks() == ranked.get(0).getHalfTicks())
+			.takeWhile(first -> first.rank() == ranked.get(0).rank())
 			.map(first -> routeOf(first, start, costs))
-			.min(AMONG_EQUALLY_QUICK);
+			.min(AMONG_EQUALLY_GOOD);
 	}
 
 	/**
-	 * Every way to begin that reaches the area, the quickest whole route first: on foot, each teleport where it first
-	 * works, and each teleport that works only where another lands, after the quickest such other. Equally quick ones
-	 * stand by name and destination, so the order never depends on the order of the teleports given.
+	 * Every way to begin that reaches the area, the whole route that ranks best first: on foot, each teleport where it
+	 * first works, and each teleport that works only where another lands, after the best such other. Equal ones stand
+	 * by name and destination, so the order never depends on the order of the teleports given.
 	 */
-	public static List<FirstMove> firstMoves(Start start, WalkCosts costs)
+	public static List<FirstMove> firstMoves(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf)
 	{
 		List<FirstMove> landings = start.getTeleports().stream()
-			.flatMap(teleport -> whereItFirstWorks(teleport, start))
+			.flatMap(teleport -> whereItFirstWorks(teleport, start, feeOf))
 			.collect(Collectors.toList());
 		Stream<FirstMove> afterAnother = start.getTeleports().stream()
 			.filter(second -> second.getWildernessAtMost() < start.getWildernessLevel())
@@ -55,26 +60,26 @@ public final class RouteSearch
 				.filter(first -> first.getTakenAtWilderness() > second.getWildernessAtMost()
 					&& first.getTeleport().getLandsAtWilderness() <= second.getWildernessAtMost())
 				.min(BEST_BEFORE_ANOTHER)
-				.map(first -> first.then(second, start.getToPutOn()))
+				.map(first -> first.then(second, start.getToPutOn(), feeOf))
 				.stream());
-		FirstMove onFoot = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0);
+		FirstMove onFoot = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0, 0);
 		return Stream.concat(Stream.of(onFoot), Stream.concat(landings.stream(), afterAnother))
 			.map(first -> first.withTheCourseFrom(costs))
 			.filter(first -> first.getHalfTicks() != WalkCosts.NOT_REACHED)
-			.sorted(QUICKEST_FIRST)
+			.sorted(BEST_FIRST)
 			.collect(Collectors.toList());
 	}
 
 	/** The teleport taken at the start, or after the walk out to its Wilderness level. None where no walk leads there. */
-	private static Stream<FirstMove> whereItFirstWorks(Transports.Usable teleport, Start start)
+	private static Stream<FirstMove> whereItFirstWorks(Transports.Usable teleport, Start start, ToIntFunction<Transport> feeOf)
 	{
 		int level = teleport.getWildernessAtMost();
-		FirstMove here = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0);
-		return level >= start.getWildernessLevel() ? Stream.of(here.then(teleport, start.getToPutOn()))
+		FirstMove here = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0, 0);
+		return level >= start.getWildernessLevel() ? Stream.of(here.then(teleport, start.getToPutOn(), feeOf))
 			: start.getWaysOut().stream()
 				.filter(wayOut -> wayOut.getWildernessLevel() == level)
-				.map(wayOut -> new FirstMove(wayOut.getWalk(), null, null, level, null, wayOut.getWalk().halfTicks())
-					.then(teleport, start.getToPutOn()));
+				.map(wayOut -> new FirstMove(wayOut.getWalk(), null, null, level, null, wayOut.getWalk().halfTicks(), 0)
+					.then(teleport, start.getToPutOn(), feeOf));
 	}
 
 	private static Route routeOf(FirstMove first, Start start, WalkCosts costs)
@@ -121,14 +126,9 @@ public final class RouteSearch
 		return route.getStretches().stream().filter(stretch -> stretch.getMove() != null).count();
 	}
 
-	private static boolean usesSomethingUp(Route route)
+	private static int fees(Route route)
 	{
-		return route.rows().stream().anyMatch(RouteSearch::usesSomethingUp);
-	}
-
-	private static boolean usesSomethingUp(Transport row)
-	{
-		return row.isUsesCharge() || row.getUsesUp() != null && !row.getUsesUp().isEmpty();
+		return route.rows().stream().mapToInt(Transport::getFee).sum();
 	}
 
 	/** What the player can begin a route with, as it was judged for where they stand. */
@@ -168,9 +168,19 @@ public final class RouteSearch
 		WorldPoint landing;
 		int halfTicks;
 
-		private FirstMove then(Transports.Usable next, Map<Transport, List<Integer>> toPutOn)
+		/** What its teleports' fees add to its rank. No part of its time. */
+		int fee;
+
+		/** What ways to begin are ranked by: the lower the better. */
+		public int rank()
 		{
-			return new FirstMove(walkOut, teleport, next, takenAtWilderness, null, halfTicks + halfTicksOf(next.getTransport(), toPutOn));
+			return halfTicks + fee;
+		}
+
+		private FirstMove then(Transports.Usable next, Map<Transport, List<Integer>> toPutOn, ToIntFunction<Transport> feeOf)
+		{
+			Transport row = next.getTransport();
+			return new FirstMove(walkOut, teleport, next, takenAtWilderness, null, halfTicks + halfTicksOf(row, toPutOn), fee + feeOf.applyAsInt(row));
 		}
 
 		/** With the tile of the last landing the course is cheapest from, and the course's time added. */
@@ -181,8 +191,8 @@ public final class RouteSearch
 			return tiles
 				.filter(tile -> costs.halfTicksFrom(tile) != WalkCosts.NOT_REACHED)
 				.min(Comparator.comparingInt(costs::halfTicksFrom))
-				.map(tile -> new FirstMove(walkOut, teleportBefore, teleport, takenAtWilderness, tile, halfTicks + costs.halfTicksFrom(tile)))
-				.orElse(new FirstMove(walkOut, teleportBefore, teleport, takenAtWilderness, null, WalkCosts.NOT_REACHED));
+				.map(tile -> new FirstMove(walkOut, teleportBefore, teleport, takenAtWilderness, tile, halfTicks + costs.halfTicksFrom(tile), fee))
+				.orElse(new FirstMove(walkOut, teleportBefore, teleport, takenAtWilderness, null, WalkCosts.NOT_REACHED, fee));
 		}
 	}
 }

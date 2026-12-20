@@ -43,6 +43,18 @@ public final class OpenRows
 		return new OpenRows(rows, rides.size(), open, HALF_TICKS_A_TICK);
 	}
 
+	/** These answers with one row closed. The same answers for a row that is not among them. */
+	public OpenRows without(Transport row)
+	{
+		BitSet stillOpen = (BitSet) open.clone();
+		int place = rows.indexOf(row);
+		if (place >= 0)
+		{
+			stillOpen.clear(place);
+		}
+		return new OpenRows(rows, crossingsFrom, stillOpen, halfTicksATick);
+	}
+
 	/** The open rows by the tile each lands on, each with the tiles it starts on. Takes a while: the flood's to make. */
 	RowsByTile byLanding()
 	{

@@ -1,5 +1,6 @@
 package com.cluehelper.route;
 
+import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.*;
 import com.cluehelper.player.*;
@@ -17,6 +18,8 @@ import net.runelite.client.callback.ClientThread;
 @Singleton
 public class Routes
 {
+	private static final int SEARCHES_AGAIN = 3;
+
 	@Inject
 	PlayerReader playerReader;
 
@@ -40,6 +43,9 @@ public class Routes
 	@Inject
 	ScheduledExecutorService executor;
 
+	@Inject
+	ClueHelperConfig config;
+
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NOT_ASKED);
 
@@ -62,10 +68,9 @@ public class Routes
 			List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player.get()).stream()
 				.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
 				.collect(Collectors.toList());
-			OpenRows rows = transports.openRows(player.get());
-			Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
-			WorldPoint tile = player.get().getTile();
-			executor.execute(() -> answer = answerTo(area.get(), startOf(tile, teleportsOnThePlayersBook, toPutOn, rows), rows));
+			Question asked = new Question(area.get(), player.get().getTile(), teleportsOnThePlayersBook, transports.toPutOn(player.get()),
+				transports.openRows(player.get()), new Supplies(player.get()), config.saveConsumables());
+			executor.execute(() -> answer = answerTo(asked));
 		});
 	}
 
@@ -110,16 +115,57 @@ public class Routes
 				new Area.Rectangle(only.getX(), only.getY(), only.getX(), only.getY(), only.getPlane()))));
 	}
 
-	private Answer answerTo(Area area, RouteSearch.Start start, OpenRows rows)
+	/**
+	 * Floods, searches, and counts what the route spends against what the player has. A route that cannot be paid is
+	 * not given: the row it could not pay is closed and the search runs again. That can miss a route that would have
+	 * paid another row with the same coins; it never gives one that cannot be followed.
+	 */
+	Answer answerTo(Question asked)
 	{
-		Optional<WalkCosts> costs = walks.costsTo(area, rows);
-		if (costs.isEmpty())
+		Question left = asked;
+		for (int search = 0; search <= SEARCHES_AGAIN; search++)
 		{
-			return new Answer(null, NoRoute.MAP_NOT_READ);
+			Optional<WalkCosts> costs = walks.costsTo(left.getArea(), left.getRows());
+			if (costs.isEmpty())
+			{
+				return new Answer(null, NoRoute.MAP_NOT_READ);
+			}
+			RouteSearch.Start start = startOf(left.getTile(), left.getTeleports(), left.getToPutOn(), left.getRows());
+			Optional<Route> route = RouteSearch.quickest(start, costs.get(), row -> asked.getSupplies().feeOf(row, asked.getSaving()));
+			if (route.isEmpty())
+			{
+				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID);
+			}
+			Optional<Transport> unpaid = asked.getSupplies().firstUnpaid(route.get());
+			if (unpaid.isEmpty())
+			{
+				return new Answer(route.get(), null);
+			}
+			left = left.without(unpaid.get());
 		}
-		return RouteSearch.quickest(start, costs.get())
-			.map(route -> new Answer(route, null))
-			.orElse(new Answer(null, NoRoute.NOTHING_REACHES));
+		return new Answer(null, NoRoute.CANNOT_BE_PAID);
+	}
+
+	/** What a search is asked: everything it needs of the player and the step, as read at one tick. */
+	@Value
+	static class Question
+	{
+		Area area;
+		WorldPoint tile;
+		List<Transports.Usable> teleports;
+		Map<Transport, List<Integer>> toPutOn;
+		OpenRows rows;
+		Supplies supplies;
+		ClueHelperConfig.SaveConsumables saving;
+
+		/** The same question for a player who cannot use one row: a teleport, a ride or a crossing. */
+		Question without(Transport row)
+		{
+			List<Transports.Usable> otherTeleports = teleports.stream()
+				.filter(usable -> usable.getTransport() != row)
+				.collect(Collectors.toList());
+			return new Question(area, tile, otherTeleports, toPutOn, rows.without(row), supplies, saving);
+		}
 	}
 
 	@Value
@@ -141,6 +187,8 @@ public class Routes
 		/** In an instance or aboard a boat. */
 		OFF_THE_MAP,
 		MAP_NOT_READ,
-		NOTHING_REACHES
+		NOTHING_REACHES,
+		/** Every route found spends more of something than the player has. */
+		CANNOT_BE_PAID
 	}
 }

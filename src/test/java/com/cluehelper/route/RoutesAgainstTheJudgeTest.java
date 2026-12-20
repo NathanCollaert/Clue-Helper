@@ -3,6 +3,7 @@ package com.cluehelper.route;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
+import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.MockClue;
 import com.cluehelper.TheJudge;
@@ -29,6 +30,7 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.Value;
@@ -43,6 +45,7 @@ import org.junit.Test;
  */
 public class RoutesAgainstTheJudgeTest
 {
+	private static final ToIntFunction<Transport> NO_FEE = row -> 0;
 	private static final Path CASES = TheJudge.JAR.resolveSibling(Path.of("..", "routes", "judge-routes.tsv")).normalize();
 	private static final Path PAGE = Path.of("build", "pages", "routes-against-the-judge.html");
 	/** The judge starts from level 37 for it, deeper than any teleport works, on open ground with no web or lava round it. */
@@ -138,6 +141,7 @@ public class RoutesAgainstTheJudgeTest
 		Map<String, RouteSearch.Start> startByAccountAndTile = new HashMap<>();
 
 		List<Compared> compared = new ArrayList<>();
+		List<String> searchedAgain = new ArrayList<>();
 		casesByStep.forEach((key, casesOfTheStep) ->
 		{
 			// One flood for the players whose rows have the same answers, and none kept beyond its step.
@@ -149,9 +153,20 @@ public class RoutesAgainstTheJudgeTest
 				WalkCosts costs = floods.computeIfAbsent(rows, open -> new Flood(map, open).to(areaOf(stepByKey.get(key))));
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(aCase.account + written(aCase.start), asked ->
 					routes.startOf(aCase.start, teleportsOnThePlayersBook(transports, player), transports.toPutOn(player), rows));
-				compared.add(compared(aCase, start, costs));
+				Supplies supplies = new Supplies(player);
+				Optional<Route> quickest = RouteSearch.quickest(start, costs, NO_FEE);
+				// The plugin's own search, with its floods, only where the quickest route spends what the account lacks.
+				Optional<Route> paid = quickest.filter(route -> supplies.firstUnpaid(route).isEmpty())
+					.or(() -> quickest.map(unpaid -> routes.answerTo(new Routes.Question(areaOf(stepByKey.get(key)), aCase.start,
+						start.getTeleports(), start.getToPutOn(), rows, supplies, ClueHelperConfig.SaveConsumables.OFF)).getRoute()));
+				if (!paid.equals(quickest))
+				{
+					searchedAgain.add(aCase.account + " " + key + " " + written(aCase.start));
+				}
+				compared.add(compared(aCase, start, costs, paid));
 			}
 		});
+		System.out.println(searchedAgain.size() + " cases whose quickest route could not be paid: " + searchedAgain);
 		Files.createDirectories(PAGE.getParent());
 		Files.write(PAGE, List.of(pageOf(compared)));
 		Set<String> found = compared.stream()
@@ -184,9 +199,8 @@ public class RoutesAgainstTheJudgeTest
 		return walks;
 	}
 
-	private static Compared compared(Case aCase, RouteSearch.Start start, WalkCosts costs)
+	private static Compared compared(Case aCase, RouteSearch.Start start, WalkCosts costs, Optional<Route> ofV2)
 	{
-		Optional<Route> ofV2 = RouteSearch.quickest(start, costs);
 		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
 		if (ofTheJudge == null || ofV2.isEmpty())
 		{
@@ -210,7 +224,7 @@ public class RoutesAgainstTheJudgeTest
 			return new Compared(aCase, ofV2.get(), v2BeginsWithATeleport ? ANOTHER_FIRST_MOVE : "same first move");
 		}
 		WorldPoint landingOfTheJudge = movesOfTheJudge.get(0).getTo();
-		boolean v2CanMakeIt = RouteSearch.firstMoves(start, costs).stream()
+		boolean v2CanMakeIt = RouteSearch.firstMoves(start, costs, NO_FEE).stream()
 			.anyMatch(first -> first.getTeleport() != null && first.getTeleportBefore() == null && isNear(first.getLanding(), landingOfTheJudge));
 		boolean v2MakesIt = v2BeginsWithATeleport && isNear(ofV2.get().getStretches().get(0).getTiles().get(1), landingOfTheJudge);
 		return new Compared(aCase, ofV2.get(), v2MakesIt ? "same first move" : v2CanMakeIt ? ANOTHER_FIRST_MOVE : NOT_A_MOVE_OF_V2);

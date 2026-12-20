@@ -2,9 +2,10 @@ package com.cluehelper;
 
 import com.cluehelper.player.*;
 import com.cluehelper.travel.*;
+import com.google.inject.Provides;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.client.config.RuneScapeProfileType;
+import net.runelite.client.config.*;
 import net.runelite.client.plugins.*;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 
@@ -33,6 +34,12 @@ public class ClueHelperPlugin extends Plugin
 
 	@Inject
 	Walks walks;
+
+	@Provides
+	ClueHelperConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(ClueHelperConfig.class);
+	}
 
 	@Override
 	protected void startUp()

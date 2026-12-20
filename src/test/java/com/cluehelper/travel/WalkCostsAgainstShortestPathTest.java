@@ -157,7 +157,7 @@ public class WalkCostsAgainstShortestPathTest
 	private static Transport withTicks(Transport row, int ticks)
 	{
 		return new Transport(row.getName(), row.getDestination(), row.getStart(), row.getLanding(), row.getNetwork(),
-			row.getNeeds(), row.getSpellbook(), 0, ticks, row.getUsesUp(), row.isUsesCharge());
+			row.getNeeds(), row.getSpellbook(), 0, ticks, row.getUsesUp(), row.getCharge(), row.getFee());
 	}
 
 	/**

@@ -1,6 +1,6 @@
 package com.cluehelper.model;
 
-import java.util.List;
+import java.util.*;
 import lombok.Value;
 
 /** A teleport or a ride: one way of moving that is not walking. */
@@ -26,8 +26,19 @@ public class Transport
 	int ticks;
 	/** The items it spends, each with its count. Null for none. */
 	List<Condition.Has> usesUp;
-	/** Whether it spends a charge of the item it is used from. */
-	boolean usesCharge;
+	/** The charge it spends of the item it is used from. Null for none. */
+	Charge charge;
+	/** The half ticks a route ranks behind for using it, where consumables are saved. 0 for what uses up nothing but a fare. */
+	int fee;
+
+	@Value
+	public static class Charge
+	{
+		/** The uses each such item holds, where its name carries them: "Amulet of glory(4)". Null where no name does. */
+		Map<Integer, Integer> usesByItem;
+		/** The name its count is remembered by. Null where nothing counts it. */
+		String countedAs;
+	}
 
 	public enum Spellbook
 	{

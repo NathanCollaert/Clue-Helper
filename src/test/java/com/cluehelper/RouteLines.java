@@ -9,6 +9,7 @@ import com.cluehelper.player.PlayerState;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RouteSearch;
 import com.cluehelper.route.Routes;
+import com.cluehelper.route.Supplies;
 import com.cluehelper.travel.Course;
 import com.cluehelper.travel.OpenRows;
 import com.cluehelper.travel.Transports;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.BiConsumer;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import net.runelite.api.coords.WorldPoint;
@@ -56,12 +58,15 @@ class RouteLines
 			long asked = System.nanoTime();
 			routes.search();
 			Optional<Runnable> nextBest = whatShowsTheNextBest(mainPlugin, show);
+			Optional<Supplies> supplies = mainPlugin.getInstance(PlayerReader.class).state().map(Supplies::new);
 			executor.execute(() ->
 			{
 				Routes.Answer answer = waitedFor(routes, before, asked);
 				// An item's name is asked of the client.
 				clientThread.invoke(() ->
 					show.accept("Route", answer.getRoute() == null ? "none: " + answer.getWhyNone() : inWords(answer.getRoute())));
+				show.accept("Route uses up", answer.getRoute() == null || supplies.isEmpty() ? "nothing"
+					: usedUpInWords(answer.getRoute(), supplies.get()));
 				show.accept("Route search took", (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms from the ask to the answer");
 				walkCostOverlay.showRoute(Optional.ofNullable(answer.getRoute()));
 				nextBest.ifPresentOrElse(Runnable::run, () -> show.accept("Route's next best", "none"));
@@ -109,6 +114,9 @@ class RouteLines
 		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);
+		ClueHelperConfig.SaveConsumables saving = mainPlugin.getInstance(ClueHelperConfig.class).saveConsumables();
+		Supplies supplies = new Supplies(player.get());
+		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
 		{
 			Optional<WalkCosts> costs = walks.costsTo(area.get(), rows);
@@ -116,12 +124,14 @@ class RouteLines
 			RouteSearch.Start start = routes.startOf(player.get().getTile(), teleports, toPutOn, rows);
 			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "
 				+ (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms");
-			show.accept("Route's next best", costs.map(reached ->
-				RouteSearch.firstMoves(start, reached).stream()
-					.skip(1)
-					.limit(NEXT_BEST_SHOWN)
-					.map(RouteLines::inWords)
-					.collect(Collectors.joining("; "))).orElse("no map yet"));
+			List<RouteSearch.FirstMove> ranked = costs.map(reached -> RouteSearch.firstMoves(start, reached, feeOf)).orElse(List.of());
+			show.accept("Route's rank", "Save consumables is " + saving + (ranked.isEmpty() ? "" : "; best before anything is counted: "
+				+ inWords(ranked.get(0))));
+			show.accept("Route's next best", costs.isEmpty() ? "no map yet" : ranked.stream()
+				.skip(1)
+				.limit(NEXT_BEST_SHOWN)
+				.map(RouteLines::inWords)
+				.collect(Collectors.joining("; ")));
 		});
 	}
 
@@ -130,7 +140,18 @@ class RouteLines
 		String walkOut = first.getWalkOut() == null ? "" : "after a walk of " + first.getWalkOut().halfTicks() / 2.0 + " ";
 		String before = first.getTeleportBefore() == null ? "" : named(first.getTeleportBefore().getTransport()) + ", then ";
 		return walkOut + before + (first.getTeleport() == null ? "On foot" : named(first.getTeleport().getTransport()))
-			+ ", " + first.getHalfTicks() / 2.0;
+			+ ", " + first.getHalfTicks() / 2.0 + (first.getFee() == 0 ? "" : " (rank " + first.rank() / 2.0 + ")");
+	}
+
+	/** Each row of the route that spends something, with how often the player can still use it. */
+	private static String usedUpInWords(Route route, Supplies supplies)
+	{
+		String rows = route.rows().stream()
+			.filter(row -> row.getUsesUp() != null || row.getCharge() != null)
+			.map(row -> named(row) + " (fee " + row.getFee() / 2.0 + ", "
+				+ (supplies.usesLeft(row) >= Supplies.PLENTY ? "plenty of uses" : supplies.usesLeft(row) + " uses") + " left)")
+			.collect(Collectors.joining("; "));
+		return rows.isEmpty() ? "nothing" : rows;
 	}
 
 	private String inWords(Route route)
