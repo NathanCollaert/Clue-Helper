@@ -7,6 +7,7 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.MockClue;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
@@ -17,12 +18,17 @@ import com.cluehelper.travel.OpenRows;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.UsableTransportsTest;
 import com.cluehelper.travel.WalkCosts;
+import com.cluehelper.travel.Walks;
+import com.google.inject.Guice;
 import java.io.InputStream;
 import com.cluehelper.player.ClueKeys;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.Value;
@@ -39,8 +45,10 @@ public class RoutesAgainstTheJudgeTest
 {
 	private static final Path CASES = TheJudge.JAR.resolveSibling(Path.of("..", "routes", "judge-routes.tsv")).normalize();
 	private static final Path PAGE = Path.of("build", "pages", "routes-against-the-judge.html");
+	/** The judge starts from level 37 for it, deeper than any teleport works, on open ground with no web or lava round it. */
+	private static final WorldPoint DEEP_IN_THE_WILDERNESS = new WorldPoint(3320, 3800, 0);
 	private static final List<WorldPoint> STARTS = List.of(
-		new WorldPoint(3222, 3218, 0), new WorldPoint(2662, 3305, 0), new WorldPoint(1697, 3140, 0));
+		new WorldPoint(3222, 3218, 0), new WorldPoint(2662, 3305, 0), new WorldPoint(1697, 3140, 0), DEEP_IN_THE_WILDERNESS);
 	private static final int STEPS = 40;
 	private static final String HEADING = "account\tstep\tstart\thalf ticks\twhy no route\tlegs";
 	private static final String NO_ROUTE = "no route";
@@ -123,6 +131,12 @@ public class RoutesAgainstTheJudgeTest
 		Map<String, List<Case>> casesByStep = readCases().stream()
 			.collect(Collectors.groupingBy(Case::getStep, LinkedHashMap::new, Collectors.toList()));
 
+		Routes routes = new Routes();
+		routes.walks = loadedWalks();
+		routes.evaluator = new Evaluator();
+		// What a route can begin with is the same for an account at a start whatever the step.
+		Map<String, RouteSearch.Start> startByAccountAndTile = new HashMap<>();
+
 		List<Compared> compared = new ArrayList<>();
 		casesByStep.forEach((key, casesOfTheStep) ->
 		{
@@ -131,13 +145,11 @@ public class RoutesAgainstTheJudgeTest
 			for (Case aCase : casesOfTheStep)
 			{
 				PlayerState player = accountByName.get(aCase.account).playerStateAt(aCase.start);
-				WalkCosts costs = floods.computeIfAbsent(transports.openRows(player),
-					rows -> new Flood(map, rows).to(areaOf(stepByKey.get(key))));
-				List<Transport> teleports = transports.usable(player).stream()
-					.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
-					.map(Transports.Usable::getTransport)
-					.collect(Collectors.toList());
-				compared.add(compared(aCase, teleports, costs));
+				OpenRows rows = transports.openRows(player);
+				WalkCosts costs = floods.computeIfAbsent(rows, open -> new Flood(map, open).to(areaOf(stepByKey.get(key))));
+				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(aCase.account + written(aCase.start), asked ->
+					routes.startOf(aCase.start, teleportsOnThePlayersBook(transports, player), transports.toPutOn(player), rows));
+				compared.add(compared(aCase, start, costs));
 			}
 		});
 		Files.createDirectories(PAGE.getParent());
@@ -154,9 +166,27 @@ public class RoutesAgainstTheJudgeTest
 			+ FOUND_DIFFERENCES.toAbsolutePath() + " and on " + PAGE.toAbsolutePath(), "", String.join("\n", notRead));
 	}
 
-	private static Compared compared(Case aCase, List<Transport> teleports, WalkCosts costs)
+	private static List<Transports.Usable> teleportsOnThePlayersBook(Transports transports, PlayerState player)
 	{
-		Optional<Route> ofV2 = RouteSearch.quickest(aCase.start, teleports, costs);
+		return transports.usable(player).stream()
+			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
+			.collect(Collectors.toList());
+	}
+
+	private static Walks loadedWalks() throws InterruptedException
+	{
+		ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
+		Walks walks = Guice.createInjector(binder -> binder.bind(ScheduledExecutorService.class).toInstance(executor))
+			.getInstance(Walks.class);
+		walks.load();
+		executor.shutdown();
+		executor.awaitTermination(1, TimeUnit.MINUTES);
+		return walks;
+	}
+
+	private static Compared compared(Case aCase, RouteSearch.Start start, WalkCosts costs)
+	{
+		Optional<Route> ofV2 = RouteSearch.quickest(start, costs);
 		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
 		if (ofTheJudge == null || ofV2.isEmpty())
 		{
@@ -180,8 +210,8 @@ public class RoutesAgainstTheJudgeTest
 			return new Compared(aCase, ofV2.get(), v2BeginsWithATeleport ? ANOTHER_FIRST_MOVE : "same first move");
 		}
 		WorldPoint landingOfTheJudge = movesOfTheJudge.get(0).getTo();
-		boolean v2CanMakeIt = RouteSearch.firstMoves(aCase.start, teleports, costs).stream()
-			.anyMatch(first -> first.getTeleport() != null && isNear(first.getLanding(), landingOfTheJudge));
+		boolean v2CanMakeIt = RouteSearch.firstMoves(start, costs).stream()
+			.anyMatch(first -> first.getTeleport() != null && first.getTeleportBefore() == null && isNear(first.getLanding(), landingOfTheJudge));
 		boolean v2MakesIt = v2BeginsWithATeleport && isNear(ofV2.get().getStretches().get(0).getTiles().get(1), landingOfTheJudge);
 		return new Compared(aCase, ofV2.get(), v2MakesIt ? "same first move" : v2CanMakeIt ? ANOTHER_FIRST_MOVE : NOT_A_MOVE_OF_V2);
 	}

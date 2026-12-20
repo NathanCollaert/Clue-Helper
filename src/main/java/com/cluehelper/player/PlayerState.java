@@ -8,7 +8,7 @@ import net.runelite.api.coords.WorldPoint;
 
 /** Everything a condition can ask about the player, as it was at one tick's read. It never changes. */
 @Value
-@Builder
+@Builder(toBuilder = true)
 public class PlayerState
 {
 	/** In an instance the tile the instance was copied from; aboard a boat the player's place on the main map. */
@@ -40,6 +40,14 @@ public class PlayerState
 	Map<String, Remembered.Value> remembered;
 	/** 1 at the first tick after a login or a hop. Some vars are not sent yet in the first ticks. */
 	int ticksSinceLogin;
+
+	/** This player with everything carried taken as worn too: what holds once the player puts on what a need asks worn. */
+	public PlayerState withCarriedWorn()
+	{
+		Map<Integer, Integer> wornOrCarried = new HashMap<>(worn);
+		carried.forEach((item, amount) -> wornOrCarried.merge(item, amount, Integer::sum));
+		return toBuilder().worn(wornOrCarried).build();
+	}
 
 	public int level(Skill skill)
 	{

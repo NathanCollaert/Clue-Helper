@@ -4,10 +4,13 @@ import static org.junit.Assert.assertEquals;
 
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Transport;
+import com.cluehelper.travel.Course;
 import com.cluehelper.travel.Flood;
+import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.FloodWithRowsTest;
 import com.cluehelper.travel.WalkCosts;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.runelite.api.coords.WorldPoint;
@@ -28,8 +31,8 @@ public class RouteSearchTest
 		Transport slowTeleport = teleport("Slow teleport", 107, 20, null);
 		Transport quickTeleport = teleport("Quick teleport", 107, 1, null);
 
-		Route onFoot = RouteSearch.quickest(IN_THE_SECOND_ROOM, List.of(slowTeleport), toTheLastRoom).orElseThrow();
-		Route byTeleport = RouteSearch.quickest(IN_THE_SECOND_ROOM, List.of(slowTeleport, quickTeleport), toTheLastRoom).orElseThrow();
+		Route onFoot = RouteSearch.quickest(startWith(List.of(slowTeleport)), toTheLastRoom).orElseThrow();
+		Route byTeleport = RouteSearch.quickest(startWith(List.of(slowTeleport, quickTeleport)), toTheLastRoom).orElseThrow();
 
 		assertEquals("through the door, by the ring, and a step", List.of("Open Guild door", "Fairy ring"), namesOf(onFoot));
 		assertEquals(toTheLastRoom.halfTicksFrom(IN_THE_SECOND_ROOM), onFoot.halfTicks());
@@ -44,8 +47,8 @@ public class RouteSearchTest
 		Transport cape = teleport("Cape", 107, 1, null);
 		Transport amulet = teleport("Amulet", 107, 1, null);
 
-		assertEquals(List.of("Amulet"), namesOf(RouteSearch.quickest(IN_THE_SECOND_ROOM, List.of(usesARune, cape, amulet), toTheLastRoom).orElseThrow()));
-		assertEquals(List.of("Amulet"), namesOf(RouteSearch.quickest(IN_THE_SECOND_ROOM, List.of(amulet, cape, usesARune), toTheLastRoom).orElseThrow()));
+		assertEquals(List.of("Amulet"), namesOf(RouteSearch.quickest(startWith(List.of(usesARune, cape, amulet)), toTheLastRoom).orElseThrow()));
+		assertEquals(List.of("Amulet"), namesOf(RouteSearch.quickest(startWith(List.of(amulet, cape, usesARune)), toTheLastRoom).orElseThrow()));
 	}
 
 	@Test
@@ -54,7 +57,53 @@ public class RouteSearchTest
 		WalkCosts forAPlayerTheDoorIsShutTo = new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("new")).to(FloodWithRowsTest.tile(100));
 		Transport intoTheThirdRoom = teleport("Teleport", 105, 1, null);
 
-		assertEquals(Optional.empty(), RouteSearch.quickest(IN_THE_SECOND_ROOM, List.of(intoTheThirdRoom), forAPlayerTheDoorIsShutTo));
+		assertEquals(Optional.empty(), RouteSearch.quickest(startWith(List.of(intoTheThirdRoom)), forAPlayerTheDoorIsShutTo));
+	}
+
+	@Test
+	public void deepInTheWildernessATeleportIsTakenAfterTheWalkOutAndASecondWhereTheFirstLands()
+	{
+		Transport toTheThirdRoom = teleport("Works to level 30", 105, 1, null);
+		Transport toTheLastRoom = teleport("Works to level 20", 107, 1, null);
+		Course aTickOut = new Course(List.of(new Course.Stretch(List.of(IN_THE_SECOND_ROOM, IN_THE_SECOND_ROOM.dx(-1)), 2, null, List.of())));
+		RouteSearch.Start atLevel40 = new RouteSearch.Start(IN_THE_SECOND_ROOM, 40,
+			List.of(usableTo(toTheThirdRoom, 30), usableTo(toTheLastRoom, 20)),
+			List.of(new RouteSearch.WayOut(aTickOut, 30)), Map.of(toTheThirdRoom, List.of(772)));
+
+		Route route = RouteSearch.quickest(atLevel40, this.toTheLastRoom).orElseThrow();
+
+		assertEquals("no walk leads to level 20, so the second works only where the first lands",
+			List.of("Works to level 30", "Works to level 20"), namesOf(route));
+		assertEquals("the walk out is the first stretch", aTickOut.getStretches().get(0), route.getStretches().get(0));
+		assertEquals("taken where the walk out ends", IN_THE_SECOND_ROOM.dx(-1), route.getStretches().get(1).getTiles().get(0));
+		assertEquals("the walk, a tick to put on, each teleport's tick and the step from the last landing",
+			2 + 2 + 2 + 2 + this.toTheLastRoom.from(107, 100, 0), route.halfTicks());
+		assertEquals(Map.of(toTheThirdRoom, List.of(772)), route.getToPutOn());
+	}
+
+	@Test
+	public void ofEquallyQuickTeleportsBeforeAnotherTheOneThatSpendsNothingIsTaken()
+	{
+		Transport spendsARune = teleport("A hop that spends", 105, 1, A_LAW_RUNE);
+		Transport spendsNothing = teleport("B hop that is free", 105, 1, null);
+		Transport toTheLastRoom = teleport("Works outside only", 107, 1, null);
+		RouteSearch.Start atLevel10 = new RouteSearch.Start(IN_THE_SECOND_ROOM, 10,
+			List.of(usableTo(spendsARune, 20), usableTo(spendsNothing, 20), usableTo(toTheLastRoom, 0)), List.of(), Map.of());
+
+		Route route = RouteSearch.quickest(atLevel10, this.toTheLastRoom).orElseThrow();
+
+		assertEquals(List.of("B hop that is free", "Works outside only"), namesOf(route));
+	}
+
+	private static RouteSearch.Start startWith(List<Transport> teleports)
+	{
+		return new RouteSearch.Start(IN_THE_SECOND_ROOM, 0, teleports.stream().map(teleport -> usableTo(teleport, 0)).collect(Collectors.toList()),
+			List.of(), Map.of());
+	}
+
+	private static Transports.Usable usableTo(Transport teleport, int wildernessLevel)
+	{
+		return new Transports.Usable(teleport, true, wildernessLevel, 0);
 	}
 
 	private static Transport teleport(String name, int landsOnX, int ticks, List<Condition.Has> usesUp)

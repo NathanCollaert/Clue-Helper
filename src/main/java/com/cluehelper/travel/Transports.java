@@ -4,9 +4,9 @@ import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.*;
 import com.cluehelper.player.PlayerState;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import javax.inject.*;
 import lombok.Value;
 import net.runelite.api.gameval.VarbitID;
@@ -17,6 +17,9 @@ public class Transports
 {
 	private static final String TRANSPORTS_FILE = "transports";
 	private static final String CROSSINGS_FILE = "crossings";
+	/** The Wilderness levels a teleport can ask for, the deepest first. */
+	private static final int[] WILDERNESS_LEVELS = {30, 20, 0};
+	private static final int NOWHERE = -1;
 
 	@Inject
 	BakedFile bakedFile;
@@ -33,6 +36,9 @@ public class Transports
 	volatile List<Transport> rides = List.of();
 	volatile List<Transport> crossings = List.of();
 
+	/** The rows with a need for something worn: the only ones that can ask for an item to be put on. */
+	volatile List<Transport> rowsAskingWorn = List.of();
+
 	public void load()
 	{
 		executor.execute(() ->
@@ -40,25 +46,87 @@ public class Transports
 			all = bakedFile.load(TRANSPORTS_FILE, Transport.class);
 			rides = all.stream().filter(transport -> transport.getStart() != null).collect(Collectors.toList());
 			crossings = bakedFile.load(CROSSINGS_FILE, Transport.class);
+			rowsAskingWorn = Stream.concat(all.stream(), crossings.stream())
+				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
+				.collect(Collectors.toList());
 		});
 	}
 
 	/**
-	 * Which rides and crossings the player can use, each judged once. Asked on the client thread, where a var is read;
-	 * the flood that follows them asks no condition.
+	 * Which rides and crossings the player can use, each judged once, with what is carried taken as worn: see
+	 * {@link #toPutOn}. Asked on the client thread, where a var is read; the flood that follows them asks no condition.
 	 */
 	public OpenRows openRows(PlayerState player)
 	{
-		return OpenRows.of(rides, crossings, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
+		PlayerState wearing = player.withCarriedWorn();
+		return OpenRows.of(rides, crossings, row -> holdsFor(row, wearing));
 	}
 
-	/** Every transport whose needs hold, wherever it starts. None until the catalog is loaded. */
+	/**
+	 * Every transport whose needs hold with what is carried taken as worn, wherever it starts, and every teleport from
+	 * anywhere that fails only because the player stands too deep in the Wilderness. None until the catalog is loaded.
+	 */
 	public List<Usable> usable(PlayerState player)
 	{
+		PlayerState wearing = player.withCarriedWorn();
 		return all.stream()
-			.filter(transport -> transport.getNeeds() == null || evaluator.holds(transport.getNeeds(), player))
-			.map(transport -> new Usable(transport, isOnPlayersSpellbook(transport, player)))
+			.map(transport -> new Usable(transport, isOnPlayersSpellbook(transport, player),
+				deepestWildernessOf(transport, wearing), evaluator.wildernessLevelOf(transport.getLanding().aTile())))
+			.filter(usable -> usable.getWildernessAtMost() != NOWHERE)
 			.collect(Collectors.toList());
+	}
+
+	/**
+	 * What the player carries and has to put on before a row can be used, for each row that is open only once it is
+	 * worn. A row that lacks anything else may be among them; it is open to no one, so nothing asks for it.
+	 */
+	public Map<Transport, List<Integer>> toPutOn(PlayerState player)
+	{
+		Map<Transport, List<Integer>> toPutOn = new HashMap<>();
+		for (Transport row : rowsAskingWorn)
+		{
+			List<Integer> carriedOfWhatIsMissing = evaluator.missing(row.getNeeds(), player).stream()
+				.flatMap(Transports::wornLeavesOf)
+				.flatMap(worn -> worn.getItems().stream().filter(player.getCarried()::containsKey).limit(1))
+				.distinct()
+				.collect(Collectors.toList());
+			if (!carriedOfWhatIsMissing.isEmpty())
+			{
+				toPutOn.put(row, carriedOfWhatIsMissing);
+			}
+		}
+		return toPutOn;
+	}
+
+	private static Stream<Condition.Wears> wornLeavesOf(Condition condition)
+	{
+		return condition.getWears() != null ? Stream.of(condition.getWears())
+			: Stream.of(condition.getAll(), condition.getAny())
+				.filter(Objects::nonNull)
+				.flatMap(List::stream)
+				.flatMap(Transports::wornLeavesOf);
+	}
+
+	/**
+	 * The player's own Wilderness level where the transport's needs hold there. Else, for a teleport from anywhere,
+	 * the deepest shallower level they hold at. {@link #NOWHERE} where they hold at none.
+	 */
+	private int deepestWildernessOf(Transport transport, PlayerState player)
+	{
+		int levelHere = evaluator.wildernessLevelOf(player.getTile());
+		if (holdsFor(transport, player))
+		{
+			return levelHere;
+		}
+		return transport.getStart() != null ? NOWHERE : IntStream.of(WILDERNESS_LEVELS)
+			.filter(level -> level < levelHere && holdsFor(transport, evaluator.atWildernessLevel(player, level)))
+			.findFirst()
+			.orElse(NOWHERE);
+	}
+
+	private boolean holdsFor(Transport transport, PlayerState player)
+	{
+		return transport.getNeeds() == null || evaluator.holds(transport.getNeeds(), player);
 	}
 
 	private boolean isOnPlayersSpellbook(Transport transport, PlayerState player)
@@ -76,5 +144,9 @@ public class Transports
 		Transport transport;
 		/** False for a spell of another book than the player's: its other needs hold, the book has to be changed. */
 		boolean onPlayersSpellbook;
+		/** The deepest Wilderness level it can be used at: the player's own level, or a shallower one to walk to first. */
+		int wildernessAtMost;
+		/** The Wilderness level of where it lands: what a move after it has to work at. */
+		int landsAtWilderness;
 	}
 }

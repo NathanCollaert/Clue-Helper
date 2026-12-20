@@ -7,12 +7,14 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Transport;
+import com.cluehelper.player.PlayerState;
 import com.google.gson.Gson;
 import com.google.inject.Guice;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -20,6 +22,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
@@ -83,6 +87,28 @@ public class UsableTransportsTest
 		notRead.removeAll(readDifferences());
 		assertEquals("Differences with the judge that are not in " + READ_DIFFERENCES + "; every one found is in "
 			+ FOUND_DIFFERENCES.toAbsolutePath(), "", String.join("\n", notRead));
+	}
+
+	@Test
+	public void deepInTheWildernessATeleportIsUsableAtItsLevelAndACarriedStaffIsToPutOn() throws InterruptedException
+	{
+		Transports transports = loadedTransports();
+		PlayerState atLevel39 = MadeUpAccount.all().stream()
+			.filter(account -> account.getName().equals("mid"))
+			.findFirst().orElseThrow()
+			.playerStateAt(new WorldPoint(3200, 3830, 0));
+
+		Map<String, Integer> deepestLevelByName = transports.usable(atLevel39).stream()
+			.filter(usable -> usable.getTransport().getStart() == null)
+			.collect(Collectors.toMap(usable -> usable.getTransport().getName(), Transports.Usable::getWildernessAtMost, Math::max));
+		assertEquals("the ring of dueling works from level 20", Integer.valueOf(20), deepestLevelByName.get("Ring of dueling"));
+		assertEquals("nothing the account has works at level 39", List.of(),
+			deepestLevelByName.values().stream().filter(level -> level > 30).collect(Collectors.toList()));
+
+		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(atLevel39);
+		List<Transport> rings = toPutOn.keySet().stream().filter(row -> row.getName().equals("Fairy ring")).collect(Collectors.toList());
+		assertEquals("every fairy ring asks the staff the account carries", false, rings.isEmpty());
+		assertEquals(List.of(ItemID.DRAMEN_STAFF), toPutOn.get(rings.get(0)));
 	}
 
 	public static Transports loadedTransports() throws InterruptedException

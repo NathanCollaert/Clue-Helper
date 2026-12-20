@@ -15,6 +15,12 @@ public class Area
 		return rectangles.stream().anyMatch(rectangle -> rectangle.contains(tile));
 	}
 
+	/** One of its tiles, for what is the same over a whole landing. */
+	public WorldPoint aTile()
+	{
+		return rectangles.get(0).tiles().findFirst().orElseThrow();
+	}
+
 	public List<WorldPoint> edgeTiles()
 	{
 		return rectangles.stream()

@@ -2,15 +2,16 @@ package com.cluehelper.travel;
 
 import com.cluehelper.model.Area;
 import java.util.*;
+import java.util.function.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * One search outward from an area, with no bound: what the way to the area costs from every tile that reaches it, on
- * foot over the collision map and by the crossings and rides that are open. It takes long enough to stay off the
- * client thread.
+ * One search over the collision map and the crossings and rides that are open. From an area backwards, with no bound,
+ * it gives what the way to the area costs from every tile that reaches it. From a tile forwards it stops at the first
+ * tile that will do. Either takes long enough to stay off the client thread.
  */
 @RequiredArgsConstructor
 public final class Flood
@@ -23,6 +24,7 @@ public final class Flood
 	private static final int[] SIDE_Y = {1, 0, -1, 0};
 	private static final int BITS_OF_X_OR_Y = 14;
 	private static final int HIGHEST_X_OR_Y = (1 << BITS_OF_X_OR_Y) - 1;
+	private static final int NO_TILE = -1;
 
 	final CollisionMap map;
 	final OpenRows rows;
@@ -38,12 +40,35 @@ public final class Flood
 	{
 		WalkCosts costs = new WalkCosts(map, rows.byStart(), halfTicksOfADoor);
 		TilesByCost reached = new TilesByCost();
-		OpenRows.RowsByTile rowsByLanding = rows.byLanding();
 		for (WorldPoint start : startTiles(area))
 		{
 			reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
 		}
 		// The search runs from the area backwards: from a tile to the tiles a step or a row leads to it from.
+		spread(costs, reached, rows.byLanding(), tile -> false);
+		return costs;
+	}
+
+	/**
+	 * The cheapest way from a tile to the nearest tile that will do, by the cost of the way. Empty where the search
+	 * reaches none: it then went over every tile the start reaches.
+	 */
+	public Optional<Course> from(WorldPoint start, Predicate<WorldPoint> willDo)
+	{
+		// The costs are counted from the start, so a course is read back to it by the rows' landings.
+		WalkCosts costs = new WalkCosts(map, rows.byLanding(), halfTicksOfADoor);
+		TilesByCost reached = new TilesByCost();
+		reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
+		int found = spread(costs, reached, rows.byStart(), tile -> willDo.test(unpacked(tile)));
+		return found == NO_TILE ? Optional.empty() : Optional.of(costs.courseOutTo(unpacked(found)));
+	}
+
+	/**
+	 * Takes the tiles in the order of their cost and reaches on from each by a step and by the rows found at it,
+	 * until one is taken that ends the search. Gives that tile, or {@link #NO_TILE} when every tile had its turn.
+	 */
+	private int spread(WalkCosts costs, TilesByCost reached, OpenRows.RowsByTile rowsByThisEnd, IntPredicate endsTheSearch)
+	{
 		for (int cost = 0; cost < reached.costs; cost++)
 		{
 			for (int turn = 0; turn < reached.countOfCost[cost]; turn++)
@@ -52,18 +77,22 @@ public final class Flood
 				// A tile reached again at a lower cost has had its turn there.
 				if (costOf(tile, costs) == cost)
 				{
-					reachByAStep(tile, cost, costs, reached);
-					for (OpenRows.Link row : rowsByLanding.linksAt(tile))
+					if (endsTheSearch.test(tile))
 					{
-						for (int startTile : row.getOtherEndTiles())
+						return tile;
+					}
+					reachByAStep(tile, cost, costs, reached);
+					for (OpenRows.Link row : rowsByThisEnd.linksAt(tile))
+					{
+						for (int otherEnd : row.getOtherEndTiles())
 						{
-							reach(startTile, cost + row.getHalfTicks(), costs, reached);
+							reach(otherEnd, cost + row.getHalfTicks(), costs, reached);
 						}
 					}
 				}
 			}
 		}
-		return costs;
+		return NO_TILE;
 	}
 
 	private void reachByAStep(int tile, int cost, WalkCosts costs, TilesByCost reached)

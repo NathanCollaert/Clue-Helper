@@ -5,8 +5,10 @@ import com.cluehelper.model.Area;
 import java.io.*;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Predicate;
 import javax.inject.*;
 import lombok.Value;
+import net.runelite.api.coords.WorldPoint;
 
 /** The walks of the world, worked out from its collision map, which is read once. */
 @Singleton
@@ -47,6 +49,16 @@ public class Walks
 			last = kept;
 		}
 		return Optional.of(kept.getCosts());
+	}
+
+	/**
+	 * The cheapest way from a tile to the nearest tile that will do, on foot and by the rows that are open. As slow as
+	 * a flood where no tile near by will do. Nothing until the map is read, or where no tile reached will do.
+	 */
+	public Optional<Course> courseOut(WorldPoint from, OpenRows rows, Predicate<WorldPoint> willDo)
+	{
+		CollisionMap read = map;
+		return read == null ? Optional.empty() : new Flood(read, rows).from(from, willDo);
 	}
 
 	@Value

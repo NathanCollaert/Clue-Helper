@@ -1,7 +1,7 @@
 package com.cluehelper.travel;
 
 import java.util.*;
-import java.util.stream.IntStream;
+import java.util.stream.*;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
@@ -48,6 +48,27 @@ public final class WalkCosts
 	public int halfTicksFrom(WorldPoint tile)
 	{
 		return tileToStartFrom(tile).map(this::from).orElse(NOT_REACHED);
+	}
+
+	/**
+	 * For costs counted outward from a start, with the rows found by their landings: the way from that start to a tile
+	 * the search reached. It is read back from the tile and turned round.
+	 */
+	Course courseOutTo(WorldPoint reached)
+	{
+		List<Course.Stretch> outward = new ArrayList<>();
+		for (Course.Stretch back : courseFromAReachedTile(reached).getStretches())
+		{
+			List<WorldPoint> tiles = new ArrayList<>(back.getTiles());
+			// Read back, a crossing was met on the tile it lands on: it is taken on the tile after that one.
+			List<Course.Crossing> crossings = back.getCrossings().stream()
+				.map(met -> new Course.Crossing(met.getRow(), tiles.get(tiles.indexOf(met.getTakenAt()) + 1)))
+				.collect(Collectors.toCollection(ArrayList::new));
+			Collections.reverse(tiles);
+			Collections.reverse(crossings);
+			outward.add(0, new Course.Stretch(tiles, back.getHalfTicks(), back.getMove(), crossings));
+		}
+		return new Course(outward);
 	}
 
 	private Optional<WorldPoint> tileToStartFrom(WorldPoint tile)

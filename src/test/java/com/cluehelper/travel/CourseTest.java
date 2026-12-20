@@ -72,6 +72,21 @@ public class CourseTest
 		assertEveryStepIsAllowed(walk, FloodWithRowsTest.MAP);
 	}
 
+	@Test
+	public void theCourseOutwardToTheNearestTileThatWillDoIsTheCourseBackToItTurnedRound()
+	{
+		Flood forTheMaxed = new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("maxed"));
+		Flood forTheNew = new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("new"));
+		WorldPoint start = new WorldPoint(103, 100, 0);
+
+		assertEquals("through the guild door and by the ring",
+			forTheMaxed.to(FloodWithRowsTest.tile(107)).courseFrom(start), forTheMaxed.from(start, tile -> tile.getX() == 107));
+		assertEquals("down the drop, which is taken on its upper tile",
+			forTheNew.to(FloodWithRowsTest.tile(105)).courseFrom(start), forTheNew.from(start, tile -> tile.getX() == 105));
+		assertEquals("a drop is never followed up", Optional.empty(),
+			forTheNew.from(new WorldPoint(104, 100, 0), tile -> tile.getX() == 103));
+	}
+
 	/** Two tiles in a row are a step the map allows, or the two ends of a crossing taken at the first. */
 	private static void assertEveryStepIsAllowed(Course.Stretch walk, CollisionMap map)
 	{

@@ -16,12 +16,15 @@ import com.cluehelper.travel.WalkCosts;
 import com.cluehelper.travel.Walks;
 import com.google.inject.Injector;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.game.ItemManager;
 
 /** The development panel's lines about the route to the first step of the clue in hand. */
 class RouteLines
@@ -40,6 +43,9 @@ class RouteLines
 	@Inject
 	private WalkCostOverlay walkCostOverlay;
 
+	@Inject
+	private ItemManager itemManager;
+
 	/** Has the plugin search, from any thread, and shows what it answered as lines of the panel. */
 	void searchAgain(Injector mainPlugin, BiConsumer<String, String> show)
 	{
@@ -53,7 +59,9 @@ class RouteLines
 			executor.execute(() ->
 			{
 				Routes.Answer answer = waitedFor(routes, before, asked);
-				show.accept("Route", answer.getRoute() == null ? "none: " + answer.getWhyNone() : inWords(answer.getRoute()));
+				// An item's name is asked of the client.
+				clientThread.invoke(() ->
+					show.accept("Route", answer.getRoute() == null ? "none: " + answer.getWhyNone() : inWords(answer.getRoute())));
 				show.accept("Route search took", (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms from the ask to the answer");
 				walkCostOverlay.showRoute(Optional.ofNullable(answer.getRoute()));
 				nextBest.ifPresentOrElse(Runnable::run, () -> show.accept("Route's next best", "none"));
@@ -94,35 +102,70 @@ class RouteLines
 			return Optional.empty();
 		}
 		Transports transports = mainPlugin.getInstance(Transports.class);
-		List<Transport> teleports = transports.usable(player.get()).stream()
+		List<Transports.Usable> teleports = transports.usable(player.get()).stream()
 			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
-			.map(Transports.Usable::getTransport)
 			.collect(Collectors.toList());
 		OpenRows rows = transports.openRows(player.get());
+		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
+		Routes routes = mainPlugin.getInstance(Routes.class);
 		return Optional.of(() ->
 		{
 			Optional<WalkCosts> costs = walks.costsTo(area.get(), rows);
+			long asked = System.nanoTime();
+			RouteSearch.Start start = routes.startOf(player.get().getTile(), teleports, toPutOn, rows);
+			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "
+				+ (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms");
 			show.accept("Route's next best", costs.map(reached ->
-				RouteSearch.firstMoves(player.get().getTile(), teleports, reached).stream()
+				RouteSearch.firstMoves(start, reached).stream()
 					.skip(1)
 					.limit(NEXT_BEST_SHOWN)
-					.map(first -> (first.getTeleport() == null ? "On foot" : named(first.getTeleport())) + ", " + first.getHalfTicks() / 2.0)
+					.map(RouteLines::inWords)
 					.collect(Collectors.joining("; "))).orElse("no map yet"));
 		});
 	}
 
-	private static String inWords(Route route)
+	private static String inWords(RouteSearch.FirstMove first)
 	{
-		String stretches = route.getStretches().stream().map(RouteLines::inWords).collect(Collectors.joining("; "));
+		String walkOut = first.getWalkOut() == null ? "" : "after a walk of " + first.getWalkOut().halfTicks() / 2.0 + " ";
+		String before = first.getTeleportBefore() == null ? "" : named(first.getTeleportBefore().getTransport()) + ", then ";
+		return walkOut + before + (first.getTeleport() == null ? "On foot" : named(first.getTeleport().getTransport()))
+			+ ", " + first.getHalfTicks() / 2.0;
+	}
+
+	private String inWords(Route route)
+	{
+		String stretches = route.getStretches().stream().map(stretch -> inWords(stretch, route)).collect(Collectors.joining("; "));
 		return (stretches.isEmpty() ? "here already" : stretches) + "; " + route.ticks() + " ticks in all";
 	}
 
-	private static String inWords(Course.Stretch stretch)
+	private String inWords(Course.Stretch stretch, Route route)
 	{
-		String crossings = stretch.getCrossings().stream().map(crossing -> crossing.getRow().getName()).collect(Collectors.joining(", "));
-		return (stretch.getMove() == null ? "Walk" : named(stretch.getMove())) + ", " + stretch.getHalfTicks() / 2.0 + " ticks"
-			+ (crossings.isEmpty() ? "" : " (" + crossings + ")");
+		String crossings = stretch.getCrossings().stream()
+			.map(crossing -> putOnBefore(crossing.getRow(), route) + crossing.getRow().getName())
+			.collect(Collectors.joining(", "));
+		return (stretch.getMove() == null ? "Walk " + compassOf(stretch) : putOnBefore(stretch.getMove(), route) + named(stretch.getMove()))
+			+ ", " + stretch.getHalfTicks() / 2.0 + " ticks" + (crossings.isEmpty() ? "" : " (" + crossings + ")");
+	}
+
+	private String putOnBefore(Transport row, Route route)
+	{
+		List<Integer> items = route.getToPutOn().get(row);
+		return items == null ? "" : "Put on: " + items.stream()
+			.map(item -> itemManager.getItemComposition(item).getName())
+			.collect(Collectors.joining(", ")) + ", then ";
+	}
+
+	/** Where a walk ends as seen from where it begins: "south", "north-east", or nothing for a walk that comes back. */
+	private static String compassOf(Course.Stretch walk)
+	{
+		WorldPoint from = walk.getTiles().get(0);
+		WorldPoint to = walk.getTiles().get(walk.getTiles().size() - 1);
+		int east = to.getX() - from.getX();
+		int north = to.getY() - from.getY();
+		String northOrSouth = Math.abs(north) * 2 < Math.abs(east) ? "" : north > 0 ? "north" : "south";
+		String eastOrWest = Math.abs(east) * 2 < Math.abs(north) ? "" : east > 0 ? "east" : "west";
+		return east == 0 && north == 0 ? "" : northOrSouth + (northOrSouth.isEmpty() || eastOrWest.isEmpty() ? "" : "-") + eastOrWest;
 	}
 
 	private static String named(Transport move)

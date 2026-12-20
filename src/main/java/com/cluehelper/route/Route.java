@@ -10,11 +10,17 @@ import lombok.Value;
 @Value
 public class Route
 {
+	private static final int HALF_TICKS_TO_PUT_ON = 2;
+
 	List<Stretch> stretches;
 
+	/** For each crossing and move that asks it: the carried items to put on before it. */
+	Map<Transport, List<Integer>> toPutOn;
+
+	/** Putting on what one row asks is counted as a tick, which nobody timed in the game. */
 	public int halfTicks()
 	{
-		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum();
+		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum() + toPutOn.size() * HALF_TICKS_TO_PUT_ON;
 	}
 
 	/** Rounded up: the player acts on a whole tick. */

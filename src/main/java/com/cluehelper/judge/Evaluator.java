@@ -13,7 +13,11 @@ public class Evaluator
 {
 	private static final int WILDERNESS_WEST = 2944;
 	private static final int WILDERNESS_EAST = 3391;
+	// Its dungeons reach further east than its surface: the Wilderness Slayer Cave lies there.
+	private static final int WILDERNESS_EAST_UNDERGROUND = 3461;
+	// The levels are counted from here; the Wilderness itself begins a few tiles north, past the ditch.
 	private static final int WILDERNESS_SOUTH = 3520;
+	private static final int WILDERNESS_FIRST_Y = 3525;
 	private static final int WILDERNESS_NORTH = 3967;
 	private static final int TILES_PER_WILDERNESS_LEVEL = 8;
 	// The Wilderness's dungeons lie this far north of the surface above them.
@@ -176,12 +180,20 @@ public class Evaluator
 		return player.isMembersWorld();
 	}
 
-	/** 0 outside the Wilderness. */
-	private int wildernessLevelOf(WorldPoint tile)
+	/** The player as they would be judged standing at a Wilderness level: 0 for outside it. */
+	public PlayerState atWildernessLevel(PlayerState player, int level)
 	{
-		int y = tile.getY() > UNDERGROUND_OFFSET ? tile.getY() - UNDERGROUND_OFFSET : tile.getY();
-		boolean inside = WILDERNESS_WEST <= tile.getX() && tile.getX() <= WILDERNESS_EAST
-			&& WILDERNESS_SOUTH <= y && y <= WILDERNESS_NORTH;
+		int y = level == 0 ? WILDERNESS_SOUTH : WILDERNESS_SOUTH + (level - 1) * TILES_PER_WILDERNESS_LEVEL;
+		return player.toBuilder().tile(new WorldPoint(WILDERNESS_WEST, y, 0)).build();
+	}
+
+	/** 0 outside the Wilderness. Reads the tile alone, so it can be asked on any thread. */
+	public int wildernessLevelOf(WorldPoint tile)
+	{
+		boolean underground = tile.getY() > UNDERGROUND_OFFSET;
+		int y = underground ? tile.getY() - UNDERGROUND_OFFSET : tile.getY();
+		boolean inside = WILDERNESS_WEST <= tile.getX() && tile.getX() <= (underground ? WILDERNESS_EAST_UNDERGROUND : WILDERNESS_EAST)
+			&& WILDERNESS_FIRST_Y <= y && y <= WILDERNESS_NORTH;
 		return inside ? (y - WILDERNESS_SOUTH) / TILES_PER_WILDERNESS_LEVEL + 1 : 0;
 	}
 }

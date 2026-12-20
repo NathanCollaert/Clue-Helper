@@ -1,5 +1,6 @@
 package com.cluehelper.route;
 
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import com.cluehelper.travel.*;
@@ -8,6 +9,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.Collectors;
 import javax.inject.*;
 import lombok.*;
+import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.callback.ClientThread;
 
@@ -25,7 +27,12 @@ public class Routes
 	Transports transports;
 
 	@Inject
+	@PackagePrivate
 	Walks walks;
+
+	@Inject
+	@PackagePrivate
+	Evaluator evaluator;
 
 	@Inject
 	ClientThread clientThread;
@@ -52,14 +59,32 @@ public class Routes
 				answer = new Answer(null, nothingToAsk);
 				return;
 			}
-			List<Transport> teleportsOnThePlayersBook = transports.usable(player.get()).stream()
+			List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player.get()).stream()
 				.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
-				.map(Transports.Usable::getTransport)
 				.collect(Collectors.toList());
 			OpenRows rows = transports.openRows(player.get());
-			WorldPoint start = player.get().getTile();
-			executor.execute(() -> answer = answerTo(area.get(), start, teleportsOnThePlayersBook, rows));
+			Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
+			WorldPoint tile = player.get().getTile();
+			executor.execute(() -> answer = answerTo(area.get(), startOf(tile, teleportsOnThePlayersBook, toPutOn, rows), rows));
 		});
+	}
+
+	/**
+	 * What a route from a tile can begin with: the teleports and, for each shallower Wilderness level some of them work
+	 * at, the walk to the nearest tile no deeper than it. Slow where there is such a walk to find.
+	 */
+	public RouteSearch.Start startOf(WorldPoint tile, List<Transports.Usable> teleports, Map<Transport, List<Integer>> toPutOn, OpenRows rows)
+	{
+		int levelHere = evaluator.wildernessLevelOf(tile);
+		List<RouteSearch.WayOut> waysOut = teleports.stream()
+			.map(Transports.Usable::getWildernessAtMost)
+			.filter(level -> level < levelHere)
+			.distinct()
+			.flatMap(level -> walks.courseOut(tile, rows, reached -> evaluator.wildernessLevelOf(reached) <= level)
+				.map(walk -> new RouteSearch.WayOut(walk, level))
+				.stream())
+			.collect(Collectors.toList());
+		return new RouteSearch.Start(tile, levelHere, teleports, waysOut, toPutOn);
 	}
 
 	/** Null where a route can be asked for. */
@@ -85,14 +110,14 @@ public class Routes
 				new Area.Rectangle(only.getX(), only.getY(), only.getX(), only.getY(), only.getPlane()))));
 	}
 
-	private Answer answerTo(Area area, WorldPoint start, List<Transport> teleports, OpenRows rows)
+	private Answer answerTo(Area area, RouteSearch.Start start, OpenRows rows)
 	{
 		Optional<WalkCosts> costs = walks.costsTo(area, rows);
 		if (costs.isEmpty())
 		{
 			return new Answer(null, NoRoute.MAP_NOT_READ);
 		}
-		return RouteSearch.quickest(start, teleports, costs.get())
+		return RouteSearch.quickest(start, costs.get())
 			.map(route -> new Answer(route, null))
 			.orElse(new Answer(null, NoRoute.NOTHING_REACHES));
 	}

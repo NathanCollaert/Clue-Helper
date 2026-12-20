@@ -371,7 +371,10 @@ public class DevPanelPlugin extends Plugin
 		long micros = (System.nanoTime() - before) / NANOS_PER_MICRO;
 		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
 		panel.show("Judging every transport", micros + " µs this tick, " + slowestJudgingMicros + " µs at the slowest");
-		panel.show("Teleports usable", namesOf(usable, use -> use.getTransport().getStart() == null && use.isOnPlayersSpellbook()));
+		int levelHere = mainPlugin().getInjector().getInstance(Evaluator.class).wildernessLevelOf(state.getTile());
+		panel.show("Teleports usable", namesOf(usable, use -> use.getTransport().getStart() == null && use.isOnPlayersSpellbook()
+			&& use.getWildernessAtMost() >= levelHere));
+		panel.show("Teleports after a walk out", namesOf(usable, use -> use.getWildernessAtMost() < levelHere));
 		panel.show("Teleports on another book", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
 		panel.show("Rides from this tile", namesOf(usable, use -> use.getTransport().getStart() != null
 			&& use.getTransport().getStart().contains(state.getTile())));
