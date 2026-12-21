@@ -11,12 +11,13 @@ import javax.inject.*;
 import lombok.*;
 import net.runelite.api.gameval.VarbitID;
 
-/** The baked catalog of teleports, rides and crossings, and which of them a player can use. */
+/** The baked catalog of teleports, rides, crossings and banks, and which of them a player can use. */
 @Singleton
 public class Transports
 {
 	private static final String TRANSPORTS_FILE = "transports";
 	private static final String CROSSINGS_FILE = "crossings";
+	private static final String BANKS_FILE = "banks";
 	/** The Wilderness levels a teleport can ask for, the deepest first. */
 	private static final int[] WILDERNESS_LEVELS = {30, 20, 0};
 	private static final int NOWHERE = -1;
@@ -39,6 +40,8 @@ public class Transports
 	/** The rows with a need for something worn: the only ones that can ask for an item to be put on. */
 	volatile List<Transport> rowsAskingWorn = List.of();
 
+	volatile List<Bank> banks = List.of();
+
 	/** Set once every list above is read: until then a judging is made from part of the catalog, or none of it. */
 	@Getter
 	volatile boolean loaded;
@@ -53,6 +56,7 @@ public class Transports
 			rowsAskingWorn = Stream.concat(all.stream(), crossings.stream())
 				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
 				.collect(Collectors.toList());
+			banks = bakedFile.load(BANKS_FILE, Bank.class);
 			loaded = true;
 		});
 	}
@@ -65,6 +69,12 @@ public class Transports
 	{
 		PlayerState wearing = player.withCarriedWorn();
 		return OpenRows.of(rides, crossings, row -> holdsFor(row, wearing));
+	}
+
+	/** The banks the player can open, as they stand: a bank asks for nothing to be put on. On the client thread. */
+	public List<Bank> openBanks(PlayerState player)
+	{
+		return banks.stream().filter(bank -> holds(bank.getNeeds(), player)).collect(Collectors.toList());
 	}
 
 	/**
@@ -131,7 +141,12 @@ public class Transports
 
 	private boolean holdsFor(Transport transport, PlayerState player)
 	{
-		return transport.getNeeds() == null || evaluator.holds(transport.getNeeds(), player);
+		return holds(transport.getNeeds(), player);
+	}
+
+	private boolean holds(Condition needsOrNone, PlayerState player)
+	{
+		return needsOrNone == null || evaluator.holds(needsOrNone, player);
 	}
 
 	private boolean isOnPlayersSpellbook(Transport transport, PlayerState player)

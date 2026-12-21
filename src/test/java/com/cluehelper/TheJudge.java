@@ -134,6 +134,19 @@ public final class TheJudge
 	}
 
 	/**
+	 * The judge's route where it may also stop at a bank and take what the account has banked or in its group
+	 * storage: the quicker of that and the route with what is carried and worn.
+	 */
+	public Answer routeWithTheBank(MadeUpAccount account, ClueScroll clue, WorldPoint start)
+	{
+		if (routePlanner == null)
+		{
+			routePlanner = new RoutePlanner();
+		}
+		return routePlanner.routeWithTheBank(account, clue, start);
+	}
+
+	/**
 	 * The tile the judge can start a walk from that lies nearest to a tile on its plane: the tile itself where its
 	 * table of walks has it.
 	 */
@@ -312,7 +325,8 @@ public final class TheJudge
 		private final Object walkTable = callStatic(ROUTE + "WalkTable", "load", RuneLiteAPI.GSON);
 		private final Object noTeleportAreas = callStatic(ROUTE + "NoTeleportAreas", "load");
 		private final Object stepResolver;
-		private final Object settings;
+		private final Object withTheBankOff = settingsWithBankStops(false);
+		private final Object withTheBankOn = settingsWithBankStops(true);
 		private final int noNode;
 
 		private RoutePlanner()
@@ -320,14 +334,19 @@ public final class TheJudge
 			Object stepIndex = callStatic(STEP + "StepIndex", "read", RuneLiteAPI.GSON);
 			Supplier<Object> theIndex = () -> stepIndex;
 			this.stepResolver = make(STEP + "StepResolver", theIndex);
-			Object withTheBankAndBookChangesOff = callStatic(ROUTE + "PlannerSettings", "builder");
-			call(withTheBankAndBookChangesOff, "spellbookChanges", constant("com.cluehelper.SpellbookChanges", "OFF"));
-			call(withTheBankAndBookChangesOff, "saveConsumables", constant("com.cluehelper.SaveConsumables", "OFF"));
-			call(withTheBankAndBookChangesOff, "bankEdge", false);
-			call(withTheBankAndBookChangesOff, "bankBeforeWilderness", false);
-			call(withTheBankAndBookChangesOff, "bankBeforeEntrana", false);
-			this.settings = call(withTheBankAndBookChangesOff, "build");
 			this.noNode = (int) staticField(ROUTE + "WalkTable", NO_NODE);
+		}
+
+		/** No change of book, nothing weighed for what a move uses up, no stop forced before the Wilderness or Entrana. */
+		private Object settingsWithBankStops(boolean allowed)
+		{
+			Object settings = callStatic(ROUTE + "PlannerSettings", "builder");
+			call(settings, "spellbookChanges", constant("com.cluehelper.SpellbookChanges", "OFF"));
+			call(settings, "saveConsumables", constant("com.cluehelper.SaveConsumables", "OFF"));
+			call(settings, "bankEdge", allowed);
+			call(settings, "bankBeforeWilderness", false);
+			call(settings, "bankBeforeEntrana", false);
+			return call(settings, "build");
 		}
 
 		private int nodeOf(WorldPoint tile)
@@ -346,6 +365,19 @@ public final class TheJudge
 
 		private Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 		{
+			return planned(inputFor(account, clue, start, withTheBankOff));
+		}
+
+		private Answer routeWithTheBank(MadeUpAccount account, ClueScroll clue, WorldPoint start)
+		{
+			Object input = inputFor(account, clue, start, withTheBankOn);
+			call(input, "banked", call(playerAt(account, start), "build"));
+			return planned(input);
+		}
+
+		/** The judge's question, as a builder: its player has nothing banked, so that only a stop gives what is. */
+		private Object inputFor(MadeUpAccount account, ClueScroll clue, WorldPoint start, Object settings)
+		{
 			Object player = playerAt(account, start);
 			call(player, "bank", Map.of());
 			call(player, "groupStorage", Map.of());
@@ -360,6 +392,11 @@ public final class TheJudge
 			call(input, "noTeleport", noTeleportAreas);
 			call(input, "start", callStatic(ROUTE + "PlanStart", "atNode", walkTable, nodeOf(start)));
 			call(input, "settings", settings);
+			return input;
+		}
+
+		private Answer planned(Object input)
+		{
 			Object plan = callStatic(ROUTE + "Planner", "plan", call(input, "build"));
 			Object best = call(plan, "getBest");
 			return best != null ? new Answer(routeOf(best), null) : new Answer(null, whyNoRoute(plan));
@@ -379,7 +416,10 @@ public final class TheJudge
 	private static Route routeOf(Object route)
 	{
 		List<Leg> legs = ((List<?>) call(route, "getLegs")).stream().map(TheJudge::legOf).collect(Collectors.toList());
-		return new Route((int) call(route, "getHalfTicks"), legs);
+		List<Withdrawal> withdrawn = ((List<?>) call(route, "getWithdraw")).stream()
+			.map(use -> new Withdrawal(call(use, "getContainer").toString(), (int) call(use, "getItemId"), (int) call(use, "getQuantity")))
+			.collect(Collectors.toList());
+		return new Route((int) call(route, "getHalfTicks"), legs, withdrawn);
 	}
 
 	private static Leg legOf(Object leg)
@@ -421,13 +461,25 @@ public final class TheJudge
 	{
 		int halfTicks;
 		List<Leg> legs;
+		/** What the judge takes at its bank stop. Empty on a route without one. */
+		List<Withdrawal> withdrawn;
+	}
+
+	/** An item the judge takes at its bank stop. */
+	@Value
+	public static class Withdrawal
+	{
+		/** The judge's own word: BANK or GROUP_STORAGE. */
+		String from;
+		int item;
+		int quantity;
 	}
 
 	/** One piece of the judge's route: a walk, or what its kind names. */
 	@Value
 	public static class Leg
 	{
-		/** The judge's own word: WALK, TELEPORT, FAIRY_RING, WILDERNESS_EXIT and others. */
+		/** The judge's own word: WALK, TELEPORT, FAIRY_RING, WILDERNESS_EXIT, BANK and others. */
 		String kind;
 		/** What is clicked. Null on a walk. */
 		String name;

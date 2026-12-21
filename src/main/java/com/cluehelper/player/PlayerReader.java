@@ -22,8 +22,6 @@ public class PlayerReader
 	private static final float AFTER_WHAT_IS_LEARNED_THIS_TICK = -2;
 	private static final int INVENTORY_SLOTS = 28;
 	private static final long MILLIS_PER_MINUTE = 60_000;
-	private static final Set<Integer> RUNE_POUCHES = Set.of(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER,
-		ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER);
 	private static final int[] POUCH_SLOT_KINDS = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2,
 		VarbitID.RUNE_POUCH_TYPE_3, VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
 	private static final int[] POUCH_SLOT_AMOUNTS = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2,
@@ -207,7 +205,7 @@ public class PlayerReader
 	// The pouch's vars keep its runes while it is banked: they count as carried only with the pouch in the inventory.
 	private Map<Integer, Integer> withRunesOfACarriedPouch(Map<Integer, Integer> carried, Map<Integer, Integer> pouchRunes)
 	{
-		if (Collections.disjoint(carried.keySet(), RUNE_POUCHES))
+		if (Collections.disjoint(carried.keySet(), PlayerState.RUNE_POUCHES))
 		{
 			return carried;
 		}

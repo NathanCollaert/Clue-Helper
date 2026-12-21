@@ -4,6 +4,7 @@ import com.cluehelper.model.Area;
 import com.cluehelper.model.Area.Rectangle;
 import com.cluehelper.model.Transport;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.runelite.api.coords.WorldPoint;
@@ -13,6 +14,21 @@ import org.junit.Test;
 
 public class CourseTest
 {
+	@Test
+	public void aFloodToSeveralEndsEndsACourseOnTheTileWhoseOwnCostItReachedAndPassesOneMadeCheaper()
+	{
+		// The third room: a doorway between its first tile and its second, and a step on to its last.
+		WorldPoint dearEnd = new WorldPoint(105, 100, 0);
+		WorldPoint cheapEnd = new WorldPoint(106, 100, 0);
+		WalkCosts costs = new Flood(FloodWithRowsTest.MAP, FloodTest.NO_ROWS).to(Map.of(dearEnd, 9, cheapEnd, 1));
+
+		Course course = costs.courseFrom(new WorldPoint(104, 100, 0)).orElseThrow();
+
+		assertEquals("through the doorway, a step, and what the cheap end began at", 3 + 1 + 1, costs.halfTicksFrom(new WorldPoint(104, 100, 0)));
+		assertEquals(List.of(new WorldPoint(104, 100, 0), dearEnd, cheapEnd), course.getStretches().get(0).getTiles());
+		assertEquals("the walk's own time, without what the end began at", 4, course.halfTicks());
+	}
+
 	@Test
 	public void aCourseOnFootAddsUpToTheCostAndTakesOnlyStepsTheMapAllows()
 	{

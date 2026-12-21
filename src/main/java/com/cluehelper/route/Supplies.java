@@ -7,7 +7,10 @@ import java.util.*;
 import java.util.stream.*;
 import lombok.Value;
 
-/** What the player has to spend, as it was at one tick's read, and what the rows of a route take from it. */
+/**
+ * What the player has to spend, as it was at one tick's read, and what the rows of a route take from it. Before a bank
+ * stop the player pays as they stand; after it what is left of that and what the bank holds pays.
+ */
 @Value
 public class Supplies
 {
@@ -18,11 +21,30 @@ public class Supplies
 
 	PlayerState player;
 
+	/** The player with everything owned carried. Null for an account with no bank. */
+	PlayerState afterTheBank;
+
 	/** The first row of a route, in the order taken, that what is left by then cannot pay. Empty where every row is paid. */
-	public Optional<Transport> firstUnpaid(Route route)
+	public Optional<Unpaid> firstUnpaid(Route route)
 	{
-		Map<Object, Integer> usesLeft = new HashMap<>();
-		return route.rows().stream().filter(row -> !pays(row, usesLeft)).findFirst();
+		Map<Object, Integer> usesTaken = new HashMap<>();
+		List<Transport> rows = route.rows();
+		int rowsBeforeTheStop = rows.size() - route.rowsAfterTheStop().size();
+		for (int place = 0; place < rows.size(); place++)
+		{
+			boolean afterTheStop = place >= rowsBeforeTheStop;
+			if (!pays(rows.get(place), afterTheStop ? afterTheBank : player, usesTaken))
+			{
+				return Optional.of(new Unpaid(rows.get(place), afterTheStop));
+			}
+		}
+		return Optional.empty();
+	}
+
+	/** These supplies for the rows after a bank stop: what a row costs there goes by what the bank holds too. */
+	public Supplies afterTheStop()
+	{
+		return new Supplies(afterTheBank, afterTheBank);
 	}
 
 	/** How often the player can still use a row, by the scarcest thing it spends. */
@@ -43,18 +65,18 @@ public class Supplies
 		return row.getFee() + forScarcity;
 	}
 
-	/** Takes what a row spends from what is left, as far as it can be paid. */
-	private boolean pays(Transport row, Map<Object, Integer> usesLeft)
+	/** Takes what a row spends from what its payer has left after what the rows before it took, as far as it can be paid. */
+	private static boolean pays(Transport row, PlayerState payer, Map<Object, Integer> usesTaken)
 	{
 		boolean paid = true;
 		for (Spent spent : spentBy(row).collect(Collectors.toList()))
 		{
-			int stillToTake = isMetAnotherWay(spent) ? 0 : spent.getUses();
+			int stillToTake = isMetAnotherWay(spent, payer) ? 0 : spent.getUses();
 			for (Map.Entry<?, Integer> source : spent.getUsesBySource().entrySet())
 			{
-				int left = usesLeft.computeIfAbsent(source.getKey(), key -> usesAtTheStart(source));
+				int left = usesAtTheStart(source, payer) - usesTaken.getOrDefault(source.getKey(), 0);
 				int taken = Math.min(left, stillToTake);
-				usesLeft.put(source.getKey(), left - taken);
+				usesTaken.merge(source.getKey(), taken, Integer::sum);
 				stillToTake -= taken;
 			}
 			paid &= stillToTake == 0;
@@ -64,32 +86,40 @@ public class Supplies
 
 	private int usesLeft(Spent spent)
 	{
-		return isMetAnotherWay(spent) ? PLENTY : usesAtTheStart(spent) / spent.getUses();
+		return isMetAnotherWay(spent, player) ? PLENTY : usesAtTheStart(spent, player) / spent.getUses();
 	}
 
 	/**
-	 * A row was judged open by itself. Where the player has too little of something it spends, its needs held another
+	 * A row was judged open by itself. Where its payer has too little of something it spends, its needs held another
 	 * way, such as a worn staff for a spell's runes, and nothing is taken.
 	 */
-	private boolean isMetAnotherWay(Spent spent)
+	private static boolean isMetAnotherWay(Spent spent, PlayerState payer)
 	{
-		return usesAtTheStart(spent) < spent.getUses();
+		return usesAtTheStart(spent, payer) < spent.getUses();
 	}
 
-	private int usesAtTheStart(Spent spent)
+	private static int usesAtTheStart(Spent spent, PlayerState payer)
 	{
-		return spent.getUsesBySource().entrySet().stream().mapToInt(this::usesAtTheStart).sum();
+		return spent.getUsesBySource().entrySet().stream().mapToInt(source -> usesAtTheStart(source, payer)).sum();
 	}
 
-	private int usesAtTheStart(Map.Entry<?, Integer> source)
+	private static int usesAtTheStart(Map.Entry<?, Integer> source, PlayerState payer)
 	{
 		if (source.getKey() instanceof String)
 		{
-			Remembered.Value counted = player.getRemembered().get(source.getKey());
+			Remembered.Value counted = payer.getRemembered().get(source.getKey());
 			return counted == null ? PLENTY : counted.getValue();
 		}
-		int held = player.getCarried().getOrDefault(source.getKey(), 0) + player.getWorn().getOrDefault(source.getKey(), 0);
+		int held = payer.getCarried().getOrDefault(source.getKey(), 0) + payer.getWorn().getOrDefault(source.getKey(), 0);
 		return held * source.getValue();
+	}
+
+	/** A row of a route that cannot be paid, and which of the two payers could not. */
+	@Value
+	public static class Unpaid
+	{
+		Transport row;
+		boolean afterTheStop;
 	}
 
 	private static Stream<Spent> spentBy(Transport row)

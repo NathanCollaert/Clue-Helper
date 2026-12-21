@@ -98,6 +98,8 @@ class RouteLines
 	private final Timed askToFlood = new Timed();
 	private final Timed handBack = new Timed();
 	private volatile String lastWhy = "nothing yet";
+	private volatile String lastSearch = "none yet";
+	private int floodsSinceTheAsk;
 	private volatile long askedAt;
 	private volatile long countedSince = System.nanoTime();
 	private long tickBegan;
@@ -177,11 +179,13 @@ class RouteLines
 			if (askedAt == 0)
 			{
 				askedAt = now;
+				floodsSinceTheAsk = 0;
 			}
 		}
 		else if (line.startsWith("Flood made"))
 		{
 			floods.incrementAndGet();
+			floodsSinceTheAsk++;
 			askToFlood.add((now - askedAt) / NANOS_PER_MILLI);
 		}
 		else if (line.startsWith("Rows and teleports judged"))
@@ -192,6 +196,7 @@ class RouteLines
 		else if (line.startsWith("Route answered"))
 		{
 			askToAnswer.add((now - askedAt) / NANOS_PER_MILLI);
+			lastSearch = (now - askedAt) / NANOS_PER_MILLI + " ms with " + floodsSinceTheAsk + " floods";
 			askedAt = 0;
 		}
 	}
@@ -202,7 +207,7 @@ class RouteLines
 	 */
 	void follow(Injector mainPlugin, BiConsumer<String, String> show, Consumer<String> gameLog)
 	{
-		show.accept("Route's searches", "last asked for: " + lastWhy + "; " + asks + " asks and " + floods + " floods in "
+		show.accept("Route's searches", "last asked for: " + lastWhy + "; the last search took " + lastSearch + "; " + asks + " asks and " + floods + " floods in "
 			+ (System.nanoTime() - countedSince) / NANOS_PER_MILLI / 60_000 + " min; ask to answer " + askToAnswer.in("ms")
 			+ "; ask to the end of a flood " + askToFlood.in("ms"));
 		show.accept("Route's tick", "the plugin's listener took " + tickTook.in("µs") + "; a hand back to the client thread " + handBack.in("µs"));
@@ -221,7 +226,7 @@ class RouteLines
 		String words = route == null ? "none: " + answer.getWhyNone() : inWords(route);
 		show.accept("Route", words);
 		show.accept("Route uses up", route == null ? "nothing" : mainPlugin.getInstance(PlayerReader.class).state()
-			.map(player -> usedUpInWords(route, new Supplies(player))).orElse("no player"));
+			.map(player -> usedUpInWords(route, new Supplies(player, null))).orElse("no player"));
 		walkCostOverlay.showRoute(Optional.ofNullable(route));
 		long handedOver = System.nanoTime();
 		executor.execute(() -> clientThread.invokeLater(() -> handBack.add((System.nanoTime() - handedOver) / NANOS_PER_MICRO)));
@@ -260,7 +265,7 @@ class RouteLines
 		long usable = microsOf(() -> transports.usable(state));
 		long toPutOn = microsOf(() -> transports.toPutOn(state));
 		long openRows = microsOf(() -> transports.openRows(state));
-		long supplies = microsOf(() -> new Supplies(state));
+		long supplies = microsOf(() -> new Supplies(state, null));
 		usableTook.add(usable);
 		toPutOnTook.add(toPutOn);
 		openRowsTook.add(openRows);
@@ -353,7 +358,7 @@ class RouteLines
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);
 		ClueHelperConfig.SaveConsumables saving = mainPlugin.getInstance(ClueHelperConfig.class).saveConsumables();
-		Supplies supplies = new Supplies(player.get());
+		Supplies supplies = new Supplies(player.get(), null);
 		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
 		{
@@ -405,8 +410,18 @@ class RouteLines
 
 	private String inWords(Route route)
 	{
-		String stretches = route.getStretches().stream().map(stretch -> inWords(stretch, route)).collect(Collectors.joining("; "));
-		return (stretches.isEmpty() ? "here already" : stretches) + "; " + route.ticks() + " ticks in all";
+		List<String> lines = route.getStretches().stream().map(stretch -> inWords(stretch, route)).collect(Collectors.toList());
+		Route.BankStop stop = route.getStop();
+		if (stop != null)
+		{
+			String taken = stop.getToTake().values().stream()
+				.flatMap(List::stream)
+				.distinct()
+				.map(item -> itemManager.getItemComposition(item).getName())
+				.collect(Collectors.joining(", "));
+			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + ", " + stop.halfTicks() / 2.0 + " ticks (take " + taken + ")");
+		}
+		return (lines.isEmpty() ? "here already" : String.join("; ", lines)) + "; " + route.ticks() + " ticks in all";
 	}
 
 	private String inWords(Course.Stretch stretch, Route route)

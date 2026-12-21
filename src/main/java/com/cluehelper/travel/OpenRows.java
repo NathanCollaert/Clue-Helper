@@ -55,6 +55,14 @@ public final class OpenRows
 		return new OpenRows(rows, crossingsFrom, stillOpen, halfTicksATick);
 	}
 
+	/** The rows open here that the other answers close. Both are answers about the same rows. */
+	public List<Transport> openButNotIn(OpenRows other)
+	{
+		BitSet onlyHere = (BitSet) open.clone();
+		onlyHere.andNot(other.open);
+		return onlyHere.stream().mapToObj(rows::get).collect(Collectors.toList());
+	}
+
 	/** The open rows by the tile each lands on, each with the tiles it starts on. Takes a while: the flood's to make. */
 	RowsByTile byLanding()
 	{

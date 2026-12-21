@@ -164,12 +164,52 @@ public class Evaluator
 		}
 		if (has.isBanked())
 		{
-			amount += Stream.of(Remembered.Storage.BANK, Remembered.Storage.GROUP_STORAGE)
-				.filter(storage -> hasStorage(player, storage) && player.getStored().containsKey(storage))
-				.mapToInt(storage -> amountIn(player.getStored().get(storage).getItems(), has.getItems()))
-				.sum();
+			amount += storagesToTakeFrom(player).stream().mapToInt(storage -> amountIn(storage.getItems(), has.getItems())).sum();
 		}
 		return amount >= has.getCount();
+	}
+
+	/** The bank and the group storage as last seen, each where the player's kind of account has one and it was seen. */
+	public List<Remembered.Seen> storagesToTakeFrom(PlayerState player)
+	{
+		return Stream.of(Remembered.Storage.BANK, Remembered.Storage.GROUP_STORAGE)
+			.filter(storage -> hasStorage(player, storage) && player.getStored().containsKey(storage))
+			.map(player.getStored()::get)
+			.collect(Collectors.toList());
+	}
+
+	/**
+	 * What to take out for a condition that fails for the player and holds for the player who took everything out:
+	 * for each item it lacks the first kind there is more of afterwards, and of an "any" the way that takes fewest.
+	 * Nothing for what holds already, and for what no item mends.
+	 */
+	public List<Integer> toTake(Condition needs, PlayerState player, PlayerState afterTakingAll)
+	{
+		if (holds(needs, player))
+		{
+			return List.of();
+		}
+		if (needs.getAll() != null)
+		{
+			return needs.getAll().stream()
+				.flatMap(part -> toTake(part, player, afterTakingAll).stream())
+				.distinct()
+				.collect(Collectors.toList());
+		}
+		if (needs.getAny() != null)
+		{
+			return needs.getAny().stream()
+				.filter(way -> holds(way, afterTakingAll))
+				.map(way -> toTake(way, player, afterTakingAll))
+				.min(Comparator.comparingInt(List::size))
+				.orElse(List.of());
+		}
+		List<Integer> items = needs.getHas() != null ? needs.getHas().getItems()
+			: needs.getWears() != null ? needs.getWears().getItems() : List.of();
+		return items.stream()
+			.filter(item -> afterTakingAll.getCarried().getOrDefault(item, 0) > player.getCarried().getOrDefault(item, 0))
+			.limit(1)
+			.collect(Collectors.toList());
 	}
 
 	/** Whether the player's kind of account has a storage: an ultimate ironman has no bank, only a group ironman a group storage. */

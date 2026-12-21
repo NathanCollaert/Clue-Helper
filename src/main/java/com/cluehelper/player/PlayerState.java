@@ -5,6 +5,7 @@ import java.util.function.IntUnaryOperator;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 
 /**
@@ -16,6 +17,9 @@ import net.runelite.api.gameval.VarPlayerID;
 @Builder(toBuilder = true)
 public class PlayerState
 {
+	static final Set<Integer> RUNE_POUCHES = Set.of(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER,
+		ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER);
+
 	/** In an instance the tile the instance was copied from; aboard a boat the player's place on the main map. */
 	WorldPoint tile;
 	boolean inInstance;
@@ -59,6 +63,22 @@ public class PlayerState
 		Map<Integer, Integer> wornOrCarried = new HashMap<>(worn);
 		carried.forEach((item, amount) -> wornOrCarried.merge(item, amount, Integer::sum));
 		return toBuilder().worn(wornOrCarried).build();
+	}
+
+	/**
+	 * This player with what storages hold carried too, and the runes of a rune pouch that is in one of them: what
+	 * holds once the player has taken it all out. The free inventory slots stay as they are.
+	 */
+	public PlayerState carryingAll(Collection<Remembered.Seen> storages)
+	{
+		Map<Integer, Integer> all = new HashMap<>(carried);
+		boolean pouchIsStored = storages.stream().anyMatch(storage -> !Collections.disjoint(storage.getItems().keySet(), RUNE_POUCHES));
+		storages.forEach(storage -> storage.getItems().forEach((item, amount) -> all.merge(item, amount, Integer::sum)));
+		if (pouchIsStored && Collections.disjoint(carried.keySet(), RUNE_POUCHES))
+		{
+			pouchRunes.forEach((rune, amount) -> all.merge(rune, amount, Integer::sum));
+		}
+		return toBuilder().carried(all).build();
 	}
 
 	public int level(Skill skill)

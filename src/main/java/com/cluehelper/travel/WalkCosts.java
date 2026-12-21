@@ -30,6 +30,8 @@ public final class WalkCosts
 	final CollisionMap map;
 	final OpenRows.RowsByTile rowsByStart;
 	final int halfTicksOfADoor;
+	/** The tiles the flood began on at a cost above nought, each with that cost. */
+	final Map<WorldPoint, Integer> beganAbove;
 
 	@Getter
 	int tilesReached;
@@ -94,7 +96,7 @@ public final class WalkCosts
 		List<Course.Stretch> stretches = new ArrayList<>();
 		List<WorldPoint> walked = new ArrayList<>(List.of(start));
 		List<Course.Crossing> crossed = new ArrayList<>();
-		for (WorldPoint tile = start; from(tile) > 0; tile = walked.get(walked.size() - 1))
+		for (WorldPoint tile = start; !isAnEnd(tile); tile = walked.get(walked.size() - 1))
 		{
 			Optional<Hop> byRow = rowOnFrom(tile);
 			if (byRow.isEmpty())
@@ -155,7 +157,7 @@ public final class WalkCosts
 		Map<WorldPoint, WorldPoint> cameFrom = new HashMap<>();
 		Deque<WorldPoint> toLookFrom = new ArrayDeque<>(List.of(start));
 		WorldPoint tile = start;
-		while (tile == start || from(tile) > 0 && rowOnFrom(tile).isEmpty())
+		while (tile == start || !isAnEnd(tile) && rowOnFrom(tile).isEmpty())
 		{
 			tile = toLookFrom.remove();
 			for (int step : STEPS_IN_THE_GAMES_ORDER)
@@ -173,6 +175,12 @@ public final class WalkCosts
 			steps.addFirst(walked);
 		}
 		return steps;
+	}
+
+	/** A tile the flood began on that nothing made cheaper: one that costs less was passed on the way to a better end. */
+	private boolean isAnEnd(WorldPoint tile)
+	{
+		return from(tile) == beganAbove.getOrDefault(tile, 0);
 	}
 
 	/** The flood counted a step from the tile nearer the area, so that tile is asked for its step back to this one. */

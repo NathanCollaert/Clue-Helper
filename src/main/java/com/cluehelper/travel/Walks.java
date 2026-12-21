@@ -5,7 +5,7 @@ import com.cluehelper.model.Area;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.Predicate;
+import java.util.function.*;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.Value;
@@ -18,8 +18,12 @@ import net.runelite.api.coords.WorldPoint;
 public class Walks
 {
 	private static final String MAP_FILE = "collision-map.bin";
-	/** A route that goes round a row the player cannot pay asks at every search for the flood with the row and the one without. */
-	private static final int FLOODS_KEPT = 2;
+	/**
+	 * A route with a bank stop asks at every search for the flood to the step with the rows as they are, the one with
+	 * the rows the bank opens, and the one to the banks. The fourth is for a search that goes round a row the player
+	 * cannot pay.
+	 */
+	private static final int FLOODS_KEPT = 4;
 
 	@Inject
 	ScheduledExecutorService executor;
@@ -42,6 +46,17 @@ public class Walks
 	 */
 	public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 	{
+		return kept(area, rows, flood -> flood.to(area));
+	}
+
+	/** As {@link #costsTo(Area, OpenRows)}, to the cheapest of several ends: see {@link Flood#to(Map)}. */
+	public Optional<WalkCosts> costsTo(Map<WorldPoint, Integer> costsToBeginAt, OpenRows rows)
+	{
+		return kept(costsToBeginAt, rows, flood -> flood.to(costsToBeginAt));
+	}
+
+	private Optional<WalkCosts> kept(Object madeFor, OpenRows rows, Function<Flood, WalkCosts> make)
+	{
 		CollisionMap read = map;
 		if (read == null)
 		{
@@ -49,11 +64,11 @@ public class Walks
 		}
 		List<Kept> floods = kept;
 		Optional<Kept> made = floods.stream()
-			.filter(flood -> flood.getArea().equals(area) && flood.getRows().equals(rows))
+			.filter(flood -> flood.getMadeFor().equals(madeFor) && flood.getRows().equals(rows))
 			.findFirst();
 		if (made.isEmpty())
 		{
-			made = Optional.of(new Kept(area, rows, new Flood(read, rows).to(area)));
+			made = Optional.of(new Kept(madeFor, rows, make.apply(new Flood(read, rows))));
 			log.debug("Flood made");
 			kept = Stream.concat(made.stream(), floods.stream()).limit(FLOODS_KEPT).collect(Collectors.toList());
 		}
@@ -73,7 +88,8 @@ public class Walks
 	@Value
 	private static class Kept
 	{
-		Area area;
+		/** The area, or the ends with the cost each began at. */
+		Object madeFor;
 		OpenRows rows;
 		WalkCosts costs;
 	}

@@ -4,7 +4,7 @@ import com.cluehelper.model.*;
 import com.cluehelper.travel.*;
 import com.cluehelper.travel.Course.Stretch;
 import java.util.*;
-import java.util.function.ToIntFunction;
+import java.util.function.*;
 import java.util.stream.*;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
@@ -14,6 +14,10 @@ import net.runelite.api.coords.WorldPoint;
  * from its landing. Deep in the Wilderness a teleport may work only after a walk out, and a second one only where the
  * first lands. Past the first landing no further teleport can help, and every ride is in the flood. A teleport can
  * carry a fee: it ranks a route and is no part of its time.
+ *
+ * A route through a bank is the same search three times: from each tile of a bank what the rest of the route costs,
+ * with what the bank gives; a flood to the banks in which each tile begins at that cost, so that every tile holds
+ * the cost of the whole route through the bank that is best from there; and the way to begin over that flood.
  */
 public final class RouteSearch
 {
@@ -28,6 +32,8 @@ public final class RouteSearch
 		.thenComparing(RouteSearch::nameAndDestination);
 	private static final Comparator<Route> AMONG_EQUALLY_GOOD = Comparator.comparingLong(RouteSearch::moves)
 		.thenComparingInt(RouteSearch::fees);
+	private static final Comparator<Rest> BEST_REST_FIRST = Comparator.comparingInt(Rest::rank)
+		.thenComparing(rest -> nameAndDestination(rest.getWay()));
 
 	private RouteSearch()
 	{
@@ -44,15 +50,128 @@ public final class RouteSearch
 	 */
 	public static Optional<Route> quickest(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf, List<Transport> followed)
 	{
-		List<FirstMove> ranked = firstMoves(start, costs, feeOf);
+		return bestOf(firstMoves(start, costs, feeOf), followed, first -> routeOf(first, start, costs));
+	}
+
+	/**
+	 * What the rest of a route costs from each tile of the banks: the stop, and of the walk on and the teleports the
+	 * way that ranks best with what is taken out for it. The teleports are weighed once for each Wilderness level a
+	 * bank stands at: one lands where it lands, whichever tile it is taken on. A tile nothing reaches the area from
+	 * has no rest.
+	 *
+	 * @param startAt for a tile of a bank, what the player can use there once everything owned is carried; no walk out is weighed
+	 * @param toTake  for each row only the bank opens: the items to take out for it
+	 */
+	public static Map<WorldPoint, Rest> restsFrom(List<Bank> banks, Function<WorldPoint, Start> startAt, WalkCosts costs,
+		Map<Transport, List<Integer>> toTake, ToIntFunction<Transport> feeOf)
+	{
+		Map<Integer, Optional<Rest>> bestByTeleportAtLevel = new HashMap<>();
+		Map<WorldPoint, Rest> restByTile = new HashMap<>();
+		for (Bank bank : banks)
+		{
+			bank.getTiles().getRectangles().stream().flatMap(Area.Rectangle::tiles).forEach(tile ->
+			{
+				Start atTheBank = startAt.apply(tile);
+				Optional<Rest> byTeleport = bestByTeleportAtLevel.computeIfAbsent(atTheBank.getWildernessLevel(), level ->
+					firstMoves(atTheBank, costs, feeOf).stream()
+						.filter(way -> way.getTeleport() != null)
+						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(taken(toTake, way.teleports()).values())))
+						.min(BEST_REST_FIRST));
+				Stream.concat(
+						byTeleport.stream().map(best -> new Rest(bank, atTheBank, best.getWay(), best.getHalfTicksOfTheStop())),
+						Stream.of(new Rest(bank, atTheBank, onFootFrom(atTheBank).withTheCourseFrom(costs), Route.BankStop.halfTicksToTake(List.of()))))
+					.filter(rest -> rest.getWay().getHalfTicks() != WalkCosts.NOT_REACHED)
+					.min(BEST_REST_FIRST)
+					.ifPresent(rest -> restByTile.put(tile, rest));
+			});
+		}
+		return restByTile;
+	}
+
+	/**
+	 * The best route that stops at a bank: the way to begin over the flood to the banks, the stop where its course
+	 * ends, and the rest from there. Empty where no bank is reached, and where the rest takes nothing out: such a
+	 * route never beats the one without the stop.
+	 *
+	 * @param toTheBanks the flood in which each tile of a bank began at the rank of its rest
+	 * @param followed   the teleports still to take before the followed stop; null where no stop is followed
+	 */
+	public static Optional<Route> throughABank(Start start, WalkCosts toTheBanks, Map<WorldPoint, Rest> restByTile, WalkCosts costsAfterTheStop,
+		Map<Transport, List<Integer>> toTake, ToIntFunction<Transport> feeOf, List<Transport> followed)
+	{
+		return bestOf(firstMoves(start, toTheBanks, feeOf), followed, first ->
+		{
+			Route toTheBank = routeOf(first, start, toTheBanks);
+			List<Stretch> stretches = new ArrayList<>(toTheBank.getStretches());
+			WorldPoint tile = stretches.isEmpty() ? first.getLanding() : lastTileOf(stretches);
+			Rest rest = restByTile.get(tile);
+			Route onward = rest == null ? null : routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop);
+			Map<Transport, List<Integer>> taken = rest == null ? Map.of() : taken(toTake, onward.rows());
+			if (taken.isEmpty())
+			{
+				return null;
+			}
+			stretches.addAll(onward.getStretches());
+			Map<Transport, List<Integer>> toPutOn = new HashMap<>(onward.getToPutOn());
+			toPutOn.putAll(toTheBank.getToPutOn());
+			return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), tile, taken));
+		});
+	}
+
+	/**
+	 * What a route through a bank has to rank under to be taken, and to be worth a flood: the rank of the route
+	 * without a stop, more by the margin where the player follows a stop, less by it where they follow a route with
+	 * none. No bound where there is no route without a stop.
+	 */
+	public static int rankToBeat(Optional<Route> withoutAStop, ToIntFunction<Transport> feeOf, Followed followed)
+	{
+		if (withoutAStop.isEmpty())
+		{
+			return Integer.MAX_VALUE;
+		}
+		int rank = rankOf(withoutAStop.get(), feeOf, feeOf);
+		return followed == null ? rank : followed.isStopStillToMake() ? rank + MARGIN + 1 : rank - MARGIN;
+	}
+
+	/** A whole route's time with the fee of each of its teleports: what two routes found apart are told apart by. */
+	public static int rankOf(Route route, ToIntFunction<Transport> feeOf, ToIntFunction<Transport> feeAfterTheStop)
+	{
+		List<Transport> rows = route.rows();
+		int rowsBeforeTheStop = rows.size() - route.rowsAfterTheStop().size();
+		return route.halfTicks() + IntStream.range(0, rows.size())
+			.filter(place -> rows.get(place).getStart() == null)
+			.map(place -> (place < rowsBeforeTheStop ? feeOf : feeAfterTheStop).applyAsInt(rows.get(place)))
+			.sum();
+	}
+
+	/**
+	 * The followed way to begin while it ranks no more than the margin behind the best, else of the ways that rank
+	 * best the one whose route has the fewest moves. A way whose route comes out null has none.
+	 */
+	private static Optional<Route> bestOf(List<FirstMove> ranked, List<Transport> followed, Function<FirstMove, Route> routeOf)
+	{
 		Optional<FirstMove> stillGoodEnough = ranked.stream()
 			.filter(first -> first.teleports().equals(followed) && first.rank() <= ranked.get(0).rank() + MARGIN)
 			.findFirst();
-		return stillGoodEnough.map(first -> routeOf(first, start, costs))
+		return stillGoodEnough.map(routeOf)
 			.or(() -> ranked.stream()
 				.takeWhile(first -> first.rank() == ranked.get(0).rank())
-				.map(first -> routeOf(first, start, costs))
+				.map(routeOf)
+				.filter(Objects::nonNull)
 				.min(AMONG_EQUALLY_GOOD));
+	}
+
+	private static Map<Transport, List<Integer>> taken(Map<Transport, List<Integer>> toTake, List<Transport> rows)
+	{
+		Map<Transport, List<Integer>> taken = new HashMap<>();
+		rows.forEach(row -> Optional.ofNullable(toTake.get(row)).ifPresent(items -> taken.put(row, items)));
+		return taken;
+	}
+
+	private static WorldPoint lastTileOf(List<Stretch> stretches)
+	{
+		List<WorldPoint> lastTiles = stretches.get(stretches.size() - 1).getTiles();
+		return lastTiles.get(lastTiles.size() - 1);
 	}
 
 	/**
@@ -73,8 +192,7 @@ public final class RouteSearch
 				.min(BEST_BEFORE_ANOTHER)
 				.map(first -> first.then(second, start.getToPutOn(), feeOf))
 				.stream());
-		FirstMove onFoot = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0, 0);
-		return Stream.concat(Stream.of(onFoot), Stream.concat(landings.stream(), afterAnother))
+		return Stream.concat(Stream.of(onFootFrom(start)), Stream.concat(landings.stream(), afterAnother))
 			.map(first -> first.withTheCourseFrom(costs))
 			.filter(first -> first.getHalfTicks() != WalkCosts.NOT_REACHED)
 			.sorted(BEST_FIRST)
@@ -85,12 +203,16 @@ public final class RouteSearch
 	private static Stream<FirstMove> whereItFirstWorks(Transports.Usable teleport, Start start, ToIntFunction<Transport> feeOf)
 	{
 		int level = teleport.getWildernessAtMost();
-		FirstMove here = new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0, 0);
-		return level >= start.getWildernessLevel() ? Stream.of(here.then(teleport, start.getToPutOn(), feeOf))
+		return level >= start.getWildernessLevel() ? Stream.of(onFootFrom(start).then(teleport, start.getToPutOn(), feeOf))
 			: start.getWaysOut().stream()
 				.filter(wayOut -> wayOut.getWildernessLevel() == level)
 				.map(wayOut -> new FirstMove(wayOut.getWalk(), null, null, level, null, wayOut.getWalk().halfTicks(), 0)
 					.then(teleport, start.getToPutOn(), feeOf));
+	}
+
+	private static FirstMove onFootFrom(Start start)
+	{
+		return new FirstMove(null, null, null, start.getWildernessLevel(), start.getTile(), 0, 0);
 	}
 
 	private static Route routeOf(FirstMove first, Start start, WalkCosts costs)
@@ -100,8 +222,7 @@ public final class RouteSearch
 		if (first.getWalkOut() != null)
 		{
 			stretches.addAll(first.getWalkOut().getStretches());
-			List<WorldPoint> lastTiles = stretches.get(stretches.size() - 1).getTiles();
-			tile = lastTiles.get(lastTiles.size() - 1);
+			tile = lastTileOf(stretches);
 		}
 		for (Transports.Usable taken : Arrays.asList(first.getTeleportBefore(), first.getTeleport()))
 		{
@@ -113,10 +234,10 @@ public final class RouteSearch
 			}
 		}
 		stretches.addAll(costs.courseFrom(first.getLanding()).orElseThrow().getStretches());
-		Route withNothingPutOn = new Route(stretches, Map.of());
+		Route withNothingPutOn = new Route(stretches, Map.of(), null);
 		Map<Transport, List<Integer>> toPutOn = new HashMap<>(start.getToPutOn());
 		toPutOn.keySet().retainAll(withNothingPutOn.rows());
-		return new Route(stretches, toPutOn);
+		return new Route(stretches, toPutOn, null);
 	}
 
 	/** The teleport's own time, and the tick of putting on what it asks worn. */
@@ -132,9 +253,10 @@ public final class RouteSearch
 		return teleport == null ? "" : teleport.getTransport().getName() + " " + teleport.getTransport().getDestination();
 	}
 
+	/** A stop is a move too: of two routes as good, the one without it is the simpler to follow. */
 	private static long moves(Route route)
 	{
-		return route.getStretches().stream().filter(stretch -> stretch.getMove() != null).count();
+		return route.getStretches().stream().filter(stretch -> stretch.getMove() != null).count() + (route.getStop() == null ? 0 : 1);
 	}
 
 	private static int fees(Route route)
@@ -153,6 +275,32 @@ public final class RouteSearch
 		List<WayOut> waysOut;
 		/** For every row open only once something carried is worn: what to put on. */
 		Map<Transport, List<Integer>> toPutOn;
+	}
+
+	/** What the player follows of the route they hold. */
+	@Value
+	public static class Followed
+	{
+		/** The teleports still to take, none for on foot: those before the stop while it is still to make. */
+		List<Transport> teleports;
+		/** True until what the held route stops at a bank for is carried. */
+		boolean stopStillToMake;
+	}
+
+	/** The rest of a route from one tile of a bank: the stop there and the way on. */
+	@Value
+	public static class Rest
+	{
+		Bank bank;
+		Start atTheBank;
+		FirstMove way;
+		/** Opening the bank, and taking out what the way's teleports ask. What a crossing on its course asks is not known yet. */
+		int halfTicksOfTheStop;
+
+		public int rank()
+		{
+			return halfTicksOfTheStop + way.rank();
+		}
 	}
 
 	/** The walk from the start to the nearest tile no deeper in the Wilderness than a level. */

@@ -38,11 +38,25 @@ public final class Flood
 
 	public WalkCosts to(Area area)
 	{
-		WalkCosts costs = new WalkCosts(map, rows.byStart(), halfTicksOfADoor);
+		return to(startTiles(area), Map.of());
+	}
+
+	/**
+	 * What the way costs to the cheapest of several ends, each tile beginning at a cost of its own: what is still to
+	 * come from there. The course from a tile ends on the tile whose own cost it reached.
+	 */
+	public WalkCosts to(Map<WorldPoint, Integer> costsToBeginAt)
+	{
+		return to(costsToBeginAt.keySet(), costsToBeginAt);
+	}
+
+	private WalkCosts to(Collection<WorldPoint> startTiles, Map<WorldPoint, Integer> costsAboveNought)
+	{
+		WalkCosts costs = new WalkCosts(map, rows.byStart(), halfTicksOfADoor, costsAboveNought);
 		TilesByCost reached = new TilesByCost();
-		for (WorldPoint start : startTiles(area))
+		for (WorldPoint start : startTiles)
 		{
-			reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
+			reach(packed(start.getX(), start.getY(), start.getPlane()), costsAboveNought.getOrDefault(start, 0), costs, reached);
 		}
 		// The search runs from the area backwards: from a tile to the tiles a step or a row leads to it from.
 		spread(costs, reached, rows.byLanding(), tile -> false);
@@ -56,7 +70,7 @@ public final class Flood
 	public Optional<Course> from(WorldPoint start, Predicate<WorldPoint> willDo)
 	{
 		// The costs are counted from the start, so a course is read back to it by the rows' landings.
-		WalkCosts costs = new WalkCosts(map, rows.byLanding(), halfTicksOfADoor);
+		WalkCosts costs = new WalkCosts(map, rows.byLanding(), halfTicksOfADoor, Map.of());
 		TilesByCost reached = new TilesByCost();
 		reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
 		int found = spread(costs, reached, rows.byStart(), tile -> willDo.test(unpacked(tile)));

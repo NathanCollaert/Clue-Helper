@@ -46,7 +46,14 @@ import org.junit.Test;
 public class RoutesAgainstTheJudgeTest
 {
 	private static final ToIntFunction<Transport> NO_FEE = row -> 0;
+	private final Routes routes = new Routes();
+	private CollisionMap map;
+	private List<Transport> ridesOfV2;
+	private WorldPoint judgesBank;
+	private OpenRows rowsToTheJudgesBank;
+	private WalkCosts costsToTheJudgesBank;
 	private static final Path CASES = TheJudge.JAR.resolveSibling(Path.of("..", "routes", "judge-routes.tsv")).normalize();
+	private static final Path CASES_WITH_THE_BANK = CASES.resolveSibling("judge-routes-with-the-bank.tsv");
 	private static final Path PAGE = Path.of("build", "pages", "routes-against-the-judge.html");
 	/** The judge starts from level 37 for it, deeper than any teleport works, on open ground with no web or lava round it. */
 	private static final WorldPoint DEEP_IN_THE_WILDERNESS = new WorldPoint(3320, 3800, 0);
@@ -54,31 +61,45 @@ public class RoutesAgainstTheJudgeTest
 		new WorldPoint(3222, 3218, 0), new WorldPoint(2662, 3305, 0), new WorldPoint(1697, 3140, 0), DEEP_IN_THE_WILDERNESS);
 	private static final int STEPS = 40;
 	private static final String HEADING = "account\tstep\tstart\thalf ticks\twhy no route\tlegs";
+	private static final String HEADING_WITH_THE_BANK = HEADING + "\twithdrawn";
 	private static final String NO_ROUTE = "no route";
 	/** Every difference that has been read and explained, in the tools repository. */
 	private static final Path READ_DIFFERENCES = Path.of("..", "Clue-Helper-Tools", "hand", "judge-differences-routes.tsv");
 	private static final Path FOUND_DIFFERENCES = Path.of("build", "judge-differences-routes.tsv");
 	private static final String WALK = "WALK";
+	private static final String TELEPORT = "TELEPORT";
+	private static final String WILDERNESS_EXIT = "WILDERNESS_EXIT";
+	private static final String BANK = "BANK";
+	private static final String WITH_THE_BANK = "with the bank: ";
 	private static final String ONLY_THE_JUDGE = "only the judge has a route";
 	private static final String ONLY_V2 = "only v2 has a route";
 	private static final String NOT_A_MOVE_OF_V2 = "the judge's first move is none v2 can make";
-	private static final String ANOTHER_FIRST_MOVE = "another first move";
+	private static final String NOT_A_ROUTE_OF_V2 = "the judge's route through the bank is none v2 can make";
+	private static final String SLOWER = "slower";
 	// The judge lands some teleports one to three tiles from where v2 does.
 	private static final int TILES_BETWEEN_THE_TWO_LANDINGS = 3;
 	private static final String BETWEEN_LEGS = " >> ";
 	private static final String WITHIN_A_LEG = " | ";
+	private static final String BETWEEN_WITHDRAWALS = ", ";
 
 	@Test
 	public void writeTheJudgesRoutes() throws IOException
 	{
 		assumeTrue(Boolean.getBoolean("writeTheJudgesRoutes"));
 		TheJudge judge = TheJudge.onThisPc().orElseThrow();
-		List<String> lines = new ArrayList<>(List.of(
+		String writtenBy = "Written by the plugin's test RoutesAgainstTheJudgeTest with -DwriteTheJudgesRoutes=true, from "
+			+ TheJudge.JAR.getFileName() + ".";
+		String aStart = "# A start is the tile nearest to the asked one that the judge can start a walk from. Times are the judge's own.";
+		List<String> withWhatIsCarried = new ArrayList<>(List.of(
 			"# The judge's route for each made-up account, step and start, with what the account carries and wears only:",
-			"# no bank stop, no change of book, nothing weighed for what a move uses up. Written by the plugin's test",
-			"# RoutesAgainstTheJudgeTest with -DwriteTheJudgesRoutes=true, from " + TheJudge.JAR.getFileName() + ".",
-			"# A start is the tile nearest to the asked one that the judge can start a walk from. Times are the judge's own.",
-			HEADING));
+			"# no bank stop, no change of book, nothing weighed for what a move uses up.",
+			"# " + writtenBy, aStart, HEADING));
+		List<String> withTheBank = new ArrayList<>(List.of(
+			"# The judge's route for each made-up account, step and start, where it may also stop at a bank once and take",
+			"# what the account has banked or in its group storage: the quicker of that and the route with what is carried",
+			"# and worn. No change of book, nothing weighed for what a move uses up. A stop is a leg of the kind BANK, at the",
+			"# tile it is made on; the last cell is what is taken there, each as where from, the item and how many.",
+			"# " + writtenBy, aStart, HEADING_WITH_THE_BANK));
 		for (MadeUpAccount account : MadeUpAccount.all())
 		{
 			for (Map.Entry<String, ClueScroll> step : stepsWithTheirClues().entrySet())
@@ -86,20 +107,21 @@ public class RoutesAgainstTheJudgeTest
 				for (WorldPoint asked : STARTS)
 				{
 					WorldPoint start = judge.nearestStart(asked);
-					TheJudge.Answer answer = judge.route(account, step.getValue(), start);
-					lines.add(new Case(account.getName(), step.getKey(), start, answer).written());
+					withWhatIsCarried.add(new Case(account.getName(), step.getKey(), start, judge.route(account, step.getValue(), start)).written());
+					withTheBank.add(new Case(account.getName(), step.getKey(), start, judge.routeWithTheBank(account, step.getValue(), start)).writtenWithWhatIsWithdrawn());
 				}
 			}
 		}
 		Files.createDirectories(CASES.getParent());
-		Files.write(CASES, lines);
+		Files.write(CASES, withWhatIsCarried);
+		Files.write(CASES_WITH_THE_BANK, withTheBank);
 	}
 
 	@Test
 	public void theJudgeHasAnAnswerForEveryCase() throws IOException
 	{
 		assumeTrue("Skipped: the judge's routes are not at " + CASES.toAbsolutePath(), Files.exists(CASES));
-		List<Case> cases = readCases();
+		List<Case> cases = readCases(CASES);
 		Map<String, Long> startsAnswered = cases.stream()
 			.collect(Collectors.groupingBy(aCase -> aCase.account + "\t" + aCase.step, Collectors.counting()));
 		Map<String, Long> startsAsked = new HashMap<>();
@@ -111,62 +133,69 @@ public class RoutesAgainstTheJudgeTest
 	}
 
 	/**
-	 * Plans every case with v2 and sets it beside the judge's answer. A case passes when v2's route is as quick, on
-	 * v2's own times, as the judge's first move followed by v2's course; that it takes another first move is listed and
-	 * no failure. A route only one side has, and a move of the judge that v2 cannot make, is a difference: it fails
-	 * until it is a row of the hand table with its why. Where the judge says the account cannot do the step, v2 routes
-	 * there all the same, and that is no difference.
+	 * Plans every case with v2, with a stop at a bank and without, and sets each beside the judge's answer. A case passes
+	 * when v2's route is as quick, on v2's own times, as the judge's route on those times: the judge's teleports as v2's
+	 * rows, its stop as v2's stop for what those rows ask from the bank, and v2's own course between them. What a stop
+	 * takes out for a crossing or a ride of the course is left out on both sides: the judge's route is priced over v2's
+	 * course, whose rows the judge does not name. Another bank, other teleports and a stop only one side makes are
+	 * listed and no failure. A slower route, a move of the judge that v2 cannot make and a route only one side has is a
+	 * difference: it fails until it is a row of the hand table with its why. Where the judge says the account cannot do
+	 * the step, v2 routes there all the same, and that is no difference.
 	 */
 	@Test
 	public void differsFromTheJudgeOnlyWhereThatHasBeenRead() throws Exception
 	{
-		assumeTrue("Skipped: the judge's routes are not at " + CASES.toAbsolutePath(), Files.exists(CASES));
-		Transports transports = UsableTransportsTest.loadedTransports();
-		CollisionMap map;
+		assumeTrue("Skipped: the judge's routes are not at " + CASES.toAbsolutePath(), Files.exists(CASES) && Files.exists(CASES_WITH_THE_BANK));
 		try (InputStream file = BakedFile.class.getResourceAsStream("collision-map.bin"))
 		{
 			map = CollisionMap.read(file);
 		}
+		ridesOfV2 = new BakedFile(RuneLiteAPI.GSON).load("transports", Transport.class).stream()
+			.filter(row -> row.getStart() != null)
+			.collect(Collectors.toList());
 		Map<String, Step> stepByKey = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
 			.collect(Collectors.toMap(Step::getKey, step -> step));
 		Map<String, MadeUpAccount> accountByName = MadeUpAccount.all().stream()
 			.collect(Collectors.toMap(MadeUpAccount::getName, account -> account));
-		Map<String, List<Case>> casesByStep = readCases().stream()
+		Map<String, List<Case>> casesByStep = readCases(CASES).stream()
 			.collect(Collectors.groupingBy(Case::getStep, LinkedHashMap::new, Collectors.toList()));
+		Map<String, Case> withTheBankByCase = readCases(CASES_WITH_THE_BANK).stream().collect(Collectors.toMap(Case::key, aCase -> aCase));
 
-		Routes routes = new Routes();
 		routes.walks = loadedWalks();
 		routes.evaluator = new Evaluator();
-		// What a route can begin with is the same for an account at a start whatever the step.
+		routes.transports = UsableTransportsTest.loadedTransports();
+		routes.config = new ClueHelperConfig()
+		{
+		};
+		// What an account can use at a start, and what a route can begin with there, are the same whatever the step.
+		Map<String, Routes.Question> judgedByAccountAndTile = new HashMap<>();
 		Map<String, RouteSearch.Start> startByAccountAndTile = new HashMap<>();
 
 		List<Compared> compared = new ArrayList<>();
-		List<String> searchedAgain = new ArrayList<>();
+		List<String> slowerWithTheBank = new ArrayList<>();
 		casesByStep.forEach((key, casesOfTheStep) ->
 		{
-			// One flood for the players whose rows have the same answers, and none kept beyond its step.
-			Map<OpenRows, WalkCosts> floods = new HashMap<>();
+			Area area = areaOf(stepByKey.get(key));
 			for (Case aCase : casesOfTheStep)
 			{
-				PlayerState player = accountByName.get(aCase.account).playerStateAt(aCase.start);
-				OpenRows rows = transports.openRows(player);
-				WalkCosts costs = floods.computeIfAbsent(rows, open -> new Flood(map, open).to(areaOf(stepByKey.get(key))));
-				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(aCase.account + written(aCase.start), asked ->
-					routes.startOf(aCase.start, teleportsOnThePlayersBook(transports, player), transports.toPutOn(player), rows));
-				Supplies supplies = new Supplies(player);
-				Optional<Route> quickest = RouteSearch.quickest(start, costs, NO_FEE, null);
-				// The plugin's own search, with its floods, only where the quickest route spends what the account lacks.
-				Optional<Route> paid = quickest.filter(route -> supplies.firstUnpaid(route).isEmpty())
-					.or(() -> quickest.map(unpaid -> routes.answerTo(new Routes.Question(areaOf(stepByKey.get(key)), aCase.start,
-						start.getTeleports(), start.getToPutOn(), rows, supplies, ClueHelperConfig.SaveConsumables.OFF), null).getRoute()));
-				if (!paid.equals(quickest))
+				String accountAndTile = aCase.account + written(aCase.start);
+				Routes.Question judged = judgedByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
+					routes.questionOf(area, accountByName.get(aCase.account).playerStateAt(aCase.start)));
+				Routes.CanUse now = judged.getNow();
+				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
+					routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
+				Routes.Question withoutTheBank = new Routes.Question(area, aCase.start, now, null, judged.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
+				Routes.Question withTheBank = new Routes.Question(area, aCase.start, now, judged.getAfterTheBank(), judged.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
+				Route ofV2 = routes.answerTo(withoutTheBank, null).getRoute();
+				Route ofV2WithTheBank = routes.answerTo(withTheBank, null).getRoute();
+				if (ofV2 != null && (ofV2WithTheBank == null || ofV2WithTheBank.halfTicks() > ofV2.halfTicks()))
 				{
-					searchedAgain.add(aCase.account + " " + key + " " + written(aCase.start));
+					slowerWithTheBank.add(aCase.key());
 				}
-				compared.add(compared(aCase, start, costs, paid));
+				compared.add(compared(aCase, "", withoutTheBank, start, ofV2));
+				compared.add(compared(withTheBankByCase.get(aCase.key()), WITH_THE_BANK, withTheBank, start, ofV2WithTheBank));
 			}
 		});
-		System.out.println(searchedAgain.size() + " cases whose quickest route could not be paid: " + searchedAgain);
 		Files.createDirectories(PAGE.getParent());
 		Files.write(PAGE, List.of(pageOf(compared)));
 		Set<String> found = compared.stream()
@@ -175,17 +204,11 @@ public class RoutesAgainstTheJudgeTest
 			.collect(Collectors.toCollection(TreeSet::new));
 		Files.write(FOUND_DIFFERENCES, found);
 
+		assertEquals("Cases where v2's route with a stop at a bank is slower than its route without", List.of(), slowerWithTheBank);
 		Set<String> notRead = new TreeSet<>(found);
 		notRead.removeAll(readDifferences());
 		assertEquals("Differences with the judge's routes that are not in " + READ_DIFFERENCES + "; every one found is in "
 			+ FOUND_DIFFERENCES.toAbsolutePath() + " and on " + PAGE.toAbsolutePath(), "", String.join("\n", notRead));
-	}
-
-	private static List<Transports.Usable> teleportsOnThePlayersBook(Transports transports, PlayerState player)
-	{
-		return transports.usable(player).stream()
-			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
-			.collect(Collectors.toList());
 	}
 
 	private static Walks loadedWalks() throws InterruptedException
@@ -199,35 +222,150 @@ public class RoutesAgainstTheJudgeTest
 		return walks;
 	}
 
-	private static Compared compared(Case aCase, RouteSearch.Start start, WalkCosts costs, Optional<Route> ofV2)
+	private Compared compared(Case aCase, String which, Routes.Question asked, RouteSearch.Start start, Route ofV2)
 	{
 		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
-		if (ofTheJudge == null || ofV2.isEmpty())
+		if (ofTheJudge == null || ofV2 == null)
 		{
 			String verdict = ofTheJudge != null ? ONLY_THE_JUDGE
-				: ofV2.isEmpty() ? "neither has a route"
+				: ofV2 == null ? "neither has a route"
 				: aCase.answer.getWhyNoRoute().isEmpty() ? ONLY_V2 : "only v2: the judge says the step cannot be done";
-			return new Compared(aCase, ofV2.orElse(null), verdict);
+			return new Compared(aCase, ofV2, which + verdict, OptionalInt.empty());
 		}
-		List<TheJudge.Leg> movesOfTheJudge = ofTheJudge.getLegs().stream()
-			.filter(leg -> !leg.getKind().equals(WALK))
+		OptionalInt onV2sTimes = onV2sTimes(ofTheJudge, asked, start);
+		if (onV2sTimes.isEmpty())
+		{
+			return new Compared(aCase, ofV2, which + (stopOf(ofTheJudge).isPresent() ? NOT_A_ROUTE_OF_V2 : NOT_A_MOVE_OF_V2), onV2sTimes);
+		}
+		int halfTicksOfV2 = halfTicksLessWhatTheCourseAsksFromTheBank(ofV2);
+		String speed = halfTicksOfV2 > onV2sTimes.getAsInt() ? SLOWER : halfTicksOfV2 < onV2sTimes.getAsInt() ? "quicker" : "as quick";
+		return new Compared(aCase, ofV2, which + speed + ", " + whatDiffers(ofTheJudge, ofV2), onV2sTimes);
+	}
+
+	private static int halfTicksLessWhatTheCourseAsksFromTheBank(Route ofV2)
+	{
+		Route.BankStop stop = ofV2.getStop();
+		if (stop == null)
+		{
+			return ofV2.halfTicks();
+		}
+		List<List<Integer>> takenForTheTeleports = stop.getToTake().entrySet().stream()
+			.filter(taken -> taken.getKey().getStart() == null)
+			.map(Map.Entry::getValue)
 			.collect(Collectors.toList());
-		if (movesOfTheJudge.size() > 1)
+		return ofV2.halfTicks() - stop.halfTicks() + Route.BankStop.halfTicksToTake(takenForTheTeleports);
+	}
+
+	/**
+	 * The judge's route on v2's times: before its stop and after it, the teleports it takes at once as v2's rows and
+	 * v2's own course from where they land; its stop as v2's stop for what those rows ask from the bank, which can be
+	 * other items than the judge takes out. Empty where v2 has no such teleport or no course.
+	 */
+	private OptionalInt onV2sTimes(TheJudge.Route ofTheJudge, Routes.Question asked, RouteSearch.Start start)
+	{
+		List<TheJudge.Leg> legs = ofTheJudge.getLegs();
+		Optional<TheJudge.Leg> stop = stopOf(ofTheJudge);
+		WalkCosts toTheStep = routes.walks.costsTo(asked.getArea(), asked.getNow().getRows()).orElseThrow();
+		if (stop.isEmpty())
 		{
-			return new Compared(aCase, ofV2.get(), "not compared: the judge takes " + movesOfTheJudge.size() + " moves");
+			return ofTheWayToBegin(legs, RouteSearch.firstMoves(start, toTheStep, NO_FEE), RouteSearch.FirstMove::getHalfTicks);
 		}
-		Transport firstOfV2 = ofV2.get().getStretches().isEmpty() ? null : ofV2.get().getStretches().get(0).getMove();
-		boolean v2BeginsWithATeleport = firstOfV2 != null && firstOfV2.getStart() == null;
-		boolean theJudgeBeginsWithATeleport = !movesOfTheJudge.isEmpty() && movesOfTheJudge.get(0) == ofTheJudge.getLegs().get(0);
-		if (!theJudgeBeginsWithATeleport)
+		if (asked.getAfterTheBank() == null)
 		{
-			return new Compared(aCase, ofV2.get(), v2BeginsWithATeleport ? ANOTHER_FIRST_MOVE : "same first move");
+			return OptionalInt.empty();
 		}
-		WorldPoint landingOfTheJudge = movesOfTheJudge.get(0).getTo();
-		boolean v2CanMakeIt = RouteSearch.firstMoves(start, costs, NO_FEE).stream()
-			.anyMatch(first -> first.getTeleport() != null && first.getTeleportBefore() == null && isNear(first.getLanding(), landingOfTheJudge));
-		boolean v2MakesIt = v2BeginsWithATeleport && isNear(ofV2.get().getStretches().get(0).getTiles().get(1), landingOfTheJudge);
-		return new Compared(aCase, ofV2.get(), v2MakesIt ? "same first move" : v2CanMakeIt ? ANOTHER_FIRST_MOVE : NOT_A_MOVE_OF_V2);
+		WorldPoint bank = stop.get().getTo();
+		Routes.CanUse then = asked.getAfterTheBank().getCanUse();
+		RouteSearch.Start atTheBank = new RouteSearch.Start(bank, routes.evaluator.wildernessLevelOf(bank), then.getTeleports(), List.of(), then.getToPutOn());
+		WalkCosts toTheStepAfterTheBank = routes.walks.costsTo(asked.getArea(), then.getRows()).orElseThrow();
+		OptionalInt toTheBank = ofTheWayToBegin(legs.subList(0, legs.indexOf(stop.get())),
+			RouteSearch.firstMoves(start, costsToTheJudgesBank(bank, asked.getNow().getRows()), NO_FEE), RouteSearch.FirstMove::getHalfTicks);
+		Map<Transport, List<Integer>> toTake = asked.getAfterTheBank().getToTake();
+		OptionalInt theStopAndOnward = ofTheWayToBegin(legs.subList(legs.indexOf(stop.get()) + 1, legs.size()),
+			RouteSearch.firstMoves(atTheBank, toTheStepAfterTheBank, NO_FEE),
+			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(
+				way.teleports().stream().map(toTake::get).filter(Objects::nonNull).collect(Collectors.toList())));
+		return toTheBank.isEmpty() || theStopAndOnward.isEmpty() ? OptionalInt.empty()
+			: OptionalInt.of(toTheBank.getAsInt() + theStopAndOnward.getAsInt());
+	}
+
+	/**
+	 * The time of v2's way to begin that the judge's legs begin with, its course to the end included: the two teleports
+	 * the judge takes one after the other, else its first, else on foot where its first move is one it walked to or
+	 * a ride of v2's catalog, which v2 has on its course. Empty where the judge begins with a teleport v2 does not have.
+	 */
+	private OptionalInt ofTheWayToBegin(List<TheJudge.Leg> legs, List<RouteSearch.FirstMove> waysOfV2, ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
+	{
+		List<TheJudge.Leg> moves = legs.stream().filter(leg -> leg.getKind().equals(TELEPORT)).collect(Collectors.toList());
+		if (!moves.isEmpty())
+		{
+			TheJudge.Leg first = moves.get(0);
+			boolean thenAnother = moves.size() > 1 && legs.indexOf(moves.get(1)) == legs.indexOf(first) + 1;
+			OptionalInt byBoth = !thenAnother ? OptionalInt.empty() : waysOfV2.stream()
+				.filter(way -> way.getTeleportBefore() != null && isNear(way.getLanding(), moves.get(1).getTo())
+					&& isNear(way.getTeleportBefore().getTransport().getLanding().aTile(), first.getTo()))
+				.mapToInt(halfTicksOf)
+				.min();
+			OptionalInt byTheFirst = waysOfV2.stream()
+				.filter(way -> way.getTeleport() != null && way.getTeleportBefore() == null && isNear(way.getLanding(), first.getTo()))
+				.mapToInt(halfTicksOf)
+				.min();
+			boolean takenAtOnce = legs.subList(0, legs.indexOf(first)).stream().allMatch(leg -> leg.getKind().equals(WILDERNESS_EXIT)
+				|| leg.getKind().equals(WALK) && legs.get(legs.indexOf(leg) + 1).getKind().equals(WILDERNESS_EXIT));
+			boolean isARideOfV2 = ridesOfV2.stream().anyMatch(ride -> isNear(ride.getLanding().aTile(), first.getTo()));
+			if (byBoth.isPresent() || byTheFirst.isPresent() || takenAtOnce && !isARideOfV2)
+			{
+				return byBoth.isPresent() ? byBoth : byTheFirst;
+			}
+		}
+		return waysOfV2.stream().filter(way -> way.getTeleport() == null).mapToInt(halfTicksOf).findFirst();
+	}
+
+	/** One flood for the cases that follow each other to the same bank with the same rows; none is kept beyond that. */
+	private WalkCosts costsToTheJudgesBank(WorldPoint bank, OpenRows rows)
+	{
+		if (!bank.equals(judgesBank) || !rows.equals(rowsToTheJudgesBank))
+		{
+			judgesBank = bank;
+			rowsToTheJudgesBank = rows;
+			costsToTheJudgesBank = new Flood(map, rows).to(Map.of(bank, 0));
+		}
+		return costsToTheJudgesBank;
+	}
+
+	private static Optional<TheJudge.Leg> stopOf(TheJudge.Route ofTheJudge)
+	{
+		return ofTheJudge.getLegs().stream().filter(leg -> leg.getKind().equals(BANK)).findFirst();
+	}
+
+	/** What is listed and no failure: where the two stop, and whether they take the same teleports from anywhere. */
+	private static String whatDiffers(TheJudge.Route ofTheJudge, Route ofV2)
+	{
+		Optional<TheJudge.Leg> stopOfTheJudge = stopOf(ofTheJudge);
+		Route.BankStop stopOfV2 = ofV2.getStop();
+		if (stopOfTheJudge.isPresent() != (stopOfV2 != null))
+		{
+			return stopOfV2 == null ? "a stop only the judge makes" : "a stop only v2 makes";
+		}
+		List<WorldPoint> landingsOfV2 = ofV2.getStretches().stream()
+			.filter(stretch -> stretch.getMove() != null && stretch.getMove().getStart() == null)
+			.map(stretch -> stretch.getTiles().get(1))
+			.collect(Collectors.toList());
+		// Every teleport of v2 is among the judge's moves in order: the judge's rides are moves too, v2's are not.
+		Iterator<TheJudge.Leg> movesOfTheJudge = ofTheJudge.getLegs().stream().filter(leg -> leg.getKind().equals(TELEPORT)).iterator();
+		boolean sameTeleports = landingsOfV2.stream().allMatch(landing ->
+		{
+			while (movesOfTheJudge.hasNext())
+			{
+				if (isNear(landing, movesOfTheJudge.next().getTo()))
+				{
+					return true;
+				}
+			}
+			return false;
+		});
+		boolean sameBank = stopOfV2 == null || stopOfV2.getTile().equals(stopOfTheJudge.get().getTo());
+		return !sameBank ? "another bank" : sameTeleports ? "the same route" : "other teleports";
 	}
 
 	private static boolean isNear(WorldPoint landing, WorldPoint landingOfTheJudge)
@@ -235,10 +373,10 @@ public class RoutesAgainstTheJudgeTest
 		return landing.getPlane() == landingOfTheJudge.getPlane() && landing.distanceTo2D(landingOfTheJudge) <= TILES_BETWEEN_THE_TWO_LANDINGS;
 	}
 
-	private static List<Case> readCases() throws IOException
+	private static List<Case> readCases(Path file) throws IOException
 	{
-		return Files.readAllLines(CASES).stream()
-			.filter(line -> !line.startsWith("#") && !line.equals(HEADING))
+		return Files.readAllLines(file).stream()
+			.filter(line -> !line.startsWith("#") && !line.startsWith(HEADING))
 			.map(Case::read)
 			.collect(Collectors.toList());
 	}
@@ -290,18 +428,21 @@ public class RoutesAgainstTheJudgeTest
 		Map<String, Step.Kind> kindByStep = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
 			.collect(Collectors.toMap(Step::getKey, Step::getKind));
 		List<Compared> whatToReadFirst = compared.stream()
-			.sorted(Comparator.comparing((Compared one) -> !one.isADifference()).thenComparing(one -> !one.verdict.equals(ANOTHER_FIRST_MOVE)))
+			.sorted(Comparator.comparing((Compared one) -> !one.isADifference()).thenComparing(one -> one.verdict.endsWith("the same route")))
 			.collect(Collectors.toList());
 		Map<String, Long> countByVerdict = compared.stream()
-			.collect(Collectors.groupingBy(one -> one.verdict.replaceAll("takes \\d+", "takes several"), TreeMap::new, Collectors.counting()));
+			.collect(Collectors.groupingBy(one -> one.verdict, TreeMap::new, Collectors.counting()));
 		StringBuilder page = new StringBuilder("<!doctype html><meta charset=\"utf-8\"><title>Routes against the judge</title>"
 			+ "<style>body{font:14px system-ui;margin:24px;background:#1e1e1e;color:#fff}table{border-collapse:collapse}"
 			+ "td,th{border:1px solid #5a5a5a;padding:4px 8px;text-align:left;vertical-align:top}th{color:#dc8a00}"
 			+ ".none{color:#ff6b6b}</style><h1>Routes against the judge</h1>");
 		page.append("<p>").append(compared.size()).append(" cases: ").append(escaped(countByVerdict.toString()))
-			.append(". The differences come first, then the cases with another first move. Times are each side's own, in ticks.</p>")
-			.append("<table><tr><th>Account</th><th>Step</th><th>Start</th><th>Verdict</th><th>Judge, ticks</th><th>Judge's route</th>"
-				+ "<th>v2, ticks</th><th>v2's route</th></tr>");
+			.append(". Every case is asked twice: with what is carried and worn, and with a stop at a bank allowed. The differences come "
+				+ "first, then the cases with another route. A verdict says how quick v2's route is beside the judge's on v2's times: the "
+				+ "judge's teleports as v2's rows, its stop as v2's stop for what those rows ask from the bank, v2's own course between, and "
+				+ "nothing counted on either side for what the course's own rows ask from the bank. Times are in ticks.</p>")
+			.append("<table><tr><th>Account</th><th>Step</th><th>Start</th><th>Verdict</th><th>Judge, its own ticks</th><th>Judge's route</th>"
+				+ "<th>Judge's route on v2's times</th><th>v2, ticks</th><th>v2's route</th></tr>");
 		for (Compared one : whatToReadFirst)
 		{
 			TheJudge.Route ofTheJudge = one.aCase.answer.getRoute();
@@ -311,6 +452,7 @@ public class RoutesAgainstTheJudgeTest
 				.append(ofTheJudge == null
 					? "<td class=\"none\">" + NO_ROUTE + "</td><td class=\"none\">" + escaped(one.aCase.answer.getWhyNoRoute()) + "</td>"
 					: "<td>" + (ofTheJudge.getHalfTicks() + 1) / 2 + "</td><td>" + escaped(inWords(ofTheJudge)) + "</td>")
+				.append("<td>").append(one.judgeOnV2sTimes.isPresent() ? String.valueOf((one.judgeOnV2sTimes.getAsInt() + 1) / 2) : "").append("</td>")
 				.append(one.ofV2 == null
 					? "<td class=\"none\">" + NO_ROUTE + "</td><td></td>"
 					: "<td>" + one.ofV2.ticks() + "</td><td>" + escaped(inWords(one.ofV2)) + "</td>")
@@ -321,21 +463,31 @@ public class RoutesAgainstTheJudgeTest
 
 	private static String inWords(Route route)
 	{
-		return route.getStretches().stream()
+		List<String> lines = route.getStretches().stream()
 			.map(stretch -> (stretch.getMove() == null ? "Walk" : stretch.getMove().getName()
 					+ (stretch.getMove().getDestination() == null ? "" : ": " + stretch.getMove().getDestination()))
 				+ " to " + written(stretch.getTiles().get(stretch.getTiles().size() - 1)) + " (" + stretch.getHalfTicks() / 2.0 + ")"
 				+ stretch.getCrossings().stream()
 					.map(crossing -> crossing.getRow().getName() + " at " + written(crossing.getTakenAt()))
 					.collect(Collectors.joining(", ", " [", "]")).replace(" []", ""))
-			.collect(Collectors.joining(", then "));
+			.collect(Collectors.toList());
+		Route.BankStop stop = route.getStop();
+		if (stop != null)
+		{
+			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + " at " + written(stop.getTile()) + " (" + stop.halfTicks() / 2.0
+				+ "), take " + stop.getToTake().values().stream().flatMap(List::stream).distinct().collect(Collectors.toList()));
+		}
+		return String.join(", then ", lines);
 	}
 
 	private static String inWords(TheJudge.Route route)
 	{
 		return route.getLegs().stream()
-			.map(leg -> (leg.getName() == null ? "Walk" : leg.getName()) + " to " + written(leg.getTo()) + " (" + leg.getHalfTicks() / 2.0 + ")")
-			.collect(Collectors.joining(", then "));
+			.map(leg -> (leg.getKind().equals(BANK) ? "Bank" : leg.getName() == null ? "Walk" : leg.getName()) + " to " + written(leg.getTo())
+				+ " (" + leg.getHalfTicks() / 2.0 + ")")
+			.collect(Collectors.joining(", then "))
+			+ (route.getWithdrawn().isEmpty() ? "" : "; takes out " + route.getWithdrawn().stream()
+				.map(taken -> String.valueOf(taken.getItem())).collect(Collectors.joining(", ")));
 	}
 
 	private static String escaped(String text)
@@ -362,10 +514,13 @@ public class RoutesAgainstTheJudgeTest
 		/** Null where v2 has no route. */
 		Route ofV2;
 		String verdict;
+		/** Empty where one side has no route, and where v2 cannot make the judge's. */
+		OptionalInt judgeOnV2sTimes;
 
 		private boolean isADifference()
 		{
-			return verdict.equals(ONLY_THE_JUDGE) || verdict.equals(ONLY_V2) || verdict.equals(NOT_A_MOVE_OF_V2);
+			String ofEitherAsking = verdict.replace(WITH_THE_BANK, "");
+			return Set.of(ONLY_THE_JUDGE, ONLY_V2, NOT_A_MOVE_OF_V2, NOT_A_ROUTE_OF_V2).contains(ofEitherAsking) || ofEitherAsking.startsWith(SLOWER);
 		}
 	}
 
@@ -378,6 +533,11 @@ public class RoutesAgainstTheJudgeTest
 		WorldPoint start;
 		TheJudge.Answer answer;
 
+		private String key()
+		{
+			return String.join("\t", account, step, RoutesAgainstTheJudgeTest.written(start));
+		}
+
 		private String written()
 		{
 			TheJudge.Route route = answer.getRoute();
@@ -387,6 +547,15 @@ public class RoutesAgainstTheJudgeTest
 				.collect(Collectors.joining(BETWEEN_LEGS));
 			return String.join("\t", account, step, RoutesAgainstTheJudgeTest.written(start),
 				route == null ? NO_ROUTE : String.valueOf(route.getHalfTicks()), route == null ? answer.getWhyNoRoute() : "", legs);
+		}
+
+		private String writtenWithWhatIsWithdrawn()
+		{
+			TheJudge.Route route = answer.getRoute();
+			String withdrawn = route == null ? "" : route.getWithdrawn().stream()
+				.map(taken -> taken.getFrom() + " " + taken.getItem() + " " + taken.getQuantity())
+				.collect(Collectors.joining(BETWEEN_WITHDRAWALS));
+			return written() + "\t" + withdrawn;
 		}
 
 		private static Case read(String line)
@@ -400,7 +569,11 @@ public class RoutesAgainstTheJudgeTest
 				.map(leg -> leg.split(java.util.regex.Pattern.quote(WITHIN_A_LEG), -1))
 				.map(leg -> new TheJudge.Leg(leg[0], leg[1].isEmpty() ? null : leg[1], tile(leg[2]), tile(leg[3]), Integer.parseInt(leg[4])))
 				.collect(Collectors.toList());
-			return new Case(cells[0], cells[1], tile(cells[2]), new TheJudge.Answer(new TheJudge.Route(Integer.parseInt(cells[3]), legs), null));
+			List<TheJudge.Withdrawal> withdrawn = cells.length < 7 || cells[6].isEmpty() ? List.of() : Arrays.stream(cells[6].split(BETWEEN_WITHDRAWALS))
+				.map(taken -> taken.split(" "))
+				.map(taken -> new TheJudge.Withdrawal(taken[0], Integer.parseInt(taken[1]), Integer.parseInt(taken[2])))
+				.collect(Collectors.toList());
+			return new Case(cells[0], cells[1], tile(cells[2]), new TheJudge.Answer(new TheJudge.Route(Integer.parseInt(cells[3]), legs, withdrawn), null));
 		}
 	}
 }

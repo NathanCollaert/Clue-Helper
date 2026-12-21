@@ -33,7 +33,7 @@ public class SuppliesTest
 	{
 		Route twoGloryTeleports = routeOf(GLORY_TO_EDGEVILLE, GLORY_TO_DRAYNOR);
 
-		assertEquals(Optional.of(GLORY_TO_DRAYNOR), carrying(Map.of(ItemID.AMULET_OF_GLORY_1, 1)).firstUnpaid(twoGloryTeleports));
+		assertEquals(Optional.of(new Supplies.Unpaid(GLORY_TO_DRAYNOR, false)), carrying(Map.of(ItemID.AMULET_OF_GLORY_1, 1)).firstUnpaid(twoGloryTeleports));
 		assertEquals(Optional.empty(), carrying(Map.of(ItemID.AMULET_OF_GLORY_1, 2)).firstUnpaid(twoGloryTeleports));
 		assertEquals(Optional.empty(), carrying(Map.of(ItemID.AMULET_OF_GLORY_4, 1)).firstUnpaid(twoGloryTeleports));
 	}
@@ -45,7 +45,7 @@ public class SuppliesTest
 
 		assertEquals("three air and three dust are two casts", Optional.empty(),
 			carrying(Map.of(ItemID.LAWRUNE, 2, ItemID.AIRRUNE, 3, ItemID.DUSTRUNE, 3)).firstUnpaid(twoCasts));
-		assertEquals(Optional.of(A_SPELL), carrying(Map.of(ItemID.LAWRUNE, 2, ItemID.AIRRUNE, 5)).firstUnpaid(twoCasts));
+		assertEquals(Optional.of(new Supplies.Unpaid(A_SPELL, false)), carrying(Map.of(ItemID.LAWRUNE, 2, ItemID.AIRRUNE, 5)).firstUnpaid(twoCasts));
 		assertEquals("with no air rune at all a worn staff gave the air", Optional.empty(),
 			carrying(Map.of(ItemID.LAWRUNE, 2)).firstUnpaid(twoCasts));
 	}
@@ -63,21 +63,21 @@ public class SuppliesTest
 
 	private static Supplies carrying(Map<Integer, Integer> items)
 	{
-		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build());
+		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build(), null);
 	}
 
 	private static Supplies remembering(String name, int count)
 	{
 		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
 			.remembered(Map.of(name, new Remembered.Value(count, Remembered.Life.UNTIL_NEXT_CHECKED, 0)))
-			.build());
+			.build(), null);
 	}
 
 	private static Route routeOf(Transport... moves)
 	{
 		return new Route(List.of(moves).stream()
 			.map(move -> new Course.Stretch(List.of(), 0, move, List.of()))
-			.collect(Collectors.toList()), Map.of());
+			.collect(Collectors.toList()), Map.of(), null);
 	}
 
 	private static Transport teleport(String name, List<Condition.Has> usesUp, Transport.Charge charge)

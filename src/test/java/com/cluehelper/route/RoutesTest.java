@@ -9,6 +9,7 @@ import com.cluehelper.ClueHelperConfig.SaveConsumables;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
@@ -29,6 +30,7 @@ import java.util.function.IntUnaryOperator;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
@@ -36,14 +38,17 @@ import net.runelite.api.gameval.VarPlayerID;
 import org.junit.Test;
 
 /**
- * On the hand-drawn map of four rooms in a row with no way between them on foot. From the first room to the third
- * there are two gates, each with a toll of ten coins, and beside each gate a slow way round that is free.
+ * On the hand-drawn map of four rooms in a row with no way between them on foot but the doorway inside the third.
+ * For the tolls: from the first room to the third there are two gates, each with a toll of ten coins, and beside each
+ * gate a slow way round that is free. For the bank stops each case has its own crossings, teleports and banks.
  */
 public class RoutesTest
 {
 	private static final WorldPoint IN_THE_FIRST_ROOM = new WorldPoint(100, 100, 0);
 	private static final Area AREA = FloodWithRowsTest.tile(104);
 	private static final Condition.Has TEN_COINS = new Condition.Has(List.of(ItemID.COINS), null, 10, false, false);
+	private static final int A_BANKED_ITEM = ItemID.DRAMEN_STAFF;
+	private static final Map<Integer, Integer> NOTHING = Map.of();
 	private static final List<Transport> CROSSINGS = List.of(
 		crossing("First toll gate", 101, 102, 1, TEN_COINS),
 		crossing("Round the first gate", 101, 102, 20, null),
@@ -89,7 +94,7 @@ public class RoutesTest
 			Routes.Question before = routes.questionOf(AREA, mid);
 			PlayerState changed = change.getValue().apply(mid);
 			Routes.Question after = routes.questionOf(AREA, changed);
-			assertNotSame("judged again after " + change.getKey(), before.getTeleports(), after.getTeleports());
+			assertNotSame("judged again after " + change.getKey(), before.getNow().getTeleports(), after.getNow().getTeleports());
 			assertEquals("after " + change.getKey(), judgingRoutes(catalog).questionOf(AREA, changed), after);
 		}
 
@@ -103,7 +108,7 @@ public class RoutesTest
 			.remembered(new HashMap<>(mid.getRemembered()))
 			.build();
 		Routes.Question after = routes.questionOf(AREA, aStepOn);
-		assertSame("nothing judged after a step", before.getTeleports(), after.getTeleports());
+		assertSame("nothing judged after a step", before.getNow().getTeleports(), after.getNow().getTeleports());
 		assertEquals(judgingRoutes(catalog).questionOf(AREA, aStepOn), after);
 	}
 
@@ -134,9 +139,100 @@ public class RoutesTest
 			.build();
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
-		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, List.of(), Map.of(), rows,
-			new Supplies(player), SaveConsumables.OFF);
-		return routes.answerTo(asked, null).getRoute().rows().stream().map(Transport::getName).collect(Collectors.toList());
+		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows),
+			null, new Supplies(player, null), SaveConsumables.OFF);
+		return namesOf(routes.answerTo(asked, null).getRoute());
+	}
+
+	@Test
+	public void aStopAtABankIsMadeWhenTheRouteIsQuickerByMoreThanTheStopCostsAndNotWhenItIsNoQuicker()
+	{
+		Transport bankedTeleport = teleport("Banked teleport", 107, null);
+		Bank bank = bankAt("Bank", 101);
+		Map<Transport, List<Integer>> toTake = Map.of(bankedTeleport, List.of(A_BANKED_ITEM));
+
+		Route withAStop = routeFrom(100, List.of(crossing("Long way", 101, 107, 4, null)), List.of(), List.of(), List.of(bankedTeleport), List.of(bank), toTake, NOTHING, NOTHING);
+		Route without = routeFrom(100, List.of(crossing("Long way", 101, 107, 3, null)), List.of(), List.of(), List.of(bankedTeleport), List.of(bank), toTake, NOTHING, NOTHING);
+
+		assertEquals(List.of("Banked teleport"), namesOf(withAStop));
+		assertEquals(new Route.BankStop(1, bank, new WorldPoint(101, 100, 0), toTake), withAStop.getStop());
+		assertEquals("a step to the bank, a tick to open it and one for the item, the teleport's tick and a step: a tick less than the long way",
+			1 + 2 + 2 + 2 + 1, withAStop.halfTicks());
+		assertEquals("as quick with the stop as without", List.of("Long way"), namesOf(without));
+		assertEquals(null, without.getStop());
+		assertEquals(8, without.halfTicks());
+	}
+
+	@Test
+	public void ofTwoBanksTheOneThatMakesTheWholeRouteQuickestIsStoppedAtAndNotTheNearest()
+	{
+		Transport bridge = crossing("Bridge", 106, 107, 1, null);
+		List<Transport> open = List.of(crossing("Drop", 102, 104, 2, null), crossing("Long way round", 102, 108, 10, null));
+		Bank far = bankAt("Far bank, on the way", 105);
+
+		Route route = routeFrom(102, open, List.of(bridge), List.of(), List.of(), List.of(bankAt("Near bank, a step back", 103), far),
+			Map.of(bridge, List.of(A_BANKED_ITEM)), NOTHING, NOTHING);
+
+		assertEquals(List.of("Drop", "Bridge"), namesOf(route));
+		assertEquals(far, route.getStop().getBank());
+		assertEquals("the drop, the doorway, the stop with its one item, a step, the bridge and a step", 4 + 3 + 4 + 1 + 2 + 1, route.halfTicks());
+	}
+
+	@Test
+	public void aChargeCarriedPaysBeforeTheStopAndABankedOneAfterItSoAGloryIsUsedTwice()
+	{
+		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null);
+		Transport toTheBanksRoom = teleport("Glory to the bank's room", 104, ofAGlory);
+		Transport toTheGatesRoom = teleport("Glory to the gate's room", 103, ofAGlory);
+		Transport gate = crossing("Gate", 102, 108, 1, null);
+		List<Transport> open = List.of(crossing("Long way", 101, 108, 20, null));
+		List<Transport> glories = List.of(toTheBanksRoom, toTheGatesRoom);
+		Map<Integer, Integer> oneCharge = Map.of(ItemID.AMULET_OF_GLORY_1, 1);
+		Map<Transport, List<Integer>> toTake = Map.of(gate, List.of(A_BANKED_ITEM));
+
+		Route withABankedCharge = routeFrom(100, open, List.of(gate), glories, glories, List.of(bankAt("Bank", 105)), toTake, oneCharge, oneCharge);
+		Route withTheOneChargeOnly = routeFrom(100, open, List.of(gate), glories, glories, List.of(bankAt("Bank", 105)), toTake, oneCharge, NOTHING);
+
+		assertEquals(List.of("Glory to the bank's room", "Glory to the gate's room", "Gate"), namesOf(withABankedCharge));
+		assertEquals("the stop is after the teleport and the walk through the doorway", 2, withABankedCharge.getStop().getAfterStretches());
+		assertEquals("the second teleport cannot be paid after the stop either", List.of("Long way"), namesOf(withTheOneChargeOnly));
+	}
+
+	/**
+	 * The route to the last room for a player who can use some crossings and teleports now and more after a stop at
+	 * a bank, as a judging would have found.
+	 */
+	private Route routeFrom(int x, List<Transport> crossingsOpenNow, List<Transport> crossingsTheBankOpens, List<Transport> teleportsNow,
+		List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, List<Integer>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+	{
+		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
+		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
+		PlayerState afterTheBank = player.carryingAll(List.of(new Remembered.Seen(banked, 0)));
+		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), OpenRows.of(List.of(), crossings, crossingsOpenNow::contains));
+		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), OpenRows.of(List.of(), crossings, row -> true));
+		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
+			new Routes.AfterTheBank(then, banks, toTake), new Supplies(player, afterTheBank), SaveConsumables.OFF);
+		return routes.answerTo(asked, null).getRoute();
+	}
+
+	private static List<Transports.Usable> usable(List<Transport> teleports)
+	{
+		return teleports.stream().map(teleport -> new Transports.Usable(teleport, true, 0, 0)).collect(Collectors.toList());
+	}
+
+	private static Bank bankAt(String name, int x)
+	{
+		return new Bank(name, FloodWithRowsTest.tile(x), null);
+	}
+
+	private static Transport teleport(String name, int landsOnX, Transport.Charge charge)
+	{
+		return new Transport(name, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 1, null, charge, 0);
+	}
+
+	private static List<String> namesOf(Route route)
+	{
+		return route.rows().stream().map(Transport::getName).collect(Collectors.toList());
 	}
 
 	private Routes routesOverTheHandDrawnMap()
@@ -149,6 +245,12 @@ public class RoutesTest
 			public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 			{
 				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(area));
+			}
+
+			@Override
+			public Optional<WalkCosts> costsTo(Map<WorldPoint, Integer> costsToBeginAt, OpenRows rows)
+			{
+				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(costsToBeginAt));
 			}
 		};
 		return over;
