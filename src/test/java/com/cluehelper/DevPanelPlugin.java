@@ -18,12 +18,14 @@ import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +35,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -121,7 +124,22 @@ public class DevPanelPlugin extends Plugin
 		"................",
 	};
 
+	private static final Map<Integer, String> VARP_NAMES = Stream.of(VarPlayerID.class.getFields())
+		.filter(field -> field.getType() == int.class)
+		.collect(Collectors.toMap(field -> {
+			try
+			{
+				return field.getInt(null);
+			}
+			catch (IllegalAccessException notPublic)
+			{
+				throw new IllegalStateException("VarPlayerID's constant " + field.getName() + " cannot be read", notPublic);
+			}
+		}, Field::getName, (first, second) -> first + "/" + second));
+
 	private long slowestJudgingMicros;
+	private PlayerState stateLastTick;
+	private final Map<String, Integer> changedTicksByPart = new ConcurrentSkipListMap<>();
 
 	@Inject
 	private Client client;
@@ -212,7 +230,11 @@ public class DevPanelPlugin extends Plugin
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
 		panel.addField("Refuse a row of the route", typed -> routeLines.refuse(mainPlugin().getInjector(), typed, panel::show));
-		panel.addButton("Reset the route's counts", routeLines::resetCounts);
+		panel.addButton("Reset the route's counts", () ->
+		{
+			routeLines.resetCounts();
+			changedTicksByPart.clear();
+		});
 		routeLines.listen();
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
@@ -259,6 +281,7 @@ public class DevPanelPlugin extends Plugin
 	{
 		Optional<PlayerState> state = mainPlugin().getInjector().getInstance(PlayerReader.class).state();
 		state.ifPresent(this::showState);
+		state.ifPresent(this::showWhatChangedSinceLastTick);
 		state.ifPresent(this::showUsableTransports);
 		state.ifPresent(this::showWhatToShowOnce);
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
@@ -332,6 +355,59 @@ public class DevPanelPlugin extends Plugin
 		{
 			throw new UncheckedIOException(file + " cannot be written", e);
 		}
+	}
+
+	/**
+	 * Counts, over the ticks since the counts were reset, each part of the player state that differs from the tick
+	 * before, the tile and the two parts the state's equality leaves out apart: what makes the plugin judge again.
+	 */
+	private void showWhatChangedSinceLastTick(PlayerState state)
+	{
+		if (stateLastTick != null)
+		{
+			List<String> changed = new ArrayList<>();
+			Map<String, Function<PlayerState, Object>> parts = Map.ofEntries(
+				Map.entry("carried", PlayerState::getCarried), Map.entry("worn", PlayerState::getWorn),
+				Map.entry("filled slots", PlayerState::getFilledSlots), Map.entry("free slots", PlayerState::getFreeInventorySlots),
+				Map.entry("total level", PlayerState::getTotalLevel), Map.entry("combat level", PlayerState::getCombatLevel),
+				Map.entry("started quests", PlayerState::getStartedQuests), Map.entry("finished quests", PlayerState::getFinishedQuests),
+				Map.entry("members' world", PlayerState::isMembersWorld), Map.entry("minute", PlayerState::getMinuteNow),
+				Map.entry("seen now", PlayerState::getSeenNow), Map.entry("in an instance", PlayerState::isInInstance),
+				Map.entry("aboard a boat", PlayerState::isAboardBoat));
+			parts.forEach((name, part) ->
+			{
+				if (!Objects.equals(part.apply(state), part.apply(stateLastTick)))
+				{
+					changed.add(name);
+				}
+			});
+			for (Skill skill : Skill.values())
+			{
+				if (state.level(skill) != stateLastTick.level(skill) || state.boostedLevel(skill) != stateLastTick.boostedLevel(skill))
+				{
+					changed.add("level " + skill.getName());
+				}
+			}
+			for (int varp = 0; varp < client.getVarps().length; varp++)
+			{
+				if (state.varp(varp) != stateLastTick.varp(varp))
+				{
+					changed.add("varp " + varp + " " + VARP_NAMES.getOrDefault(varp, ""));
+				}
+			}
+			Set<String> rememberedNames = new HashSet<>(state.getRemembered().keySet());
+			rememberedNames.addAll(stateLastTick.getRemembered().keySet());
+			rememberedNames.stream()
+				.filter(name -> !Objects.equals(state.getRemembered().get(name), stateLastTick.getRemembered().get(name)))
+				.forEach(name -> changed.add("remembered " + name));
+			changed.forEach(name -> changedTicksByPart.merge(name, 1, Integer::sum));
+		}
+		stateLastTick = state;
+		panel.show("Changed since the last tick", changedTicksByPart.entrySet().stream()
+			.sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+			.limit(12)
+			.map(part -> part.getKey() + ": " + part.getValue() + " ticks")
+			.collect(Collectors.joining("; ")));
 	}
 
 	private void showState(PlayerState state)

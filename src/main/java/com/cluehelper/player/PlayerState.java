@@ -5,8 +5,13 @@ import java.util.function.IntUnaryOperator;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.VarPlayerID;
 
-/** Everything a condition can ask about the player, as it was at one tick's read. It never changes. */
+/**
+ * Everything a condition can ask about the player, as it was at one tick's read. It never changes. Two states are equal
+ * when every field a condition can ask is: the varbits are left out, as they are worked out from the varps, and so are
+ * the game's clocks among the varps.
+ */
 @Value
 @Builder(toBuilder = true)
 public class PlayerState
@@ -27,9 +32,11 @@ public class PlayerState
 	int totalLevel;
 	int combatLevel;
 	@Getter(AccessLevel.NONE)
+	@EqualsAndHashCode.Exclude
 	int[] varps;
 	/** Works a varbit out from this state's own varps. It asks the client for the varbit's place in them, so it is for the client thread. */
 	@Getter(AccessLevel.NONE)
+	@EqualsAndHashCode.Exclude
 	IntUnaryOperator varbits;
 	Set<Integer> startedQuests;
 	Set<Integer> finishedQuests;
@@ -38,7 +45,8 @@ public class PlayerState
 	/** Names a fact leaf can ask for that hold at this tick only, such as the bank being open. */
 	Set<String> seenNow;
 	Map<String, Remembered.Value> remembered;
-	/** 1 at the first tick after a login or a hop. Some vars are not sent yet in the first ticks. */
+	/** 1 at the first tick after a login or a hop. Some vars are not sent yet in the first ticks. No condition asks it. */
+	@EqualsAndHashCode.Exclude
 	int ticksSinceLogin;
 
 	/** This player with everything carried taken as worn too: what holds once the player puts on what a need asks worn. */
@@ -67,5 +75,15 @@ public class PlayerState
 	public int varbit(int id)
 	{
 		return varbits.applyAsInt(id);
+	}
+
+	/** What equality compares of the varps: the game's clocks change every tick, and the bake refuses a row that reads one. */
+	@EqualsAndHashCode.Include
+	private int[] varpsButTheClocks()
+	{
+		int[] withoutClocks = varps.clone();
+		withoutClocks[VarPlayerID.DATE_VARS] = 0;
+		withoutClocks[VarPlayerID.MAP_CLOCK] = 0;
+		return withoutClocks;
 	}
 }

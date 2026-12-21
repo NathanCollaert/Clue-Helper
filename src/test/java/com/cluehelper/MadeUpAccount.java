@@ -21,7 +21,7 @@ public class MadeUpAccount
 	// Long enough after a login that every var has been sent.
 	private static final int TICKS_SINCE_LOGIN = 100;
 	// A varp the account's table does not name reads 0, as it does in the client.
-	private static final int MORE_THAN_ANY_VARP = 10_000;
+	public static final int MORE_THAN_ANY_VARP = 10_000;
 
 	private String name;
 	private boolean membersWorld;

@@ -45,6 +45,7 @@ public class Routes
 	ClueInHand clueInHand;
 
 	@Inject
+	@PackagePrivate
 	Transports transports;
 
 	@Inject
@@ -62,6 +63,7 @@ public class Routes
 	ScheduledExecutorService executor;
 
 	@Inject
+	@PackagePrivate
 	ClueHelperConfig config;
 
 	/** The rows the game refused since the login. Like every field but the answer, for the client thread only. */
@@ -71,6 +73,9 @@ public class Routes
 	Question asked;
 
 	boolean searching;
+
+	/** The rows and teleports as last judged, kept while the player is the same but for the tile. Null until the first. */
+	Judged judged;
 
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
@@ -145,18 +150,37 @@ public class Routes
 		}
 	}
 
-	private Question questionOf(Area area, PlayerState player)
+	/**
+	 * The rows and teleports are judged again only for a player who changed in something a condition can ask. No row
+	 * asks a place but by its Wilderness level, so a step within one level keeps the judging. Visible in the package for
+	 * the tests.
+	 */
+	Question questionOf(Area area, PlayerState player)
 	{
-		List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player).stream()
-			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
-			.collect(Collectors.toList());
-		Question read = new Question(area, player.getTile(), teleportsOnThePlayersBook, transports.toPutOn(player),
-			transports.openRows(player), new Supplies(player), config.saveConsumables());
+		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
+		if (judged == null || !asJudged.equals(judged.getPlayer()))
+		{
+			judged = judge(player, asJudged);
+		}
+		Question read = new Question(area, player.getTile(), judged.getTeleports(), judged.getToPutOn(), judged.getRows(),
+			new Supplies(player), config.saveConsumables());
 		for (Transport row : refused)
 		{
 			read = read.without(row);
 		}
 		return read;
+	}
+
+	/** A judging made before the catalog is read keeps no player, so the next tick judges again. */
+	private Judged judge(PlayerState player, PlayerState asJudged)
+	{
+		log.debug("Rows and teleports judged");
+		boolean catalogRead = transports.isLoaded();
+		List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player).stream()
+			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
+			.collect(Collectors.toList());
+		return new Judged(catalogRead ? asJudged : null, teleportsOnThePlayersBook, transports.toPutOn(player),
+			transports.openRows(player));
 	}
 
 	/** Null where a search would be asked what the last one was, and the held route can still be paid. */
@@ -343,6 +367,17 @@ public class Routes
 				.collect(Collectors.toList());
 			return new Question(area, tile, otherTeleports, toPutOn, rows.without(row), supplies, saving);
 		}
+	}
+
+	/** What the rows and teleports were judged for, and what the judging gave. */
+	@Value
+	static class Judged
+	{
+		/** At its own Wilderness level, so another tile at that level is the same player. */
+		PlayerState player;
+		List<Transports.Usable> teleports;
+		Map<Transport, List<Integer>> toPutOn;
+		OpenRows rows;
 	}
 
 	@Value

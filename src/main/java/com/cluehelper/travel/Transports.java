@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.*;
 import javax.inject.*;
-import lombok.Value;
+import lombok.*;
 import net.runelite.api.gameval.VarbitID;
 
 /** The baked catalog of teleports, rides and crossings, and which of them a player can use. */
@@ -39,6 +39,10 @@ public class Transports
 	/** The rows with a need for something worn: the only ones that can ask for an item to be put on. */
 	volatile List<Transport> rowsAskingWorn = List.of();
 
+	/** Set once every list above is read: until then a judging is made from part of the catalog, or none of it. */
+	@Getter
+	volatile boolean loaded;
+
 	public void load()
 	{
 		executor.execute(() ->
@@ -49,6 +53,7 @@ public class Transports
 			rowsAskingWorn = Stream.concat(all.stream(), crossings.stream())
 				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
 				.collect(Collectors.toList());
+			loaded = true;
 		});
 	}
 

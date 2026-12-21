@@ -47,7 +47,11 @@ class RouteLines
 	private static final int NEXT_BEST_SHOWN = 3;
 	private static final long NANOS_PER_MICRO = 1_000;
 	private static final List<Class<?>> LOGGING = List.of(Routes.class, Walks.class);
-	// The plugin's Routes listens to the tick at -3.
+	// The plugin listens to the tick at 0 (FactWatcher, beside RuneLite's own plugins), -1 (ClueInHand), -2
+	// (PlayerReader) and -3 (Routes); the mock clue at -0.5.
+	private static final float BEFORE_EVERY_LISTENER_AT_NOUGHT = 0.25f;
+	private static final float AFTER_EVERY_LISTENER_AT_NOUGHT = -0.25f;
+	private static final float JUST_BEFORE_PLAYER_READER = -1.5f;
 	private static final float JUST_BEFORE_ROUTES = -2.5f;
 	private static final float JUST_AFTER_ROUTES = -3.5f;
 
@@ -78,6 +82,18 @@ class RouteLines
 	private final AtomicInteger asks = new AtomicInteger();
 	private final AtomicInteger floods = new AtomicInteger();
 	private final Timed tickTook = new Timed();
+	private final Timed listenersAtNoughtTook = new Timed();
+	private final Timed playerReaderTook = new Timed();
+	private final Timed usableTook = new Timed();
+	private final Timed toPutOnTook = new Timed();
+	private final Timed openRowsTook = new Timed();
+	private final Timed suppliesTook = new Timed();
+	private final Timed restOfTheTickTook = new Timed();
+	private final Timed tickThatJudgedTook = new Timed();
+	private final Timed tickThatJudgedNothingTook = new Timed();
+	private final AtomicInteger judgings = new AtomicInteger();
+	private final AtomicInteger ticksWithAClue = new AtomicInteger();
+	private boolean judgedThisTick;
 	private final Timed askToAnswer = new Timed();
 	private final Timed askToFlood = new Timed();
 	private final Timed handBack = new Timed();
@@ -85,6 +101,8 @@ class RouteLines
 	private volatile long askedAt;
 	private volatile long countedSince = System.nanoTime();
 	private long tickBegan;
+	private long listenersAtNoughtBegan;
+	private long playerReaderBegan;
 	private Routes.Answer shown;
 
 	/** Listens to what the plugin's route classes write to the debug log, and times the plugin's tick listener. */
@@ -100,9 +118,35 @@ class RouteLines
 			logger.setAdditive(false);
 			logger.addAppender(heard);
 		}
-		// Nothing else listens between these two, so the time between them is the plugin's own listener.
-		bracket.add(eventBus.register(GameTick.class, tick -> tickBegan = System.nanoTime(), JUST_BEFORE_ROUTES));
-		bracket.add(eventBus.register(GameTick.class, tick -> tickTook.add((System.nanoTime() - tickBegan) / NANOS_PER_MICRO), JUST_AFTER_ROUTES));
+		// Nothing else listens between the two round Routes or the two round PlayerReader, so each distance is that
+		// listener's own. At nought FactWatcher listens beside RuneLite's own plugins: that distance is all of them.
+		bracket.add(eventBus.register(GameTick.class, tick -> listenersAtNoughtBegan = System.nanoTime(), BEFORE_EVERY_LISTENER_AT_NOUGHT));
+		bracket.add(eventBus.register(GameTick.class, tick -> listenersAtNoughtTook.add(microsSince(listenersAtNoughtBegan)), AFTER_EVERY_LISTENER_AT_NOUGHT));
+		bracket.add(eventBus.register(GameTick.class, tick -> playerReaderBegan = System.nanoTime(), JUST_BEFORE_PLAYER_READER));
+		bracket.add(eventBus.register(GameTick.class, tick ->
+		{
+			playerReaderTook.add(microsSince(playerReaderBegan));
+			tickBegan = System.nanoTime();
+		}, JUST_BEFORE_ROUTES));
+		bracket.add(eventBus.register(GameTick.class, tick ->
+		{
+			long took = microsSince(tickBegan);
+			tickTook.add(took);
+			(judgedThisTick ? tickThatJudgedTook : tickThatJudgedNothingTook).add(took);
+			judgedThisTick = false;
+		}, JUST_AFTER_ROUTES));
+	}
+
+	private static long microsSince(long began)
+	{
+		return (System.nanoTime() - began) / NANOS_PER_MICRO;
+	}
+
+	private static long microsOf(Runnable work)
+	{
+		long began = System.nanoTime();
+		work.run();
+		return microsSince(began);
 	}
 
 	void stopListening()
@@ -116,8 +160,11 @@ class RouteLines
 	{
 		asks.set(0);
 		floods.set(0);
+		judgings.set(0);
+		ticksWithAClue.set(0);
 		countedSince = System.nanoTime();
-		Stream.of(tickTook, askToAnswer, askToFlood, handBack).forEach(Timed::reset);
+		Stream.of(tickTook, listenersAtNoughtTook, playerReaderTook, usableTook, toPutOnTook, openRowsTook, suppliesTook,
+			restOfTheTickTook, tickThatJudgedTook, tickThatJudgedNothingTook, askToAnswer, askToFlood, handBack).forEach(Timed::reset);
 	}
 
 	private void hear(String line)
@@ -137,6 +184,11 @@ class RouteLines
 			floods.incrementAndGet();
 			askToFlood.add((now - askedAt) / NANOS_PER_MILLI);
 		}
+		else if (line.startsWith("Rows and teleports judged"))
+		{
+			judgings.incrementAndGet();
+			judgedThisTick = true;
+		}
 		else if (line.startsWith("Route answered"))
 		{
 			askToAnswer.add((now - askedAt) / NANOS_PER_MILLI);
@@ -154,6 +206,9 @@ class RouteLines
 			+ (System.nanoTime() - countedSince) / NANOS_PER_MILLI / 60_000 + " min; ask to answer " + askToAnswer.in("ms")
 			+ "; ask to the end of a flood " + askToFlood.in("ms"));
 		show.accept("Route's tick", "the plugin's listener took " + tickTook.in("µs") + "; a hand back to the client thread " + handBack.in("µs"));
+		show.accept("Ticks of the other listeners", "PlayerReader " + playerReaderTook.in("µs") + "; every listener at nought, FactWatcher and "
+			+ "RuneLite's own plugins, " + listenersAtNoughtTook.in("µs"));
+		timeTheQuestionInParts(mainPlugin, show);
 		Routes.Answer answer = mainPlugin.getInstance(Routes.class).getAnswer();
 		if (answer == shown)
 		{
@@ -183,6 +238,36 @@ class RouteLines
 		{
 			whatShowsTheNextBest(mainPlugin, show, gameLog, teleportsBefore).ifPresent(executor::execute);
 		}
+	}
+
+	/**
+	 * With a clue in hand, asks once more what the plugin's question asked this tick, each part timed apart. What is
+	 * left of the plugin's listener when they are taken out is the rest: setting the question beside the last one, the
+	 * refused rows, the step's area.
+	 */
+	private void timeTheQuestionInParts(Injector mainPlugin, BiConsumer<String, String> show)
+	{
+		Optional<PlayerState> player = mainPlugin.getInstance(PlayerReader.class).state();
+		if (player.isEmpty() || mainPlugin.getInstance(ClueInHand.class).steps().isEmpty())
+		{
+			return;
+		}
+		ticksWithAClue.incrementAndGet();
+		show.accept("Route's judging", "judged again on " + judgings + " of " + ticksWithAClue + " ticks with a clue; a tick that judged "
+			+ tickThatJudgedTook.in("µs") + "; a tick that judged nothing " + tickThatJudgedNothingTook.in("µs"));
+		Transports transports = mainPlugin.getInstance(Transports.class);
+		PlayerState state = player.get();
+		long usable = microsOf(() -> transports.usable(state));
+		long toPutOn = microsOf(() -> transports.toPutOn(state));
+		long openRows = microsOf(() -> transports.openRows(state));
+		long supplies = microsOf(() -> new Supplies(state));
+		usableTook.add(usable);
+		toPutOnTook.add(toPutOn);
+		openRowsTook.add(openRows);
+		suppliesTook.add(supplies);
+		restOfTheTickTook.add(Math.max(0, tickTook.last() - usable - toPutOn - openRows - supplies));
+		show.accept("Route's tick in parts", "usable " + usableTook.in("µs") + "; toPutOn " + toPutOnTook.in("µs") + "; openRows "
+			+ openRowsTook.in("µs") + "; Supplies " + suppliesTook.in("µs") + "; the rest, worked out " + restOfTheTickTook.in("µs"));
 	}
 
 	/** Refuses the first row of the held route whose name holds the typed text, as the guide will for a move the game refused. */
@@ -222,6 +307,11 @@ class RouteLines
 			slowest = Math.max(slowest, time);
 			sum += time;
 			count++;
+		}
+
+		synchronized long last()
+		{
+			return last;
 		}
 
 		synchronized void reset()
