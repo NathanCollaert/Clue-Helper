@@ -173,13 +173,13 @@ public class Routes
 	Question questionOf(Area area, Condition stepNeeds, PlayerState player)
 	{
 		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
-		boolean bankUsed = usesTheBank(player);
-		if (!isJudgedFor(asJudged, player, stepNeeds, bankUsed))
+		Settings settings = new Settings(usesTheBank(player), config.allowedSpellbookChanges());
+		if (!isJudgedFor(asJudged, player, stepNeeds, settings))
 		{
-			judged = judge(player, asJudged, stepNeeds, bankUsed);
+			judged = judge(player, asJudged, stepNeeds, settings);
 		}
 		Question read = new Question(area, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
-			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages()), config.saveConsumables());
+			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages(), transports.usesTakenByVar(player)), config.saveConsumables());
 		for (Transport row : refused)
 		{
 			read = read.without(row);
@@ -192,16 +192,16 @@ public class Routes
 	 * what the step's own items need from the bank. Once only where the bank is not used. A judging made before the
 	 * catalog is read keeps no player, so the next tick judges again.
 	 */
-	private Judged judge(PlayerState player, PlayerState asJudged, Condition stepNeeds, boolean bankUsed)
+	private Judged judge(PlayerState player, PlayerState asJudged, Condition stepNeeds, Settings settings)
 	{
 		log.debug("Rows and teleports judged");
 		boolean catalogRead = transports.isLoaded();
 		List<Condition> leavesReadingANumber = leavesReadingANumber(stepNeeds);
 		List<Boolean> verdicts = evaluator.verdicts(leavesReadingANumber, player);
-		CanUse now = canUse(player);
-		if (!bankUsed)
+		CanUse now = canUse(player, settings.getSpellbookChanges());
+		if (!settings.isBankUsed())
 		{
-			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, now, null, null, Map.of());
+			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of());
 		}
 		List<Bank> banks = transports.openBanks(player);
 		// One judging serves every bank: what works at the deepest of them works at the others.
@@ -213,24 +213,25 @@ public class Routes
 			.orElse(0);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
 		PlayerState afterTheBank = evaluator.atWildernessLevel(player.carryingAll(storages.values()), deepestBank);
-		CanUse then = canUse(afterTheBank);
+		CanUse then = canUse(afterTheBank, settings.getSpellbookChanges());
 		// A row was judged with what is carried taken as worn, so what it lacks is looked for the same way.
 		PlayerState wearing = player.withCarriedWorn();
 		PlayerState wearingAfterTheBank = afterTheBank.withCarriedWorn();
 		AfterTheBank whatTheBankGives = new AfterTheBank(then, banks, toTake(now, then, wearing, wearingAfterTheBank, storages.values()),
 			forTheStep(stepNeeds, player, wearingAfterTheBank, storages.values()));
-		return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, now, whatTheBankGives, afterTheBank, storages);
+		return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, whatTheBankGives, afterTheBank,
+			storages);
 	}
 
 	/**
 	 * The last judging holds for a player at its Wilderness level, at the same step, whose levels and vars give every
-	 * leaf that reads one the same verdict, and while the bank is used as it was.
+	 * leaf that reads one the same verdict, and while the settings are as they were.
 	 */
-	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds, boolean bankUsed)
+	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds, Settings settings)
 	{
 		return judged != null && asJudged.equals(judged.getPlayer()) && Objects.equals(stepNeeds, judged.getStepNeeds())
 			&& evaluator.verdicts(judged.getLeavesReadingANumber(), player).equals(judged.getVerdicts())
-			&& bankUsed == (judged.getAfterTheBank() != null);
+			&& settings.equals(judged.getSettings());
 	}
 
 	/** The setting, read on the client thread into the question so a search never sees it change. An ultimate ironman has no bank to use. */
@@ -247,9 +248,9 @@ public class Routes
 			: evaluator.leavesReadingANumber(Stream.concat(transports.conditions(), Stream.ofNullable(stepNeeds)));
 	}
 
-	private CanUse canUse(PlayerState player)
+	private CanUse canUse(PlayerState player, ClueHelperConfig.SpellbookChanges allowed)
 	{
-		List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player).stream()
+		List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player, allowed).stream()
 			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
 			.collect(Collectors.toList());
 		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player));
@@ -626,6 +627,15 @@ public class Routes
 		}
 	}
 
+	/** The settings a judging is made with, read on the client thread so a search never sees one change. */
+	@Value
+	static class Settings
+	{
+		/** The setting is on and the account has a bank. */
+		boolean bankUsed;
+		ClueHelperConfig.SpellbookChanges spellbookChanges;
+	}
+
 	/** What the rows and teleports were judged for, and what the judging gave. */
 	@Value
 	static class Judged
@@ -637,6 +647,7 @@ public class Routes
 		List<Boolean> verdicts;
 		/** What the step asks, for its own items. Null where it asks nothing. */
 		Condition stepNeeds;
+		Settings settings;
 		CanUse now;
 		/** Null where the bank is not used, and so is the player after it. */
 		AfterTheBank afterTheBank;

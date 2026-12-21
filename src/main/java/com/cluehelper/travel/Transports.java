@@ -1,5 +1,6 @@
 package com.cluehelper.travel;
 
+import com.cluehelper.ClueHelperConfig.SpellbookChanges;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.*;
@@ -18,6 +19,7 @@ public class Transports
 	private static final String TRANSPORTS_FILE = "transports";
 	private static final String CROSSINGS_FILE = "crossings";
 	private static final String BANKS_FILE = "banks";
+	private static final String CHANGES_FILE = "spellbook-changes";
 	/** The Wilderness levels a teleport can ask for, the deepest first. */
 	private static final int[] WILDERNESS_LEVELS = {30, 20, 0};
 	private static final int NOWHERE = -1;
@@ -42,6 +44,11 @@ public class Transports
 
 	volatile List<Bank> banks = List.of();
 
+	volatile List<SpellbookChange> changes = List.of();
+
+	/** For each spell cast from anywhere, the teleport that makes a change to its spellbook and then casts it, by the change. */
+	volatile Map<Transport, Map<SpellbookChange, Transport>> afterAChange = Map.of();
+
 	/** Set once every list above is read: until then a judging is made from part of the catalog, or none of it. */
 	@Getter
 	volatile boolean loaded;
@@ -57,6 +64,12 @@ public class Transports
 				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
 				.collect(Collectors.toList());
 			banks = bakedFile.load(BANKS_FILE, Bank.class);
+			changes = bakedFile.load(CHANGES_FILE, SpellbookChange.class);
+			afterAChange = all.stream()
+				.filter(spell -> spell.getSpellbook() != null && spell.getStart() == null)
+				.collect(Collectors.toMap(spell -> spell, spell -> changes.stream()
+					.filter(change -> change.getGives() == spell.getSpellbook())
+					.collect(Collectors.toMap(change -> change, change -> change.before(spell)))));
 			loaded = true;
 		});
 	}
@@ -85,31 +98,73 @@ public class Transports
 		return banks.stream().filter(bank -> holds(bank.getNeeds(), player)).collect(Collectors.toList());
 	}
 
-	/** What every loaded row, crossing and bank asks, and the spellbook each spell is on: all a judging reads of them. */
+	/**
+	 * What every loaded row, crossing, bank and spellbook change asks, and the spellbook each spell is on: all a judging
+	 * reads of them.
+	 */
 	public Stream<Condition> conditions()
 	{
 		Stream<Condition> spellbooks = all.stream().map(Transport::getSpellbook).filter(Objects::nonNull).distinct().map(Transports::onTheBook);
 		Stream<Condition> needs = Stream.concat(all.stream(), crossings.stream()).map(Transport::getNeeds);
-		return Stream.of(needs, banks.stream().map(Bank::getNeeds), spellbooks).flatMap(conditions -> conditions).filter(Objects::nonNull);
+		return Stream.of(needs, banks.stream().map(Bank::getNeeds), changes.stream().map(SpellbookChange::getNeeds), spellbooks)
+			.flatMap(conditions -> conditions)
+			.filter(Objects::nonNull);
+	}
+
+	/**
+	 * The value now of each var that counts the uses taken of a spellbook change. On the client thread, for what pays a
+	 * route on the search's thread, which may not read a varbit.
+	 */
+	public Map<Condition.Var, Integer> usesTakenByVar(PlayerState player)
+	{
+		return changes.stream()
+			.map(SpellbookChange::getCharge)
+			.filter(Objects::nonNull)
+			.map(Transport.Charge::getCountedBy)
+			.distinct()
+			.collect(Collectors.toMap(counter -> counter,
+				counter -> counter.isVarp() ? player.varp(counter.getId()) : player.varbit(counter.getId())));
 	}
 
 	/**
 	 * Every transport whose needs hold with what is carried taken as worn, wherever it starts, and every teleport from
-	 * anywhere that fails only because the player stands too deep in the Wilderness. None until the catalog is loaded.
+	 * anywhere that fails only because the player stands too deep in the Wilderness. Then, for each spell among them
+	 * that is of another spellbook than the player's, the teleport that changes to its spellbook first, by every change
+	 * that is allowed and whose needs hold: each change is judged once, and such a teleport never as a row. None until
+	 * the catalog is loaded.
 	 */
-	public List<Usable> usable(PlayerState player)
+	public List<Usable> usable(PlayerState player, SpellbookChanges allowed)
 	{
 		PlayerState wearing = player.withCarriedWorn();
-		return all.stream()
+		List<Usable> usable = all.stream()
 			.map(transport -> new Usable(transport, isOnPlayersSpellbook(transport, player),
 				deepestWildernessOf(transport, wearing), evaluator.wildernessLevelOf(transport.getLanding().aTile())))
-			.filter(usable -> usable.getWildernessAtMost() != NOWHERE)
+			.filter(row -> row.getWildernessAtMost() != NOWHERE)
 			.collect(Collectors.toList());
+		List<SpellbookChange> open = changes.stream()
+			.filter(change -> isAllowed(change, allowed) && holds(change.getNeeds(), wearing))
+			.collect(Collectors.toList());
+		List<Usable> afterAnOpenChange = usable.stream()
+			.filter(spell -> !spell.isOnPlayersSpellbook())
+			.flatMap(spell -> open.stream()
+				.map(afterAChange.getOrDefault(spell.getTransport(), Map.of())::get)
+				.filter(Objects::nonNull)
+				// A change works at least to level 35 of the Wilderness, so how deep the two work is how deep the spell does.
+				.map(changeThenSpell -> new Usable(changeThenSpell, true, spell.getWildernessAtMost(), spell.getLandsAtWilderness())))
+			.collect(Collectors.toList());
+		usable.addAll(afterAnOpenChange);
+		return usable;
+	}
+
+	private static boolean isAllowed(SpellbookChange change, SpellbookChanges allowed)
+	{
+		return allowed == SpellbookChanges.ALL || allowed == SpellbookChanges.SPELLBOOK_SWAP && change.isForOneCast();
 	}
 
 	/**
 	 * What the player carries and has to put on before a row can be used, for each row that is open only once it is
-	 * worn. A row that lacks anything else may be among them; it is open to no one, so nothing asks for it.
+	 * worn. A row that lacks anything else may be among them; it is open to no one, so nothing asks for it. A spell
+	 * cast after a spellbook change asks what the spell alone does.
 	 */
 	public Map<Transport, List<Integer>> toPutOn(PlayerState player)
 	{
@@ -124,6 +179,8 @@ public class Transports
 			if (!carriedOfWhatIsMissing.isEmpty())
 			{
 				toPutOn.put(row, carriedOfWhatIsMissing);
+				afterAChange.getOrDefault(row, Map.of()).values()
+					.forEach(changeThenSpell -> toPutOn.put(changeThenSpell, carriedOfWhatIsMissing));
 			}
 		}
 		return toPutOn;
@@ -183,7 +240,10 @@ public class Transports
 	public static class Usable
 	{
 		Transport transport;
-		/** False for a spell of another book than the player's: its other needs hold, the book has to be changed. */
+		/**
+		 * False for a spell of another book than the player's: its other needs hold, the book has to be changed. True
+		 * for a spell cast after a spellbook change, which is that change.
+		 */
 		boolean onPlayersSpellbook;
 		/** The deepest Wilderness level it can be used at: the player's own level, or a shallower one to walk to first. */
 		int wildernessAtMost;

@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
@@ -73,6 +74,8 @@ public class RoutesAgainstTheJudgeTest
 	private static final Path FOUND_DIFFERENCES = Path.of("build", "judge-differences-routes.tsv");
 	private static final String WALK = "WALK";
 	private static final String TELEPORT = "TELEPORT";
+	private static final String TELEPORT_AFTER_A_SWAP = "SWAP_TELEPORT";
+	private static final String SPELLBOOK_CHANGE = "SPELLBOOK_CHANGE";
 	private static final String WILDERNESS_EXIT = "WILDERNESS_EXIT";
 	private static final String BANK = "BANK";
 	private static final String WITH_THE_BANK = "with the bank: ";
@@ -98,13 +101,15 @@ public class RoutesAgainstTheJudgeTest
 		String aStart = "# A start is the tile nearest to the asked one that the judge can start a walk from. Times are the judge's own.";
 		List<String> withWhatIsCarried = new ArrayList<>(List.of(
 			"# The judge's route for each made-up account, step and start, with what the account carries and wears only:",
-			"# no bank stop, no change of book, nothing weighed for what a move uses up.",
+			"# no bank stop, nothing weighed for what a move uses up. An account on another spellbook than the standard one",
+			"# may change spellbook, the others may not.",
 			"# " + writtenBy, aStart, HEADING));
 		List<String> withTheBank = new ArrayList<>(List.of(
 			"# The judge's route for each made-up account, step and start, where it may also stop at a bank once and take",
 			"# what the account has banked or in its group storage: the quicker of that and the route with what is carried",
-			"# and worn. No change of book, nothing weighed for what a move uses up. A stop is a leg of the kind BANK, at the",
-			"# tile it is made on; the last cell is what is taken there, each as where from, the item and how many.",
+			"# and worn. Nothing weighed for what a move uses up. An account on another spellbook than the standard one may",
+			"# change spellbook, the others may not. A stop is a leg of the kind BANK, at the tile it is made on; the last",
+			"# cell is what is taken there, each as where from, the item and how many.",
 			"# " + writtenBy, aStart, HEADING_WITH_THE_BANK));
 		for (MadeUpAccount account : MadeUpAccount.all())
 		{
@@ -170,21 +175,14 @@ public class RoutesAgainstTheJudgeTest
 		routes.walks = loadedWalks();
 		routes.evaluator = new Evaluator();
 		routes.transports = UsableTransportsTest.loadedTransports();
-		routes.config = new ClueHelperConfig()
-		{
-		};
+		SettingsOfV2 settings = new SettingsOfV2(true);
+		routes.config = settings;
 		Routes withoutTheBankUsed = new Routes();
 		withoutTheBankUsed.walks = routes.walks;
 		withoutTheBankUsed.evaluator = routes.evaluator;
 		withoutTheBankUsed.transports = routes.transports;
-		withoutTheBankUsed.config = new ClueHelperConfig()
-		{
-			@Override
-			public boolean useTheBank()
-			{
-				return false;
-			}
-		};
+		SettingsOfV2 settingsWithoutTheBank = new SettingsOfV2(false);
+		withoutTheBankUsed.config = settingsWithoutTheBank;
 		// What an account can use at a start, and what a route can begin with there, are the same whatever the step: the
 		// judge never stops for a step's own items, so v2 is asked with none.
 		Map<String, Routes.Question> judgedByAccountAndTile = new HashMap<>();
@@ -199,6 +197,8 @@ public class RoutesAgainstTheJudgeTest
 			for (Case aCase : casesOfTheStep)
 			{
 				String accountAndTile = aCase.account + written(aCase.start);
+				settings.spellbookChanges = TheJudge.spellbookChangesFor(accountByName.get(aCase.account));
+				settingsWithoutTheBank.spellbookChanges = settings.spellbookChanges;
 				Routes.Question judged = judgedByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.questionOf(area, null, accountByName.get(aCase.account).playerStateAt(aCase.start)));
 				Routes.CanUse now = judged.getNow();
@@ -232,6 +232,26 @@ public class RoutesAgainstTheJudgeTest
 		notRead.removeAll(readDifferences());
 		assertEquals("Differences with the judge's routes that are not in " + READ_DIFFERENCES + "; every one found is in "
 			+ FOUND_DIFFERENCES.toAbsolutePath() + " and on " + PAGE.toAbsolutePath(), "", String.join("\n", notRead));
+	}
+
+	/** The settings v2 is asked with: the bank used or not, and the spellbook changes the judge is asked with for the account. */
+	@RequiredArgsConstructor
+	private static final class SettingsOfV2 implements ClueHelperConfig
+	{
+		private final boolean bankUsed;
+		private SpellbookChanges spellbookChanges = SpellbookChanges.OFF;
+
+		@Override
+		public boolean useTheBank()
+		{
+			return bankUsed;
+		}
+
+		@Override
+		public SpellbookChanges allowedSpellbookChanges()
+		{
+			return spellbookChanges;
+		}
 	}
 
 	private static Walks loadedWalks() throws InterruptedException
@@ -286,7 +306,10 @@ public class RoutesAgainstTheJudgeTest
 	 */
 	private OptionalInt onV2sTimes(TheJudge.Route ofTheJudge, Routes.Question asked, RouteSearch.Start start)
 	{
-		List<TheJudge.Leg> legs = ofTheJudge.getLegs();
+		// The judge's change by a cape is a leg of its own, made where the player stands: in v2 it is part of the teleport after it.
+		List<TheJudge.Leg> legs = ofTheJudge.getLegs().stream()
+			.filter(leg -> !leg.getKind().equals(SPELLBOOK_CHANGE))
+			.collect(Collectors.toList());
 		Optional<TheJudge.Leg> stop = stopOf(ofTheJudge);
 		WalkCosts toTheStep = routes.walks.costsTo(asked.getArea(), asked.getNow().getRows()).orElseThrow();
 		if (stop.isEmpty())
@@ -320,7 +343,7 @@ public class RoutesAgainstTheJudgeTest
 	 */
 	private OptionalInt ofTheWayToBegin(List<TheJudge.Leg> legs, List<RouteSearch.FirstMove> waysOfV2, ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
 	{
-		List<TheJudge.Leg> moves = legs.stream().filter(leg -> leg.getKind().equals(TELEPORT)).collect(Collectors.toList());
+		List<TheJudge.Leg> moves = legs.stream().filter(RoutesAgainstTheJudgeTest::isATeleport).collect(Collectors.toList());
 		if (!moves.isEmpty())
 		{
 			TheJudge.Leg first = moves.get(0);
@@ -357,6 +380,12 @@ public class RoutesAgainstTheJudgeTest
 		return costsToTheJudgesBank;
 	}
 
+	/** A spell the judge casts after Spellbook Swap is one leg, as v2's teleport after a spellbook change is one row. */
+	private static boolean isATeleport(TheJudge.Leg leg)
+	{
+		return leg.getKind().equals(TELEPORT) || leg.getKind().equals(TELEPORT_AFTER_A_SWAP);
+	}
+
 	private static Optional<TheJudge.Leg> stopOf(TheJudge.Route ofTheJudge)
 	{
 		return ofTheJudge.getLegs().stream().filter(leg -> leg.getKind().equals(BANK)).findFirst();
@@ -376,7 +405,7 @@ public class RoutesAgainstTheJudgeTest
 			.map(stretch -> stretch.getTiles().get(1))
 			.collect(Collectors.toList());
 		// Every teleport of v2 is among the judge's moves in order: the judge's rides are moves too, v2's are not.
-		Iterator<TheJudge.Leg> movesOfTheJudge = ofTheJudge.getLegs().stream().filter(leg -> leg.getKind().equals(TELEPORT)).iterator();
+		Iterator<TheJudge.Leg> movesOfTheJudge = ofTheJudge.getLegs().stream().filter(RoutesAgainstTheJudgeTest::isATeleport).iterator();
 		boolean sameTeleports = landingsOfV2.stream().allMatch(landing ->
 		{
 			while (movesOfTheJudge.hasNext())

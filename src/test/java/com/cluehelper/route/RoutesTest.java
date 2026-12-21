@@ -11,6 +11,7 @@ import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
+import com.cluehelper.model.SpellbookChange;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
@@ -167,7 +168,7 @@ public class RoutesTest
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows),
-			null, new Supplies(player, null, Map.of()), SaveConsumables.OFF);
+			null, new Supplies(player, null, Map.of(), Map.of()), SaveConsumables.OFF);
 		return namesOf(routes.answerTo(asked, null).getRoute());
 	}
 
@@ -202,7 +203,7 @@ public class RoutesTest
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player)));
 		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true));
 		Routes.Question asked = new Routes.Question(AREA, IN_THE_FIRST_ROOM, now,
-			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages), SaveConsumables.OFF);
+			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
 	}
 
@@ -263,7 +264,7 @@ public class RoutesTest
 	@Test
 	public void aChargeCarriedPaysBeforeTheStopAndABankedOneAfterItSoAGloryIsUsedTwice()
 	{
-		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null);
+		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null);
 		Transport toTheBanksRoom = teleport("Glory to the bank's room", 104, ofAGlory);
 		Transport toTheGatesRoom = teleport("Glory to the gate's room", 103, ofAGlory);
 		Transport gate = crossing("Gate", 102, 108, 1, null);
@@ -280,6 +281,42 @@ public class RoutesTest
 		assertEquals("the second teleport cannot be paid after the stop either", List.of("Long way"), namesOf(withTheOneChargeOnly));
 	}
 
+	@Test
+	public void aSpellAfterASpellbookChangeIsTakenWhereItIsQuickerWithTheChangesTimeAndTheStopTakesOutWhatBothAsk()
+	{
+		Condition.Has aCape = new Condition.Has(List.of(ItemID.SKILLCAPE_MAGIC), null, 1, true, false);
+		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
+		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(107), null, Condition.builder().has(aLawRune).build(),
+			Transport.Spellbook.ANCIENT, 0, 1, List.of(aLawRune), null, 0);
+		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, Condition.builder().has(aCape).build(), 3, null, null, 0, false)
+			.before(spell);
+		Map<Integer, Integer> capeAndRune = Map.of(ItemID.SKILLCAPE_MAGIC, 1, ItemID.LAWRUNE, 1);
+		Bank bank = bankAt("Bank", 101);
+		PlayerState withNothing = playerCarrying(NOTHING);
+		Map<Integer, Condition.Has> toTakeForIt = evaluator.toTake(capeThenSpell.getNeeds(), withNothing,
+			playerCarrying(capeAndRune), List.of(new Remembered.Seen(capeAndRune, 0)));
+
+		Route quicker = routeFrom(100, List.of(crossing("Long way", 101, 107, 4, null)), List.of(), List.of(capeThenSpell), List.of(capeThenSpell),
+			List.of(), Map.of(), capeAndRune, NOTHING);
+		Route slower = routeFrom(100, List.of(crossing("Long way", 101, 107, 3, null)), List.of(), List.of(capeThenSpell), List.of(capeThenSpell),
+			List.of(), Map.of(), capeAndRune, NOTHING);
+		Route afterAStop = routeFrom(100, List.of(crossing("Long way", 101, 107, 20, null)), List.of(), List.of(), List.of(capeThenSpell),
+			List.of(bank), Map.of(capeThenSpell, toTakeForIt), NOTHING, capeAndRune);
+
+		assertEquals(List.of("Cape, then Spell"), namesOf(quicker));
+		assertEquals("three ticks for the change, one for the spell and a step", 6 + 2 + 1, quicker.halfTicks());
+		assertEquals("the spell alone would be quicker than the long way, the change before it makes it slower", List.of("Long way"), namesOf(slower));
+		assertEquals(List.of("Cape, then Spell"), namesOf(afterAStop));
+		assertEquals(Set.of(new Route.Withdrawal(ItemID.SKILLCAPE_MAGIC, 1, Remembered.Storage.BANK),
+				new Route.Withdrawal(ItemID.LAWRUNE, 1, Remembered.Storage.BANK)),
+			Set.copyOf(afterAStop.getStop().getWithdrawals()));
+	}
+
+	private static PlayerState playerCarrying(Map<Integer, Integer> carried)
+	{
+		return MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
+	}
+
 	/**
 	 * The route to the last room for a player who can use some crossings and teleports now and more after a stop at
 	 * a bank, as a judging would have found. The bank holds what is banked and the item the rows it opens ask.
@@ -289,7 +326,7 @@ public class RoutesTest
 		Map<Integer, Integer> banked)
 	{
 		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
-		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
+		PlayerState player = playerCarrying(carried);
 		Map<Integer, Integer> inTheBank = new HashMap<>(banked);
 		inTheBank.put(A_BANKED_ITEM, 1);
 		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(inTheBank, 0));
@@ -297,7 +334,7 @@ public class RoutesTest
 		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), OpenRows.of(List.of(), crossings, crossingsOpenNow::contains));
 		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), OpenRows.of(List.of(), crossings, row -> true));
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
-			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages), SaveConsumables.OFF);
+			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
 	}
 

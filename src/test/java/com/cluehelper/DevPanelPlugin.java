@@ -510,7 +510,8 @@ public class DevPanelPlugin extends Plugin
 	private void showUsableTransports(PlayerState state)
 	{
 		long before = System.nanoTime();
-		List<Transports.Usable> usable = mainPlugin().getInjector().getInstance(Transports.class).usable(state);
+		List<Transports.Usable> usable = mainPlugin().getInjector().getInstance(Transports.class)
+			.usable(state, mainPlugin().getInjector().getInstance(ClueHelperConfig.class).allowedSpellbookChanges());
 		long micros = (System.nanoTime() - before) / NANOS_PER_MICRO;
 		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
 		panel.show("Judging every transport", micros + " µs this tick, " + slowestJudgingMicros + " µs at the slowest");

@@ -240,7 +240,8 @@ class RouteLines
 		String words = route == null ? "none: " + answer.getWhyNone() : inWords(route);
 		show.accept("Route", words);
 		show.accept("Route uses up", route == null ? "nothing" : mainPlugin.getInstance(PlayerReader.class).state()
-			.map(player -> usedUpInWords(route, new Supplies(player, null, Map.of()))).orElse("no player"));
+			.map(player -> usedUpInWords(route, new Supplies(player, null, Map.of(), mainPlugin.getInstance(Transports.class).usesTakenByVar(player))))
+			.orElse("no player"));
 		walkCostOverlay.showRoute(Optional.ofNullable(route));
 		long handedOver = System.nanoTime();
 		executor.execute(() -> clientThread.invokeLater(() -> handBack.add((System.nanoTime() - handedOver) / NANOS_PER_MICRO)));
@@ -282,10 +283,11 @@ class RouteLines
 		Transports transports = mainPlugin.getInstance(Transports.class);
 		Evaluator evaluator = mainPlugin.getInstance(Evaluator.class);
 		PlayerState state = player.get();
-		long usable = timed(usableTook, () -> transports.usable(state));
+		ClueHelperConfig.SpellbookChanges allowed = mainPlugin.getInstance(ClueHelperConfig.class).allowedSpellbookChanges();
+		long usable = timed(usableTook, () -> transports.usable(state, allowed));
 		long toPutOn = timed(toPutOnTook, () -> transports.toPutOn(state));
 		long openRows = timed(openRowsTook, () -> transports.openRows(state));
-		long supplies = timed(suppliesTook, () -> new Supplies(state, null, Map.of()));
+		long supplies = timed(suppliesTook, () -> new Supplies(state, null, Map.of(), transports.usesTakenByVar(state)));
 		long secondJudging = 0;
 		if (evaluator.hasStorage(state, Remembered.Storage.BANK))
 		{
@@ -295,10 +297,10 @@ class RouteLines
 			secondJudging += timed(carryingAllTook, () -> afterTheBank.set(state.carryingAll(storages)));
 			AtomicReference<List<Transports.Usable>> usableThen = new AtomicReference<>();
 			AtomicReference<OpenRows> rowsThen = new AtomicReference<>();
-			secondJudging += timed(usableAfterTheBankTook, () -> usableThen.set(transports.usable(afterTheBank.get())));
+			secondJudging += timed(usableAfterTheBankTook, () -> usableThen.set(transports.usable(afterTheBank.get(), allowed)));
 			secondJudging += timed(toPutOnAfterTheBankTook, () -> transports.toPutOn(afterTheBank.get()));
 			secondJudging += timed(openRowsAfterTheBankTook, () -> rowsThen.set(transports.openRows(afterTheBank.get())));
-			Set<Transport> teleportsNow = transports.usable(state).stream().map(Transports.Usable::getTransport).collect(Collectors.toSet());
+			Set<Transport> teleportsNow = transports.usable(state, allowed).stream().map(Transports.Usable::getTransport).collect(Collectors.toSet());
 			OpenRows rowsNow = transports.openRows(state);
 			PlayerState wearing = state.withCarriedWorn();
 			PlayerState wearingAfterTheBank = afterTheBank.get().withCarriedWorn();
@@ -397,16 +399,16 @@ class RouteLines
 			return Optional.empty();
 		}
 		Transports transports = mainPlugin.getInstance(Transports.class);
-		List<Transports.Usable> teleports = transports.usable(player.get()).stream()
+		ClueHelperConfig config = mainPlugin.getInstance(ClueHelperConfig.class);
+		List<Transports.Usable> teleports = transports.usable(player.get(), config.allowedSpellbookChanges()).stream()
 			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
 			.collect(Collectors.toList());
 		OpenRows rows = transports.openRows(player.get());
 		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);
-		ClueHelperConfig config = mainPlugin.getInstance(ClueHelperConfig.class);
 		ClueHelperConfig.SaveConsumables saving = config.saveConsumables();
-		Supplies supplies = new Supplies(player.get(), null, Map.of());
+		Supplies supplies = new Supplies(player.get(), null, Map.of(), transports.usesTakenByVar(player.get()));
 		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
 		{
@@ -416,7 +418,8 @@ class RouteLines
 			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "
 				+ (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms");
 			List<RouteSearch.FirstMove> ranked = costs.map(reached -> RouteSearch.firstMoves(start, reached, feeOf)).orElse(List.of());
-			show.accept("Route's rank", "Save consumables is " + saving + "; Use the bank is " + (config.useTheBank() ? "on" : "off") + (ranked.isEmpty() ? "" : "; best before anything is counted: "
+			show.accept("Route's rank", "Save consumables is " + saving + "; Use the bank is " + (config.useTheBank() ? "on" : "off")
+				+ "; Spellbook changes is " + config.allowedSpellbookChanges() + (ranked.isEmpty() ? "" : "; best before anything is counted: "
 				+ inWords(ranked.get(0))));
 			if (teleportsBefore != null && !ranked.isEmpty())
 			{

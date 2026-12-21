@@ -6,6 +6,7 @@ import com.cluehelper.ClueHelperConfig.SaveConsumables;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
+import com.cluehelper.model.SpellbookChange;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
@@ -18,16 +19,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import org.junit.Test;
 
 public class SuppliesTest
 {
 	private static final int FEE_OF_JEWELLERY = 3;
 	private static final Transport.Charge OF_A_GLORY = new Transport.Charge(
-		Map.of(ItemID.AMULET_OF_GLORY_1, 1, ItemID.AMULET_OF_GLORY_4, 4), null);
+		Map.of(ItemID.AMULET_OF_GLORY_1, 1, ItemID.AMULET_OF_GLORY_4, 4), null, null);
 	private static final Transport GLORY_TO_EDGEVILLE = teleport("Amulet of glory: Edgeville", null, OF_A_GLORY);
 	private static final Transport GLORY_TO_DRAYNOR = teleport("Amulet of glory: Draynor", null, OF_A_GLORY);
-	private static final Transport CHRONICLE = teleport("Chronicle", null, new Transport.Charge(null, "chronicle charges"));
+	private static final Transport CHRONICLE = teleport("Chronicle", null, new Transport.Charge(null, "chronicle charges", null));
 	private static final Transport A_SPELL = teleport("A spell", List.of(
 		new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false),
 		new Condition.Has(List.of(ItemID.AIRRUNE, ItemID.DUSTRUNE), "air rune", 3, false, false)), null);
@@ -97,7 +99,37 @@ public class SuppliesTest
 
 		assertEquals(Set.of(ItemID.BH_RUNE_POUCH), toTake.keySet());
 		assertEquals(List.of(new Route.Withdrawal(ItemID.BH_RUNE_POUCH, 1, Remembered.Storage.BANK)),
-			new Supplies(player, afterTakingAll, storages).toWithdraw(List.of(), List.of(A_SPELL), afterTheBank(Map.of(A_SPELL, toTake))));
+			new Supplies(player, afterTakingAll, storages, Map.of()).toWithdraw(List.of(), List.of(A_SPELL), afterTheBank(Map.of(A_SPELL, toTake))));
+	}
+
+	@Test
+	public void aSpellAfterASpellbookChangePaysBothPartsSoTheListTakesTheSecondLawRuneAndACapesChangesAreCounted()
+	{
+		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
+		Condition aLawRuneCarried = Condition.builder().has(aLawRune).build();
+		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(100), null, aLawRuneCarried, Transport.Spellbook.STANDARD,
+			0, 1, List.of(aLawRune), null, FEE_OF_JEWELLERY);
+		Transport swapThenSpell = new SpellbookChange("Swap", Transport.Spellbook.STANDARD, aLawRuneCarried, 4, List.of(aLawRune), null, 0, true)
+			.before(spell);
+		Condition.Var fewerThanFiveChanges = new Condition.Var(false, VarbitID.SB_SWAP_CHECK, Condition.Var.Test.BELOW, 5);
+		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.STANDARD, Condition.builder().var(fewerThanFiveChanges).build(),
+			3, null, new Transport.Charge(null, null, fewerThanFiveChanges), 0, false).before(spell);
+		Supplies withFourChangesUsed = new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
+			.carried(Map.of(ItemID.LAWRUNE, 2))
+			.varbits(id ->
+			{
+				throw new AssertionError("a search pays off the client thread, where a varbit cannot be read");
+			})
+			.build(), null, Map.of(), Map.of(fewerThanFiveChanges, 4));
+
+		assertEquals("each part holds with one law rune, the two do not", Optional.of(new Supplies.Unpaid(swapThenSpell, false)),
+			carrying(Map.of(ItemID.LAWRUNE, 1)).firstUnpaid(routeOf(swapThenSpell)));
+		assertEquals(Optional.empty(), carrying(Map.of(ItemID.LAWRUNE, 2)).firstUnpaid(routeOf(swapThenSpell)));
+		assertEquals(List.of(new Route.Withdrawal(ItemID.LAWRUNE, 1, Remembered.Storage.BANK)),
+			withStorages(Map.of(ItemID.LAWRUNE, 1), Map.of(ItemID.LAWRUNE, 10), Map.of())
+				.toWithdraw(List.of(), List.of(swapThenSpell), afterTheBank(Map.of())));
+		assertEquals("five changes a day less the four the varbit counts", 1, withFourChangesUsed.usesLeft(capeThenSpell));
+		assertEquals(Optional.of(new Supplies.Unpaid(capeThenSpell, false)), withFourChangesUsed.firstUnpaid(routeOf(capeThenSpell, capeThenSpell)));
 	}
 
 	private static Supplies withStorages(Map<Integer, Integer> carried, Map<Integer, Integer> banked, Map<Integer, Integer> inTheGroupStorage)
@@ -106,7 +138,7 @@ public class SuppliesTest
 		Map<Remembered.Storage, Remembered.Seen> storages = new EnumMap<>(Remembered.Storage.class);
 		storages.put(Remembered.Storage.BANK, new Remembered.Seen(banked, 0));
 		storages.put(Remembered.Storage.GROUP_STORAGE, new Remembered.Seen(inTheGroupStorage, 0));
-		return new Supplies(player, player.carryingAll(storages.values()), storages);
+		return new Supplies(player, player.carryingAll(storages.values()), storages, Map.of());
 	}
 
 	private static Routes.AfterTheBank afterTheBank(Map<Transport, Map<Integer, Condition.Has>> toTake)
@@ -116,14 +148,14 @@ public class SuppliesTest
 
 	private static Supplies carrying(Map<Integer, Integer> items)
 	{
-		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build(), null, Map.of());
+		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build(), null, Map.of(), Map.of());
 	}
 
 	private static Supplies remembering(String name, int count)
 	{
 		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
 			.remembered(Map.of(name, new Remembered.Value(count, Remembered.Life.UNTIL_NEXT_CHECKED, 0)))
-			.build(), null, Map.of());
+			.build(), null, Map.of(), Map.of());
 	}
 
 	private static Route routeOf(Transport... moves)

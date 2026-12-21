@@ -38,6 +38,8 @@ public class Transport
 		Map<Integer, Integer> usesByItem;
 		/** The name its count is remembered by. Null where nothing counts it. */
 		String countedAs;
+		/** The var that counts the uses taken, with the number it stays below: "varbit 4816 < 5" leaves five less the var. Null where no var counts them. */
+		Condition.Var countedBy;
 	}
 
 	public enum Spellbook

@@ -27,6 +27,9 @@ public class Supplies
 	/** What can be taken out at a bank, the bank first. Empty where the bank is not used. */
 	Map<Remembered.Storage, Remembered.Seen> storages;
 
+	/** The value of each var that counts a charge's uses taken. Read on the client thread: a search may not read a varbit. */
+	Map<Condition.Var, Integer> usesTakenByVar;
+
 	/** The first row of a route, in the order taken, that what is left by then cannot pay. Empty where every row is paid. */
 	public Optional<Unpaid> firstUnpaid(Route route)
 	{
@@ -73,8 +76,9 @@ public class Supplies
 
 	/**
 	 * What to take out at a stop between some rows. The rows before it are paid by what is carried and worn. For
-	 * each row after it, in order: what its needs lack, then what it spends beyond what is left by then. Then the
-	 * step's own items. Each amount is taken from the bank as far as it holds it, and the rest from the group storage.
+	 * each row after it, in order: what its needs lack, then what it spends beyond what is left by then, each thing
+	 * paid before the next is weighed, so two that are the same rune take the sum. Then the step's own items. Each
+	 * amount is taken from the bank as far as it holds it, and the rest from the group storage.
 	 */
 	public List<Route.Withdrawal> toWithdraw(List<Transport> rowsBefore, List<Transport> rowsAfter, Routes.AfterTheBank whatTheBankGives)
 	{
@@ -84,8 +88,11 @@ public class Supplies
 		for (Transport row : rowsAfter)
 		{
 			whatTheBankGives.getToTake().getOrDefault(row, Map.of()).forEach((kind, need) -> takeWhatIsLacking(kind, need, taken, usesTaken));
-			spentBy(row).forEach(spent -> takeWhatIsShort(spent, taken, usesTaken));
-			pays(row, carrying(taken), usesTaken);
+			spentBy(row).forEach(spent ->
+			{
+				takeWhatIsShort(spent, taken, usesTaken);
+				pays(spent, carrying(taken), usesTaken);
+			});
 		}
 		whatTheBankGives.getForTheStep().forEach((kind, need) -> takeWhatIsLacking(kind, need, taken, usesTaken));
 		return withdrawalsOf(taken);
@@ -118,7 +125,7 @@ public class Supplies
 	}
 
 	/** What a payer has left of something spent, after what the rows before took. */
-	private static int left(Spent spent, PlayerState payer, Map<Object, Integer> usesTaken)
+	private int left(Spent spent, PlayerState payer, Map<Object, Integer> usesTaken)
 	{
 		return spent.getUsesBySource().entrySet().stream()
 			.mapToInt(source -> usesAtTheStart(source, payer) - usesTaken.getOrDefault(source.getKey(), 0))
@@ -153,7 +160,7 @@ public class Supplies
 	/** These supplies for the rows after a bank stop: what a row costs there goes by what the bank holds too. */
 	public Supplies afterTheStop()
 	{
-		return new Supplies(afterTheBank, afterTheBank, storages);
+		return new Supplies(afterTheBank, afterTheBank, storages, usesTakenByVar);
 	}
 
 	/** How often the player can still use a row, by the scarcest thing it spends. */
@@ -175,22 +182,27 @@ public class Supplies
 	}
 
 	/** Takes what a row spends from what its payer has left after what the rows before it took, as far as it can be paid. */
-	private static boolean pays(Transport row, PlayerState payer, Map<Object, Integer> usesTaken)
+	private boolean pays(Transport row, PlayerState payer, Map<Object, Integer> usesTaken)
 	{
 		boolean paid = true;
 		for (Spent spent : spentBy(row).collect(Collectors.toList()))
 		{
-			int stillToTake = isMetAnotherWay(spent, payer) ? 0 : spent.getUses();
-			for (Map.Entry<?, Integer> source : spent.getUsesBySource().entrySet())
-			{
-				int left = usesAtTheStart(source, payer) - usesTaken.getOrDefault(source.getKey(), 0);
-				int taken = Math.min(left, stillToTake);
-				usesTaken.merge(source.getKey(), taken, Integer::sum);
-				stillToTake -= taken;
-			}
-			paid &= stillToTake == 0;
+			paid &= pays(spent, payer, usesTaken);
 		}
 		return paid;
+	}
+
+	private boolean pays(Spent spent, PlayerState payer, Map<Object, Integer> usesTaken)
+	{
+		int stillToTake = isMetAnotherWay(spent, payer) ? 0 : spent.getUses();
+		for (Map.Entry<?, Integer> source : spent.getUsesBySource().entrySet())
+		{
+			int left = usesAtTheStart(source, payer) - usesTaken.getOrDefault(source.getKey(), 0);
+			int taken = Math.min(left, stillToTake);
+			usesTaken.merge(source.getKey(), taken, Integer::sum);
+			stillToTake -= taken;
+		}
+		return stillToTake == 0;
 	}
 
 	/** What the bank holds counts too; what the player has now says whether the row's needs held another way. */
@@ -203,22 +215,26 @@ public class Supplies
 	 * A row was judged open by itself. Where its payer has too little of something it spends, its needs held another
 	 * way, such as a worn staff for a spell's runes, and nothing is taken.
 	 */
-	private static boolean isMetAnotherWay(Spent spent, PlayerState payer)
+	private boolean isMetAnotherWay(Spent spent, PlayerState payer)
 	{
 		return usesAtTheStart(spent, payer) < spent.getUses();
 	}
 
-	private static int usesAtTheStart(Spent spent, PlayerState payer)
+	private int usesAtTheStart(Spent spent, PlayerState payer)
 	{
 		return spent.getUsesBySource().entrySet().stream().mapToInt(source -> usesAtTheStart(source, payer)).sum();
 	}
 
-	private static int usesAtTheStart(Map.Entry<?, Integer> source, PlayerState payer)
+	private int usesAtTheStart(Map.Entry<?, Integer> source, PlayerState payer)
 	{
 		if (source.getKey() instanceof String)
 		{
 			Remembered.Value counted = payer.getRemembered().get(source.getKey());
 			return counted == null ? PLENTY : counted.getValue();
+		}
+		if (source.getKey() instanceof Condition.Var)
+		{
+			return ((Condition.Var) source.getKey()).getValue() - usesTakenByVar.get(source.getKey());
 		}
 		int held = payer.getCarried().getOrDefault(source.getKey(), 0) + payer.getWorn().getOrDefault(source.getKey(), 0);
 		return held * source.getValue();
@@ -238,7 +254,8 @@ public class Supplies
 		Transport.Charge charge = row.getCharge();
 		Map<?, Integer> usesOfTheCharge = charge == null ? null
 			: charge.getUsesByItem() != null ? charge.getUsesByItem()
-			: charge.getCountedAs() != null ? Map.of(charge.getCountedAs(), 1) : null;
+			: charge.getCountedAs() != null ? Map.of(charge.getCountedAs(), 1)
+			: charge.getCountedBy() != null ? Map.of(charge.getCountedBy(), 1) : null;
 		return usesOfTheCharge == null ? items : Stream.concat(items, Stream.of(new Spent(usesOfTheCharge, 1)));
 	}
 
@@ -251,7 +268,7 @@ public class Supplies
 	@Value
 	private static class Spent
 	{
-		/** An item, or the name a charge's count is remembered by, with the uses one of it holds. */
+		/** An item, the name a charge's count is remembered by, or the var that counts a charge's uses taken, with the uses one of it holds. */
 		Map<?, Integer> usesBySource;
 		int uses;
 	}

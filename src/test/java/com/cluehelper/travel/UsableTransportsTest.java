@@ -3,6 +3,7 @@ package com.cluehelper.travel;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
 
+import com.cluehelper.ClueHelperConfig.SpellbookChanges;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
@@ -13,6 +14,7 @@ import com.google.inject.Guice;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,8 +24,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import net.runelite.api.Quest;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
@@ -34,6 +38,9 @@ public class UsableTransportsTest
 	private static final Path FOUND_DIFFERENCES = Path.of("build", "judge-differences-transports.tsv");
 	private static final String EVERY_ACCOUNT = "-";
 	private static final String MINIGAME_TELEPORT = " minigame teleport";
+	private static final String ON_THE_ANCIENT_SPELLBOOK = "maxed, on the Ancient spellbook";
+	private static final String ON_THE_LUNAR_SPELLBOOK = "maxed, on the Lunar spellbook";
+	private static final String ON_THE_ARCEUUS_SPELLBOOK = "maxed, on the Arceuus spellbook";
 
 	@Test
 	public void differsFromTheJudgeOnlyWhereThatHasBeenRead() throws Exception
@@ -51,7 +58,7 @@ public class UsableTransportsTest
 		for (MadeUpAccount account : MadeUpAccount.all())
 		{
 			// The judge's yes leaves the spellbook out, so v2's is taken on any book.
-			List<Transport> usableToV2 = transports.usable(account.playerState()).stream()
+			List<Transport> usableToV2 = transports.usable(account.playerState(), SpellbookChanges.OFF).stream()
 				.map(Transports.Usable::getTransport)
 				.filter(transport -> transport.getStart() == null)
 				.collect(Collectors.toList());
@@ -60,8 +67,10 @@ public class UsableTransportsTest
 			for (Transport ofV2 : everyTeleportOfV2)
 			{
 				boolean theJudgeHasIt = everyTeleportOfTheJudge.stream().anyMatch(ofTheJudge -> isTheSame(ofV2, ofTheJudge));
-				// Rows of one name are ways to the same teleport, as an amulet of glory and the eternal one: one yes is a yes.
-				boolean v2SaysYes = usableToV2.stream().anyMatch(usable -> nameOf(usable).equals(nameOf(ofV2)));
+				// Rows of one name and landing are ways to the same teleport, as an amulet of glory and the eternal one: one yes
+				// is a yes. Two spellbooks have a spell of one name that lands elsewhere, as the Ape Atoll Teleport.
+				boolean v2SaysYes = usableToV2.stream()
+					.anyMatch(usable -> nameOf(usable).equals(nameOf(ofV2)) && usable.getLanding().equals(ofV2.getLanding()));
 				boolean theJudgeSaysYes = usableToTheJudge.stream().anyMatch(ofTheJudge -> isTheSame(ofV2, ofTheJudge));
 				if (!theJudgeHasIt)
 				{
@@ -98,7 +107,7 @@ public class UsableTransportsTest
 			.findFirst().orElseThrow()
 			.playerStateAt(new WorldPoint(3200, 3830, 0));
 
-		Map<String, Integer> deepestLevelByName = transports.usable(atLevel39).stream()
+		Map<String, Integer> deepestLevelByName = transports.usable(atLevel39, SpellbookChanges.OFF).stream()
 			.filter(usable -> usable.getTransport().getStart() == null)
 			.collect(Collectors.toMap(usable -> usable.getTransport().getName(), Transports.Usable::getWildernessAtMost, Math::max));
 		assertEquals("the ring of dueling works from level 20", Integer.valueOf(20), deepestLevelByName.get("Ring of dueling"));
@@ -109,6 +118,80 @@ public class UsableTransportsTest
 		List<Transport> rings = toPutOn.keySet().stream().filter(row -> row.getName().equals("Fairy ring")).collect(Collectors.toList());
 		assertEquals("every fairy ring asks the staff the account carries", false, rings.isEmpty());
 		assertEquals(List.of(ItemID.DRAMEN_STAFF), toPutOn.get(rings.get(0)));
+	}
+
+	@Test
+	public void onEachSpellbookTheSpellsSaidToBeOfThePlayersAreThatSpellbooksOnly() throws InterruptedException
+	{
+		Transports transports = loadedTransports();
+		Map<String, Transport.Spellbook> spellbookByAccount = Map.of("maxed", Transport.Spellbook.STANDARD,
+			ON_THE_ANCIENT_SPELLBOOK, Transport.Spellbook.ANCIENT, ON_THE_LUNAR_SPELLBOOK, Transport.Spellbook.LUNAR,
+			ON_THE_ARCEUUS_SPELLBOOK, Transport.Spellbook.ARCEUUS);
+
+		spellbookByAccount.forEach((account, spellbook) ->
+		{
+			List<Transports.Usable> spells = transports.usable(playerOf(account), SpellbookChanges.OFF).stream()
+				.filter(usable -> usable.getTransport().getSpellbook() != null)
+				.collect(Collectors.toList());
+			Set<Transport.Spellbook> saidToBeOfThePlayers = spellbooksOf(spells, true);
+			Set<Transport.Spellbook> saidToBeOfAnother = spellbooksOf(spells, false);
+
+			assertEquals(account, Set.of(spellbook), saidToBeOfThePlayers);
+			assertEquals(account + " has the runes of a spell of another spellbook", false, saidToBeOfAnother.isEmpty());
+			assertEquals(account, false, saidToBeOfAnother.contains(spellbook));
+		});
+	}
+
+	private static Set<Transport.Spellbook> spellbooksOf(List<Transports.Usable> spells, boolean ofThePlayers)
+	{
+		return spells.stream()
+			.filter(spell -> spell.isOnPlayersSpellbook() == ofThePlayers)
+			.map(spell -> spell.getTransport().getSpellbook())
+			.collect(Collectors.toSet());
+	}
+
+	@Test
+	public void aSpellAfterASpellbookChangeIsUsableOnlyWhereTheChangeIsOpenAllowedAndNeeded() throws InterruptedException
+	{
+		Transports transports = loadedTransports();
+		PlayerState onLunar = playerOf(ON_THE_LUNAR_SPELLBOOK);
+		PlayerState withAMagicCape = playerOf(ON_THE_ANCIENT_SPELLBOOK);
+		Set<Integer> withoutDreamMentor = new HashSet<>(onLunar.getFinishedQuests());
+		withoutDreamMentor.remove(Quest.DREAM_MENTOR.getId());
+		PlayerState fiveCapeChangesUsed = withAMagicCape.toBuilder()
+			.varbits(id -> id == VarbitID.SB_SWAP_CHECK ? 5 : id == VarbitID.SPELLBOOK ? 1 : 0)
+			.build();
+		String swapThenVarrock = "Spellbook Swap: Standard spellbook, then Varrock Teleport";
+		String capeThenVarrock = "Magic cape: Standard spellbook, then Varrock Teleport";
+
+		assertEquals("the Swap's runes and Dream Mentor", true, isUsable(transports, onLunar, SpellbookChanges.ALL, swapThenVarrock));
+		assertEquals("the Swap is allowed alone", true, isUsable(transports, onLunar, SpellbookChanges.SPELLBOOK_SWAP, swapThenVarrock));
+		assertEquals("the setting is off", false, isUsable(transports, onLunar, SpellbookChanges.OFF, swapThenVarrock));
+		assertEquals("without Dream Mentor", false,
+			isUsable(transports, onLunar.toBuilder().finishedQuests(withoutDreamMentor).build(), SpellbookChanges.ALL, swapThenVarrock));
+		assertEquals("the Swap is cast from the Lunar spellbook", false, isUsable(transports, withAMagicCape, SpellbookChanges.ALL, swapThenVarrock));
+
+		assertEquals("a Magic cape carried", true, isUsable(transports, withAMagicCape, SpellbookChanges.ALL, capeThenVarrock));
+		assertEquals("only the Swap is allowed", false, isUsable(transports, withAMagicCape, SpellbookChanges.SPELLBOOK_SWAP, capeThenVarrock));
+		assertEquals("five cape changes used today", false, isUsable(transports, fiveCapeChangesUsed, SpellbookChanges.ALL, capeThenVarrock));
+		assertEquals("no cape carried", false, isUsable(transports, onLunar, SpellbookChanges.ALL, capeThenVarrock));
+		assertEquals("on the spell's own spellbook nothing is changed", false,
+			isUsable(transports, withAMagicCape, SpellbookChanges.ALL, "Magic cape: Ancient spellbook, then Paddewwa Teleport"));
+		assertEquals("the plain spell is there instead", true, isUsable(transports, withAMagicCape, SpellbookChanges.ALL, "Paddewwa Teleport"));
+	}
+
+	private static boolean isUsable(Transports transports, PlayerState player, SpellbookChanges allowed, String name)
+	{
+		return transports.usable(player, allowed).stream()
+			.anyMatch(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getName().equals(name));
+	}
+
+	private static PlayerState playerOf(String account)
+	{
+		return MadeUpAccount.all().stream()
+			.filter(madeUp -> madeUp.getName().equals(account))
+			.findFirst().orElseThrow()
+			.playerState();
 	}
 
 	public static Transports loadedTransports() throws InterruptedException

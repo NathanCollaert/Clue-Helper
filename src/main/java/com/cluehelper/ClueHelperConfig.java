@@ -29,8 +29,25 @@ public interface ClueHelperConfig extends Config
 		return true;
 	}
 
+	// Not "spellbookChanges": the plugin's first version kept its own setting under that key in this group.
+	@ConfigItem(
+		keyName = "allowedSpellbookChanges",
+		name = "Spellbook changes",
+		description = "All: a route may change spellbook on the way where that is quicker, by Spellbook Swap or a Magic or Max cape."
+			+ " Spellbook Swap: only by the Swap, which gives the spellbook back after one cast. Off: never."
+	)
+	default SpellbookChanges allowedSpellbookChanges()
+	{
+		return SpellbookChanges.ALL;
+	}
+
 	enum SaveConsumables
 	{
 		OFF, FLAT_FEE, SCARCITY
+	}
+
+	enum SpellbookChanges
+	{
+		ALL, SPELLBOOK_SWAP, OFF
 	}
 }

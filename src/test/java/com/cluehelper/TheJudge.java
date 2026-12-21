@@ -44,6 +44,7 @@ public final class TheJudge
 	private static final String NO_NODE = "NO_NODE";
 	private static final int ONE = 1;
 	private static final long NOW = 0;
+	private static final int CAPE_CHANGES_A_DAY = 5;
 
 	private final ClassLoader classes;
 	private final Object engine;
@@ -243,11 +244,26 @@ public final class TheJudge
 		return player;
 	}
 
-	/** The account's book, with no way to change it: v2 does not plan a change of book yet. */
+	/** The account's spellbook, the cape changes it has left today, and the spellbooks it may change to. */
 	private Object spellbookOf(MadeUpAccount account)
 	{
-		Object book = callStatic(PLAYER + "Book", "of", account.getVarbits().getOrDefault(VarbitID.SPELLBOOK, 0));
-		return make(PLAYER + "SpellbookState", book, false, 0, false, false, false);
+		Map<Integer, Integer> varbits = account.getVarbits();
+		Object spellbook = callStatic(PLAYER + "Book", "of", varbits.getOrDefault(VarbitID.SPELLBOOK, 0));
+		int capeChangesLeft = CAPE_CHANGES_A_DAY - varbits.getOrDefault(VarbitID.SB_SWAP_CHECK, 0);
+		boolean arceuusUnlocked = varbits.getOrDefault(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED, 0) == 1;
+		Set<Integer> finished = account.getFinishedQuests();
+		return make(PLAYER + "SpellbookState", spellbook, false, capeChangesLeft, arceuusUnlocked,
+			finished.contains(Quest.DESERT_TREASURE_I.getId()), finished.contains(Quest.LUNAR_DIPLOMACY.getId()));
+	}
+
+	/**
+	 * The setting both sides are asked with for an account: every spellbook change for one on another spellbook than
+	 * the standard one, none for the others, whose routes were recorded before v2 planned a change.
+	 */
+	public static ClueHelperConfig.SpellbookChanges spellbookChangesFor(MadeUpAccount account)
+	{
+		return account.getVarbits().getOrDefault(VarbitID.SPELLBOOK, 0) == 0
+			? ClueHelperConfig.SpellbookChanges.OFF : ClueHelperConfig.SpellbookChanges.ALL;
 	}
 
 	private Object constant(String type, String name)
@@ -325,8 +341,6 @@ public final class TheJudge
 		private final Object walkTable = callStatic(ROUTE + "WalkTable", "load", RuneLiteAPI.GSON);
 		private final Object noTeleportAreas = callStatic(ROUTE + "NoTeleportAreas", "load");
 		private final Object stepResolver;
-		private final Object withTheBankOff = settingsWithBankStops(false);
-		private final Object withTheBankOn = settingsWithBankStops(true);
 		private final int noNode;
 
 		private RoutePlanner()
@@ -337,11 +351,11 @@ public final class TheJudge
 			this.noNode = (int) staticField(ROUTE + "WalkTable", NO_NODE);
 		}
 
-		/** No change of book, nothing weighed for what a move uses up, no stop forced before the Wilderness or Entrana. */
-		private Object settingsWithBankStops(boolean allowed)
+		/** Nothing weighed for what a move uses up, no stop forced before the Wilderness or Entrana. */
+		private Object settingsFor(MadeUpAccount account, boolean allowed)
 		{
 			Object settings = callStatic(ROUTE + "PlannerSettings", "builder");
-			call(settings, "spellbookChanges", constant("com.cluehelper.SpellbookChanges", "OFF"));
+			call(settings, "spellbookChanges", constant("com.cluehelper.SpellbookChanges", spellbookChangesFor(account).name()));
 			call(settings, "saveConsumables", constant("com.cluehelper.SaveConsumables", "OFF"));
 			call(settings, "bankEdge", allowed);
 			call(settings, "bankBeforeWilderness", false);
@@ -365,12 +379,12 @@ public final class TheJudge
 
 		private Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 		{
-			return planned(inputFor(account, clue, start, withTheBankOff));
+			return planned(inputFor(account, clue, start, settingsFor(account, false)));
 		}
 
 		private Answer routeWithTheBank(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 		{
-			Object input = inputFor(account, clue, start, withTheBankOn);
+			Object input = inputFor(account, clue, start, settingsFor(account, true));
 			call(input, "banked", call(playerAt(account, start), "build"));
 			return planned(input);
 		}
