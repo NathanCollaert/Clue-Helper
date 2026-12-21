@@ -21,6 +21,7 @@ public class FactWatcherTest
 {
 	private static final String GLORY = "house mounted glory";
 	private static final String NEXUS = "house portal nexus";
+	private static final String EXIT = "house exit portal";
 	private static final long MINUTE = 29_455_123;
 
 	@Test
@@ -36,7 +37,7 @@ public class FactWatcherTest
 		Map<String, Integer> firstVisit = byName(FactWatcher.whatTheHouseHas(facts,
 			Set.of(ObjectID.POH_TROPHY_AMULETOFGLORY_4, ObjectID.POH_NEXUS_PORTAL_2, ObjectID.POH_EXIT_PORTAL)));
 		assertEquals(Set.copyOf(pieces), firstVisit.keySet());
-		firstVisit.forEach((piece, value) -> assertEquals(piece, piece.equals(GLORY) || piece.equals(NEXUS) ? 1 : 0, (int) value));
+		firstVisit.forEach((piece, value) -> assertEquals(piece, piece.equals(GLORY) || piece.equals(NEXUS) || piece.equals(EXIT) ? 1 : 0, (int) value));
 		firstVisit.forEach((piece, value) -> remembered.put(piece, new Remembered.Value(value, Remembered.Life.UNTIL_SEEN_AGAIN, MINUTE)));
 		assertTrue(holds(GLORY, remembered));
 

@@ -29,7 +29,7 @@ public class MadeUpAccountsTest
 
 	private static final List<String> FROM_MID_UP = List.of("mid", "maxed", "maxed, every teleport", "maxed, empty-handed",
 		"ultimate ironman", "group ironman", "maxed, on the Ancient spellbook", "maxed, on the Lunar spellbook",
-		"maxed, on the Arceuus spellbook");
+		"maxed, on the Arceuus spellbook", "maxed, with a house");
 
 	private final Evaluator evaluator = new Evaluator();
 	private final List<MadeUpAccount> accounts = MadeUpAccount.all();

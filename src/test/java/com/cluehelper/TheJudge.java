@@ -1,8 +1,11 @@
 package com.cluehelper;
 
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.model.Fact;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
@@ -45,6 +48,10 @@ public final class TheJudge
 	private static final int ONE = 1;
 	private static final long NOW = 0;
 	private static final int CAPE_CHANGES_A_DAY = 5;
+	// v2's default for the walk from where the player lands inside the house to a piece, in the tools' table of times.
+	private static final int WALK_INSIDE_THE_HOUSE = 5;
+	private static final String NEXUS_SLOT = "POH_NEXUS_TELE_";
+	private static final List<Fact> FACTS = new BakedFile(RuneLiteAPI.GSON).load("facts", Fact.class);
 
 	private final ClassLoader classes;
 	private final Object engine;
@@ -105,7 +112,6 @@ public final class TheJudge
 	/**
 	 * The teleports of the judge's own catalog that the account may use from anywhere with what it carries, wears
 	 * or has in its rune pouch.
-	 * Those of the player's house are left out: v2 has no house yet.
 	 */
 	public List<Teleport> usableTeleports(MadeUpAccount account)
 	{
@@ -163,7 +169,7 @@ public final class TheJudge
 	private Stream<?> teleportsFromAnywhere()
 	{
 		return teleports.stream()
-			.filter(row -> !(boolean) call(row, "isLocated") && !(boolean) call(row, "isInHouse"))
+			.filter(row -> !(boolean) call(row, "isLocated"))
 			.filter(row -> call(row, "getDestination") != null);
 	}
 
@@ -241,7 +247,44 @@ public final class TheJudge
 		call(player, "varbits", account.getVarbits());
 		call(player, "varps", account.getVarps());
 		call(player, "freeInventorySlots", account.playerState().getFreeInventorySlots());
+		call(player, "house", houseOf(account));
 		return player;
+	}
+
+	/**
+	 * The account's house as the judge reads it from a look around: the objects of every piece the account has learned,
+	 * the destinations its nexus's slots hold, and v2's walk to each piece.
+	 */
+	private Object houseOf(MadeUpAccount account)
+	{
+		Set<Integer> furniture = FACTS.stream()
+			.filter(fact -> account.getFacts().getOrDefault(fact.getName(), 0) > 0)
+			.flatMap(fact -> fact.getObjects().stream())
+			.collect(Collectors.toSet());
+		Set<Integer> nexusKeys = Stream.of(VarbitID.class.getFields())
+			.filter(field -> field.getName().startsWith(NEXUS_SLOT))
+			.map(field -> account.getVarbits().getOrDefault(valueOf(field), 0))
+			.filter(key -> key > 0)
+			.collect(Collectors.toSet());
+		Object house = callStatic(PLAYER + "HouseState", "builder");
+		call(house, "furniture", furniture);
+		call(house, "nexusKeys", nexusKeys);
+		call(house, "nexusLines", Map.of());
+		call(house, "walkTicks", furniture.stream().collect(Collectors.toMap(object -> object, object -> WALK_INSIDE_THE_HOUSE)));
+		call(house, "source", constant(PLAYER + "HouseState$Source", "SCAN"));
+		return call(house, "build");
+	}
+
+	private static int valueOf(Field constant)
+	{
+		try
+		{
+			return constant.getInt(null);
+		}
+		catch (IllegalAccessException e)
+		{
+			throw new IllegalStateException("VarbitID." + constant.getName() + " cannot be read", e);
+		}
 	}
 
 	/** The account's spellbook, the cape changes it has left today, and the spellbooks it may change to. */

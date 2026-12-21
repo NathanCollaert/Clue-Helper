@@ -35,6 +35,10 @@ public class PlayerReader
 	private static final Map<Integer, String> SEEN_WHILE_OPEN = Map.of(
 		InterfaceID.BANKMAIN, BANK_OPEN,
 		InterfaceID.BANKPIN_KEYPAD, "bank pin asked");
+	/** Where every route through the player's own house starts or lands: inside it, the player stands here. */
+	private static final WorldPoint HOUSE = new WorldPoint(1858, 7051, 0);
+	// The house's rooms are copied from templates that lie here on the map, on every floor.
+	private static final WorldArea HOUSE_ROOMS = new WorldArea(1856, 7040, 192, 72, 0);
 
 	@Inject
 	Client client;
@@ -45,12 +49,16 @@ public class PlayerReader
 	@Inject
 	Remembered remembered;
 
+	@Inject
+	FactWatcher factWatcher;
+
 	PlayerState state;
 	int ticksSinceLogin;
 	boolean questsMayHaveChanged;
 	Set<Integer> startedQuests = Set.of();
 	Set<Integer> finishedQuests = Set.of();
 	Set<String> openInterfaces = new HashSet<>();
+	WorldPoint tileLastOutside;
 
 	public void start()
 	{
@@ -147,9 +155,16 @@ public class PlayerReader
 		Item[] worn = itemsIn(InventoryID.WORN);
 		int[] varps = client.getVarps().clone();
 		Map<Integer, Integer> pouchRunes = runesInThePouch(varps);
+		WorldPoint tile = tileOf(player);
+		boolean inAnInstance = client.getTopLevelWorldView().isInstance();
+		if (!inAnInstance)
+		{
+			tileLastOutside = tile;
+		}
+		Optional<WorldPoint> inAHouse = inAnInstance ? startInAHouse(tile) : Optional.empty();
 		return PlayerState.builder()
-			.tile(tileOf(player))
-			.inInstance(client.getTopLevelWorldView().isInstance())
+			.tile(inAHouse.orElse(tile))
+			.inInstance(inAnInstance && inAHouse.isEmpty())
 			.aboardBoat(!player.getWorldView().isTopLevel())
 			.carried(withRunesOfACarriedPouch(amountsOf(carried), pouchRunes))
 			.worn(amountsOf(worn))
@@ -188,6 +203,19 @@ public class PlayerReader
 			place = mainMap.worldEntities().byIndex(around.getId()).transformToMainWorld(place);
 		}
 		return WorldPoint.fromLocalInstance(client, place);
+	}
+
+	/**
+	 * Where a route starts in an instance that is a house: in the own house its one tile, in another's the tile outside
+	 * its portal, where its exit puts the player. Empty in any other instance.
+	 */
+	private Optional<WorldPoint> startInAHouse(WorldPoint copiedFrom)
+	{
+		if (!HOUSE_ROOMS.contains2D(copiedFrom))
+		{
+			return Optional.empty();
+		}
+		return factWatcher.isOwnHouseEnteredLast() ? Optional.of(HOUSE) : Optional.ofNullable(tileLastOutside);
 	}
 
 	private Item[] itemsIn(int container)

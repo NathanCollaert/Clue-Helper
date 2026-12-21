@@ -6,10 +6,12 @@ import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.*;
 import javax.inject.*;
+import lombok.Getter;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
@@ -39,12 +41,14 @@ public class FactWatcher
 	private static final String IN_EVERY_SPIRIT_TREE_MENU = "Tree Gnome Village";
 	private static final String GREYED_OUT = "<col=5f5f5f>";
 	private static final Set<Integer> HOUSE_EXITS = Set.of(ObjectID.POH_EXIT_PORTAL, ObjectID.POH_EXIT_PORTAL_WILDERNESS);
-	// A click's option and target. Nothing tells the own house from another's once inside, so only the way in does.
-	private static final List<String> WAYS_INTO_THE_OWN_HOUSE = List.of("Cast Teleport to House",
-		"Break Teleport to house", "Inside Teleport to house", "Tele to POH", "Home Portal", "Build mode Portal",
-		"Last-destination (DIQ)", "Confirm Player-owned house");
-	private static final List<String> WAYS_INTO_ANOTHERS_HOUSE = List.of("Friend's house", "House Advertisement",
-		"Enter Portal");
+	private static final String ENTER_PORTAL = "enter portal";
+	// A click's option and target, in lower case. Nothing tells the own house from another's once inside, so only the
+	// way in does. "your house" is the spirit tree's place and the portal's "Go to your house".
+	private static final List<String> WAYS_INTO_THE_OWN_HOUSE = List.of("cast teleport to house",
+		"break teleport to house", "inside teleport to house", "tele to poh", "home portal", "home max cape",
+		"build mode portal", ENTER_PORTAL, "your house", "last-destination (diq)", "use code d i q",
+		"confirm player-owned house");
+	private static final List<String> WAYS_INTO_ANOTHERS_HOUSE = List.of("friend's house", "house advertisement");
 	// From the click on a way in until the last look around: the way in takes some ticks, and the house's objects come
 	// in over the first ticks inside.
 	private static final int TICKS_TO_LOOK_AROUND_THE_HOUSE = 25;
@@ -75,6 +79,10 @@ public class FactWatcher
 	int ticksAtThePatch;
 	boolean aMenuOpened;
 	int ticksLeftToLookAroundTheHouse;
+	/** The last way into a house the player clicked led into their own. Inside, nothing else tells it from another's. */
+	@Getter
+	boolean ownHouseEnteredLast;
+	int chatPromptLastSeen;
 
 	public void start()
 	{
@@ -91,14 +99,18 @@ public class FactWatcher
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		String clicked = Text.removeTags(event.getMenuTarget());
-		String optionAndTarget = event.getMenuOption() + " " + clicked;
-		if (WAYS_INTO_THE_OWN_HOUSE.stream().anyMatch(optionAndTarget::contains))
+		String optionAndTarget = (event.getMenuOption() + " " + clicked).toLowerCase(Locale.ROOT);
+		// Inside a house its exit portal is "Enter" too.
+		boolean leavingAHouse = client.getTopLevelWorldView().isInstance() && optionAndTarget.contains(ENTER_PORTAL);
+		if (!leavingAHouse && WAYS_INTO_THE_OWN_HOUSE.stream().anyMatch(optionAndTarget::contains))
 		{
 			ticksLeftToLookAroundTheHouse = TICKS_TO_LOOK_AROUND_THE_HOUSE;
+			ownHouseEnteredLast = true;
 		}
 		else if (WAYS_INTO_ANOTHERS_HOUSE.stream().anyMatch(optionAndTarget::contains))
 		{
 			ticksLeftToLookAroundTheHouse = 0;
+			ownHouseEnteredLast = false;
 		}
 		List<Fact> ofTheItem = facts.stream()
 			.filter(fact -> fact.getItems().stream()
@@ -108,6 +120,28 @@ public class FactWatcher
 		{
 			factsOfTheClickedItem = ofTheItem;
 			ticksSinceTheClick = 0;
+		}
+	}
+
+	/**
+	 * A friend's house asks the friend's name before the player arrives, also when the portal's question was answered
+	 * by keyboard, which no click shows. Only a prompt that opens after the way in counts: the fairy ring's dial holds
+	 * one open until after its Confirm, and RuneLite's own chat inputs use modes below 0.
+	 */
+	@Subscribe
+	public void onVarClientIntChanged(VarClientIntChanged event)
+	{
+		if (event.getIndex() != VarClientID.MESLAYERMODE)
+		{
+			return;
+		}
+		int prompt = client.getVarcIntValue(VarClientID.MESLAYERMODE);
+		boolean promptOpened = chatPromptLastSeen == 0 && prompt > 0;
+		chatPromptLastSeen = prompt;
+		if (promptOpened && ticksLeftToLookAroundTheHouse > 0 && !client.getTopLevelWorldView().isInstance())
+		{
+			ticksLeftToLookAroundTheHouse = 0;
+			ownHouseEnteredLast = false;
 		}
 	}
 

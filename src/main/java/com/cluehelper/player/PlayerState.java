@@ -21,8 +21,12 @@ public class PlayerState
 	static final Set<Integer> RUNE_POUCHES = Set.of(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER,
 		ItemID.DIVINE_RUNE_POUCH, ItemID.DIVINE_RUNE_POUCH_TROUVER);
 
-	/** In an instance the tile the instance was copied from; aboard a boat the player's place on the main map. */
+	/**
+	 * In an instance the tile the instance was copied from; aboard a boat the player's place on the main map; in the
+	 * player's own house the one tile where its routes start; in another's house the tile outside its portal.
+	 */
 	WorldPoint tile;
+	/** In an instance that is no house. */
 	boolean inInstance;
 	boolean aboardBoat;
 	/** What is in the inventory, and the runes in a rune pouch that is in the inventory. */

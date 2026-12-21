@@ -2,6 +2,7 @@ package com.cluehelper.route;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 import com.cluehelper.ClueHelperConfig;
@@ -130,6 +131,23 @@ public class RoutesTest
 		Routes.Question after = routes.questionOf(AREA, null, aStepOnInAFight);
 		assertSame("nothing judged after a step, a hit and a varp no row reads", before.getNow().getTeleports(), after.getNow().getTeleports());
 		assertEquals(judgingRoutes(catalog).questionOf(AREA, null, aStepOnInAFight), after);
+	}
+
+	@Test
+	public void aHouseNeverSeenHoldsTheRouteBackOnlyForAnAccountKnownToHaveOne()
+	{
+		Routes asking = judgingRoutes(null);
+		PlayerState withAHouse = account("maxed, with a house").playerState();
+		PlayerState withAHouseNeverSeen = withAHouse.toBuilder().remembered(Map.of()).build();
+
+		assertEquals(Routes.NoRoute.HOUSE_NOT_SEEN, asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(withAHouseNeverSeen)));
+		assertNull(asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(withAHouse)));
+		assertNull(asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(account("maxed").playerState())));
+	}
+
+	private static MadeUpAccount account(String name)
+	{
+		return MadeUpAccount.all().stream().filter(account -> account.getName().equals(name)).findFirst().orElseThrow();
 	}
 
 	/** A routes that judges for itself, on the baked catalog. */

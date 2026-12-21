@@ -79,5 +79,6 @@
 {"name":"house occult altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29150,31858,31859,31860,31861]},
 {"name":"house ancient altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29147]},
 {"name":"house lunar altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29148]},
-{"name":"house dark altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29149]}
+{"name":"house dark altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29149]},
+{"name":"house exit portal","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[4525,60789]}
 ]

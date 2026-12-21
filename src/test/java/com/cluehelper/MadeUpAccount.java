@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.Getter;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Experience;
@@ -40,13 +41,15 @@ public class MadeUpAccount
 	private Map<Integer, Integer> groupStorage;
 	private Map<Integer, Integer> varbits;
 	private Map<Integer, Integer> varps;
+	/** What the plugin would have learned, by the fact's name. */
+	private Map<String, Integer> facts;
 
 	public static List<MadeUpAccount> all()
 	{
 		return new BakedFile(RuneLiteAPI.GSON).load("accounts", MadeUpAccount.class);
 	}
 
-	/** The account as v2 reads a player: standing on the main map, nothing boosted, nothing remembered or seen now, its bank and group storage as if opened at minute 0. */
+	/** The account as v2 reads a player: standing on the main map, nothing boosted, its facts remembered, nothing seen now, its bank and group storage as if opened at minute 0. */
 	public PlayerState playerState()
 	{
 		return playerStateAt(tile);
@@ -75,11 +78,17 @@ public class MadeUpAccount
 			.finishedQuests(finishedQuests)
 			.membersWorld(membersWorld)
 			.seenNow(Set.of())
-			.remembered(Map.of())
+			.remembered(rememberedFacts())
 			.stored(stored())
 			.pouchRunes(pouch)
 			.ticksSinceLogin(TICKS_SINCE_LOGIN)
 			.build();
+	}
+
+	private Map<String, Remembered.Value> rememberedFacts()
+	{
+		return facts.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+			fact -> new Remembered.Value(fact.getValue(), Remembered.Life.UNTIL_SEEN_AGAIN, 0)));
 	}
 
 	private Map<Remembered.Storage, Remembered.Seen> stored()

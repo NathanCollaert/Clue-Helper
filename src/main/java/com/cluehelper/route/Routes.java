@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.*;
 
@@ -32,6 +33,8 @@ public class Routes
 	private static final int LANDED_WITHIN = 5;
 	private static final int NO_ANIMATION = -1;
 	private static final float AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ = -3;
+	// Learned at every visit to the own house: never learned, the house was never seen inside.
+	private static final String HOUSE_SEEN = "house exit portal";
 
 	@Inject
 	Client client;
@@ -436,7 +439,7 @@ public class Routes
 	}
 
 	/** Null where a route can be asked for. */
-	private NoRoute whyNothingCanBeAsked(Optional<Area> area, Optional<PlayerState> player)
+	NoRoute whyNothingCanBeAsked(Optional<Area> area, Optional<PlayerState> player)
 	{
 		if (area.isEmpty())
 		{
@@ -450,8 +453,13 @@ public class Routes
 		{
 			return NoRoute.OFF_THE_MAP;
 		}
-		boolean bankNeverSeen = usesTheBank(player.get()) && !player.get().getStored().containsKey(Remembered.Storage.BANK);
-		return bankNeverSeen ? NoRoute.BANK_NOT_SEEN : null;
+		if (usesTheBank(player.get()) && !player.get().getStored().containsKey(Remembered.Storage.BANK))
+		{
+			return NoRoute.BANK_NOT_SEEN;
+		}
+		boolean houseNeverSeen = player.get().varbit(VarbitID.POH_HOUSE_LOCATION) != 0
+			&& !player.get().getRemembered().containsKey(HOUSE_SEEN);
+		return houseNeverSeen ? NoRoute.HOUSE_NOT_SEEN : null;
 	}
 
 	/** Where the step's act counts: its area, or its one tile where no source gives an area. */
@@ -694,10 +702,12 @@ public class Routes
 		NO_PLACE,
 		/** No player was read yet since the login. */
 		NO_PLAYER,
-		/** In an instance or aboard a boat. */
+		/** In an instance that is no house, or aboard a boat. */
 		OFF_THE_MAP,
 		/** The account has a bank the plugin never saw open: what a stop there would give is not known. */
 		BANK_NOT_SEEN,
+		/** The account has a house the plugin never saw inside: what it has is not known. */
+		HOUSE_NOT_SEEN,
 		MAP_NOT_READ,
 		NOTHING_REACHES,
 		/** Every route found spends more of something than the player has. */
