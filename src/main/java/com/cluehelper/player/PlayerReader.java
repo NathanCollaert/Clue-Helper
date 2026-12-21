@@ -30,8 +30,10 @@ public class PlayerReader
 	private static final String FOLLOWER_OUT = "follower out";
 	private static final String QUEST_CAPE_EARNED = "quest cape earned";
 	private static final String MUSIC_CAPE_EARNED = "music cape earned";
+	/** Seen while the bank's own screen is open: not while its PIN is asked, nor the group storage's screen or a deposit box. */
+	public static final String BANK_OPEN = "bank open";
 	private static final Map<Integer, String> SEEN_WHILE_OPEN = Map.of(
-		InterfaceID.BANKMAIN, "bank open",
+		InterfaceID.BANKMAIN, BANK_OPEN,
 		InterfaceID.BANKPIN_KEYPAD, "bank pin asked");
 
 	@Inject

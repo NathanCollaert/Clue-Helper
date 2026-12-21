@@ -72,7 +72,7 @@ public class Route
 		private static final int HALF_TICKS_TO_OPEN = 2;
 		private static final int HALF_TICKS_A_KIND_OF_ITEM = 2;
 
-		/** How many of the route's stretches lead to the bank: none where the route begins on its tile. */
+		/** How many of the route's stretches lead to the bank: none where the route begins on its tile, as at the open bank. */
 		int afterStretches;
 		Bank bank;
 		WorldPoint tile;
@@ -81,13 +81,13 @@ public class Route
 
 		public int halfTicks()
 		{
-			return halfTicksToTake(withdrawals.stream().map(Withdrawal::getItem).collect(Collectors.toSet()));
+			return halfTicksToTake(bank, withdrawals.stream().map(Withdrawal::getItem).collect(Collectors.toSet()));
 		}
 
-		/** Closing the bank costs nothing: the next click does it. */
-		static int halfTicksToTake(Set<Integer> kinds)
+		/** Closing the bank costs nothing: the next click does it. A bank the player has open is not opened again. */
+		static int halfTicksToTake(Bank bank, Set<Integer> kinds)
 		{
-			return HALF_TICKS_TO_OPEN + kinds.size() * HALF_TICKS_A_KIND_OF_ITEM;
+			return (bank.isOpen() ? 0 : HALF_TICKS_TO_OPEN) + kinds.size() * HALF_TICKS_A_KIND_OF_ITEM;
 		}
 	}
 

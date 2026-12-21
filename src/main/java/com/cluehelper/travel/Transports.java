@@ -71,10 +71,26 @@ public class Transports
 		return OpenRows.of(rides, crossings, row -> holdsFor(row, wearing));
 	}
 
-	/** The banks the player can open, as they stand: a bank asks for nothing to be put on. On the client thread. */
+	/**
+	 * The banks the player can open, as they stand: a bank asks for nothing to be put on. While the bank's screen is
+	 * open, only the one where they stand, whatever the tile and whether or not the baked file has it. On the client
+	 * thread.
+	 */
 	public List<Bank> openBanks(PlayerState player)
 	{
+		if (player.isBankOpen())
+		{
+			return List.of(new Bank("the open bank", Area.of(player.getTile()), null, true));
+		}
 		return banks.stream().filter(bank -> holds(bank.getNeeds(), player)).collect(Collectors.toList());
+	}
+
+	/** What every loaded row, crossing and bank asks, and the spellbook each spell is on: all a judging reads of them. */
+	public Stream<Condition> conditions()
+	{
+		Stream<Condition> spellbooks = all.stream().map(Transport::getSpellbook).filter(Objects::nonNull).distinct().map(Transports::onTheBook);
+		Stream<Condition> needs = Stream.concat(all.stream(), crossings.stream()).map(Transport::getNeeds);
+		return Stream.of(needs, banks.stream().map(Bank::getNeeds), spellbooks).flatMap(conditions -> conditions).filter(Objects::nonNull);
 	}
 
 	/**
@@ -152,10 +168,15 @@ public class Transports
 	private boolean isOnPlayersSpellbook(Transport transport, PlayerState player)
 	{
 		Transport.Spellbook book = transport.getSpellbook();
-		// The varbit numbers the books in the order of the enum.
-		return book == null || evaluator.holds(Condition.builder()
+		return book == null || evaluator.holds(onTheBook(book), player);
+	}
+
+	/** The varbit numbers the books in the order of the enum. */
+	private static Condition onTheBook(Transport.Spellbook book)
+	{
+		return Condition.builder()
 			.var(new Condition.Var(false, VarbitID.SPELLBOOK, Condition.Var.Test.IS, book.ordinal()))
-			.build(), player);
+			.build();
 	}
 
 	@Value

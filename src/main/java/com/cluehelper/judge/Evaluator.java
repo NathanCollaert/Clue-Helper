@@ -255,6 +255,32 @@ public class Evaluator
 		throw new IllegalArgumentException("No rule for the storage " + storage);
 	}
 
+	/**
+	 * The leaves of some conditions that read a level, a varp or a varbit, each once. Whether each holds is all a
+	 * judging of those conditions asks of the levels and the vars, which the player's equality leaves out.
+	 */
+	public List<Condition> leavesReadingANumber(Stream<Condition> conditions)
+	{
+		return conditions.flatMap(Evaluator::leavesOf)
+			.filter(leaf -> leaf.getLevel() != null || leaf.getTotal() != null || leaf.getVar() != null || leaf.getCooldown() != null)
+			.distinct()
+			.collect(Collectors.toList());
+	}
+
+	/** Whether each leaf holds, and which storages the account has, which hasStorage reads of the kind of account. */
+	public List<Boolean> verdicts(List<Condition> leaves, PlayerState player)
+	{
+		return Stream.concat(leaves.stream().map(leaf -> leafHolds(leaf, player)),
+				Arrays.stream(Remembered.Storage.values()).map(storage -> hasStorage(player, storage)))
+			.collect(Collectors.toList());
+	}
+
+	private static Stream<Condition> leavesOf(Condition condition)
+	{
+		Optional<List<Condition>> parts = Stream.of(condition.getAll(), condition.getAny(), condition.getNone()).filter(Objects::nonNull).findFirst();
+		return parts.map(joined -> joined.stream().flatMap(Evaluator::leavesOf)).orElse(Stream.of(condition));
+	}
+
 	private int amountIn(Map<Integer, Integer> amounts, List<Integer> items)
 	{
 		return items.stream().mapToInt(item -> amounts.getOrDefault(item, 0)).sum();

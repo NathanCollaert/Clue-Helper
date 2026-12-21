@@ -75,11 +75,12 @@ public final class RouteSearch
 				Optional<Rest> byTeleport = bestByTeleportAtLevel.computeIfAbsent(atTheBank.getWildernessLevel(), level ->
 					firstMoves(atTheBank, costs, feeOf).stream()
 						.filter(way -> way.getTeleport() != null)
-						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(taken(toTake, way.teleports()))))
+						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(bank, taken(toTake, way.teleports()))))
 						.min(BEST_REST_FIRST));
 				Stream.concat(
-						byTeleport.stream().map(best -> new Rest(bank, atTheBank, best.getWay(), best.getHalfTicksOfTheStop())),
-						Stream.of(new Rest(bank, atTheBank, onFootFrom(atTheBank).withTheCourseFrom(costs), Route.BankStop.halfTicksToTake(Set.of()))))
+						byTeleport.stream().map(best -> new Rest(bank, atTheBank, best.getWay(),
+							Route.BankStop.halfTicksToTake(bank, taken(toTake, best.getWay().teleports())))),
+						Stream.of(new Rest(bank, atTheBank, onFootFrom(atTheBank).withTheCourseFrom(costs), Route.BankStop.halfTicksToTake(bank, Set.of()))))
 					.filter(rest -> rest.getWay().getHalfTicks() != WalkCosts.NOT_REACHED)
 					.min(BEST_REST_FIRST)
 					.ifPresent(rest -> restByTile.put(tile, rest));
@@ -102,20 +103,38 @@ public final class RouteSearch
 		return bestOf(firstMoves(start, toTheBanks, feeOf), followed, first ->
 		{
 			Route toTheBank = routeOf(first, start, toTheBanks);
-			List<Stretch> stretches = new ArrayList<>(toTheBank.getStretches());
-			WorldPoint tile = stretches.isEmpty() ? first.getLanding() : lastTileOf(stretches);
+			WorldPoint tile = toTheBank.getStretches().isEmpty() ? first.getLanding() : lastTileOf(toTheBank.getStretches());
 			Rest rest = restByTile.get(tile);
-			Route onward = rest == null ? null : routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop);
-			List<Route.Withdrawal> withdrawals = rest == null ? List.of() : listOf.apply(toTheBank.rows(), onward.rows());
-			if (withdrawals.isEmpty())
-			{
-				return null;
-			}
-			stretches.addAll(onward.getStretches());
-			Map<Transport, List<Integer>> toPutOn = new HashMap<>(onward.getToPutOn());
-			toPutOn.putAll(toTheBank.getToPutOn());
-			return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), tile, withdrawals));
+			return rest == null ? null : stopAt(toTheBank, rest, costsAfterTheStop, listOf);
 		});
+	}
+
+	/**
+	 * The route from the bank the player has open where they stand: the stop, with nothing before it, and the rest from
+	 * there. Empty where the stop takes nothing out.
+	 */
+	public static Optional<Route> fromTheOpenBank(Rest rest, WalkCosts costsAfterTheStop,
+		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf)
+	{
+		Route nothingBefore = new Route(List.of(), Map.of(), null);
+		return Optional.ofNullable(stopAt(nothingBefore, rest, costsAfterTheStop, listOf));
+	}
+
+	/** The way to a bank, the stop on the rest's tile with what to take out there, and the rest from it. Null where the stop takes nothing out. */
+	private static Route stopAt(Route toTheBank, Rest rest, WalkCosts costsAfterTheStop,
+		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf)
+	{
+		Route onward = routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop);
+		List<Route.Withdrawal> withdrawals = listOf.apply(toTheBank.rows(), onward.rows());
+		if (withdrawals.isEmpty())
+		{
+			return null;
+		}
+		List<Stretch> stretches = new ArrayList<>(toTheBank.getStretches());
+		stretches.addAll(onward.getStretches());
+		Map<Transport, List<Integer>> toPutOn = new HashMap<>(onward.getToPutOn());
+		toPutOn.putAll(toTheBank.getToPutOn());
+		return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), rest.getAtTheBank().getTile(), withdrawals));
 	}
 
 	/**
@@ -293,7 +312,7 @@ public final class RouteSearch
 		Bank bank;
 		Start atTheBank;
 		FirstMove way;
-		/** Opening the bank, and taking out what the way's teleports ask. What a crossing on its course asks is not known yet. */
+		/** Opening the bank where it is not open, and taking out what the way's teleports ask. What a crossing on its course asks is not known yet. */
 		int halfTicksOfTheStop;
 
 		public int rank()

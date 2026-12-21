@@ -10,6 +10,7 @@ import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
@@ -48,6 +49,8 @@ import org.junit.Test;
 public class RoutesAgainstTheJudgeTest
 {
 	private static final ToIntFunction<Transport> NO_FEE = row -> 0;
+	/** The judge's stop is priced as a stop at a bank that is not open yet: the judge never starts at an open bank. */
+	private static final Bank THE_JUDGES_BANK = new Bank("the judge's bank", null, null, false);
 	private final Routes routes = new Routes();
 	private CollisionMap map;
 	private List<Transport> ridesOfV2;
@@ -257,7 +260,7 @@ public class RoutesAgainstTheJudgeTest
 			.filter(row -> row.getStart() == null)
 			.flatMap(row -> asked.getAfterTheBank().getToTake().getOrDefault(row, Map.of()).keySet().stream())
 			.collect(Collectors.toSet());
-		return ofV2.halfTicks() - stop.halfTicks() + Route.BankStop.halfTicksToTake(takenForTheTeleports);
+		return ofV2.halfTicks() - stop.halfTicks() + Route.BankStop.halfTicksToTake(stop.getBank(), takenForTheTeleports);
 	}
 
 	/**
@@ -287,7 +290,7 @@ public class RoutesAgainstTheJudgeTest
 		Map<Transport, Map<Integer, Condition.Has>> toTake = asked.getAfterTheBank().getToTake();
 		OptionalInt theStopAndOnward = ofTheWayToBegin(legs.subList(legs.indexOf(stop.get()) + 1, legs.size()),
 			RouteSearch.firstMoves(atTheBank, toTheStepAfterTheBank, NO_FEE),
-			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(way.teleports().stream()
+			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(THE_JUDGES_BANK, way.teleports().stream()
 				.flatMap(teleport -> toTake.getOrDefault(teleport, Map.of()).keySet().stream())
 				.collect(Collectors.toSet())));
 		return toTheBank.isEmpty() || theStopAndOnward.isEmpty() ? OptionalInt.empty()

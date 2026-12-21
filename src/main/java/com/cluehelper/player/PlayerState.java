@@ -7,12 +7,12 @@ import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.api.gameval.VarPlayerID;
 
 /**
  * Everything a condition can ask about the player, as it was at one tick's read. It never changes. Two states are equal
- * when every field a condition can ask is: the varbits are left out, as they are worked out from the varps, and so are
- * the game's clocks among the varps.
+ * when every field a condition can ask is, but the levels, the varps and the varbits: most of those no condition reads,
+ * and some change on most ticks of a fight. Whoever compares two states compares the ones the conditions read too
+ * (Evaluator.whatIsRead).
  */
 @Value
 @Builder(toBuilder = true)
@@ -31,8 +31,10 @@ public class PlayerState
 	Set<EquipmentInventorySlot> filledSlots;
 	int freeInventorySlots;
 	@Getter(AccessLevel.NONE)
+	@EqualsAndHashCode.Exclude
 	int[] realLevels;
 	@Getter(AccessLevel.NONE)
+	@EqualsAndHashCode.Exclude
 	int[] boostedLevels;
 	int totalLevel;
 	int combatLevel;
@@ -108,6 +110,11 @@ public class PlayerState
 		return storages.stream().anyMatch(storage -> !Collections.disjoint(storage.getItems().keySet(), anyOf));
 	}
 
+	public boolean isBankOpen()
+	{
+		return seenNow.contains(PlayerReader.BANK_OPEN);
+	}
+
 	public int level(Skill skill)
 	{
 		return realLevels[skill.ordinal()];
@@ -126,15 +133,5 @@ public class PlayerState
 	public int varbit(int id)
 	{
 		return varbits.applyAsInt(id);
-	}
-
-	/** What equality compares of the varps: the game's clocks change every tick, and the bake refuses a row that reads one. */
-	@EqualsAndHashCode.Include
-	private int[] varpsButTheClocks()
-	{
-		int[] withoutClocks = varps.clone();
-		withoutClocks[VarPlayerID.DATE_VARS] = 0;
-		withoutClocks[VarPlayerID.MAP_CLOCK] = 0;
-		return withoutClocks;
 	}
 }

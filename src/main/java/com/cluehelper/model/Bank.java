@@ -10,4 +10,6 @@ public class Bank
 	Area tiles;
 	/** Null where the bank asks nothing. */
 	Condition needs;
+	/** The bank the player has open: its opening is behind them. Never so in the baked file. */
+	boolean open;
 }

@@ -7,7 +7,7 @@ import com.cluehelper.player.*;
 import com.cluehelper.travel.*;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.ToIntFunction;
+import java.util.function.*;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
@@ -78,6 +78,8 @@ public class Routes
 	/** What the player can use now and after the bank, as last judged and kept while the player is the same but for the tile. Null until the first. */
 	Judged judged;
 
+	boolean bankWasOpen;
+
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
 
@@ -101,6 +103,15 @@ public class Routes
 		Optional<Step> step = clueInHand.steps().stream().findFirst();
 		Optional<Area> area = step.flatMap(Routes::areaOf);
 		Optional<PlayerState> player = playerReader.state();
+		boolean bankOpen = player.map(PlayerState::isBankOpen).orElse(false);
+		boolean bankClosedThisTick = bankWasOpen && !bankOpen;
+		bankWasOpen = bankOpen;
+		// The bank's closing comes before the tick that brings a last withdrawal's inventory change: asked now, the
+		// item would be in neither, and the route would send the player to a bank for it.
+		if (bankClosedThisTick)
+		{
+			return;
+		}
 		NoRoute nothingToAsk = whyNothingCanBeAsked(area, player);
 		if (nothingToAsk != null)
 		{
@@ -162,7 +173,7 @@ public class Routes
 	Question questionOf(Area area, Condition stepNeeds, PlayerState player)
 	{
 		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
-		if (judged == null || !asJudged.equals(judged.getPlayer()) || !Objects.equals(stepNeeds, judged.getStepNeeds()))
+		if (!isJudgedFor(asJudged, player, stepNeeds))
 		{
 			judged = judge(player, asJudged, stepNeeds);
 		}
@@ -184,10 +195,12 @@ public class Routes
 	{
 		log.debug("Rows and teleports judged");
 		boolean catalogRead = transports.isLoaded();
+		List<Condition> leavesReadingANumber = leavesReadingANumber(stepNeeds);
+		List<Boolean> verdicts = evaluator.verdicts(leavesReadingANumber, player);
 		CanUse now = canUse(player);
 		if (!evaluator.hasStorage(player, Remembered.Storage.BANK))
 		{
-			return new Judged(catalogRead ? asJudged : null, stepNeeds, now, null, null, Map.of());
+			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, now, null, null, Map.of());
 		}
 		List<Bank> banks = transports.openBanks(player);
 		// One judging serves every bank: what works at the deepest of them works at the others.
@@ -205,7 +218,25 @@ public class Routes
 		PlayerState wearingAfterTheBank = afterTheBank.withCarriedWorn();
 		AfterTheBank whatTheBankGives = new AfterTheBank(then, banks, toTake(now, then, wearing, wearingAfterTheBank, storages.values()),
 			forTheStep(stepNeeds, player, wearingAfterTheBank, storages.values()));
-		return new Judged(catalogRead ? asJudged : null, stepNeeds, now, whatTheBankGives, afterTheBank, storages);
+		return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, now, whatTheBankGives, afterTheBank, storages);
+	}
+
+	/**
+	 * The last judging holds for a player at its Wilderness level, at the same step, and whose levels and vars give
+	 * every leaf that reads one the same verdict.
+	 */
+	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds)
+	{
+		return judged != null && asJudged.equals(judged.getPlayer()) && Objects.equals(stepNeeds, judged.getStepNeeds())
+			&& evaluator.verdicts(judged.getLeavesReadingANumber(), player).equals(judged.getVerdicts());
+	}
+
+	/** Walked again only for another step, or once the catalog is read: a walk over the catalog takes about 1.4 ms. */
+	private List<Condition> leavesReadingANumber(Condition stepNeeds)
+	{
+		boolean walkedOverTheCatalog = judged != null && judged.getPlayer() != null;
+		return walkedOverTheCatalog && Objects.equals(stepNeeds, judged.getStepNeeds()) ? judged.getLeavesReadingANumber()
+			: evaluator.leavesReadingANumber(Stream.concat(transports.conditions(), Stream.ofNullable(stepNeeds)));
 	}
 
 	private CanUse canUse(PlayerState player)
@@ -418,9 +449,7 @@ public class Routes
 	private static Optional<Area> areaOf(Step step)
 	{
 		WorldPoint tile = step.getTile();
-		return step.getArea() != null ? Optional.of(step.getArea())
-			: Optional.ofNullable(tile).map(only -> new Area(List.of(
-				new Area.Rectangle(only.getX(), only.getY(), only.getX(), only.getY(), only.getPlane()))));
+		return step.getArea() != null ? Optional.of(step.getArea()) : Optional.ofNullable(tile).map(Area::of);
 	}
 
 	/**
@@ -468,9 +497,10 @@ public class Routes
 	}
 
 	/**
-	 * The best route that stops at a bank, with the list of what to take out there. No flood is made where a stop
-	 * cannot win: none for the rows the bank opens where it opens nothing and no stop is forced, and none to the banks
-	 * where the stop and what follows it rank no better from any bank than the bound.
+	 * The best route that stops at a bank, with the list of what to take out there. At the bank the player has open,
+	 * the route from there, with no flood to the banks. No flood is made where a stop cannot win: none for the rows the
+	 * bank opens where it opens nothing and no stop is forced, and none to the banks where the stop and what follows it
+	 * rank no better from any bank than the bound.
 	 */
 	private Optional<Route> throughABank(Question asked, RouteSearch.Start start, int rankToBeat, ToIntFunction<Transport> feeOf,
 		ToIntFunction<Transport> feeAfterTheStop, List<Transport> followed)
@@ -485,6 +515,13 @@ public class Routes
 		Map<WorldPoint, RouteSearch.Rest> restByTile = RouteSearch.restsFrom(afterTheBank.getBanks(),
 			tile -> new RouteSearch.Start(tile, evaluator.wildernessLevelOf(tile), then.getTeleports(), List.of(), then.getToPutOn()),
 			costsAfterTheStop, afterTheBank.getToTake(), feeAfterTheStop);
+		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf =
+			(rowsBefore, rowsAfter) -> asked.getSupplies().toWithdraw(rowsBefore, rowsAfter, afterTheBank);
+		RouteSearch.Rest here = restByTile.get(asked.getTile());
+		if (here != null && here.getBank().isOpen())
+		{
+			return RouteSearch.fromTheOpenBank(here, costsAfterTheStop, listOf);
+		}
 		if (restByTile.values().stream().noneMatch(rest -> rest.rank() < rankToBeat))
 		{
 			return Optional.empty();
@@ -492,8 +529,7 @@ public class Routes
 		Map<WorldPoint, Integer> rankOfTheRestByTile = new HashMap<>();
 		restByTile.forEach((tile, rest) -> rankOfTheRestByTile.put(tile, rest.rank()));
 		WalkCosts toTheBanks = walks.costsTo(rankOfTheRestByTile, asked.getNow().getRows()).orElseThrow();
-		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop,
-			(rowsBefore, rowsAfter) -> asked.getSupplies().toWithdraw(rowsBefore, rowsAfter, afterTheBank), feeOf, followed);
+		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop, listOf, feeOf, followed);
 	}
 
 	/** What a search is asked: everything it needs of the player and the step, as read at one tick. */
@@ -589,6 +625,9 @@ public class Routes
 	{
 		/** At its own Wilderness level, so another tile at that level is the same player. */
 		PlayerState player;
+		/** Of the catalog's conditions and the step's needs, those that read a level or a var, which the player's equality leaves out. */
+		List<Condition> leavesReadingANumber;
+		List<Boolean> verdicts;
 		/** What the step asks, for its own items. Null where it asks nothing. */
 		Condition stepNeeds;
 		CanUse now;

@@ -465,7 +465,8 @@ class RouteLines
 				.map(withdrawal -> itemManager.getItemComposition(withdrawal.getItem()).getName() + " x" + withdrawal.getAmount()
 					+ (withdrawal.getFrom() == Remembered.Storage.GROUP_STORAGE ? " (group storage)" : ""))
 				.collect(Collectors.joining(", "));
-			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + ", " + stop.halfTicks() / 2.0 + " ticks; Withdraw: " + withdraw);
+			String where = stop.getBank().isOpen() ? "At the open bank" : "Bank: " + stop.getBank().getName();
+			lines.add(stop.getAfterStretches(), where + ", " + stop.halfTicks() / 2.0 + " ticks; Withdraw: " + withdraw);
 		}
 		return (lines.isEmpty() ? "here already" : String.join("; ", lines)) + "; " + route.ticks() + " ticks in all";
 	}

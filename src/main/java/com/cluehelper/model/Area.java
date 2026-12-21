@@ -10,6 +10,11 @@ public class Area
 {
 	List<Rectangle> rectangles;
 
+	public static Area of(WorldPoint tile)
+	{
+		return new Area(List.of(new Rectangle(tile.getX(), tile.getY(), tile.getX(), tile.getY(), tile.getPlane())));
+	}
+
 	public boolean contains(WorldPoint tile)
 	{
 		return rectangles.stream().anyMatch(rectangle -> rectangle.contains(tile));

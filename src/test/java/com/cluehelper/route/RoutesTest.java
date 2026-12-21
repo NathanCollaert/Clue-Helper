@@ -25,7 +25,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -59,6 +61,7 @@ public class RoutesTest
 
 	private final Evaluator evaluator = new Evaluator();
 	private final Routes routes = routesOverTheHandDrawnMap();
+	private int floodsToTheBanks;
 
 	@Test
 	public void aRouteTakesNoMoreTollGatesThanThePlayerHasCoinsFor()
@@ -70,7 +73,7 @@ public class RoutesTest
 	}
 
 	@Test
-	public void theRowsAndTeleportsAreJudgedAgainAfterEveryKindOfChangeAndNotAfterAStepAtTheSameLevel() throws InterruptedException
+	public void theRowsAndTeleportsAreJudgedAgainAfterEveryKindOfChangeARowReadsAndNotAfterAStepOrAHitAtTheSameLevel() throws InterruptedException
 	{
 		Transports catalog = UsableTransportsTest.loadedTransports();
 		PlayerState mid = MadeUpAccount.all().stream()
@@ -80,10 +83,19 @@ public class RoutesTest
 		Map<String, UnaryOperator<PlayerState>> changes = new LinkedHashMap<>();
 		changes.put("an item", player -> player.toBuilder().carried(Map.of()).build());
 		changes.put("a worn item", player -> player.toBuilder().worn(Map.of(ItemID.DRAMEN_STAFF, 1)).build());
-		changes.put("a var", player -> player.toBuilder()
-			.varps(withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, VarPlayerID.QP, player::varp)).build());
-		changes.put("a level", player -> player.toBuilder()
-			.boostedLevels(withOneMore(Skill.values().length, Skill.AGILITY.ordinal(), skill -> player.boostedLevel(Skill.values()[skill])))
+		List<Condition> leavesReadingANumber = evaluator.leavesReadingANumber(catalog.conditions());
+		Condition.Var aVarpARowReads = leavesReadingANumber.stream().map(Condition::getVar)
+			.filter(var -> var != null && var.isVarp() && var.getTest() == Condition.Var.Test.IS).findFirst().orElseThrow();
+		Condition.Level aLevelARowReads = leavesReadingANumber.stream().map(Condition::getLevel).filter(Objects::nonNull).findFirst().orElseThrow();
+		int varpRead = aVarpARowReads.getId();
+		int varpOtherwise = mid.varp(varpRead) == aVarpARowReads.getValue() ? aVarpARowReads.getValue() + 1 : aVarpARowReads.getValue();
+		changes.put("a varp a row reads, so that the row's need turns", player -> player.toBuilder()
+			.varps(withOneAt(MadeUpAccount.MORE_THAN_ANY_VARP, varpRead, varpOtherwise, player::varp)).build());
+		int skillRead = aLevelARowReads.getSkill().ordinal();
+		int levelOtherwise = mid.level(aLevelARowReads.getSkill()) >= aLevelARowReads.getAtLeast() ? aLevelARowReads.getAtLeast() - 1 : aLevelARowReads.getAtLeast();
+		changes.put("a level a row reads, so that the row's need turns", player -> player.toBuilder()
+			.realLevels(withOneAt(Skill.values().length, skillRead, levelOtherwise, other -> player.level(Skill.values()[other])))
+			.boostedLevels(withOneAt(Skill.values().length, skillRead, levelOtherwise, other -> player.boostedLevel(Skill.values()[other])))
 			.build());
 		changes.put("a remembered count", player -> player.toBuilder()
 			.remembered(Map.of("Ring of dueling", new Remembered.Value(3, Remembered.Life.UNTIL_NEXT_CHECKED, 0))).build());
@@ -101,17 +113,22 @@ public class RoutesTest
 		}
 
 		Routes.Question before = routes.questionOf(AREA, null, mid);
+		Set<Integer> varpsRead = leavesReadingANumber.stream().map(Condition::getVar).filter(var -> var != null && var.isVarp())
+			.map(Condition.Var::getId).collect(Collectors.toSet());
+		int aVarpNothingReads = IntStream.range(0, MadeUpAccount.MORE_THAN_ANY_VARP).filter(varp -> !varpsRead.contains(varp)).findFirst().orElseThrow();
 		int[] withTheDateOn = withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, VarPlayerID.DATE_VARS, mid::varp);
-		PlayerState aStepOn = mid.toBuilder()
+		int[] withTheClockOn = withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, VarPlayerID.MAP_CLOCK, varp -> withTheDateOn[varp]);
+		PlayerState aStepOnInAFight = mid.toBuilder()
 			.tile(mid.getTile().dx(1))
 			.ticksSinceLogin(mid.getTicksSinceLogin() + 1)
-			.varps(withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, VarPlayerID.MAP_CLOCK, varp -> withTheDateOn[varp]))
+			.varps(withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, aVarpNothingReads, varp -> withTheClockOn[varp]))
+			.boostedLevels(withOneAt(Skill.values().length, Skill.HITPOINTS.ordinal(), mid.boostedLevel(Skill.HITPOINTS) - 2, skill -> mid.boostedLevel(Skill.values()[skill])))
 			.varbits(mid::varbit)
 			.remembered(new HashMap<>(mid.getRemembered()))
 			.build();
-		Routes.Question after = routes.questionOf(AREA, null, aStepOn);
-		assertSame("nothing judged after a step", before.getNow().getTeleports(), after.getNow().getTeleports());
-		assertEquals(judgingRoutes(catalog).questionOf(AREA, null, aStepOn), after);
+		Routes.Question after = routes.questionOf(AREA, null, aStepOnInAFight);
+		assertSame("nothing judged after a step, a hit and a varp no row reads", before.getNow().getTeleports(), after.getNow().getTeleports());
+		assertEquals(judgingRoutes(catalog).questionOf(AREA, null, aStepOnInAFight), after);
 	}
 
 	/** A routes that judges for itself, on the baked catalog. */
@@ -124,6 +141,14 @@ public class RoutesTest
 		{
 		};
 		return judging;
+	}
+
+	/** The values the state reads, one of them set to a value. */
+	private static int[] withOneAt(int size, int index, int value, IntUnaryOperator valueOf)
+	{
+		int[] values = IntStream.range(0, size).map(valueOf).toArray();
+		values[index] = value;
+		return values;
 	}
 
 	/** The values the state reads, one of them higher by one. */
@@ -179,6 +204,25 @@ public class RoutesTest
 		Routes.Question asked = new Routes.Question(AREA, IN_THE_FIRST_ROOM, now,
 			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
+	}
+
+	@Test
+	public void atTheOpenBankTheStopCostsNeitherAWalkNorTheOpeningAndAsksForNoFloodToTheBanks()
+	{
+		Transport bankedTeleport = teleport("Banked teleport", 107, null);
+		List<Transport> longWay = List.of(crossing("Long way", 101, 107, 4, null));
+		Bank theOpenBank = new Bank("the open bank", Area.of(new WorldPoint(100, 100, 0)), null, true);
+
+		Route withAStop = routeFrom(100, longWay, List.of(), List.of(), List.of(bankedTeleport), List.of(theOpenBank),
+			Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
+		Route needingNothingBanked = routeFrom(100, longWay, List.of(), List.of(), List.of(), List.of(theOpenBank), Map.of(), NOTHING, NOTHING);
+
+		assertEquals(new Route.BankStop(0, theOpenBank, new WorldPoint(100, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK))),
+			withAStop.getStop());
+		assertEquals("a tick for the item, the teleport's tick and a step", 2 + 2 + 1, withAStop.halfTicks());
+		assertEquals(List.of("Long way"), namesOf(needingNothingBanked));
+		assertEquals(null, needingNothingBanked.getStop());
+		assertEquals(0, floodsToTheBanks);
 	}
 
 	@Test
@@ -264,7 +308,7 @@ public class RoutesTest
 
 	private static Bank bankAt(String name, int x)
 	{
-		return new Bank(name, FloodWithRowsTest.tile(x), null);
+		return new Bank(name, FloodWithRowsTest.tile(x), null, false);
 	}
 
 	private static Transport teleport(String name, int landsOnX, Transport.Charge charge)
@@ -292,6 +336,7 @@ public class RoutesTest
 			@Override
 			public Optional<WalkCosts> costsTo(Map<WorldPoint, Integer> costsToBeginAt, OpenRows rows)
 			{
+				floodsToTheBanks++;
 				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(costsToBeginAt));
 			}
 		};
