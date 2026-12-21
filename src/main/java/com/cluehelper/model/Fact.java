@@ -30,6 +30,8 @@ public class Fact
 	List<Integer> notWhileHeld;
 	/** A charge: where other plugins save their count of it. */
 	List<SavedCount> countedBy;
+	/** A house piece: the objects that show it in the scene, in every form. */
+	List<Integer> objects;
 
 	/** A key of another plugin's saved settings that holds a count. */
 	@Value
@@ -47,6 +49,8 @@ public class Fact
 		UNLOCK,
 		/** Read from a varbit that speaks of it only where the player stands. */
 		PATCH,
+		/** Read from the objects of the player's own house, in the ticks after a way into it. */
+		HOUSE_PIECE,
 		/** Nothing teaches it yet. */
 		NOT_LEARNED
 	}

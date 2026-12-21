@@ -4,12 +4,12 @@ import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Fact;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import javax.inject.*;
-import net.runelite.api.Client;
-import net.runelite.api.ItemContainer;
+import net.runelite.api.*;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
@@ -19,8 +19,8 @@ import net.runelite.client.util.Text;
 
 /**
  * Learns what the game does not tell: an unlock from a line, a trip that worked or a varbit, a grown tree from a
- * spirit tree's list or its patch, a charge's count from the plugins that count charges. What to watch for is the
- * baked list of facts.
+ * spirit tree's list or its patch, a charge's count from the plugins that count charges, the pieces of the player's
+ * own house from its objects. What to watch for is the baked list of facts.
  */
 @Singleton
 public class FactWatcher
@@ -38,6 +38,16 @@ public class FactWatcher
 	// Every spirit tree's list has this place, and no other list of the same interface has.
 	private static final String IN_EVERY_SPIRIT_TREE_MENU = "Tree Gnome Village";
 	private static final String GREYED_OUT = "<col=5f5f5f>";
+	private static final Set<Integer> HOUSE_EXITS = Set.of(ObjectID.POH_EXIT_PORTAL, ObjectID.POH_EXIT_PORTAL_WILDERNESS);
+	// A click's option and target. Nothing tells the own house from another's once inside, so only the way in does.
+	private static final List<String> WAYS_INTO_THE_OWN_HOUSE = List.of("Cast Teleport to House",
+		"Break Teleport to house", "Inside Teleport to house", "Tele to POH", "Home Portal", "Build mode Portal",
+		"Last-destination (DIQ)", "Confirm Player-owned house");
+	private static final List<String> WAYS_INTO_ANOTHERS_HOUSE = List.of("Friend's house", "House Advertisement",
+		"Enter Portal");
+	// From the click on a way in until the last look around: the way in takes some ticks, and the house's objects come
+	// in over the first ticks inside.
+	private static final int TICKS_TO_LOOK_AROUND_THE_HOUSE = 25;
 
 	@Inject
 	Client client;
@@ -64,6 +74,7 @@ public class FactWatcher
 	Fact patchStoodAt;
 	int ticksAtThePatch;
 	boolean aMenuOpened;
+	int ticksLeftToLookAroundTheHouse;
 
 	public void start()
 	{
@@ -80,6 +91,15 @@ public class FactWatcher
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
 		String clicked = Text.removeTags(event.getMenuTarget());
+		String optionAndTarget = event.getMenuOption() + " " + clicked;
+		if (WAYS_INTO_THE_OWN_HOUSE.stream().anyMatch(optionAndTarget::contains))
+		{
+			ticksLeftToLookAroundTheHouse = TICKS_TO_LOOK_AROUND_THE_HOUSE;
+		}
+		else if (WAYS_INTO_ANOTHERS_HOUSE.stream().anyMatch(optionAndTarget::contains))
+		{
+			ticksLeftToLookAroundTheHouse = 0;
+		}
 		List<Fact> ofTheItem = facts.stream()
 			.filter(fact -> fact.getItems().stream()
 				.anyMatch(item -> client.getItemDefinition(item).getName().equals(clicked)))
@@ -133,6 +153,11 @@ public class FactWatcher
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (ticksLeftToLookAroundTheHouse > 0)
+		{
+			ticksLeftToLookAroundTheHouse--;
+			lookAroundTheHouse();
+		}
 		if (aMenuOpened)
 		{
 			aMenuOpened = false;
@@ -150,6 +175,37 @@ public class FactWatcher
 		ticksSinceTheClick++;
 		lookAtThePatch(tile);
 		facts.forEach(this::takeTheCountOfAnotherPlugin);
+	}
+
+	/** Each tick inside, the house as it stands then: a later look sees the objects that came in since. */
+	private void lookAroundTheHouse()
+	{
+		Set<Integer> objects = client.getTopLevelWorldView().isInstance() ? objectsInTheScene() : Set.of();
+		if (!Collections.disjoint(objects, HOUSE_EXITS))
+		{
+			whatTheHouseHas(facts, objects).forEach(this::learn);
+		}
+	}
+
+	private Set<Integer> objectsInTheScene()
+	{
+		return Stream.of(client.getTopLevelWorldView().getScene().getTiles())
+			.flatMap(Stream::of)
+			.flatMap(Stream::of)
+			.filter(Objects::nonNull)
+			.flatMap(tile -> Stream.concat(Stream.of(tile.getGameObjects()),
+				Stream.of(tile.getWallObject(), tile.getDecorativeObject(), tile.getGroundObject())))
+			.filter(Objects::nonNull)
+			.map(TileObject::getId)
+			.collect(Collectors.toSet());
+	}
+
+	/** Every piece a house can have: 1 where one of its objects is among those seen, else 0. */
+	static Map<Fact, Integer> whatTheHouseHas(List<Fact> facts, Set<Integer> objectsSeen)
+	{
+		return facts.stream()
+			.filter(fact -> fact.getKind() == Fact.Kind.HOUSE_PIECE)
+			.collect(Collectors.toMap(piece -> piece, piece -> Collections.disjoint(piece.getObjects(), objectsSeen) ? 0 : 1));
 	}
 
 	/** Item Charges and Item Charges Improved count charges; their saved count is the one the plugin goes by. */
@@ -233,6 +289,7 @@ public class FactWatcher
 			case CHARGE:
 				return Remembered.Life.UNTIL_NEXT_CHECKED;
 			case PATCH:
+			case HOUSE_PIECE:
 				return Remembered.Life.UNTIL_SEEN_AGAIN;
 			default:
 				return Remembered.Life.FOR_GOOD;

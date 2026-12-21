@@ -64,6 +64,7 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
@@ -146,6 +147,8 @@ public class DevPanelPlugin extends Plugin
 
 	@Inject
 	private Client client;
+
+	private String sceneLastLogged = "";
 
 	@Inject
 	private ClientToolbar clientToolbar;
@@ -282,6 +285,7 @@ public class DevPanelPlugin extends Plugin
 	public void onGameStateChanged(GameStateChanged event)
 	{
 		panel.show(WORLD_LINE, worldLine(event.getGameState()));
+		appendToTheGameLog("STATE\t" + event.getGameState());
 	}
 
 	@Subscribe(priority = AFTER_THE_MAIN_PLUGIN)
@@ -293,6 +297,7 @@ public class DevPanelPlugin extends Plugin
 		state.ifPresent(this::showWhatChangedSinceLastTick);
 		state.ifPresent(this::showUsableTransports);
 		state.ifPresent(this::showWhatToShowOnce);
+		logTheSceneWhenItChanges();
 		List<Step> stepsOfTheClueInHand = mainPlugin().getInjector().getInstance(ClueInHand.class).steps();
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
@@ -445,6 +450,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Minute now", String.valueOf(state.getMinuteNow()));
 		panel.show("Seen now", state.getSeenNow().toString());
 		panel.show("Remembered", new TreeMap<>(state.getRemembered()).toString());
+		panel.show("House", houseLine(state));
 		panel.show("Ticks since login", String.valueOf(state.getTicksSinceLogin()));
 		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
 		for (ExampleCondition example : exampleConditions)
@@ -453,6 +459,50 @@ public class DevPanelPlugin extends Plugin
 				.map(missing -> "missing: " + textOf(missing))
 				.orElse("holds"));
 		}
+	}
+
+	/** Logs, each time it changes, whether the scene is an instance, its house exits and how many objects it holds. */
+	private void logTheSceneWhenItChanges()
+	{
+		String scene = "instance " + client.getTopLevelWorldView().isInstance() + ", house exits " + houseExitsInTheScene()
+			+ ", objects " + Stream.of(client.getTopLevelWorldView().getScene().getTiles()).flatMap(Stream::of)
+			.flatMap(Stream::of).filter(Objects::nonNull).mapToLong(tile -> Stream.of(tile.getGameObjects())
+				.filter(Objects::nonNull).count()).sum();
+		if (!scene.equals(sceneLastLogged))
+		{
+			sceneLastLogged = scene;
+			appendToTheGameLog("SCENE\t" + scene);
+		}
+	}
+
+	private long houseExitsInTheScene()
+	{
+		return Stream.of(client.getTopLevelWorldView().getScene().getTiles())
+			.flatMap(Stream::of)
+			.flatMap(Stream::of)
+			.filter(Objects::nonNull)
+			.flatMap(tile -> Stream.of(tile.getGameObjects()))
+			.filter(object -> object != null
+				&& (object.getId() == ObjectID.POH_EXIT_PORTAL || object.getId() == ObjectID.POH_EXIT_PORTAL_WILDERNESS))
+			.count();
+	}
+
+	/** The pieces of the player's own house as last seen inside it, each with how long ago that last changed. */
+	private String houseLine(PlayerState state)
+	{
+		List<Fact> learned = facts.stream()
+			.filter(fact -> fact.getKind() == Fact.Kind.HOUSE_PIECE && state.getRemembered().containsKey(fact.getName()))
+			.collect(Collectors.toList());
+		if (learned.isEmpty())
+		{
+			return "not seen";
+		}
+		List<String> has = learned.stream()
+			.filter(piece -> state.getRemembered().get(piece.getName()).getValue() > 0)
+			.map(piece -> piece.getName() + " (" + (state.getMinuteNow()
+				- state.getRemembered().get(piece.getName()).getMinuteLastSeen()) + " min ago)")
+			.collect(Collectors.toList());
+		return "has " + has.size() + " of " + learned.size() + ": " + String.join(", ", has);
 	}
 
 	/** When each storage was last sent, how many kinds it holds, and those of them a baked row or step names. */
