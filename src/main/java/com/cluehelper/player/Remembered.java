@@ -2,6 +2,7 @@ package com.cluehelper.player;
 
 import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
 import java.util.*;
 import java.util.stream.*;
 import javax.inject.*;
@@ -18,9 +19,13 @@ import net.runelite.client.config.ConfigManager;
 @Singleton
 public class Remembered
 {
-	// Never renamed: a rename loses what every account has remembered.
+	// Never renamed: a rename loses what every account has remembered. No key here or in Storage is one the plugin's
+	// first version kept its own form under in this group, such as "remembered", "bank" or "huntsmansKit".
 	private static final String CONFIG_GROUP = "cluehelper";
-	private static final String CONFIG_KEY = "remembered";
+	private static final String CONFIG_KEY = "rememberedValues";
+	private static final Type VALUES = new TypeToken<HashMap<String, Value>>()
+	{
+	}.getType();
 	private static final long MILLIS_PER_MINUTE = 60_000;
 
 	public enum Life
@@ -40,7 +45,6 @@ public class Remembered
 	@RequiredArgsConstructor
 	public enum Storage
 	{
-		// Not "bank" or "huntsmansKit": the plugin's first version kept its own form under those keys in this group.
 		BANK(InventoryID.BANK, "bankSeen"),
 		GROUP_STORAGE(InventoryID.INV_GROUP_TEMP, "groupStorageSeen"),
 		HUNTSMANS_KIT(InventoryID.HUNTSMANS_KIT, "huntsmansKitSeen");
@@ -107,11 +111,7 @@ public class Remembered
 	/** Takes up what the account that is logged in had remembered. There is no account before a login. */
 	void load()
 	{
-		String saved = configManager.getRSProfileConfiguration(CONFIG_GROUP, CONFIG_KEY);
-		values = saved == null ? new HashMap<>()
-			: gson.fromJson(saved, new TypeToken<HashMap<String, Value>>()
-			{
-			}.getType());
+		values = valuesFrom(gson, configManager.getRSProfileConfiguration(CONFIG_GROUP, CONFIG_KEY));
 		seen = new EnumMap<>(Storage.class);
 		for (Storage storage : Storage.values())
 		{
@@ -120,19 +120,29 @@ public class Remembered
 		}
 	}
 
+	/** What the account remembered, or nothing when it was never saved or does not read. */
+	static Map<String, Value> valuesFrom(Gson gson, String saved)
+	{
+		return Remembered.<HashMap<String, Value>>readFrom(gson, saved, VALUES).orElseGet(HashMap::new);
+	}
+
 	/** A saved storage, or nothing when it was never saved or does not read: the next opening fills it again. */
 	static Optional<Seen> seenFrom(Gson gson, String saved)
 	{
+		return Remembered.<Seen>readFrom(gson, saved, Seen.class)
+			.filter(kept -> kept.getItems() != null)
+			.map(kept -> new Seen(Map.copyOf(kept.getItems()), kept.getMinuteLastSeen()));
+	}
+
+	private static <T> Optional<T> readFrom(Gson gson, String saved, Type type)
+	{
 		try
 		{
-			return Optional.ofNullable(saved)
-				.map(text -> gson.fromJson(text, Seen.class))
-				.filter(kept -> kept.getItems() != null)
-				.map(kept -> new Seen(Map.copyOf(kept.getItems()), kept.getMinuteLastSeen()));
+			return Optional.ofNullable(gson.fromJson(saved, type));
 		}
 		catch (JsonParseException | IllegalStateException doesNotRead)
 		{
-			log.warn("A saved storage does not read, so it counts as never seen", doesNotRead);
+			log.warn("A saved value does not read, so nothing of it is remembered", doesNotRead);
 			return Optional.empty();
 		}
 	}

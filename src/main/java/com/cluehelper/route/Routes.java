@@ -173,9 +173,10 @@ public class Routes
 	Question questionOf(Area area, Condition stepNeeds, PlayerState player)
 	{
 		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
-		if (!isJudgedFor(asJudged, player, stepNeeds))
+		boolean bankUsed = usesTheBank(player);
+		if (!isJudgedFor(asJudged, player, stepNeeds, bankUsed))
 		{
-			judged = judge(player, asJudged, stepNeeds);
+			judged = judge(player, asJudged, stepNeeds, bankUsed);
 		}
 		Question read = new Question(area, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
 			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages()), config.saveConsumables());
@@ -188,17 +189,17 @@ public class Routes
 
 	/**
 	 * Judges twice: for the player as they stand, and for the player who took everything owned out at a bank, with
-	 * what the step's own items need from the bank. A judging made before the catalog is read keeps no player, so the
-	 * next tick judges again.
+	 * what the step's own items need from the bank. Once only where the bank is not used. A judging made before the
+	 * catalog is read keeps no player, so the next tick judges again.
 	 */
-	private Judged judge(PlayerState player, PlayerState asJudged, Condition stepNeeds)
+	private Judged judge(PlayerState player, PlayerState asJudged, Condition stepNeeds, boolean bankUsed)
 	{
 		log.debug("Rows and teleports judged");
 		boolean catalogRead = transports.isLoaded();
 		List<Condition> leavesReadingANumber = leavesReadingANumber(stepNeeds);
 		List<Boolean> verdicts = evaluator.verdicts(leavesReadingANumber, player);
 		CanUse now = canUse(player);
-		if (!evaluator.hasStorage(player, Remembered.Storage.BANK))
+		if (!bankUsed)
 		{
 			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, now, null, null, Map.of());
 		}
@@ -222,13 +223,20 @@ public class Routes
 	}
 
 	/**
-	 * The last judging holds for a player at its Wilderness level, at the same step, and whose levels and vars give
-	 * every leaf that reads one the same verdict.
+	 * The last judging holds for a player at its Wilderness level, at the same step, whose levels and vars give every
+	 * leaf that reads one the same verdict, and while the bank is used as it was.
 	 */
-	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds)
+	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds, boolean bankUsed)
 	{
 		return judged != null && asJudged.equals(judged.getPlayer()) && Objects.equals(stepNeeds, judged.getStepNeeds())
-			&& evaluator.verdicts(judged.getLeavesReadingANumber(), player).equals(judged.getVerdicts());
+			&& evaluator.verdicts(judged.getLeavesReadingANumber(), player).equals(judged.getVerdicts())
+			&& bankUsed == (judged.getAfterTheBank() != null);
+	}
+
+	/** The setting, read on the client thread into the question so a search never sees it change. An ultimate ironman has no bank to use. */
+	private boolean usesTheBank(PlayerState player)
+	{
+		return config.useTheBank() && evaluator.hasStorage(player, Remembered.Storage.BANK);
 	}
 
 	/** Walked again only for another step, or once the catalog is read: a walk over the catalog takes about 1.4 ms. */
@@ -440,8 +448,7 @@ public class Routes
 		{
 			return NoRoute.OFF_THE_MAP;
 		}
-		boolean bankNeverSeen = evaluator.hasStorage(player.get(), Remembered.Storage.BANK)
-			&& !player.get().getStored().containsKey(Remembered.Storage.BANK);
+		boolean bankNeverSeen = usesTheBank(player.get()) && !player.get().getStored().containsKey(Remembered.Storage.BANK);
 		return bankNeverSeen ? NoRoute.BANK_NOT_SEEN : null;
 	}
 
@@ -539,7 +546,7 @@ public class Routes
 		Area area;
 		WorldPoint tile;
 		CanUse now;
-		/** Null for an account with no bank. */
+		/** Null where the bank is not used. */
 		AfterTheBank afterTheBank;
 		Supplies supplies;
 		ClueHelperConfig.SaveConsumables saving;
@@ -631,11 +638,11 @@ public class Routes
 		/** What the step asks, for its own items. Null where it asks nothing. */
 		Condition stepNeeds;
 		CanUse now;
-		/** Null for an account with no bank, and so is the player after it. */
+		/** Null where the bank is not used, and so is the player after it. */
 		AfterTheBank afterTheBank;
 		/** The player with everything owned carried, at the Wilderness level of the deepest open bank. */
 		PlayerState playerAfterTheBank;
-		/** What can be taken out at a bank, the bank first. Empty for an account with no bank. */
+		/** What can be taken out at a bank, the bank first. Empty where the bank is not used. */
 		Map<Remembered.Storage, Remembered.Seen> storages;
 	}
 
@@ -658,7 +665,7 @@ public class Routes
 		ROWS_CHANGED,
 		/** The teleports the player can use, what is to put on for a row, or the setting. */
 		TELEPORTS_CHANGED,
-		/** What a stop at a bank gives: the open banks, and what the player could use after it. */
+		/** What a stop at a bank gives: the open banks, and what the player could use after it; or the setting Use the bank. */
 		BANK_CHANGED,
 		NEW_PLACE,
 		/** What is carried no longer pays the held route. */

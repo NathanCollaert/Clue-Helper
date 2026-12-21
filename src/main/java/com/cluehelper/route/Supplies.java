@@ -21,10 +21,10 @@ public class Supplies
 
 	PlayerState player;
 
-	/** The player with everything owned carried. Null for an account with no bank. */
+	/** The player with everything owned carried. Null where the bank is not used. */
 	PlayerState afterTheBank;
 
-	/** What can be taken out at a bank, the bank first. Empty for an account with no bank. */
+	/** What can be taken out at a bank, the bank first. Empty where the bank is not used. */
 	Map<Remembered.Storage, Remembered.Seen> storages;
 
 	/** The first row of a route, in the order taken, that what is left by then cannot pay. Empty where every row is paid. */

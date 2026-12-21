@@ -25,4 +25,16 @@ public class RememberedTest
 			assertTrue("never seen: " + doesNotRead, Remembered.seenFrom(RuneLiteAPI.GSON, doesNotRead).isEmpty());
 		}
 	}
+
+	@Test
+	public void whatWasRememberedReadsBackAndAValueThatDoesNotReadIsNothingRemembered()
+	{
+		Map<String, Remembered.Value> values = Map.of("Ring of dueling", new Remembered.Value(3, Remembered.Life.UNTIL_NEXT_CHECKED, 29_455_123));
+
+		assertEquals(values, Remembered.valuesFrom(RuneLiteAPI.GSON, RuneLiteAPI.GSON.toJson(values)));
+		for (String doesNotRead : new String[]{null, "", "not json", "[1, 2]", "7", "{\"Ring of dueling\": 3}"})
+		{
+			assertTrue("nothing remembered: " + doesNotRead, Remembered.valuesFrom(RuneLiteAPI.GSON, doesNotRead).isEmpty());
+		}
+	}
 }

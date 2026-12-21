@@ -404,7 +404,8 @@ class RouteLines
 		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);
-		ClueHelperConfig.SaveConsumables saving = mainPlugin.getInstance(ClueHelperConfig.class).saveConsumables();
+		ClueHelperConfig config = mainPlugin.getInstance(ClueHelperConfig.class);
+		ClueHelperConfig.SaveConsumables saving = config.saveConsumables();
 		Supplies supplies = new Supplies(player.get(), null, Map.of());
 		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
@@ -415,7 +416,7 @@ class RouteLines
 			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "
 				+ (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms");
 			List<RouteSearch.FirstMove> ranked = costs.map(reached -> RouteSearch.firstMoves(start, reached, feeOf)).orElse(List.of());
-			show.accept("Route's rank", "Save consumables is " + saving + (ranked.isEmpty() ? "" : "; best before anything is counted: "
+			show.accept("Route's rank", "Save consumables is " + saving + "; Use the bank is " + (config.useTheBank() ? "on" : "off") + (ranked.isEmpty() ? "" : "; best before anything is counted: "
 				+ inWords(ranked.get(0))));
 			if (teleportsBefore != null && !ranked.isEmpty())
 			{

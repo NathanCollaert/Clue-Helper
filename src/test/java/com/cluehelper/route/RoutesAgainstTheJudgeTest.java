@@ -173,9 +173,22 @@ public class RoutesAgainstTheJudgeTest
 		routes.config = new ClueHelperConfig()
 		{
 		};
+		Routes withoutTheBankUsed = new Routes();
+		withoutTheBankUsed.walks = routes.walks;
+		withoutTheBankUsed.evaluator = routes.evaluator;
+		withoutTheBankUsed.transports = routes.transports;
+		withoutTheBankUsed.config = new ClueHelperConfig()
+		{
+			@Override
+			public boolean useTheBank()
+			{
+				return false;
+			}
+		};
 		// What an account can use at a start, and what a route can begin with there, are the same whatever the step: the
 		// judge never stops for a step's own items, so v2 is asked with none.
 		Map<String, Routes.Question> judgedByAccountAndTile = new HashMap<>();
+		Map<String, Routes.Question> withoutTheBankByAccountAndTile = new HashMap<>();
 		Map<String, RouteSearch.Start> startByAccountAndTile = new HashMap<>();
 
 		List<Compared> compared = new ArrayList<>();
@@ -191,7 +204,10 @@ public class RoutesAgainstTheJudgeTest
 				Routes.CanUse now = judged.getNow();
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
-				Routes.Question withoutTheBank = new Routes.Question(area, aCase.start, now, null, judged.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
+				Routes.Question judgedWithoutTheBank = withoutTheBankByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
+					withoutTheBankUsed.questionOf(area, null, accountByName.get(aCase.account).playerStateAt(aCase.start)));
+				Routes.Question withoutTheBank = new Routes.Question(area, aCase.start, judgedWithoutTheBank.getNow(),
+					judgedWithoutTheBank.getAfterTheBank(), judgedWithoutTheBank.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
 				Routes.Question withTheBank = new Routes.Question(area, aCase.start, now, judged.getAfterTheBank(), judged.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
 				Route ofV2 = routes.answerTo(withoutTheBank, null).getRoute();
 				Route ofV2WithTheBank = routes.answerTo(withTheBank, null).getRoute();
