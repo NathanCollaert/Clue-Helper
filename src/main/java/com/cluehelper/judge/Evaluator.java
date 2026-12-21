@@ -164,52 +164,79 @@ public class Evaluator
 		}
 		if (has.isBanked())
 		{
-			amount += storagesToTakeFrom(player).stream().mapToInt(storage -> amountIn(storage.getItems(), has.getItems())).sum();
+			amount += storagesToTakeFrom(player).values().stream().mapToInt(storage -> amountIn(storage.getItems(), has.getItems())).sum();
 		}
 		return amount >= has.getCount();
 	}
 
-	/** The bank and the group storage as last seen, each where the player's kind of account has one and it was seen. */
-	public List<Remembered.Seen> storagesToTakeFrom(PlayerState player)
+	/** The bank and the group storage as last seen, in that order, each where the player's kind of account has one and it was seen. */
+	public Map<Remembered.Storage, Remembered.Seen> storagesToTakeFrom(PlayerState player)
 	{
-		return Stream.of(Remembered.Storage.BANK, Remembered.Storage.GROUP_STORAGE)
+		Map<Remembered.Storage, Remembered.Seen> storages = new EnumMap<>(Remembered.Storage.class);
+		Stream.of(Remembered.Storage.BANK, Remembered.Storage.GROUP_STORAGE)
 			.filter(storage -> hasStorage(player, storage) && player.getStored().containsKey(storage))
-			.map(player.getStored()::get)
-			.collect(Collectors.toList());
+			.forEach(storage -> storages.put(storage, player.getStored().get(storage)));
+		return storages;
 	}
 
 	/**
-	 * What to take out for a condition that fails for the player and holds for the player who took everything out:
-	 * for each item it lacks the first kind there is more of afterwards, and of an "any" the way that takes fewest.
-	 * Nothing for what holds already, and for what no item mends.
+	 * What to take out of storages for a condition that fails for the player and holds once everything is taken out:
+	 * each item with the need it is taken for. Of a need's items the one carried goes first, then the first there is
+	 * more of afterwards, taken as the rune pouch or the huntsman's kit where it lies only in one; a worn need of
+	 * several items takes as many as it lacks. Of an "any", the way that holds afterwards and takes fewest. Nothing
+	 * for what holds already, and for what no item mends. Each part is judged once.
 	 */
-	public List<Integer> toTake(Condition needs, PlayerState player, PlayerState afterTakingAll)
+	public Map<Integer, Condition.Has> toTake(Condition needs, PlayerState player, PlayerState afterTakingAll, Collection<Remembered.Seen> storages)
 	{
-		if (holds(needs, player))
-		{
-			return List.of();
-		}
 		if (needs.getAll() != null)
 		{
-			return needs.getAll().stream()
-				.flatMap(part -> toTake(part, player, afterTakingAll).stream())
-				.distinct()
-				.collect(Collectors.toList());
+			Map<Integer, Condition.Has> toTake = new LinkedHashMap<>();
+			needs.getAll().forEach(part -> toTake(part, player, afterTakingAll, storages).forEach(toTake::putIfAbsent));
+			return toTake;
 		}
 		if (needs.getAny() != null)
 		{
-			return needs.getAny().stream()
+			return needs.getAny().stream().anyMatch(way -> holds(way, player)) ? Map.of() : needs.getAny().stream()
 				.filter(way -> holds(way, afterTakingAll))
-				.map(way -> toTake(way, player, afterTakingAll))
-				.min(Comparator.comparingInt(List::size))
-				.orElse(List.of());
+				.map(way -> toTake(way, player, afterTakingAll, storages))
+				.min(Comparator.comparingInt(Map::size))
+				.orElse(Map.of());
 		}
-		List<Integer> items = needs.getHas() != null ? needs.getHas().getItems()
-			: needs.getWears() != null ? needs.getWears().getItems() : List.of();
-		return items.stream()
+		boolean isAnItemNeed = needs.getHas() != null || needs.getWears() != null;
+		return !isAnItemNeed || leafHolds(needs, player) ? Map.of() : itemsToTake(needs, player, afterTakingAll, storages);
+	}
+
+	private Map<Integer, Condition.Has> itemsToTake(Condition itemNeed, PlayerState player, PlayerState afterTakingAll, Collection<Remembered.Seen> storages)
+	{
+		Condition.Wears wears = itemNeed.getWears();
+		List<Integer> items = wears == null ? itemNeed.getHas().getItems() : wears.getItems();
+		long kindsLacking = wears == null ? 1 : wears.getCount() - items.stream().filter(player.getWorn()::containsKey).count();
+		int count = wears == null ? itemNeed.getHas().getCount() : wears.getCount();
+		// A need of one that fails has none of its items carried: only a need of several can have one carried to go first.
+		Stream<Integer> carriedFirst = count == 1 ? items.stream()
+			: Stream.concat(items.stream().filter(player.getCarried()::containsKey), items.stream().filter(item -> !player.getCarried().containsKey(item)));
+		Map<Integer, Condition.Has> toTake = new LinkedHashMap<>();
+		carriedFirst
 			.filter(item -> afterTakingAll.getCarried().getOrDefault(item, 0) > player.getCarried().getOrDefault(item, 0))
-			.limit(1)
-			.collect(Collectors.toList());
+			.flatMap(item -> player.takenOutAs(item, storages).map(kind -> Map.entry(kind, item)).stream())
+			.limit(kindsLacking)
+			.forEach(kindForItem -> toTake.put(kindForItem.getKey(),
+				wears == null ? itemNeed.getHas() : new Condition.Has(List.of(kindForItem.getValue()), null, 1, true, false)));
+		return toTake;
+	}
+
+	/** Whether what a condition asks of items holds once everything is taken out: what is missing then asks for no item. */
+	public boolean ownsEveryItem(Condition needs, PlayerState afterTakingAll)
+	{
+		return missing(needs, afterTakingAll).filter(Evaluator::asksAnItem).isEmpty();
+	}
+
+	private static boolean asksAnItem(Condition condition)
+	{
+		return condition.getHas() != null || condition.getWears() != null || Stream.of(condition.getAll(), condition.getAny())
+			.filter(Objects::nonNull)
+			.flatMap(List::stream)
+			.anyMatch(Evaluator::asksAnItem);
 	}
 
 	/** Whether the player's kind of account has a storage: an ultimate ironman has no bank, only a group ironman a group storage. */

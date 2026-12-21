@@ -1,6 +1,7 @@
 package com.cluehelper.route;
 
 import com.cluehelper.model.*;
+import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.Course.*;
 import java.util.*;
 import java.util.stream.*;
@@ -63,7 +64,7 @@ public class Route
 		return stretch.getMove() == null ? crossed : Stream.concat(crossed, Stream.of(stretch.getMove()));
 	}
 
-	/** The one stop of a route: the bank is opened, and what the rows after it ask is taken out. */
+	/** The one stop of a route: the bank is opened, and what the rest of the route asks is taken out. */
 	@Value
 	public static class BankStop
 	{
@@ -75,19 +76,28 @@ public class Route
 		int afterStretches;
 		Bank bank;
 		WorldPoint tile;
-		/** For each row after the stop that only what the bank holds opens: the items to take out for it. */
-		Map<Transport, List<Integer>> toTake;
+		/** What to take out, in the order the rest of the route asks it. */
+		List<Withdrawal> withdrawals;
 
 		public int halfTicks()
 		{
-			return halfTicksToTake(toTake.values());
+			return halfTicksToTake(withdrawals.stream().map(Withdrawal::getItem).collect(Collectors.toSet()));
 		}
 
-		/** Closing the bank costs nothing: the next click does it. An item two rows ask is taken out once. */
-		static int halfTicksToTake(Collection<List<Integer>> itemsOfEachRow)
+		/** Closing the bank costs nothing: the next click does it. */
+		static int halfTicksToTake(Set<Integer> kinds)
 		{
-			long kinds = itemsOfEachRow.stream().flatMap(List::stream).distinct().count();
-			return HALF_TICKS_TO_OPEN + (int) kinds * HALF_TICKS_A_KIND_OF_ITEM;
+			return HALF_TICKS_TO_OPEN + kinds.size() * HALF_TICKS_A_KIND_OF_ITEM;
 		}
+	}
+
+	/** One item to take out at a stop, how many, and from where. */
+	@Value
+	public static class Withdrawal
+	{
+		/** A rune pouch or a huntsman's kit where what is asked lies only in it. */
+		int item;
+		int amount;
+		Remembered.Storage from;
 	}
 }

@@ -48,6 +48,8 @@ public class RoutesTest
 	private static final Area AREA = FloodWithRowsTest.tile(104);
 	private static final Condition.Has TEN_COINS = new Condition.Has(List.of(ItemID.COINS), null, 10, false, false);
 	private static final int A_BANKED_ITEM = ItemID.DRAMEN_STAFF;
+	private static final Map<Integer, Condition.Has> A_BANKED_ITEM_FOR_IT = Map.of(A_BANKED_ITEM,
+		new Condition.Has(List.of(A_BANKED_ITEM), null, 1, true, false));
 	private static final Map<Integer, Integer> NOTHING = Map.of();
 	private static final List<Transport> CROSSINGS = List.of(
 		crossing("First toll gate", 101, 102, 1, TEN_COINS),
@@ -91,14 +93,14 @@ public class RoutesTest
 
 		for (Map.Entry<String, UnaryOperator<PlayerState>> change : changes.entrySet())
 		{
-			Routes.Question before = routes.questionOf(AREA, mid);
+			Routes.Question before = routes.questionOf(AREA, null, mid);
 			PlayerState changed = change.getValue().apply(mid);
-			Routes.Question after = routes.questionOf(AREA, changed);
+			Routes.Question after = routes.questionOf(AREA, null, changed);
 			assertNotSame("judged again after " + change.getKey(), before.getNow().getTeleports(), after.getNow().getTeleports());
-			assertEquals("after " + change.getKey(), judgingRoutes(catalog).questionOf(AREA, changed), after);
+			assertEquals("after " + change.getKey(), judgingRoutes(catalog).questionOf(AREA, null, changed), after);
 		}
 
-		Routes.Question before = routes.questionOf(AREA, mid);
+		Routes.Question before = routes.questionOf(AREA, null, mid);
 		int[] withTheDateOn = withOneMore(MadeUpAccount.MORE_THAN_ANY_VARP, VarPlayerID.DATE_VARS, mid::varp);
 		PlayerState aStepOn = mid.toBuilder()
 			.tile(mid.getTile().dx(1))
@@ -107,9 +109,9 @@ public class RoutesTest
 			.varbits(mid::varbit)
 			.remembered(new HashMap<>(mid.getRemembered()))
 			.build();
-		Routes.Question after = routes.questionOf(AREA, aStepOn);
+		Routes.Question after = routes.questionOf(AREA, null, aStepOn);
 		assertSame("nothing judged after a step", before.getNow().getTeleports(), after.getNow().getTeleports());
-		assertEquals(judgingRoutes(catalog).questionOf(AREA, aStepOn), after);
+		assertEquals(judgingRoutes(catalog).questionOf(AREA, null, aStepOn), after);
 	}
 
 	/** A routes that judges for itself, on the baked catalog. */
@@ -140,8 +142,43 @@ public class RoutesTest
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows),
-			null, new Supplies(player, null), SaveConsumables.OFF);
+			null, new Supplies(player, null, Map.of()), SaveConsumables.OFF);
 		return namesOf(routes.answerTo(asked, null).getRoute());
+	}
+
+	@Test
+	public void aTollPaidBeforeTheStopIsPaidAgainAfterItWithCoinsTakenOut()
+	{
+		Route route = tollRouteWithABankInTheSecondRoom(10, Map.of());
+
+		assertEquals(List.of("First toll gate", "Second toll gate"), namesOf(route));
+		assertEquals(List.of(new Route.Withdrawal(ItemID.COINS, 10, Remembered.Storage.BANK)), route.getStop().getWithdrawals());
+	}
+
+	@Test
+	public void theStepsOwnItemsForceAStopThatRanksWorseAndNothingElseDoes()
+	{
+		Map<Integer, Condition.Has> aSpade = Map.of(ItemID.SPADE, new Condition.Has(List.of(ItemID.SPADE), null, 1, false, false));
+
+		assertEquals(null, tollRouteWithABankInTheSecondRoom(20, Map.of()).getStop());
+		assertEquals(List.of(new Route.Withdrawal(ItemID.SPADE, 1, Remembered.Storage.BANK)),
+			tollRouteWithABankInTheSecondRoom(20, aSpade).getStop().getWithdrawals());
+	}
+
+	/** Through both gates, for a player with some coins and a bank in the second room that holds coins and a spade. */
+	private Route tollRouteWithABankInTheSecondRoom(int coins, Map<Integer, Condition.Has> forTheStep)
+	{
+		PlayerState player = MadeUpAccount.all().get(0).playerStateAt(IN_THE_FIRST_ROOM).toBuilder()
+			.carried(Map.of(ItemID.COINS, coins))
+			.build();
+		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.COINS, 100, ItemID.SPADE, 1), 0));
+		PlayerState afterTheBank = player.carryingAll(storages.values());
+		Routes.CanUse now = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS,
+			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player)));
+		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true));
+		Routes.Question asked = new Routes.Question(AREA, IN_THE_FIRST_ROOM, now,
+			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages), SaveConsumables.OFF);
+		return routes.answerTo(asked, null).getRoute();
 	}
 
 	@Test
@@ -149,13 +186,14 @@ public class RoutesTest
 	{
 		Transport bankedTeleport = teleport("Banked teleport", 107, null);
 		Bank bank = bankAt("Bank", 101);
-		Map<Transport, List<Integer>> toTake = Map.of(bankedTeleport, List.of(A_BANKED_ITEM));
+		Map<Transport, Map<Integer, Condition.Has>> toTake = Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT);
 
 		Route withAStop = routeFrom(100, List.of(crossing("Long way", 101, 107, 4, null)), List.of(), List.of(), List.of(bankedTeleport), List.of(bank), toTake, NOTHING, NOTHING);
 		Route without = routeFrom(100, List.of(crossing("Long way", 101, 107, 3, null)), List.of(), List.of(), List.of(bankedTeleport), List.of(bank), toTake, NOTHING, NOTHING);
 
 		assertEquals(List.of("Banked teleport"), namesOf(withAStop));
-		assertEquals(new Route.BankStop(1, bank, new WorldPoint(101, 100, 0), toTake), withAStop.getStop());
+		assertEquals(new Route.BankStop(1, bank, new WorldPoint(101, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK))),
+			withAStop.getStop());
 		assertEquals("a step to the bank, a tick to open it and one for the item, the teleport's tick and a step: a tick less than the long way",
 			1 + 2 + 2 + 2 + 1, withAStop.halfTicks());
 		assertEquals("as quick with the stop as without", List.of("Long way"), namesOf(without));
@@ -171,7 +209,7 @@ public class RoutesTest
 		Bank far = bankAt("Far bank, on the way", 105);
 
 		Route route = routeFrom(102, open, List.of(bridge), List.of(), List.of(), List.of(bankAt("Near bank, a step back", 103), far),
-			Map.of(bridge, List.of(A_BANKED_ITEM)), NOTHING, NOTHING);
+			Map.of(bridge, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
 
 		assertEquals(List.of("Drop", "Bridge"), namesOf(route));
 		assertEquals(far, route.getStop().getBank());
@@ -188,7 +226,7 @@ public class RoutesTest
 		List<Transport> open = List.of(crossing("Long way", 101, 108, 20, null));
 		List<Transport> glories = List.of(toTheBanksRoom, toTheGatesRoom);
 		Map<Integer, Integer> oneCharge = Map.of(ItemID.AMULET_OF_GLORY_1, 1);
-		Map<Transport, List<Integer>> toTake = Map.of(gate, List.of(A_BANKED_ITEM));
+		Map<Transport, Map<Integer, Condition.Has>> toTake = Map.of(gate, A_BANKED_ITEM_FOR_IT);
 
 		Route withABankedCharge = routeFrom(100, open, List.of(gate), glories, glories, List.of(bankAt("Bank", 105)), toTake, oneCharge, oneCharge);
 		Route withTheOneChargeOnly = routeFrom(100, open, List.of(gate), glories, glories, List.of(bankAt("Bank", 105)), toTake, oneCharge, NOTHING);
@@ -200,18 +238,22 @@ public class RoutesTest
 
 	/**
 	 * The route to the last room for a player who can use some crossings and teleports now and more after a stop at
-	 * a bank, as a judging would have found.
+	 * a bank, as a judging would have found. The bank holds what is banked and the item the rows it opens ask.
 	 */
 	private Route routeFrom(int x, List<Transport> crossingsOpenNow, List<Transport> crossingsTheBankOpens, List<Transport> teleportsNow,
-		List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, List<Integer>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+		List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried,
+		Map<Integer, Integer> banked)
 	{
 		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
 		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
-		PlayerState afterTheBank = player.carryingAll(List.of(new Remembered.Seen(banked, 0)));
+		Map<Integer, Integer> inTheBank = new HashMap<>(banked);
+		inTheBank.put(A_BANKED_ITEM, 1);
+		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(inTheBank, 0));
+		PlayerState afterTheBank = player.carryingAll(storages.values());
 		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), OpenRows.of(List.of(), crossings, crossingsOpenNow::contains));
 		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), OpenRows.of(List.of(), crossings, row -> true));
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
-			new Routes.AfterTheBank(then, banks, toTake), new Supplies(player, afterTheBank), SaveConsumables.OFF);
+			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
 	}
 

@@ -60,10 +60,10 @@ public final class RouteSearch
 	 * has no rest.
 	 *
 	 * @param startAt for a tile of a bank, what the player can use there once everything owned is carried; no walk out is weighed
-	 * @param toTake  for each row only the bank opens: the items to take out for it
+	 * @param toTake  for each row only the bank opens: the items to take out for it, each with the need it is for
 	 */
 	public static Map<WorldPoint, Rest> restsFrom(List<Bank> banks, Function<WorldPoint, Start> startAt, WalkCosts costs,
-		Map<Transport, List<Integer>> toTake, ToIntFunction<Transport> feeOf)
+		Map<Transport, Map<Integer, Condition.Has>> toTake, ToIntFunction<Transport> feeOf)
 	{
 		Map<Integer, Optional<Rest>> bestByTeleportAtLevel = new HashMap<>();
 		Map<WorldPoint, Rest> restByTile = new HashMap<>();
@@ -75,11 +75,11 @@ public final class RouteSearch
 				Optional<Rest> byTeleport = bestByTeleportAtLevel.computeIfAbsent(atTheBank.getWildernessLevel(), level ->
 					firstMoves(atTheBank, costs, feeOf).stream()
 						.filter(way -> way.getTeleport() != null)
-						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(taken(toTake, way.teleports()).values())))
+						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(taken(toTake, way.teleports()))))
 						.min(BEST_REST_FIRST));
 				Stream.concat(
 						byTeleport.stream().map(best -> new Rest(bank, atTheBank, best.getWay(), best.getHalfTicksOfTheStop())),
-						Stream.of(new Rest(bank, atTheBank, onFootFrom(atTheBank).withTheCourseFrom(costs), Route.BankStop.halfTicksToTake(List.of()))))
+						Stream.of(new Rest(bank, atTheBank, onFootFrom(atTheBank).withTheCourseFrom(costs), Route.BankStop.halfTicksToTake(Set.of()))))
 					.filter(rest -> rest.getWay().getHalfTicks() != WalkCosts.NOT_REACHED)
 					.min(BEST_REST_FIRST)
 					.ifPresent(rest -> restByTile.put(tile, rest));
@@ -90,14 +90,14 @@ public final class RouteSearch
 
 	/**
 	 * The best route that stops at a bank: the way to begin over the flood to the banks, the stop where its course
-	 * ends, and the rest from there. Empty where no bank is reached, and where the rest takes nothing out: such a
-	 * route never beats the one without the stop.
+	 * ends, and the rest from there. Empty where no bank is reached, and where the stop takes nothing out.
 	 *
 	 * @param toTheBanks the flood in which each tile of a bank began at the rank of its rest
+	 * @param listOf     what to take out at a stop between the rows before it and the rows after it
 	 * @param followed   the teleports still to take before the followed stop; null where no stop is followed
 	 */
 	public static Optional<Route> throughABank(Start start, WalkCosts toTheBanks, Map<WorldPoint, Rest> restByTile, WalkCosts costsAfterTheStop,
-		Map<Transport, List<Integer>> toTake, ToIntFunction<Transport> feeOf, List<Transport> followed)
+		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf, ToIntFunction<Transport> feeOf, List<Transport> followed)
 	{
 		return bestOf(firstMoves(start, toTheBanks, feeOf), followed, first ->
 		{
@@ -106,15 +106,15 @@ public final class RouteSearch
 			WorldPoint tile = stretches.isEmpty() ? first.getLanding() : lastTileOf(stretches);
 			Rest rest = restByTile.get(tile);
 			Route onward = rest == null ? null : routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop);
-			Map<Transport, List<Integer>> taken = rest == null ? Map.of() : taken(toTake, onward.rows());
-			if (taken.isEmpty())
+			List<Route.Withdrawal> withdrawals = rest == null ? List.of() : listOf.apply(toTheBank.rows(), onward.rows());
+			if (withdrawals.isEmpty())
 			{
 				return null;
 			}
 			stretches.addAll(onward.getStretches());
 			Map<Transport, List<Integer>> toPutOn = new HashMap<>(onward.getToPutOn());
 			toPutOn.putAll(toTheBank.getToPutOn());
-			return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), tile, taken));
+			return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), tile, withdrawals));
 		});
 	}
 
@@ -161,11 +161,10 @@ public final class RouteSearch
 				.min(AMONG_EQUALLY_GOOD));
 	}
 
-	private static Map<Transport, List<Integer>> taken(Map<Transport, List<Integer>> toTake, List<Transport> rows)
+	/** The kinds of item some rows take out. */
+	private static Set<Integer> taken(Map<Transport, Map<Integer, Condition.Has>> toTake, List<Transport> rows)
 	{
-		Map<Transport, List<Integer>> taken = new HashMap<>();
-		rows.forEach(row -> Optional.ofNullable(toTake.get(row)).ifPresent(items -> taken.put(row, items)));
-		return taken;
+		return rows.stream().flatMap(row -> toTake.getOrDefault(row, Map.of()).keySet().stream()).collect(Collectors.toSet());
 	}
 
 	private static WorldPoint lastTileOf(List<Stretch> stretches)

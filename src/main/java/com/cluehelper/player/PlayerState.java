@@ -2,6 +2,7 @@ package com.cluehelper.player;
 
 import java.util.*;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.Stream;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
@@ -66,19 +67,45 @@ public class PlayerState
 	}
 
 	/**
-	 * This player with what storages hold carried too, and the runes of a rune pouch that is in one of them: what
-	 * holds once the player has taken it all out. The free inventory slots stay as they are.
+	 * This player with what storages hold carried too, the runes of a rune pouch that is in one of them, and what a
+	 * huntsman's kit holds where the kit is carried or in one of them: what holds once the player has taken it all out.
+	 * The free inventory slots stay as they are.
 	 */
 	public PlayerState carryingAll(Collection<Remembered.Seen> storages)
 	{
 		Map<Integer, Integer> all = new HashMap<>(carried);
-		boolean pouchIsStored = storages.stream().anyMatch(storage -> !Collections.disjoint(storage.getItems().keySet(), RUNE_POUCHES));
 		storages.forEach(storage -> storage.getItems().forEach((item, amount) -> all.merge(item, amount, Integer::sum)));
-		if (pouchIsStored && Collections.disjoint(carried.keySet(), RUNE_POUCHES))
+		if (isIn(storages, RUNE_POUCHES) && Collections.disjoint(carried.keySet(), RUNE_POUCHES))
 		{
 			pouchRunes.forEach((rune, amount) -> all.merge(rune, amount, Integer::sum));
 		}
+		Remembered.Seen kit = stored.get(Remembered.Storage.HUNTSMANS_KIT);
+		if (kit != null && (carried.containsKey(ItemID.HUNTSMANS_KIT) || isIn(storages, Set.of(ItemID.HUNTSMANS_KIT))))
+		{
+			kit.getItems().forEach((item, amount) -> all.merge(item, amount, Integer::sum));
+		}
 		return toBuilder().carried(all).build();
+	}
+
+	/**
+	 * What to take out of storages for an item: the item where one of them holds it, else the rune pouch or the
+	 * huntsman's kit that holds it and lies in one of them. Empty where none does.
+	 */
+	public Optional<Integer> takenOutAs(int item, Collection<Remembered.Seen> storages)
+	{
+		if (storages.stream().anyMatch(storage -> storage.getItems().containsKey(item)))
+		{
+			return Optional.of(item);
+		}
+		Remembered.Seen kit = stored.get(Remembered.Storage.HUNTSMANS_KIT);
+		Stream<Integer> holdingIt = Stream.concat(pouchRunes.containsKey(item) ? RUNE_POUCHES.stream() : Stream.empty(),
+			kit != null && kit.getItems().containsKey(item) ? Stream.of(ItemID.HUNTSMANS_KIT) : Stream.empty());
+		return holdingIt.filter(container -> isIn(storages, Set.of(container))).findFirst();
+	}
+
+	private static boolean isIn(Collection<Remembered.Seen> storages, Set<Integer> anyOf)
+	{
+		return storages.stream().anyMatch(storage -> !Collections.disjoint(storage.getItems().keySet(), anyOf));
 	}
 
 	public int level(Skill skill)

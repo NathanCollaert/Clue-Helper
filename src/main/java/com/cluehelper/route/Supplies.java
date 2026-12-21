@@ -1,7 +1,7 @@
 package com.cluehelper.route;
 
 import com.cluehelper.ClueHelperConfig.SaveConsumables;
-import com.cluehelper.model.Transport;
+import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import java.util.*;
 import java.util.stream.*;
@@ -24,6 +24,9 @@ public class Supplies
 	/** The player with everything owned carried. Null for an account with no bank. */
 	PlayerState afterTheBank;
 
+	/** What can be taken out at a bank, the bank first. Empty for an account with no bank. */
+	Map<Remembered.Storage, Remembered.Seen> storages;
+
 	/** The first row of a route, in the order taken, that what is left by then cannot pay. Empty where every row is paid. */
 	public Optional<Unpaid> firstUnpaid(Route route)
 	{
@@ -41,10 +44,116 @@ public class Supplies
 		return Optional.empty();
 	}
 
+	/** For a row, each item it spends that the storages hold, taken out as what holds it, with what it spends of it. */
+	Map<Integer, Condition.Has> toTakeFor(Transport row)
+	{
+		Map<Integer, Condition.Has> toTake = new LinkedHashMap<>();
+		spentBy(row).forEach(spent -> takenOutAs(spent).ifPresent(kind -> toTake.put(kind, new Condition.Has(
+			spent.getUsesBySource().keySet().stream().filter(Integer.class::isInstance).map(Integer.class::cast).collect(Collectors.toList()),
+			null, spent.getUses(), true, false))));
+		return toTake;
+	}
+
+	/** What to take out for something a row spends: the first of its items the storages hold, or the pouch or kit holding it. */
+	private Optional<Integer> takenOutAs(Spent spent)
+	{
+		return spent.getUsesBySource().keySet().stream()
+			.filter(Integer.class::isInstance)
+			.flatMap(item -> player.takenOutAs((Integer) item, storages.values()).stream())
+			.findFirst();
+	}
+
+	/** What to take out at the stop of a route that holds one: see the other. */
+	public List<Route.Withdrawal> toWithdraw(Route route, Routes.AfterTheBank whatTheBankGives)
+	{
+		List<Transport> rows = route.rows();
+		List<Transport> rowsAfterTheStop = route.rowsAfterTheStop();
+		return toWithdraw(rows.subList(0, rows.size() - rowsAfterTheStop.size()), rowsAfterTheStop, whatTheBankGives);
+	}
+
+	/**
+	 * What to take out at a stop between some rows. The rows before it are paid by what is carried and worn. For
+	 * each row after it, in order: what its needs lack, then what it spends beyond what is left by then. Then the
+	 * step's own items. Each amount is taken from the bank as far as it holds it, and the rest from the group storage.
+	 */
+	public List<Route.Withdrawal> toWithdraw(List<Transport> rowsBefore, List<Transport> rowsAfter, Routes.AfterTheBank whatTheBankGives)
+	{
+		Map<Integer, Integer> taken = new LinkedHashMap<>();
+		Map<Object, Integer> usesTaken = new HashMap<>();
+		rowsBefore.forEach(row -> pays(row, player, usesTaken));
+		for (Transport row : rowsAfter)
+		{
+			whatTheBankGives.getToTake().getOrDefault(row, Map.of()).forEach((kind, need) -> takeWhatIsLacking(kind, need, taken, usesTaken));
+			spentBy(row).forEach(spent -> takeWhatIsShort(spent, taken, usesTaken));
+			pays(row, carrying(taken), usesTaken);
+		}
+		whatTheBankGives.getForTheStep().forEach((kind, need) -> takeWhatIsLacking(kind, need, taken, usesTaken));
+		return withdrawalsOf(taken);
+	}
+
+	/** Takes out what a need lacks of what is left: as many of the item, or the pouch or kit that holds it. */
+	private void takeWhatIsLacking(int kind, Condition.Has need, Map<Integer, Integer> taken, Map<Object, Integer> usesTaken)
+	{
+		int lacking = need.getCount() - left(spentOf(need), carrying(taken), usesTaken);
+		if (lacking > 0)
+		{
+			taken.merge(kind, need.getItems().contains(kind) ? lacking : 1, Integer::sum);
+		}
+	}
+
+	/** Takes out what a row spends beyond what is left, unless what the player has met its needs another way. */
+	private void takeWhatIsShort(Spent spent, Map<Integer, Integer> taken, Map<Object, Integer> usesTaken)
+	{
+		PlayerState payer = carrying(taken);
+		int usesShort = spent.getUses() - left(spent, payer, usesTaken);
+		if (isMetAnotherWay(spent, payer) || usesShort <= 0)
+		{
+			return;
+		}
+		takenOutAs(spent).ifPresent(kind ->
+		{
+			Integer usesOfOne = spent.getUsesBySource().get(kind);
+			taken.merge(kind, usesOfOne == null ? 1 : (usesShort + usesOfOne - 1) / usesOfOne, Integer::sum);
+		});
+	}
+
+	/** What a payer has left of something spent, after what the rows before took. */
+	private static int left(Spent spent, PlayerState payer, Map<Object, Integer> usesTaken)
+	{
+		return spent.getUsesBySource().entrySet().stream()
+			.mapToInt(source -> usesAtTheStart(source, payer) - usesTaken.getOrDefault(source.getKey(), 0))
+			.sum();
+	}
+
+	/** The player as they stand, carrying what was taken out too: a pouch or a kit with what it holds. */
+	private PlayerState carrying(Map<Integer, Integer> taken)
+	{
+		return player.carryingAll(List.of(new Remembered.Seen(taken, 0)));
+	}
+
+	private List<Route.Withdrawal> withdrawalsOf(Map<Integer, Integer> taken)
+	{
+		List<Route.Withdrawal> withdrawals = new ArrayList<>();
+		taken.forEach((item, amount) ->
+		{
+			int stillToTake = amount;
+			for (Map.Entry<Remembered.Storage, Remembered.Seen> storage : storages.entrySet())
+			{
+				int fromHere = Math.min(stillToTake, storage.getValue().getItems().getOrDefault(item, 0));
+				if (fromHere > 0)
+				{
+					withdrawals.add(new Route.Withdrawal(item, fromHere, storage.getKey()));
+					stillToTake -= fromHere;
+				}
+			}
+		});
+		return withdrawals;
+	}
+
 	/** These supplies for the rows after a bank stop: what a row costs there goes by what the bank holds too. */
 	public Supplies afterTheStop()
 	{
-		return new Supplies(afterTheBank, afterTheBank);
+		return new Supplies(afterTheBank, afterTheBank, storages);
 	}
 
 	/** How often the player can still use a row, by the scarcest thing it spends. */
@@ -84,9 +193,10 @@ public class Supplies
 		return paid;
 	}
 
+	/** What the bank holds counts too; what the player has now says whether the row's needs held another way. */
 	private int usesLeft(Spent spent)
 	{
-		return isMetAnotherWay(spent, player) ? PLENTY : usesAtTheStart(spent, player) / spent.getUses();
+		return isMetAnotherWay(spent, player) ? PLENTY : usesAtTheStart(spent, afterTheBank == null ? player : afterTheBank) / spent.getUses();
 	}
 
 	/**
@@ -124,13 +234,17 @@ public class Supplies
 
 	private static Stream<Spent> spentBy(Transport row)
 	{
-		Stream<Spent> items = row.getUsesUp() == null ? Stream.empty() : row.getUsesUp().stream()
-			.map(has -> new Spent(has.getItems().stream().collect(Collectors.toMap(item -> item, item -> 1, (one, same) -> one, LinkedHashMap::new)), has.getCount()));
+		Stream<Spent> items = row.getUsesUp() == null ? Stream.empty() : row.getUsesUp().stream().map(Supplies::spentOf);
 		Transport.Charge charge = row.getCharge();
 		Map<?, Integer> usesOfTheCharge = charge == null ? null
 			: charge.getUsesByItem() != null ? charge.getUsesByItem()
 			: charge.getCountedAs() != null ? Map.of(charge.getCountedAs(), 1) : null;
 		return usesOfTheCharge == null ? items : Stream.concat(items, Stream.of(new Spent(usesOfTheCharge, 1)));
+	}
+
+	private static Spent spentOf(Condition.Has has)
+	{
+		return new Spent(has.getItems().stream().collect(Collectors.toMap(item -> item, item -> 1, (one, same) -> one, LinkedHashMap::new)), has.getCount());
 	}
 
 	/** One thing a row spends: an amount of items, or a use of a charge. */

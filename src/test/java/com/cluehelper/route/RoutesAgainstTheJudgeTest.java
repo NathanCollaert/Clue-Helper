@@ -10,9 +10,11 @@ import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.CollisionMap;
 import com.cluehelper.travel.Flood;
 import com.cluehelper.travel.OpenRows;
@@ -75,6 +77,7 @@ public class RoutesAgainstTheJudgeTest
 	private static final String ONLY_V2 = "only v2 has a route";
 	private static final String NOT_A_MOVE_OF_V2 = "the judge's first move is none v2 can make";
 	private static final String NOT_A_ROUTE_OF_V2 = "the judge's route through the bank is none v2 can make";
+	private static final String ANOTHER_LIST = "the same route, another list";
 	private static final String SLOWER = "slower";
 	// The judge lands some teleports one to three tiles from where v2 does.
 	private static final int TILES_BETWEEN_THE_TWO_LANDINGS = 3;
@@ -167,7 +170,8 @@ public class RoutesAgainstTheJudgeTest
 		routes.config = new ClueHelperConfig()
 		{
 		};
-		// What an account can use at a start, and what a route can begin with there, are the same whatever the step.
+		// What an account can use at a start, and what a route can begin with there, are the same whatever the step: the
+		// judge never stops for a step's own items, so v2 is asked with none.
 		Map<String, Routes.Question> judgedByAccountAndTile = new HashMap<>();
 		Map<String, RouteSearch.Start> startByAccountAndTile = new HashMap<>();
 
@@ -180,7 +184,7 @@ public class RoutesAgainstTheJudgeTest
 			{
 				String accountAndTile = aCase.account + written(aCase.start);
 				Routes.Question judged = judgedByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
-					routes.questionOf(area, accountByName.get(aCase.account).playerStateAt(aCase.start)));
+					routes.questionOf(area, null, accountByName.get(aCase.account).playerStateAt(aCase.start)));
 				Routes.CanUse now = judged.getNow();
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
@@ -237,22 +241,22 @@ public class RoutesAgainstTheJudgeTest
 		{
 			return new Compared(aCase, ofV2, which + (stopOf(ofTheJudge).isPresent() ? NOT_A_ROUTE_OF_V2 : NOT_A_MOVE_OF_V2), onV2sTimes);
 		}
-		int halfTicksOfV2 = halfTicksLessWhatTheCourseAsksFromTheBank(ofV2);
+		int halfTicksOfV2 = halfTicksLessWhatTheCourseAsksFromTheBank(ofV2, asked);
 		String speed = halfTicksOfV2 > onV2sTimes.getAsInt() ? SLOWER : halfTicksOfV2 < onV2sTimes.getAsInt() ? "quicker" : "as quick";
 		return new Compared(aCase, ofV2, which + speed + ", " + whatDiffers(ofTheJudge, ofV2), onV2sTimes);
 	}
 
-	private static int halfTicksLessWhatTheCourseAsksFromTheBank(Route ofV2)
+	private static int halfTicksLessWhatTheCourseAsksFromTheBank(Route ofV2, Routes.Question asked)
 	{
 		Route.BankStop stop = ofV2.getStop();
 		if (stop == null)
 		{
 			return ofV2.halfTicks();
 		}
-		List<List<Integer>> takenForTheTeleports = stop.getToTake().entrySet().stream()
-			.filter(taken -> taken.getKey().getStart() == null)
-			.map(Map.Entry::getValue)
-			.collect(Collectors.toList());
+		Set<Integer> takenForTheTeleports = ofV2.rowsAfterTheStop().stream()
+			.filter(row -> row.getStart() == null)
+			.flatMap(row -> asked.getAfterTheBank().getToTake().getOrDefault(row, Map.of()).keySet().stream())
+			.collect(Collectors.toSet());
 		return ofV2.halfTicks() - stop.halfTicks() + Route.BankStop.halfTicksToTake(takenForTheTeleports);
 	}
 
@@ -280,11 +284,12 @@ public class RoutesAgainstTheJudgeTest
 		WalkCosts toTheStepAfterTheBank = routes.walks.costsTo(asked.getArea(), then.getRows()).orElseThrow();
 		OptionalInt toTheBank = ofTheWayToBegin(legs.subList(0, legs.indexOf(stop.get())),
 			RouteSearch.firstMoves(start, costsToTheJudgesBank(bank, asked.getNow().getRows()), NO_FEE), RouteSearch.FirstMove::getHalfTicks);
-		Map<Transport, List<Integer>> toTake = asked.getAfterTheBank().getToTake();
+		Map<Transport, Map<Integer, Condition.Has>> toTake = asked.getAfterTheBank().getToTake();
 		OptionalInt theStopAndOnward = ofTheWayToBegin(legs.subList(legs.indexOf(stop.get()) + 1, legs.size()),
 			RouteSearch.firstMoves(atTheBank, toTheStepAfterTheBank, NO_FEE),
-			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(
-				way.teleports().stream().map(toTake::get).filter(Objects::nonNull).collect(Collectors.toList())));
+			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(way.teleports().stream()
+				.flatMap(teleport -> toTake.getOrDefault(teleport, Map.of()).keySet().stream())
+				.collect(Collectors.toSet())));
 		return toTheBank.isEmpty() || theStopAndOnward.isEmpty() ? OptionalInt.empty()
 			: OptionalInt.of(toTheBank.getAsInt() + theStopAndOnward.getAsInt());
 	}
@@ -365,7 +370,19 @@ public class RoutesAgainstTheJudgeTest
 			return false;
 		});
 		boolean sameBank = stopOfV2 == null || stopOfV2.getTile().equals(stopOfTheJudge.get().getTo());
-		return !sameBank ? "another bank" : sameTeleports ? "the same route" : "other teleports";
+		if (!sameBank || !sameTeleports)
+		{
+			return !sameBank ? "another bank" : "other teleports";
+		}
+		return stopOfV2 == null || holdsWhatTheJudgeWithdraws(stopOfV2, ofTheJudge) ? "the same route" : ANOTHER_LIST;
+	}
+
+	/** Whether v2's list takes out every kind of item the judge does, at least as many of each. */
+	private static boolean holdsWhatTheJudgeWithdraws(Route.BankStop stopOfV2, TheJudge.Route ofTheJudge)
+	{
+		Map<Integer, Integer> ofV2 = stopOfV2.getWithdrawals().stream()
+			.collect(Collectors.toMap(Route.Withdrawal::getItem, Route.Withdrawal::getAmount, Integer::sum));
+		return ofTheJudge.getWithdrawn().stream().allMatch(taken -> ofV2.getOrDefault(taken.getItem(), 0) >= taken.getQuantity());
 	}
 
 	private static boolean isNear(WorldPoint landing, WorldPoint landingOfTheJudge)
@@ -475,7 +492,9 @@ public class RoutesAgainstTheJudgeTest
 		if (stop != null)
 		{
 			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + " at " + written(stop.getTile()) + " (" + stop.halfTicks() / 2.0
-				+ "), take " + stop.getToTake().values().stream().flatMap(List::stream).distinct().collect(Collectors.toList()));
+				+ "), take " + stop.getWithdrawals().stream()
+					.map(taken -> taken.getItem() + " x" + taken.getAmount() + (taken.getFrom() == Remembered.Storage.GROUP_STORAGE ? " (group storage)" : ""))
+					.collect(Collectors.joining(", ")));
 		}
 		return String.join(", then ", lines);
 	}
@@ -520,7 +539,8 @@ public class RoutesAgainstTheJudgeTest
 		private boolean isADifference()
 		{
 			String ofEitherAsking = verdict.replace(WITH_THE_BANK, "");
-			return Set.of(ONLY_THE_JUDGE, ONLY_V2, NOT_A_MOVE_OF_V2, NOT_A_ROUTE_OF_V2).contains(ofEitherAsking) || ofEitherAsking.startsWith(SLOWER);
+			return Set.of(ONLY_THE_JUDGE, ONLY_V2, NOT_A_MOVE_OF_V2, NOT_A_ROUTE_OF_V2).contains(ofEitherAsking) || ofEitherAsking.startsWith(SLOWER)
+				|| ofEitherAsking.endsWith(ANOTHER_LIST);
 		}
 	}
 

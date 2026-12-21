@@ -5,12 +5,14 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RouteSearch;
 import com.cluehelper.route.Routes;
@@ -22,11 +24,14 @@ import com.cluehelper.travel.WalkCosts;
 import com.cluehelper.travel.Walks;
 import com.google.inject.Injector;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
@@ -88,12 +93,19 @@ class RouteLines
 	private final Timed toPutOnTook = new Timed();
 	private final Timed openRowsTook = new Timed();
 	private final Timed suppliesTook = new Timed();
+	private final Timed openBanksTook = new Timed();
+	private final Timed carryingAllTook = new Timed();
+	private final Timed usableAfterTheBankTook = new Timed();
+	private final Timed toPutOnAfterTheBankTook = new Timed();
+	private final Timed openRowsAfterTheBankTook = new Timed();
+	private final Timed toTakeTook = new Timed();
 	private final Timed restOfTheTickTook = new Timed();
 	private final Timed tickThatJudgedTook = new Timed();
 	private final Timed tickThatJudgedNothingTook = new Timed();
 	private final AtomicInteger judgings = new AtomicInteger();
 	private final AtomicInteger ticksWithAClue = new AtomicInteger();
 	private boolean judgedThisTick;
+	private boolean judgedOnTheTickJustGone;
 	private final Timed askToAnswer = new Timed();
 	private final Timed askToFlood = new Timed();
 	private final Timed handBack = new Timed();
@@ -135,6 +147,7 @@ class RouteLines
 			long took = microsSince(tickBegan);
 			tickTook.add(took);
 			(judgedThisTick ? tickThatJudgedTook : tickThatJudgedNothingTook).add(took);
+			judgedOnTheTickJustGone = judgedThisTick;
 			judgedThisTick = false;
 		}, JUST_AFTER_ROUTES));
 	}
@@ -166,6 +179,7 @@ class RouteLines
 		ticksWithAClue.set(0);
 		countedSince = System.nanoTime();
 		Stream.of(tickTook, listenersAtNoughtTook, playerReaderTook, usableTook, toPutOnTook, openRowsTook, suppliesTook,
+			openBanksTook, carryingAllTook, usableAfterTheBankTook, toPutOnAfterTheBankTook, openRowsAfterTheBankTook, toTakeTook,
 			restOfTheTickTook, tickThatJudgedTook, tickThatJudgedNothingTook, askToAnswer, askToFlood, handBack).forEach(Timed::reset);
 	}
 
@@ -213,7 +227,7 @@ class RouteLines
 		show.accept("Route's tick", "the plugin's listener took " + tickTook.in("µs") + "; a hand back to the client thread " + handBack.in("µs"));
 		show.accept("Ticks of the other listeners", "PlayerReader " + playerReaderTook.in("µs") + "; every listener at nought, FactWatcher and "
 			+ "RuneLite's own plugins, " + listenersAtNoughtTook.in("µs"));
-		timeTheQuestionInParts(mainPlugin, show);
+		timeTheJudgingInParts(mainPlugin, show);
 		Routes.Answer answer = mainPlugin.getInstance(Routes.class).getAnswer();
 		if (answer == shown)
 		{
@@ -226,7 +240,7 @@ class RouteLines
 		String words = route == null ? "none: " + answer.getWhyNone() : inWords(route);
 		show.accept("Route", words);
 		show.accept("Route uses up", route == null ? "nothing" : mainPlugin.getInstance(PlayerReader.class).state()
-			.map(player -> usedUpInWords(route, new Supplies(player, null))).orElse("no player"));
+			.map(player -> usedUpInWords(route, new Supplies(player, null, Map.of()))).orElse("no player"));
 		walkCostOverlay.showRoute(Optional.ofNullable(route));
 		long handedOver = System.nanoTime();
 		executor.execute(() -> clientThread.invokeLater(() -> handBack.add((System.nanoTime() - handedOver) / NANOS_PER_MICRO)));
@@ -246,11 +260,12 @@ class RouteLines
 	}
 
 	/**
-	 * With a clue in hand, asks once more what the plugin's question asked this tick, each part timed apart. What is
-	 * left of the plugin's listener when they are taken out is the rest: setting the question beside the last one, the
-	 * refused rows, the step's area.
+	 * On a tick the plugin judged, with a clue in hand, asks once more what its judging asked, each part timed apart:
+	 * for the player as they stand, and for the player who took everything out at a bank. Asked only on those ticks,
+	 * so the parts run as often as the plugin's own judging does. What is left of the plugin's listener when they are
+	 * taken out is the rest: setting the question beside the last one, the refused rows, the step's area.
 	 */
-	private void timeTheQuestionInParts(Injector mainPlugin, BiConsumer<String, String> show)
+	private void timeTheJudgingInParts(Injector mainPlugin, BiConsumer<String, String> show)
 	{
 		Optional<PlayerState> player = mainPlugin.getInstance(PlayerReader.class).state();
 		if (player.isEmpty() || mainPlugin.getInstance(ClueInHand.class).steps().isEmpty())
@@ -260,19 +275,51 @@ class RouteLines
 		ticksWithAClue.incrementAndGet();
 		show.accept("Route's judging", "judged again on " + judgings + " of " + ticksWithAClue + " ticks with a clue; a tick that judged "
 			+ tickThatJudgedTook.in("µs") + "; a tick that judged nothing " + tickThatJudgedNothingTook.in("µs"));
+		if (!judgedOnTheTickJustGone)
+		{
+			return;
+		}
 		Transports transports = mainPlugin.getInstance(Transports.class);
+		Evaluator evaluator = mainPlugin.getInstance(Evaluator.class);
 		PlayerState state = player.get();
-		long usable = microsOf(() -> transports.usable(state));
-		long toPutOn = microsOf(() -> transports.toPutOn(state));
-		long openRows = microsOf(() -> transports.openRows(state));
-		long supplies = microsOf(() -> new Supplies(state, null));
-		usableTook.add(usable);
-		toPutOnTook.add(toPutOn);
-		openRowsTook.add(openRows);
-		suppliesTook.add(supplies);
-		restOfTheTickTook.add(Math.max(0, tickTook.last() - usable - toPutOn - openRows - supplies));
-		show.accept("Route's tick in parts", "usable " + usableTook.in("µs") + "; toPutOn " + toPutOnTook.in("µs") + "; openRows "
-			+ openRowsTook.in("µs") + "; Supplies " + suppliesTook.in("µs") + "; the rest, worked out " + restOfTheTickTook.in("µs"));
+		long usable = timed(usableTook, () -> transports.usable(state));
+		long toPutOn = timed(toPutOnTook, () -> transports.toPutOn(state));
+		long openRows = timed(openRowsTook, () -> transports.openRows(state));
+		long supplies = timed(suppliesTook, () -> new Supplies(state, null, Map.of()));
+		long secondJudging = 0;
+		if (evaluator.hasStorage(state, Remembered.Storage.BANK))
+		{
+			secondJudging = timed(openBanksTook, () -> transports.openBanks(state));
+			AtomicReference<PlayerState> afterTheBank = new AtomicReference<>();
+			Collection<Remembered.Seen> storages = evaluator.storagesToTakeFrom(state).values();
+			secondJudging += timed(carryingAllTook, () -> afterTheBank.set(state.carryingAll(storages)));
+			AtomicReference<List<Transports.Usable>> usableThen = new AtomicReference<>();
+			AtomicReference<OpenRows> rowsThen = new AtomicReference<>();
+			secondJudging += timed(usableAfterTheBankTook, () -> usableThen.set(transports.usable(afterTheBank.get())));
+			secondJudging += timed(toPutOnAfterTheBankTook, () -> transports.toPutOn(afterTheBank.get()));
+			secondJudging += timed(openRowsAfterTheBankTook, () -> rowsThen.set(transports.openRows(afterTheBank.get())));
+			Set<Transport> teleportsNow = transports.usable(state).stream().map(Transports.Usable::getTransport).collect(Collectors.toSet());
+			OpenRows rowsNow = transports.openRows(state);
+			PlayerState wearing = state.withCarriedWorn();
+			PlayerState wearingAfterTheBank = afterTheBank.get().withCarriedWorn();
+			secondJudging += timed(toTakeTook, () -> Stream.concat(
+					usableThen.get().stream().map(Transports.Usable::getTransport).filter(teleport -> teleport.getStart() == null && !teleportsNow.contains(teleport)),
+					rowsThen.get().openButNotIn(rowsNow).stream())
+				.forEach(row -> evaluator.toTake(row.getNeeds(), wearing, wearingAfterTheBank, storages)));
+		}
+		restOfTheTickTook.add(Math.max(0, tickTook.last() - usable - toPutOn - openRows - supplies - secondJudging));
+		show.accept("Route's tick in parts", "on the ticks that judged: usable " + usableTook.in("µs") + "; toPutOn " + toPutOnTook.in("µs")
+			+ "; openRows " + openRowsTook.in("µs") + "; Supplies " + suppliesTook.in("µs") + "; the rest, worked out " + restOfTheTickTook.in("µs"));
+		show.accept("Route's second judging in parts", "openBanks " + openBanksTook.in("µs") + "; carryingAll " + carryingAllTook.in("µs")
+			+ "; usable " + usableAfterTheBankTook.in("µs") + "; toPutOn " + toPutOnAfterTheBankTook.in("µs") + "; openRows "
+			+ openRowsAfterTheBankTook.in("µs") + "; toTake " + toTakeTook.in("µs"));
+	}
+
+	private static long timed(Timed timed, Runnable work)
+	{
+		long took = microsOf(work);
+		timed.add(took);
+		return took;
 	}
 
 	/** Refuses the first row of the held route whose name holds the typed text, as the guide will for a move the game refused. */
@@ -358,7 +405,7 @@ class RouteLines
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);
 		ClueHelperConfig.SaveConsumables saving = mainPlugin.getInstance(ClueHelperConfig.class).saveConsumables();
-		Supplies supplies = new Supplies(player.get(), null);
+		Supplies supplies = new Supplies(player.get(), null, Map.of());
 		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
 		{
@@ -414,12 +461,11 @@ class RouteLines
 		Route.BankStop stop = route.getStop();
 		if (stop != null)
 		{
-			String taken = stop.getToTake().values().stream()
-				.flatMap(List::stream)
-				.distinct()
-				.map(item -> itemManager.getItemComposition(item).getName())
+			String withdraw = stop.getWithdrawals().stream()
+				.map(withdrawal -> itemManager.getItemComposition(withdrawal.getItem()).getName() + " x" + withdrawal.getAmount()
+					+ (withdrawal.getFrom() == Remembered.Storage.GROUP_STORAGE ? " (group storage)" : ""))
 				.collect(Collectors.joining(", "));
-			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + ", " + stop.halfTicks() / 2.0 + " ticks (take " + taken + ")");
+			lines.add(stop.getAfterStretches(), "Bank: " + stop.getBank().getName() + ", " + stop.halfTicks() / 2.0 + " ticks; Withdraw: " + withdraw);
 		}
 		return (lines.isEmpty() ? "here already" : String.join("; ", lines)) + "; " + route.ticks() + " ticks in all";
 	}

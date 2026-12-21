@@ -4,14 +4,18 @@ import static org.junit.Assert.assertEquals;
 
 import com.cluehelper.ClueHelperConfig.SaveConsumables;
 import com.cluehelper.MadeUpAccount;
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Transport;
+import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.Course;
 import com.cluehelper.travel.FloodWithRowsTest;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
@@ -61,16 +65,65 @@ public class SuppliesTest
 		assertEquals(5, remembering("chronicle charges", 5).usesLeft(CHRONICLE));
 	}
 
+	@Test
+	public void theListTakesWhatEachRowAfterTheStopLacksAndThenWhatItSpendsBeyondWhatIsLeftTheBankFirst()
+	{
+		Supplies supplies = withStorages(Map.of(ItemID.LAWRUNE, 1, ItemID.AMULET_OF_GLORY_1, 1),
+			Map.of(ItemID.LAWRUNE, 10, ItemID.AIRRUNE, 2, ItemID.AMULET_OF_GLORY_4, 1), Map.of(ItemID.AIRRUNE, 5));
+		Routes.AfterTheBank theSpellOpensAfterIt = afterTheBank(Map.of(A_SPELL, Map.of(
+			ItemID.LAWRUNE, A_SPELL.getUsesUp().get(0),
+			ItemID.AIRRUNE, A_SPELL.getUsesUp().get(1))));
+
+		assertEquals("the carried law rune pays the spell; the glory's one charge went before the stop, so a glory is taken for the second", List.of(
+				new Route.Withdrawal(ItemID.AIRRUNE, 2, Remembered.Storage.BANK),
+				new Route.Withdrawal(ItemID.AIRRUNE, 1, Remembered.Storage.GROUP_STORAGE),
+				new Route.Withdrawal(ItemID.AMULET_OF_GLORY_4, 1, Remembered.Storage.BANK)),
+			supplies.toWithdraw(List.of(GLORY_TO_EDGEVILLE), List.of(A_SPELL, GLORY_TO_DRAYNOR), theSpellOpensAfterIt));
+	}
+
+	@Test
+	public void aRuneThatIsOnlyInABankedPouchIsTakenOutAsThePouch()
+	{
+		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder()
+			.carried(Map.of()).worn(Map.of()).pouchRunes(Map.of(ItemID.LAWRUNE, 5, ItemID.AIRRUNE, 10))
+			.build();
+		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.BH_RUNE_POUCH, 1), 0));
+		PlayerState afterTakingAll = player.carryingAll(storages.values());
+		Condition theSpellsNeeds = Condition.builder().all(A_SPELL.getUsesUp().stream()
+			.map(has -> Condition.builder().has(has).build())
+			.collect(Collectors.toList())).build();
+
+		Map<Integer, Condition.Has> toTake = new Evaluator().toTake(theSpellsNeeds, player, afterTakingAll, storages.values());
+
+		assertEquals(Set.of(ItemID.BH_RUNE_POUCH), toTake.keySet());
+		assertEquals(List.of(new Route.Withdrawal(ItemID.BH_RUNE_POUCH, 1, Remembered.Storage.BANK)),
+			new Supplies(player, afterTakingAll, storages).toWithdraw(List.of(), List.of(A_SPELL), afterTheBank(Map.of(A_SPELL, toTake))));
+	}
+
+	private static Supplies withStorages(Map<Integer, Integer> carried, Map<Integer, Integer> banked, Map<Integer, Integer> inTheGroupStorage)
+	{
+		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
+		Map<Remembered.Storage, Remembered.Seen> storages = new EnumMap<>(Remembered.Storage.class);
+		storages.put(Remembered.Storage.BANK, new Remembered.Seen(banked, 0));
+		storages.put(Remembered.Storage.GROUP_STORAGE, new Remembered.Seen(inTheGroupStorage, 0));
+		return new Supplies(player, player.carryingAll(storages.values()), storages);
+	}
+
+	private static Routes.AfterTheBank afterTheBank(Map<Transport, Map<Integer, Condition.Has>> toTake)
+	{
+		return new Routes.AfterTheBank(null, List.of(), toTake, Map.of());
+	}
+
 	private static Supplies carrying(Map<Integer, Integer> items)
 	{
-		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build(), null);
+		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder().carried(items).worn(Map.of()).build(), null, Map.of());
 	}
 
 	private static Supplies remembering(String name, int count)
 	{
 		return new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
 			.remembered(Map.of(name, new Remembered.Value(count, Remembered.Life.UNTIL_NEXT_CHECKED, 0)))
-			.build(), null);
+			.build(), null, Map.of());
 	}
 
 	private static Route routeOf(Transport... moves)
