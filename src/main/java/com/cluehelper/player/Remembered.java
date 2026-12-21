@@ -1,16 +1,20 @@
 package com.cluehelper.player;
 
-import com.google.gson.Gson;
+import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import javax.inject.*;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.config.ConfigManager;
 
 /**
  * What the plugin knows about the player that the client cannot be asked for: a thing seen once, such as an
- * item's charges or a kill. Used on the client thread only.
+ * item's charges or a kill, and what a storage held when the game last sent it. Used on the client thread only.
  */
+@Slf4j
 @Singleton
 public class Remembered
 {
@@ -32,6 +36,32 @@ public class Remembered
 		long minuteLastSeen;
 	}
 
+	/** What the game sends only while a storage is open. Each is kept under its own key, which is never renamed. */
+	@RequiredArgsConstructor
+	public enum Storage
+	{
+		// Not "bank" or "huntsmansKit": the plugin's first version kept its own form under those keys in this group.
+		BANK(InventoryID.BANK, "bankSeen"),
+		GROUP_STORAGE(InventoryID.INV_GROUP_TEMP, "groupStorageSeen"),
+		HUNTSMANS_KIT(InventoryID.HUNTSMANS_KIT, "huntsmansKitSeen");
+
+		final int containerId;
+		final String configKey;
+
+		public static Optional<Storage> of(int containerId)
+		{
+			return Stream.of(values()).filter(storage -> storage.containerId == containerId).findFirst();
+		}
+	}
+
+	/** A storage's items by amount, without placeholders, and the minute the game sent them. */
+	@lombok.Value
+	public static class Seen
+	{
+		Map<Integer, Integer> items;
+		long minuteLastSeen;
+	}
+
 	@Inject
 	ConfigManager configManager;
 
@@ -39,10 +69,11 @@ public class Remembered
 	Gson gson;
 
 	Map<String, Value> values = new HashMap<>();
+	Map<Storage, Seen> seen = new EnumMap<>(Storage.class);
 
 	public void learn(String name, int value, Life life)
 	{
-		values.put(name, new Value(value, life, System.currentTimeMillis() / MILLIS_PER_MINUTE));
+		values.put(name, new Value(value, life, minuteNow()));
 		if (life != Life.FOR_A_STEP)
 		{
 			save();
@@ -59,6 +90,20 @@ public class Remembered
 		return Map.copyOf(values);
 	}
 
+	// Saved at each sending: the bank's closing comes before the tick that brings a last withdrawal.
+	public void see(Storage storage, Map<Integer, Integer> items)
+	{
+		Seen sent = new Seen(Map.copyOf(items), minuteNow());
+		seen.put(storage, sent);
+		configManager.setRSProfileConfiguration(CONFIG_GROUP, storage.configKey, gson.toJson(sent));
+	}
+
+	/** Holds the same {@link Seen} from one sending to the next, so comparing two of these never walks a bank. */
+	public Map<Storage, Seen> seen()
+	{
+		return Map.copyOf(seen);
+	}
+
 	/** Takes up what the account that is logged in had remembered. There is no account before a login. */
 	void load()
 	{
@@ -67,6 +112,29 @@ public class Remembered
 			: gson.fromJson(saved, new TypeToken<HashMap<String, Value>>()
 			{
 			}.getType());
+		seen = new EnumMap<>(Storage.class);
+		for (Storage storage : Storage.values())
+		{
+			seenFrom(gson, configManager.getRSProfileConfiguration(CONFIG_GROUP, storage.configKey))
+				.ifPresent(kept -> seen.put(storage, kept));
+		}
+	}
+
+	/** A saved storage, or nothing when it was never saved or does not read: the next opening fills it again. */
+	static Optional<Seen> seenFrom(Gson gson, String saved)
+	{
+		try
+		{
+			return Optional.ofNullable(saved)
+				.map(text -> gson.fromJson(text, Seen.class))
+				.filter(kept -> kept.getItems() != null)
+				.map(kept -> new Seen(Map.copyOf(kept.getItems()), kept.getMinuteLastSeen()));
+		}
+		catch (JsonParseException | IllegalStateException doesNotRead)
+		{
+			log.warn("A saved storage does not read, so it counts as never seen", doesNotRead);
+			return Optional.empty();
+		}
 	}
 
 	private void save()
@@ -75,5 +143,10 @@ public class Remembered
 			.filter(entry -> entry.getValue().getLife() != Life.FOR_A_STEP)
 			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 		configManager.setRSProfileConfiguration(CONFIG_GROUP, CONFIG_KEY, gson.toJson(kept));
+	}
+
+	private static long minuteNow()
+	{
+		return System.currentTimeMillis() / MILLIS_PER_MINUTE;
 	}
 }

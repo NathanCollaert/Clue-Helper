@@ -116,6 +116,15 @@ public class PlayerReader
 		openInterfaces.remove(SEEN_WHILE_OPEN.get(event.getGroupId()));
 	}
 
+	// Only the game's sending of a storage is read: a tick never reads a container of a thousand items, and the null
+	// container after a login sends nothing, so it never empties what is remembered.
+	@Subscribe
+	public void onItemContainerChanged(ItemContainerChanged event)
+	{
+		Remembered.Storage.of(event.getContainerId())
+			.ifPresent(storage -> remembered.see(storage, amountsOf(event.getItemContainer().getItems())));
+	}
+
 	// A quest's state is worked out from vars by a client script, 213 scripts in all: too many to run every tick.
 	@Subscribe
 	public void onVarbitChanged(VarbitChanged event)
@@ -137,11 +146,12 @@ public class PlayerReader
 		Item[] carried = itemsIn(InventoryID.INV);
 		Item[] worn = itemsIn(InventoryID.WORN);
 		int[] varps = client.getVarps().clone();
+		Map<Integer, Integer> pouchRunes = runesInThePouch(varps);
 		return PlayerState.builder()
 			.tile(tileOf(player))
 			.inInstance(client.getTopLevelWorldView().isInstance())
 			.aboardBoat(!player.getWorldView().isTopLevel())
-			.carried(withRunesOfACarriedPouch(amountsOf(carried), varps))
+			.carried(withRunesOfACarriedPouch(amountsOf(carried), pouchRunes))
 			.worn(amountsOf(worn))
 			.filledSlots(filledSlots(worn))
 			.freeInventorySlots(INVENTORY_SLOTS - (int) stacksIn(carried))
@@ -157,6 +167,8 @@ public class PlayerReader
 			.minuteNow(System.currentTimeMillis() / MILLIS_PER_MINUTE)
 			.seenNow(seenNow())
 			.remembered(remembered.values())
+			.stored(remembered.seen())
+			.pouchRunes(pouchRunes)
 			.ticksSinceLogin(ticksSinceLogin)
 			.build();
 	}
@@ -184,32 +196,40 @@ public class PlayerReader
 		return items == null ? new Item[0] : items.getItems();
 	}
 
+	/** A placeholder in the bank is an item with an amount of nought. */
 	private Map<Integer, Integer> amountsOf(Item[] items)
 	{
 		return Stream.of(items)
-			.filter(item -> item.getId() > 0)
+			.filter(item -> item.getId() > 0 && item.getQuantity() > 0)
 			.collect(Collectors.toUnmodifiableMap(Item::getId, Item::getQuantity, Integer::sum));
 	}
 
-	// The pouch's vars keep its runes while it is banked: they count only with the pouch in the inventory.
-	private Map<Integer, Integer> withRunesOfACarriedPouch(Map<Integer, Integer> carried, int[] varps)
+	// The pouch's vars keep its runes while it is banked: they count as carried only with the pouch in the inventory.
+	private Map<Integer, Integer> withRunesOfACarriedPouch(Map<Integer, Integer> carried, Map<Integer, Integer> pouchRunes)
 	{
 		if (Collections.disjoint(carried.keySet(), RUNE_POUCHES))
 		{
 			return carried;
 		}
-		EnumComposition itemOfARuneKind = client.getEnum(EnumID.RUNEPOUCH_RUNE);
 		Map<Integer, Integer> withRunes = new HashMap<>(carried);
+		pouchRunes.forEach((rune, amount) -> withRunes.merge(rune, amount, Integer::sum));
+		return Collections.unmodifiableMap(withRunes);
+	}
+
+	private Map<Integer, Integer> runesInThePouch(int[] varps)
+	{
+		EnumComposition itemOfARuneKind = client.getEnum(EnumID.RUNEPOUCH_RUNE);
+		Map<Integer, Integer> runes = new HashMap<>();
 		for (int slot = 0; slot < POUCH_SLOT_KINDS.length; slot++)
 		{
 			int amount = client.getVarbitValue(varps, POUCH_SLOT_AMOUNTS[slot]);
 			if (amount > 0)
 			{
 				int rune = itemOfARuneKind.getIntValue(client.getVarbitValue(varps, POUCH_SLOT_KINDS[slot]));
-				withRunes.merge(rune, amount, Integer::sum);
+				runes.merge(rune, amount, Integer::sum);
 			}
 		}
-		return Collections.unmodifiableMap(withRunes);
+		return Collections.unmodifiableMap(runes);
 	}
 
 	private long stacksIn(Item[] items)

@@ -45,6 +45,10 @@ public class PlayerState
 	/** Names a fact leaf can ask for that hold at this tick only, such as the bank being open. */
 	Set<String> seenNow;
 	Map<String, Remembered.Value> remembered;
+	/** What each storage held when the game last sent it. A storage never opened on this account is absent. */
+	Map<Remembered.Storage, Remembered.Seen> stored;
+	/** The runes in the rune pouch wherever the pouch is, banked too. */
+	Map<Integer, Integer> pouchRunes;
 	/** 1 at the first tick after a login or a hop. Some vars are not sent yet in the first ticks. No condition asks it. */
 	@EqualsAndHashCode.Exclude
 	int ticksSinceLogin;

@@ -2,6 +2,8 @@ package com.cluehelper;
 
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,9 +36,7 @@ public class MadeUpAccount
 	private Map<Integer, Integer> pouch;
 	private Map<Integer, Integer> worn;
 	private Set<EquipmentInventorySlot> filledSlots;
-	/** For the judge only, until v2 reads the bank. */
 	private Map<Integer, Integer> banked;
-	/** For the judge only, until v2 reads the group storage. */
 	private Map<Integer, Integer> groupStorage;
 	private Map<Integer, Integer> varbits;
 	private Map<Integer, Integer> varps;
@@ -46,7 +46,7 @@ public class MadeUpAccount
 		return new BakedFile(RuneLiteAPI.GSON).load("accounts", MadeUpAccount.class);
 	}
 
-	/** The account as v2 reads a player: standing on the main map, nothing boosted, nothing remembered or seen. */
+	/** The account as v2 reads a player: standing on the main map, nothing boosted, nothing remembered or seen now, its bank and group storage as if opened at minute 0. */
 	public PlayerState playerState()
 	{
 		return playerStateAt(tile);
@@ -76,8 +76,18 @@ public class MadeUpAccount
 			.membersWorld(membersWorld)
 			.seenNow(Set.of())
 			.remembered(Map.of())
+			.stored(stored())
+			.pouchRunes(pouch)
 			.ticksSinceLogin(TICKS_SINCE_LOGIN)
 			.build();
+	}
+
+	private Map<Remembered.Storage, Remembered.Seen> stored()
+	{
+		Map<Remembered.Storage, Remembered.Seen> stored = new EnumMap<>(Remembered.Storage.class);
+		stored.put(Remembered.Storage.BANK, new Remembered.Seen(banked, 0));
+		stored.put(Remembered.Storage.GROUP_STORAGE, new Remembered.Seen(groupStorage, 0));
+		return stored;
 	}
 
 	private Map<Integer, Integer> carriedWithThePouchsRunes()

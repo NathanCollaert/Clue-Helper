@@ -3,9 +3,10 @@ package com.cluehelper.judge;
 import com.cluehelper.model.Condition;
 import com.cluehelper.player.*;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import javax.inject.Singleton;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.VarbitID;
 
 /** The one place that says whether a condition holds for a player, and what is missing when it does not. */
 @Singleton
@@ -22,6 +23,9 @@ public class Evaluator
 	private static final int TILES_PER_WILDERNESS_LEVEL = 8;
 	// The Wilderness's dungeons lie this far north of the surface above them.
 	private static final int UNDERGROUND_OFFSET = 6400;
+	// The kinds of account in varbit IRONMAN, as RuneLite's AccountType orders them.
+	private static final int ULTIMATE_IRONMAN = 2;
+	private static final Set<Integer> GROUP_IRONMAN_KINDS = Set.of(4, 5, 6);
 
 	public boolean holds(Condition condition, PlayerState player)
 	{
@@ -151,7 +155,6 @@ public class Evaluator
 		return varp ? player.varp(id) : player.varbit(id);
 	}
 
-	// The bank is not counted yet: the player state has none until the plugin reads the bank.
 	private boolean hasHolds(Condition.Has has, PlayerState player)
 	{
 		int amount = amountIn(player.getCarried(), has.getItems());
@@ -159,7 +162,30 @@ public class Evaluator
 		{
 			amount += amountIn(player.getWorn(), has.getItems());
 		}
+		if (has.isBanked())
+		{
+			amount += Stream.of(Remembered.Storage.BANK, Remembered.Storage.GROUP_STORAGE)
+				.filter(storage -> hasStorage(player, storage) && player.getStored().containsKey(storage))
+				.mapToInt(storage -> amountIn(player.getStored().get(storage).getItems(), has.getItems()))
+				.sum();
+		}
 		return amount >= has.getCount();
+	}
+
+	/** Whether the player's kind of account has a storage: an ultimate ironman has no bank, only a group ironman a group storage. */
+	public boolean hasStorage(PlayerState player, Remembered.Storage storage)
+	{
+		int kind = player.varbit(VarbitID.IRONMAN);
+		switch (storage)
+		{
+			case BANK:
+				return kind != ULTIMATE_IRONMAN;
+			case GROUP_STORAGE:
+				return GROUP_IRONMAN_KINDS.contains(kind);
+			case HUNTSMANS_KIT:
+				return true;
+		}
+		throw new IllegalArgumentException("No rule for the storage " + storage);
 	}
 
 	private int amountIn(Map<Integer, Integer> amounts, List<Integer> items)

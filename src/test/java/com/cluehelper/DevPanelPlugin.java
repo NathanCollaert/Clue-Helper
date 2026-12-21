@@ -19,6 +19,9 @@ import java.awt.GridLayout;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -194,6 +197,10 @@ public class DevPanelPlugin extends Plugin
 	private volatile List<ExampleCondition> exampleConditions = List.of();
 
 	private volatile List<Fact> facts = List.of();
+	private volatile Set<Integer> itemsTheBakedDataNames = Set.of();
+	private static final Map<Remembered.Storage, String> STORAGE_LINES = Map.of(Remembered.Storage.BANK, "Bank",
+		Remembered.Storage.GROUP_STORAGE, "Group storage", Remembered.Storage.HUNTSMANS_KIT, "Huntsman's kit");
+	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
 	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private static final Path PANEL_FILE = Path.of("build", "dev-panel.txt");
@@ -243,6 +250,7 @@ public class DevPanelPlugin extends Plugin
 			hotColdSpots = bakedFile.load("hot-cold-spots", HotColdSpot.class);
 			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
 			facts = bakedFile.load("facts", Fact.class);
+			itemsTheBakedDataNames = itemsTheBakedDataNames();
 			panel.show("Map", MapLines.timedRead());
 			panel.show("Tables", timedReadOfTheTables());
 		});
@@ -281,6 +289,7 @@ public class DevPanelPlugin extends Plugin
 	{
 		Optional<PlayerState> state = mainPlugin().getInjector().getInstance(PlayerReader.class).state();
 		state.ifPresent(this::showState);
+		state.ifPresent(this::showStorages);
 		state.ifPresent(this::showWhatChangedSinceLastTick);
 		state.ifPresent(this::showUsableTransports);
 		state.ifPresent(this::showWhatToShowOnce);
@@ -373,7 +382,8 @@ public class DevPanelPlugin extends Plugin
 				Map.entry("started quests", PlayerState::getStartedQuests), Map.entry("finished quests", PlayerState::getFinishedQuests),
 				Map.entry("members' world", PlayerState::isMembersWorld), Map.entry("minute", PlayerState::getMinuteNow),
 				Map.entry("seen now", PlayerState::getSeenNow), Map.entry("in an instance", PlayerState::isInInstance),
-				Map.entry("aboard a boat", PlayerState::isAboardBoat));
+				Map.entry("aboard a boat", PlayerState::isAboardBoat), Map.entry("stored", PlayerState::getStored),
+				Map.entry("pouch runes", PlayerState::getPouchRunes));
 			parts.forEach((name, part) ->
 			{
 				if (!Objects.equals(part.apply(state), part.apply(stateLastTick)))
@@ -442,6 +452,59 @@ public class DevPanelPlugin extends Plugin
 				.map(missing -> "missing: " + textOf(missing))
 				.orElse("holds"));
 		}
+	}
+
+	/** When each storage was last sent, how many kinds it holds, and those of them a baked row or step names. */
+	private void showStorages(PlayerState state)
+	{
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		STORAGE_LINES.forEach((storage, line) -> panel.show(line, storageLine(state, storage, evaluator)));
+		panel.show("Rune pouch", itemsLine(state.getPouchRunes()));
+	}
+
+	private String storageLine(PlayerState state, Remembered.Storage storage, Evaluator evaluator)
+	{
+		if (!evaluator.hasStorage(state, storage))
+		{
+			return "none on this kind of account";
+		}
+		Remembered.Seen seen = state.getStored().get(storage);
+		if (seen == null)
+		{
+			return "not seen";
+		}
+		Map<Integer, Integer> named = seen.getItems().entrySet().stream()
+			.filter(item -> itemsTheBakedDataNames.contains(item.getKey()))
+			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, Integer::sum, TreeMap::new));
+		return "seen " + CLOCK.format(Instant.ofEpochSecond(seen.getMinuteLastSeen() * 60))
+			+ " (" + (state.getMinuteNow() - seen.getMinuteLastSeen()) + " min ago), " + seen.getItems().size()
+			+ " kinds; " + named.size() + " a row or step names: " + itemsLine(named);
+	}
+
+	private Set<Integer> itemsTheBakedDataNames()
+	{
+		Stream<Transport> rows = Stream.concat(bakedFile.load("transports", Transport.class).stream(),
+			bakedFile.load("crossings", Transport.class).stream());
+		Stream<Condition> conditions = Stream.concat(
+			rows.flatMap(row -> Stream.concat(Stream.of(row.getNeeds()),
+				row.getUsesUp() == null ? Stream.empty() : row.getUsesUp().stream().map(has -> Condition.builder().has(has).build()))),
+			steps.stream().map(Step::getNeeds));
+		return conditions.flatMap(DevPanelPlugin::itemsNamedIn).collect(Collectors.toUnmodifiableSet());
+	}
+
+	private static Stream<Integer> itemsNamedIn(Condition condition)
+	{
+		if (condition == null)
+		{
+			return Stream.empty();
+		}
+		Stream<Integer> own = Stream.concat(
+			condition.getHas() == null ? Stream.empty() : condition.getHas().getItems().stream(),
+			condition.getWears() == null ? Stream.empty() : condition.getWears().getItems().stream());
+		Stream<Condition> parts = Stream.of(condition.getAll(), condition.getAny(), condition.getNone())
+			.filter(Objects::nonNull)
+			.flatMap(List::stream);
+		return Stream.concat(own, parts.flatMap(DevPanelPlugin::itemsNamedIn));
 	}
 
 	private void showUsableTransports(PlayerState state)
