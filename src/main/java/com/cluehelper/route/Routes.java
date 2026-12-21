@@ -250,10 +250,11 @@ public class Routes
 
 	private CanUse canUse(PlayerState player, ClueHelperConfig.SpellbookChanges allowed)
 	{
-		List<Transports.Usable> teleportsOnThePlayersBook = transports.usable(player, allowed).stream()
-			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
+		List<Transports.Usable> usable = transports.usable(player, allowed);
+		List<Transports.Usable> teleportsOnThePlayersBook = usable.stream()
+			.filter(row -> row.isOnPlayersSpellbook() && row.getTransport().getStart() == null)
 			.collect(Collectors.toList());
-		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player));
+		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player, usable));
 	}
 
 	/** For each teleport, ride and crossing only the bank opens: the items to take out for it, each with the need it is for. */

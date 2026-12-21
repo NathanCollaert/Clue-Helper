@@ -180,6 +180,36 @@ public class UsableTransportsTest
 		assertEquals("the plain spell is there instead", true, isUsable(transports, withAMagicCape, SpellbookChanges.ALL, "Paddewwa Teleport"));
 	}
 
+	@Test
+	public void aSpellAfterAChangeAtAPlaceIsARideOpenOnlyOnAllAndOnlyForAnotherSpellbookThanThePlayers() throws InterruptedException
+	{
+		Transports transports = loadedTransports();
+		PlayerState onArceuus = playerOf(ON_THE_ARCEUUS_SPELLBOOK);
+		PlayerState onLunar = playerOf(ON_THE_LUNAR_SPELLBOOK);
+
+		Set<String> openedOnArceuus = ridesTheSettingOpens(transports, onArceuus, SpellbookChanges.ALL);
+		Set<String> openedOnLunar = ridesTheSettingOpens(transports, onLunar, SpellbookChanges.ALL);
+
+		assertEquals("Spellbook Swap opens no ride", Set.of(), ridesTheSettingOpens(transports, onLunar, SpellbookChanges.SPELLBOOK_SWAP));
+		assertEquals("Tyss gives back the standard spellbook", true, openedOnArceuus.contains("Tyss (Spellbook): Standard spellbook, then Varrock Teleport"));
+		assertEquals("and changes nothing to the Arceuus spellbook the player is on", false,
+			openedOnArceuus.contains("Tyss (Spellbook): Arceuus spellbook, then Arceuus Library Teleport"));
+		assertEquals("the Astral altar gives the standard spellbook only to a player on the Lunar one", false,
+			openedOnArceuus.contains("Astral altar (Pray): Standard spellbook, then Varrock Teleport"));
+		assertEquals(true, openedOnLunar.contains("Astral altar (Pray): Standard spellbook, then Varrock Teleport"));
+		assertEquals(true, openedOnLunar.contains("Tyss (Spellbook): Arceuus spellbook, then Arceuus Library Teleport"));
+		assertEquals(true, openedOnLunar.contains("Ancient Pyramid altar (Pray-at): Ancient spellbook, then Paddewwa Teleport"));
+		assertEquals("no spell of the Lunar spellbook after a change", false, openedOnLunar.stream().anyMatch(ride -> ride.contains("Lunar spellbook, then")));
+	}
+
+	/** The names of the rides open with the setting at allowed and closed with it off. */
+	private static Set<String> ridesTheSettingOpens(Transports transports, PlayerState player, SpellbookChanges allowed)
+	{
+		OpenRows withTheSetting = transports.openRows(player, transports.usable(player, allowed));
+		OpenRows withChangesOff = transports.openRows(player, transports.usable(player, SpellbookChanges.OFF));
+		return withTheSetting.openButNotIn(withChangesOff).stream().map(Transport::getName).collect(Collectors.toSet());
+	}
+
 	private static boolean isUsable(Transports transports, PlayerState player, SpellbookChanges allowed, String name)
 	{
 		return transports.usable(player, allowed).stream()

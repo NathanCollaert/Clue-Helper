@@ -1,5 +1,6 @@
 package com.cluehelper;
 
+import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
@@ -84,10 +85,10 @@ class WalkCostOverlay extends Overlay
 	 * Called every tick on the client thread with the steps of the clue in hand. Judges every row, and floods only when
 	 * the steps are others than last time or a row's yes or no has changed.
 	 */
-	void show(List<Step> steps, Walks walks, Transports transports, PlayerState player)
+	void show(List<Step> steps, Walks walks, Transports transports, PlayerState player, ClueHelperConfig.SpellbookChanges allowed)
 	{
 		long beforeJudging = System.nanoTime();
-		OpenRows rows = transports.openRows(player);
+		OpenRows rows = transports.openRows(player, transports.usable(player, allowed));
 		long micros = (System.nanoTime() - beforeJudging) / NANOS_PER_MICRO;
 		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
 		int open = ((BitSet) MapLines.fieldOf(rows, "open")).cardinality();

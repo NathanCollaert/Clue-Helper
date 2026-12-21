@@ -35,7 +35,10 @@ public class Transports
 
 	volatile List<Transport> all = List.of();
 
-	/** What a walk can follow besides the map: the rides, which have a start, and the crossings. */
+	/**
+	 * What a walk can follow besides the map: the rides, which have a start, the spells after a change at a place among
+	 * them, and the crossings.
+	 */
 	volatile List<Transport> rides = List.of();
 	volatile List<Transport> crossings = List.of();
 
@@ -46,7 +49,10 @@ public class Transports
 
 	volatile List<SpellbookChange> changes = List.of();
 
-	/** For each spell cast from anywhere, the teleport that makes a change to its spellbook and then casts it, by the change. */
+	/**
+	 * For each spell cast from anywhere, the move that makes a change to its spellbook and then casts it, by the change:
+	 * a teleport, or a ride from where a change at a place is made.
+	 */
 	volatile Map<Transport, Map<SpellbookChange, Transport>> afterAChange = Map.of();
 
 	/** Set once every list above is read: until then a judging is made from part of the catalog, or none of it. */
@@ -58,7 +64,6 @@ public class Transports
 		executor.execute(() ->
 		{
 			all = bakedFile.load(TRANSPORTS_FILE, Transport.class);
-			rides = all.stream().filter(transport -> transport.getStart() != null).collect(Collectors.toList());
 			crossings = bakedFile.load(CROSSINGS_FILE, Transport.class);
 			rowsAskingWorn = Stream.concat(all.stream(), crossings.stream())
 				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
@@ -70,18 +75,28 @@ public class Transports
 				.collect(Collectors.toMap(spell -> spell, spell -> changes.stream()
 					.filter(change -> change.getGives() == spell.getSpellbook())
 					.collect(Collectors.toMap(change -> change, change -> change.before(spell)))));
+			Stream<Transport> afterAChangeAtAPlace = afterAChange.values().stream().flatMap(byChange -> byChange.values().stream());
+			rides = Stream.concat(all.stream(), afterAChangeAtAPlace)
+				.filter(transport -> transport.getStart() != null)
+				.collect(Collectors.toList());
 			loaded = true;
 		});
 	}
 
 	/**
-	 * Which rides and crossings the player can use, each judged once, with what is carried taken as worn: see
-	 * {@link #toPutOn}. Asked on the client thread, where a var is read; the flood that follows them asks no condition.
+	 * Which rides and crossings the player can use, with what is carried taken as worn: see {@link #toPutOn}. A ride is
+	 * open where {@link #usable} gave it for the same player, so a spell after a change at a place is open as its two
+	 * parts are; each crossing is judged once. Asked on the client thread, where a var is read; the flood that follows
+	 * them asks no condition.
 	 */
-	public OpenRows openRows(PlayerState player)
+	public OpenRows openRows(PlayerState player, List<Usable> usable)
 	{
 		PlayerState wearing = player.withCarriedWorn();
-		return OpenRows.of(rides, crossings, row -> holdsFor(row, wearing));
+		// The rows loaded, found again by identity: a row's own hash walks all its needs.
+		Set<Transport> open = Collections.newSetFromMap(new IdentityHashMap<>());
+		usable.stream().map(Usable::getTransport).filter(transport -> transport.getStart() != null).forEach(open::add);
+		crossings.stream().filter(crossing -> holdsFor(crossing, wearing)).forEach(open::add);
+		return OpenRows.of(rides, crossings, open::contains);
 	}
 
 	/**

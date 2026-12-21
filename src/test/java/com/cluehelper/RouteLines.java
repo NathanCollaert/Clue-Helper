@@ -284,9 +284,10 @@ class RouteLines
 		Evaluator evaluator = mainPlugin.getInstance(Evaluator.class);
 		PlayerState state = player.get();
 		ClueHelperConfig.SpellbookChanges allowed = mainPlugin.getInstance(ClueHelperConfig.class).allowedSpellbookChanges();
-		long usable = timed(usableTook, () -> transports.usable(state, allowed));
+		AtomicReference<List<Transports.Usable>> usableNow = new AtomicReference<>();
+		long usable = timed(usableTook, () -> usableNow.set(transports.usable(state, allowed)));
 		long toPutOn = timed(toPutOnTook, () -> transports.toPutOn(state));
-		long openRows = timed(openRowsTook, () -> transports.openRows(state));
+		long openRows = timed(openRowsTook, () -> transports.openRows(state, usableNow.get()));
 		long supplies = timed(suppliesTook, () -> new Supplies(state, null, Map.of(), transports.usesTakenByVar(state)));
 		long secondJudging = 0;
 		if (evaluator.hasStorage(state, Remembered.Storage.BANK))
@@ -299,9 +300,9 @@ class RouteLines
 			AtomicReference<OpenRows> rowsThen = new AtomicReference<>();
 			secondJudging += timed(usableAfterTheBankTook, () -> usableThen.set(transports.usable(afterTheBank.get(), allowed)));
 			secondJudging += timed(toPutOnAfterTheBankTook, () -> transports.toPutOn(afterTheBank.get()));
-			secondJudging += timed(openRowsAfterTheBankTook, () -> rowsThen.set(transports.openRows(afterTheBank.get())));
-			Set<Transport> teleportsNow = transports.usable(state, allowed).stream().map(Transports.Usable::getTransport).collect(Collectors.toSet());
-			OpenRows rowsNow = transports.openRows(state);
+			secondJudging += timed(openRowsAfterTheBankTook, () -> rowsThen.set(transports.openRows(afterTheBank.get(), usableThen.get())));
+			Set<Transport> teleportsNow = usableNow.get().stream().map(Transports.Usable::getTransport).collect(Collectors.toSet());
+			OpenRows rowsNow = transports.openRows(state, usableNow.get());
 			PlayerState wearing = state.withCarriedWorn();
 			PlayerState wearingAfterTheBank = afterTheBank.get().withCarriedWorn();
 			secondJudging += timed(toTakeTook, () -> Stream.concat(
@@ -400,10 +401,11 @@ class RouteLines
 		}
 		Transports transports = mainPlugin.getInstance(Transports.class);
 		ClueHelperConfig config = mainPlugin.getInstance(ClueHelperConfig.class);
-		List<Transports.Usable> teleports = transports.usable(player.get(), config.allowedSpellbookChanges()).stream()
-			.filter(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getStart() == null)
+		List<Transports.Usable> usable = transports.usable(player.get(), config.allowedSpellbookChanges());
+		List<Transports.Usable> teleports = usable.stream()
+			.filter(row -> row.isOnPlayersSpellbook() && row.getTransport().getStart() == null)
 			.collect(Collectors.toList());
-		OpenRows rows = transports.openRows(player.get());
+		OpenRows rows = transports.openRows(player.get(), usable);
 		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
 		Routes routes = mainPlugin.getInstance(Routes.class);

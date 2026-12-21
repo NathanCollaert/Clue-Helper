@@ -4,13 +4,15 @@ import java.util.*;
 import java.util.stream.*;
 import lombok.Value;
 
-/** One way of changing to one spellbook: Spellbook Swap, or the option of a cape. */
+/** One way of changing to one spellbook: Spellbook Swap, the option of a cape, or an altar's or a person's at a place. */
 @Value
 public class SpellbookChange
 {
 	/** What is clicked and the spellbook picked: "Magic cape: Ancient spellbook". */
 	String name;
 	Transport.Spellbook gives;
+	/** Where the change is made. Null for a change that works anywhere. */
+	Area start;
 	/** Everything the change asks, with what its spellbook asks of the player. */
 	Condition needs;
 	/** From the first click until a spell of the new spellbook is taken. */
@@ -25,8 +27,9 @@ public class SpellbookChange
 	boolean forOneCast;
 
 	/**
-	 * The teleport from anywhere that makes this change and then casts a spell of the spellbook it gives. What the two
-	 * spend stays two entries: one entry of both amounts would pass as needs met another way where the player has one.
+	 * The move that makes this change and then casts a spell of the spellbook it gives: a teleport from anywhere, or for
+	 * a change at a place a ride from there to where the spell lands. What the two spend stays two entries: one entry of
+	 * both amounts would pass as needs met another way where the player has one.
 	 */
 	public Transport before(Transport spell)
 	{
@@ -34,7 +37,7 @@ public class SpellbookChange
 			.filter(Objects::nonNull)
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
-		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), null, spell.getLanding(), null,
+		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), start, spell.getLanding(), null,
 			Condition.builder().all(List.of(needs, spell.getNeeds())).build(), null, ticks + spell.getTicksBefore(), spell.getTicks(),
 			spent.isEmpty() ? null : spent, charge, fee + spell.getFee());
 	}

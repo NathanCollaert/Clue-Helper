@@ -302,7 +302,8 @@ public class DevPanelPlugin extends Plugin
 		state.ifPresent(known ->
 		{
 			walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class),
-				mainPlugin().getInjector().getInstance(Transports.class), known);
+				mainPlugin().getInjector().getInstance(Transports.class), known,
+				mainPlugin().getInjector().getInstance(ClueHelperConfig.class).allowedSpellbookChanges());
 			panel.show("Flood", walkCostOverlay.line(known.getTile()));
 			panel.show("Walk", walkCostOverlay.walkLine(known.getTile()));
 			panel.show("Rows", walkCostOverlay.rowsLine());

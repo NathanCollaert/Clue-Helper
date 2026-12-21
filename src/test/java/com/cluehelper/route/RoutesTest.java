@@ -288,7 +288,7 @@ public class RoutesTest
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(107), null, Condition.builder().has(aLawRune).build(),
 			Transport.Spellbook.ANCIENT, 0, 1, List.of(aLawRune), null, 0);
-		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, Condition.builder().has(aCape).build(), 3, null, null, 0, false)
+		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> capeAndRune = Map.of(ItemID.SKILLCAPE_MAGIC, 1, ItemID.LAWRUNE, 1);
 		Bank bank = bankAt("Bank", 101);
@@ -312,6 +312,40 @@ public class RoutesTest
 			Set.copyOf(afterAStop.getStop().getWithdrawals()));
 	}
 
+	@Test
+	public void aSpellAfterAChangeAtAPlaceIsARideTakenAfterAWalkWhereItIsQuickerAndAfterAStopWhereTheBankOpensIt()
+	{
+		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
+		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(108), null, Condition.builder().has(aLawRune).build(),
+			Transport.Spellbook.ANCIENT, 0, 1, List.of(aLawRune), null, 0);
+		Transport altarThenSpell = new SpellbookChange("Altar", Transport.Spellbook.ANCIENT, FloodWithRowsTest.tile(101),
+			Condition.builder().level(new Condition.Level(Skill.MAGIC, 1, false)).build(), 3, null, null, 0, false)
+			.before(spell);
+		Map<Integer, Integer> aRune = Map.of(ItemID.LAWRUNE, 1);
+		Map<Integer, Condition.Has> toTakeForIt = evaluator.toTake(altarThenSpell.getNeeds(), playerCarrying(NOTHING), playerCarrying(aRune),
+			List.of(new Remembered.Seen(aRune, 0)));
+
+		Route quicker = routeWithARide(crossing("Long way", 100, 108, 20, null), altarThenSpell, true, List.of(), Map.of(), aRune, NOTHING);
+		Route slower = routeWithARide(crossing("Long way", 100, 108, 3, null), altarThenSpell, true, List.of(), Map.of(), aRune, NOTHING);
+		Route afterAStop = routeWithARide(crossing("Long way", 100, 108, 20, null), altarThenSpell, false, List.of(bankAt("Bank", 100)),
+			Map.of(altarThenSpell, toTakeForIt), NOTHING, aRune);
+
+		assertEquals(List.of("Altar, then Spell"), namesOf(quicker));
+		assertEquals("a step to the altar, three ticks for the change, one for the spell", 1 + 6 + 2, quicker.halfTicks());
+		assertEquals("the walk to the altar and the change make it slower than the long way", List.of("Long way"), namesOf(slower));
+		assertEquals(List.of("Altar, then Spell"), namesOf(afterAStop));
+		assertEquals(List.of(new Route.Withdrawal(ItemID.LAWRUNE, 1, Remembered.Storage.BANK)), afterAStop.getStop().getWithdrawals());
+	}
+
+	/** The route from the first tile where the only other way than the ride is one crossing, open now and after a stop. */
+	private Route routeWithARide(Transport otherWay, Transport ride, boolean rideOpenNow, List<Bank> banks,
+		Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+	{
+		OpenRows now = OpenRows.of(List.of(ride), List.of(otherWay), row -> row == otherWay || rideOpenNow);
+		OpenRows then = OpenRows.of(List.of(ride), List.of(otherWay), row -> true);
+		return routeFrom(100, now, then, List.of(), List.of(), banks, toTake, carried, banked);
+	}
+
 	private static PlayerState playerCarrying(Map<Integer, Integer> carried)
 	{
 		return MadeUpAccount.all().get(0).playerState().toBuilder().carried(carried).worn(Map.of()).build();
@@ -326,13 +360,20 @@ public class RoutesTest
 		Map<Integer, Integer> banked)
 	{
 		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
+		return routeFrom(x, OpenRows.of(List.of(), crossings, crossingsOpenNow::contains), OpenRows.of(List.of(), crossings, row -> true),
+			teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked);
+	}
+
+	private Route routeFrom(int x, OpenRows rowsNow, OpenRows rowsAfterTheBank, List<Transport> teleportsNow, List<Transport> teleportsAfterTheBank,
+		List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+	{
 		PlayerState player = playerCarrying(carried);
 		Map<Integer, Integer> inTheBank = new HashMap<>(banked);
 		inTheBank.put(A_BANKED_ITEM, 1);
 		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(inTheBank, 0));
 		PlayerState afterTheBank = player.carryingAll(storages.values());
-		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), OpenRows.of(List.of(), crossings, crossingsOpenNow::contains));
-		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), OpenRows.of(List.of(), crossings, row -> true));
+		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), rowsNow);
+		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), rowsAfterTheBank);
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
 			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
