@@ -122,12 +122,13 @@ public class WalkCostsAgainstShortestPathTest
 		return flood.to(new Area(List.of(new Area.Rectangle(target.getX(), target.getY(), target.getX(), target.getY(), target.getPlane()))));
 	}
 
-	/** A spread of the baked steps' places: the first tile of each that a player can stand on. */
+	/** A spread of the places of the baked steps with a tile: the first tile of each that a player can stand on. */
 	private List<WorldPoint> targets(CollisionMap map)
 	{
 		List<WorldPoint> everyPlace = baked.load("steps", Step.class).stream()
+			.filter(step -> step.getTile() != null)
 			.map(step -> step.getArea() != null ? step.getArea().getRectangles().get(0).tiles().findFirst().orElseThrow() : step.getTile())
-			.filter(tile -> tile != null && map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
+			.filter(tile -> map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
 			.distinct()
 			.collect(Collectors.toList());
 		return IntStream.range(0, TARGETS)

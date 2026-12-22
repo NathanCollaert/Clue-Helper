@@ -173,7 +173,7 @@ public class Transports
 		PlayerState wearing = player.withCarriedWorn();
 		List<Usable> usable = all.stream()
 			.map(transport -> new Usable(transport, isOnPlayersSpellbook(transport, player),
-				deepestWildernessOf(transport, wearing), evaluator.wildernessLevelOf(transport.getLanding().aTile())))
+				deepestWildernessOf(transport, wearing), evaluator.wildernessLevelOf(transport.getLanding().aTile()), false))
 			.filter(row -> row.getWildernessAtMost() != NOWHERE)
 			.collect(Collectors.toList());
 		List<SpellbookChange> open = changes.stream()
@@ -182,10 +182,10 @@ public class Transports
 		List<Usable> afterAnOpenChange = usable.stream()
 			.filter(spell -> !spell.isOnPlayersSpellbook())
 			.flatMap(spell -> open.stream()
-				.map(afterAChange.getOrDefault(spell.getTransport(), Map.of())::get)
-				.filter(Objects::nonNull)
+				.filter(afterAChange.getOrDefault(spell.getTransport(), Map.of())::containsKey)
 				// A change works at least to level 35 of the Wilderness, so how deep the two work is how deep the spell does.
-				.map(changeThenSpell -> new Usable(changeThenSpell, true, spell.getWildernessAtMost(), spell.getLandsAtWilderness())))
+				.map(change -> new Usable(afterAChange.get(spell.getTransport()).get(change), true, spell.getWildernessAtMost(),
+					spell.getLandsAtWilderness(), !change.isForOneCast())))
 			.collect(Collectors.toList());
 		usable.addAll(afterAnOpenChange);
 		return usable;
@@ -287,5 +287,7 @@ public class Transports
 		int wildernessAtMost;
 		/** The Wilderness level of where it lands: what a move after it has to work at. */
 		int landsAtWilderness;
+		/** True where it leaves the player on another spellbook: what works after it was judged for the one before. */
+		boolean spellbookLeftChanged;
 	}
 }

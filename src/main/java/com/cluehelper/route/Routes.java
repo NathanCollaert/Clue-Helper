@@ -83,8 +83,8 @@ public class Routes
 
 	boolean bankWasOpen;
 
-	/** The step at which the bank's screen last closed: a stop held there counts as made. Null until one closes. */
-	Area stepWhereABankWasLeft;
+	/** The places still to go to when the bank's screen last closed: a stop held for them counts as made. Null until one closes. */
+	List<Area> placesWhenABankWasLeft;
 
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
@@ -107,8 +107,8 @@ public class Routes
 	public void onGameTick(GameTick tick)
 	{
 		Optional<Step> step = clueInHand.steps().stream().findFirst();
-		Optional<Area> area = step.flatMap(Routes::areaOf);
 		Optional<PlayerState> player = playerReader.state();
+		List<Area> places = step.isEmpty() || player.isEmpty() ? List.of() : placesStillToDo(step.get(), player.get());
 		boolean bankOpen = player.map(PlayerState::isBankOpen).orElse(false);
 		boolean bankClosedThisTick = bankWasOpen && !bankOpen;
 		bankWasOpen = bankOpen;
@@ -116,16 +116,16 @@ public class Routes
 		// item would be in neither, and the route would send the player to a bank for it.
 		if (bankClosedThisTick)
 		{
-			stepWhereABankWasLeft = area.orElse(null);
+			placesWhenABankWasLeft = places;
 			return;
 		}
-		NoRoute nothingToAsk = whyNothingCanBeAsked(area, player);
+		NoRoute nothingToAsk = whyNothingCanBeAsked(places, player);
 		if (nothingToAsk != null)
 		{
 			askNothing(nothingToAsk);
 			return;
 		}
-		Question now = questionOf(area.get(), step.get().getNeeds(), player.get());
+		Question now = questionOf(places, step.get().getNeeds(), player.get());
 		Why why = whyToSearch(now);
 		boolean isTheSameStep = why != Why.FIRST && why != Why.NEW_STEP;
 		// What a move spends leaves the inventory at its click. Asked then, another route would show until the landing.
@@ -175,17 +175,18 @@ public class Routes
 	 * another step. No row asks a place but by its Wilderness level, so a step within one level keeps the judging.
 	 * Visible in the package for the tests.
 	 *
+	 * @param places    the place of each part still to do, the step's own last
 	 * @param stepNeeds what the step asks; null where it asks nothing
 	 */
-	Question questionOf(Area area, Condition stepNeeds, PlayerState player)
+	Question questionOf(List<Area> places, Condition stepNeeds, PlayerState player)
 	{
 		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
-		Settings settings = new Settings(usesTheBank(player), config.allowedSpellbookChanges());
+		Settings settings = new Settings(usesTheBank(player), config.allowedSpellbookChanges(), places.size() > 1);
 		if (!isJudgedFor(asJudged, player, stepNeeds, settings))
 		{
 			judged = judge(player, asJudged, stepNeeds, settings);
 		}
-		Question read = new Question(area, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
+		Question read = new Question(places, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
 			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages(), transports.usesTakenByVar(player)), config.saveConsumables());
 		for (Transport row : refused)
 		{
@@ -205,7 +206,7 @@ public class Routes
 		boolean catalogRead = transports.isLoaded();
 		List<Condition> leavesReadingANumber = leavesReadingANumber(stepNeeds);
 		List<Boolean> verdicts = evaluator.verdicts(leavesReadingANumber, player);
-		CanUse now = canUse(player, settings.getSpellbookChanges());
+		CanUse now = canUse(player, settings);
 		if (!settings.isBankUsed())
 		{
 			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of());
@@ -220,7 +221,7 @@ public class Routes
 			.orElse(0);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
 		PlayerState afterTheBank = evaluator.atWildernessLevel(player.carryingAll(storages.values()), deepestBank);
-		CanUse then = canUse(afterTheBank, settings.getSpellbookChanges());
+		CanUse then = canUse(afterTheBank, settings);
 		// A row was judged with what is carried taken as worn, so what it lacks is looked for the same way.
 		PlayerState wearing = player.withCarriedWorn();
 		PlayerState wearingAfterTheBank = afterTheBank.withCarriedWorn();
@@ -255,13 +256,21 @@ public class Routes
 			: evaluator.leavesReadingANumber(Stream.concat(transports.conditions(), Stream.ofNullable(stepNeeds)));
 	}
 
-	private CanUse canUse(PlayerState player, ClueHelperConfig.SpellbookChanges allowed)
+	private CanUse canUse(PlayerState player, Settings settings)
 	{
-		List<Transports.Usable> usable = transports.usable(player, allowed);
+		List<Transports.Usable> usable = transports.usable(player, settings.getSpellbookChanges());
+		CanUse toAPart = settings.isPartStillToDo() ? canUse(player, usable.stream()
+			.filter(row -> !row.isSpellbookLeftChanged())
+			.collect(Collectors.toList()), null) : null;
+		return canUse(player, usable, toAPart);
+	}
+
+	private CanUse canUse(PlayerState player, List<Transports.Usable> usable, CanUse toAPart)
+	{
 		List<Transports.Usable> teleportsOnThePlayersBook = usable.stream()
 			.filter(row -> row.isOnPlayersSpellbook() && row.getTransport().getStart() == null)
 			.collect(Collectors.toList());
-		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player, usable));
+		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player, usable), toAPart);
 	}
 
 	/** For each teleport, ride and crossing only the bank opens: the items to take out for it, each with the need it is for. */
@@ -307,7 +316,7 @@ public class Routes
 		{
 			return Why.FIRST;
 		}
-		if (!now.getArea().equals(asked.getArea()))
+		if (!now.getPlaces().equals(asked.getPlaces()))
 		{
 			return Why.NEW_STEP;
 		}
@@ -345,7 +354,7 @@ public class Routes
 	private void search(Question question)
 	{
 		searching = true;
-		RouteSearch.Followed followed = followed(answer.getRoute(), question, stepWhereABankWasLeft);
+		RouteSearch.Followed followed = followed(answer.getRoute(), question, placesWhenABankWasLeft);
 		executor.execute(() ->
 		{
 			Answer found = answerTo(question, followed);
@@ -354,28 +363,28 @@ public class Routes
 	}
 
 	/**
-	 * What a new search keeps to while it can: the held route's stop while something of its list is still to take
-	 * out, and the teleports before it; once all of it is carried, or once the player opened a bank and left it at
-	 * this step, the teleports after the stop, as those of a route with none. What was left in the bank is not
-	 * fetched again for the margin's sake. Null where no route is held.
+	 * What a new search keeps to while it can, on the way to the next place: the held route's stop while something of
+	 * its list is still to take out, and the teleports before it; once all of it is carried, or once the player opened a
+	 * bank and left it at this step, the teleports after the stop, as those of a route with none. What was left in the
+	 * bank is not fetched again for the margin's sake. Null where no route is held.
 	 *
-	 * @param held                  the route the player holds; null where none is held
-	 * @param stepWhereABankWasLeft the step at which the bank's screen last closed; null where none closed
+	 * @param held                   the route the player holds; null where none is held
+	 * @param placesWhenABankWasLeft the places still to go to when the bank's screen last closed; null where none closed
 	 */
-	static RouteSearch.Followed followed(Route held, Question question, Area stepWhereABankWasLeft)
+	static RouteSearch.Followed followed(Route held, Question question, List<Area> placesWhenABankWasLeft)
 	{
 		if (held == null)
 		{
 			return null;
 		}
 		Route.BankStop stop = held.getStop();
-		List<Course.Stretch> stretches = held.getStretches();
+		List<Course.Stretch> stretches = held.getStretches().subList(0, held.stretchesToTheNextPlace());
 		if (stop == null)
 		{
 			return new RouteSearch.Followed(teleportsStillToTake(stretches, question.getTile()), false);
 		}
 		boolean stopStillToMake = question.getAfterTheBank() != null
-			&& !question.getArea().equals(stepWhereABankWasLeft)
+			&& !question.getPlaces().equals(placesWhenABankWasLeft)
 			&& !question.getSupplies().toWithdraw(held, question.getAfterTheBank()).isEmpty();
 		List<Course.Stretch> stillToFollow = stopStillToMake ? stretches.subList(0, stop.getAfterStretches())
 			: stretches.subList(stop.getAfterStretches(), stretches.size());
@@ -412,7 +421,7 @@ public class Routes
 	private void take(Question question, Answer found)
 	{
 		searching = false;
-		if (asked != null && asked.getArea().equals(question.getArea()))
+		if (asked != null && asked.getPlaces().equals(question.getPlaces()))
 		{
 			answer = found;
 			log.debug("Route answered: {}", found.getRoute() == null ? found.getWhyNone() : "a route");
@@ -446,16 +455,25 @@ public class Routes
 		return new RouteSearch.Start(tile, levelHere, teleports, waysOut, toPutOn);
 	}
 
-	/** Null where a route can be asked for. */
-	NoRoute whyNothingCanBeAsked(Optional<Area> area, Optional<PlayerState> player)
+	/**
+	 * What a route can go on with from a tile on its way, with no walk out of the Wilderness: too slow to find for every
+	 * tile of a place, so one too deep there for a teleport counts as left on foot.
+	 */
+	private RouteSearch.Start startOnTheWay(WorldPoint tile, CanUse canUse)
 	{
-		if (area.isEmpty())
-		{
-			return NoRoute.NO_PLACE;
-		}
+		return new RouteSearch.Start(tile, evaluator.wildernessLevelOf(tile), canUse.getTeleports(), List.of(), canUse.getToPutOn());
+	}
+
+	/** Null where a route can be asked for. */
+	NoRoute whyNothingCanBeAsked(List<Area> places, Optional<PlayerState> player)
+	{
 		if (player.isEmpty())
 		{
 			return NoRoute.NO_PLAYER;
+		}
+		if (places.isEmpty())
+		{
+			return NoRoute.NO_PLACE;
 		}
 		if (player.get().isInInstance() || player.get().isAboardBoat())
 		{
@@ -470,6 +488,19 @@ public class Routes
 		return houseNeverSeen ? NoRoute.HOUSE_NOT_SEEN : null;
 	}
 
+	/**
+	 * The place of each part the player has not done, in order, and last the step's own. None for a step that has no
+	 * one place. On the client thread, where a condition is judged.
+	 */
+	public List<Area> placesStillToDo(Step step, PlayerState player)
+	{
+		return areaOf(step).stream()
+			.flatMap(area -> Stream.concat(Stream.ofNullable(step.getParts()).flatMap(List::stream)
+				.filter(part -> !evaluator.holds(part.getDone(), player))
+				.map(Step.Part::getPlace), Stream.of(area)))
+			.collect(Collectors.toList());
+	}
+
 	/** Where the step's act counts: its area, or its one tile where no source gives an area. */
 	private static Optional<Area> areaOf(Step step)
 	{
@@ -478,11 +509,12 @@ public class Routes
 	}
 
 	/**
-	 * Floods, searches, and counts what the route spends against what the player has. The answer is the route without
-	 * a stop, or the one through a bank where that ranks better, or where the step's own items force it. A route that
-	 * cannot be paid is not given: the row it could not pay is closed, before the stop or after it, and the search runs
-	 * again; a row closed before the stop is taken after one where the bank holds what it lacks. That can miss a route
-	 * that would have paid another row with the same coins; it never gives one that cannot be followed.
+	 * Floods, searches, and counts what the route spends against what the player has. A step in parts is flooded from its
+	 * last place back and searched part by part, and one whole route over their places is ranked, paid and given. The answer is the route without a stop, or
+	 * the one through a bank where that ranks better, or where the step's own items force it. A route that cannot be
+	 * paid is not given: the row it could not pay is closed, before the stop or after it, and the search runs again; a
+	 * row closed before the stop is taken after one where the bank holds what it lacks. That can miss a route that would
+	 * have paid another row with the same coins; it never gives one that cannot be followed.
 	 *
 	 * @param followed what the player follows of the route they hold; null where none is held
 	 */
@@ -494,14 +526,17 @@ public class Routes
 		Question left = asked;
 		for (int search = 0; search <= SEARCHES_AGAIN; search++)
 		{
-			Optional<WalkCosts> costs = walks.costsTo(left.getArea(), left.getNow().getRows());
+			Question toSearch = left;
+			CanUse now = left.toThePlace(0, left.getNow());
+			Optional<WalkCosts> costs = costsToThePlace(0, left, left.getNow(), feeOf);
 			if (costs.isEmpty())
 			{
 				return new Answer(null, NoRoute.MAP_NOT_READ);
 			}
-			RouteSearch.Start start = startOf(left.getTile(), left.getNow().getTeleports(), left.getNow().getToPutOn(), left.getNow().getRows());
+			RouteSearch.Start start = startOf(left.getTile(), now.getTeleports(), now.getToPutOn(), now.getRows());
 			Optional<Route> withoutAStop = RouteSearch.quickest(start, costs.get(), feeOf,
-				followed == null || followsAStop ? null : followed.getTeleports());
+					followed == null || followsAStop ? null : followed.getTeleports())
+				.flatMap(route -> onToThePlacesAfter(route, toSearch, toSearch.getNow(), feeOf));
 			int rankToBeat = left.getAfterTheBank() != null && left.getAfterTheBank().isForced() ? Integer.MAX_VALUE
 				: RouteSearch.rankToBeat(withoutAStop, feeOf, followed);
 			Optional<Route> route = throughABank(left, start, rankToBeat, feeOf, feeAfterTheStop, followsAStop ? followed.getTeleports() : null)
@@ -522,10 +557,56 @@ public class Routes
 	}
 
 	/**
-	 * The best route that stops at a bank, with the list of what to take out there. At the bank the player has open,
-	 * the route from there, with no flood to the banks. No flood is made where a stop cannot win: none for the rows the
-	 * bank opens where it opens nothing and no stop is forced, and none to the banks where the stop and what follows it
-	 * rank no better from any bank than the bound.
+	 * What the way to one of the places costs with all that follows it: each tile of a place before the last begins at
+	 * the rank of the best way on from it, so the place taken is the one the whole route is quickest over. That way on
+	 * is weighed as if the route had spent nothing yet. Nothing until the map is read.
+	 */
+	private Optional<WalkCosts> costsToThePlace(int place, Question asked, CanUse canUse, ToIntFunction<Transport> feeOf)
+	{
+		Area area = asked.getPlaces().get(place);
+		OpenRows rows = asked.toThePlace(place, canUse).getRows();
+		if (place == asked.getPlaces().size() - 1)
+		{
+			return walks.costsTo(area, rows);
+		}
+		CanUse onward = asked.toThePlace(place + 1, canUse);
+		return costsToThePlace(place + 1, asked, canUse, feeOf).flatMap(costsOnward -> walks.costsTo(
+			RouteSearch.ranksOfTheWayOnFrom(area, tile -> startOnTheWay(tile, onward), costsOnward, feeOf), rows));
+	}
+
+	/**
+	 * A route to the first place still to go to, and on from where it ends to each place after it. The teleports weighed
+	 * on the way are those that can still be taken once the route so far is. Empty where a place cannot be reached.
+	 *
+	 * @param canUse what the player can use from here on: now, or after the bank where the route stops at one
+	 */
+	private Optional<Route> onToThePlacesAfter(Route toTheFirst, Question asked, CanUse canUse, ToIntFunction<Transport> feeOf)
+	{
+		Route route = toTheFirst;
+		for (int place = 1; place < asked.getPlaces().size(); place++)
+		{
+			CanUse onward = asked.toThePlace(place, canUse);
+			Predicate<Transport> stillToTake = asked.getSupplies().stillToTakeAfter(route);
+			List<Transports.Usable> teleports = onward.getTeleports().stream()
+				.filter(teleport -> stillToTake.test(teleport.getTransport()))
+				.collect(Collectors.toList());
+			WorldPoint reached = route.getStretches().isEmpty() ? asked.getTile() : RouteSearch.lastTileOf(route.getStretches());
+			Optional<Route> next = RouteSearch.quickest(startOf(reached, teleports, onward.getToPutOn(), onward.getRows()),
+				costsToThePlace(place, asked, canUse, feeOf).orElseThrow(), feeOf, null);
+			if (next.isEmpty())
+			{
+				return next;
+			}
+			route = route.reachingAPart().then(next.get());
+		}
+		return Optional.of(route);
+	}
+
+	/**
+	 * The best route that stops at a bank, before the first place still to go to, with the list of what to take out there
+	 * for all that follows. At the bank the player has open, the route from there, with no flood to the banks. No flood
+	 * is made where a stop cannot win: none for the rows the bank opens where it opens nothing and no stop is forced,
+	 * and none to the banks where the stop and all that follows rank no better from any bank than the bound.
 	 */
 	private Optional<Route> throughABank(Question asked, RouteSearch.Start start, int rankToBeat, ToIntFunction<Transport> feeOf,
 		ToIntFunction<Transport> feeAfterTheStop, List<Transport> followed)
@@ -535,17 +616,17 @@ public class Routes
 		{
 			return Optional.empty();
 		}
-		CanUse then = afterTheBank.getCanUse();
-		WalkCosts costsAfterTheStop = walks.costsTo(asked.getArea(), then.getRows()).orElseThrow();
+		CanUse then = asked.toThePlace(0, afterTheBank.getCanUse());
+		WalkCosts costsAfterTheStop = costsToThePlace(0, asked, afterTheBank.getCanUse(), feeAfterTheStop).orElseThrow();
 		Map<WorldPoint, RouteSearch.Rest> restByTile = RouteSearch.restsFrom(afterTheBank.getBanks(),
-			tile -> new RouteSearch.Start(tile, evaluator.wildernessLevelOf(tile), then.getTeleports(), List.of(), then.getToPutOn()),
-			costsAfterTheStop, afterTheBank.getToTake(), feeAfterTheStop);
-		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf =
-			(rowsBefore, rowsAfter) -> asked.getSupplies().toWithdraw(rowsBefore, rowsAfter, afterTheBank);
+			tile -> startOnTheWay(tile, then), costsAfterTheStop, afterTheBank.getToTake(), feeAfterTheStop);
+		Function<Route, Optional<Route>> finish = toTheFirst -> onToThePlacesAfter(toTheFirst, asked, afterTheBank.getCanUse(), feeAfterTheStop)
+			.map(route -> route.withStop(route.getStop().withWithdrawals(asked.getSupplies().toWithdraw(route, afterTheBank))))
+			.filter(route -> !route.getStop().getWithdrawals().isEmpty());
 		RouteSearch.Rest here = restByTile.get(asked.getTile());
 		if (here != null && here.getBank().isOpen())
 		{
-			return RouteSearch.fromTheOpenBank(here, costsAfterTheStop, listOf);
+			return finish.apply(RouteSearch.fromTheOpenBank(here, costsAfterTheStop));
 		}
 		if (restByTile.values().stream().noneMatch(rest -> rest.rank() < rankToBeat))
 		{
@@ -553,18 +634,21 @@ public class Routes
 		}
 		Map<WorldPoint, Integer> rankOfTheRestByTile = new HashMap<>();
 		restByTile.forEach((tile, rest) -> rankOfTheRestByTile.put(tile, rest.rank()));
-		WalkCosts toTheBanks = walks.costsTo(rankOfTheRestByTile, asked.getNow().getRows()).orElseThrow();
-		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop, listOf, feeOf, followed);
+		WalkCosts toTheBanks = walks.costsTo(rankOfTheRestByTile, asked.toThePlace(0, asked.getNow()).getRows()).orElseThrow();
+		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop, finish, feeOf, followed);
 	}
 
 	/** What a search is asked: everything it needs of the player and the step, as read at one tick. */
 	@Value
 	static class Question
 	{
-		Area area;
+		/** Where to go, in order: the place of each part still to do, and last the step's own. */
+		List<Area> places;
 		WorldPoint tile;
+		@With
 		CanUse now;
 		/** Null where the bank is not used. */
+		@With
 		AfterTheBank afterTheBank;
 		Supplies supplies;
 		ClueHelperConfig.SaveConsumables saving;
@@ -572,7 +656,7 @@ public class Routes
 		/** The same question for a player who cannot use one row, with or without the bank: a teleport, a ride or a crossing. */
 		Question without(Transport row)
 		{
-			return new Question(area, tile, now.without(row), afterTheBank == null ? null : afterTheBank.without(row), supplies, saving);
+			return withNow(now.without(row)).withAfterTheBank(afterTheBank == null ? null : afterTheBank.without(row));
 		}
 
 		/**
@@ -583,11 +667,17 @@ public class Routes
 		{
 			if (unpaid.isAfterTheStop())
 			{
-				return new Question(area, tile, now, afterTheBank.without(unpaid.getRow()), supplies, saving);
+				return withAfterTheBank(afterTheBank.without(unpaid.getRow()));
 			}
 			Map<Integer, Condition.Has> toTake = afterTheBank == null ? Map.of() : supplies.toTakeFor(unpaid.getRow());
 			AfterTheBank withAStop = toTake.isEmpty() ? afterTheBank : afterTheBank.withAStopFor(unpaid.getRow(), toTake);
-			return new Question(area, tile, now.without(unpaid.getRow()), withAStop, supplies, saving);
+			return withNow(now.without(unpaid.getRow())).withAfterTheBank(withAStop);
+		}
+
+		/** Of what the player can use, what they can on the way to one of the places. */
+		CanUse toThePlace(int place, CanUse canUse)
+		{
+			return place == places.size() - 1 ? canUse : canUse.getToAPart();
 		}
 	}
 
@@ -598,13 +688,18 @@ public class Routes
 		List<Transports.Usable> teleports;
 		Map<Transport, List<Integer>> toPutOn;
 		OpenRows rows;
+		/**
+		 * The same but for what leaves the player on another spellbook: what can be used on the way to a part before the
+		 * last, as what follows it was judged for the spellbook of now. Null where no such part is still to do.
+		 */
+		CanUse toAPart;
 
 		CanUse without(Transport row)
 		{
 			List<Transports.Usable> otherTeleports = teleports.stream()
 				.filter(usable -> usable.getTransport() != row)
 				.collect(Collectors.toList());
-			return new CanUse(otherTeleports, toPutOn, rows.without(row));
+			return new CanUse(otherTeleports, toPutOn, rows.without(row), toAPart == null ? null : toAPart.without(row));
 		}
 	}
 
@@ -651,6 +746,8 @@ public class Routes
 		/** The setting is on and the account has a bank. */
 		boolean bankUsed;
 		ClueHelperConfig.SpellbookChanges spellbookChanges;
+		/** A part before the step's last is not done. */
+		boolean partStillToDo;
 	}
 
 	/** What the rows and teleports were judged for, and what the judging gave. */
@@ -688,6 +785,7 @@ public class Routes
 	{
 		/** Nothing was asked since there was nothing to ask. */
 		FIRST,
+		/** Another clue, or a part of the step that is done now. */
 		NEW_STEP,
 		/** A ride's or a crossing's yes or no. */
 		ROWS_CHANGED,

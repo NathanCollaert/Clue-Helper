@@ -80,7 +80,7 @@ public class SuppliesTest
 				new Route.Withdrawal(ItemID.AIRRUNE, 2, Remembered.Storage.BANK),
 				new Route.Withdrawal(ItemID.AIRRUNE, 1, Remembered.Storage.GROUP_STORAGE),
 				new Route.Withdrawal(ItemID.AMULET_OF_GLORY_4, 1, Remembered.Storage.BANK)),
-			supplies.toWithdraw(List.of(GLORY_TO_EDGEVILLE), List.of(A_SPELL, GLORY_TO_DRAYNOR), theSpellOpensAfterIt));
+			supplies.toWithdraw(stoppingAfter(1, GLORY_TO_EDGEVILLE, A_SPELL, GLORY_TO_DRAYNOR), theSpellOpensAfterIt));
 	}
 
 	@Test
@@ -99,7 +99,7 @@ public class SuppliesTest
 
 		assertEquals(Set.of(ItemID.BH_RUNE_POUCH), toTake.keySet());
 		assertEquals(List.of(new Route.Withdrawal(ItemID.BH_RUNE_POUCH, 1, Remembered.Storage.BANK)),
-			new Supplies(player, afterTakingAll, storages, Map.of()).toWithdraw(List.of(), List.of(A_SPELL), afterTheBank(Map.of(A_SPELL, toTake))));
+			new Supplies(player, afterTakingAll, storages, Map.of()).toWithdraw(stoppingAfter(0, A_SPELL), afterTheBank(Map.of(A_SPELL, toTake))));
 	}
 
 	@Test
@@ -127,7 +127,7 @@ public class SuppliesTest
 		assertEquals(Optional.empty(), carrying(Map.of(ItemID.LAWRUNE, 2)).firstUnpaid(routeOf(swapThenSpell)));
 		assertEquals(List.of(new Route.Withdrawal(ItemID.LAWRUNE, 1, Remembered.Storage.BANK)),
 			withStorages(Map.of(ItemID.LAWRUNE, 1), Map.of(ItemID.LAWRUNE, 10), Map.of())
-				.toWithdraw(List.of(), List.of(swapThenSpell), afterTheBank(Map.of())));
+				.toWithdraw(stoppingAfter(0, swapThenSpell), afterTheBank(Map.of())));
 		assertEquals("five changes a day less the four the varbit counts", 1, withFourChangesUsed.usesLeft(capeThenSpell));
 		assertEquals(Optional.of(new Supplies.Unpaid(capeThenSpell, false)), withFourChangesUsed.firstUnpaid(routeOf(capeThenSpell, capeThenSpell)));
 	}
@@ -158,11 +158,16 @@ public class SuppliesTest
 			.build(), null, Map.of(), Map.of());
 	}
 
+	private static Route stoppingAfter(int movesBeforeTheStop, Transport... moves)
+	{
+		return routeOf(moves).withStop(new Route.BankStop(movesBeforeTheStop, null, null, List.of()));
+	}
+
 	private static Route routeOf(Transport... moves)
 	{
 		return new Route(List.of(moves).stream()
 			.map(move -> new Course.Stretch(List.of(), 0, move, List.of()))
-			.collect(Collectors.toList()), Map.of(), null);
+			.collect(Collectors.toList()), Map.of(), null, List.of());
 	}
 
 	private static Transport teleport(String name, List<Condition.Has> usesUp, Transport.Charge charge)

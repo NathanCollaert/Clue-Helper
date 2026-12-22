@@ -19,11 +19,10 @@ public class Walks
 {
 	private static final String MAP_FILE = "collision-map.bin";
 	/**
-	 * A route with a bank stop asks at every search for the flood to the step with the rows as they are, the one with
-	 * the rows the bank opens, and the one to the banks. The fourth is for a search that goes round a row the player
-	 * cannot pay.
+	 * A route over two places with a bank stop asks at every search for a flood to each place with the rows as they are
+	 * and one with the rows the bank opens, and for the one to the banks.
 	 */
-	private static final int FLOODS_KEPT = 4;
+	private static final int FLOODS_KEPT = 5;
 
 	@Inject
 	ScheduledExecutorService executor;

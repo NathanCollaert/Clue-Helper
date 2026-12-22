@@ -228,6 +228,7 @@ class RouteLines
 		show.accept("Ticks of the other listeners", "PlayerReader " + playerReaderTook.in("µs") + "; every listener at nought, FactWatcher and "
 			+ "RuneLite's own plugins, " + listenersAtNoughtTook.in("µs"));
 		timeTheJudgingInParts(mainPlugin, show);
+		show.accept("Parts still to do", partsStillToDo(mainPlugin));
 		Routes.Answer answer = mainPlugin.getInstance(Routes.class).getAnswer();
 		if (answer == shown)
 		{
@@ -258,6 +259,24 @@ class RouteLines
 		{
 			whatShowsTheNextBest(mainPlugin, show, gameLog, teleportsBefore).ifPresent(executor::execute);
 		}
+	}
+
+	/** How many parts of the step in hand come before its last and which of them are not done. */
+	private static String partsStillToDo(Injector mainPlugin)
+	{
+		Optional<PlayerState> player = mainPlugin.getInstance(PlayerReader.class).state();
+		Optional<Step> step = mainPlugin.getInstance(ClueInHand.class).steps().stream().findFirst();
+		if (player.isEmpty() || step.isEmpty())
+		{
+			return "no step in hand";
+		}
+		Evaluator evaluator = mainPlugin.getInstance(Evaluator.class);
+		List<Step.Part> before = step.get().getParts() == null ? List.of() : step.get().getParts();
+		String stillToDo = before.stream()
+			.filter(part -> !evaluator.holds(part.getDone(), player.get()))
+			.map(part -> "a place of " + part.getPlace().getRectangles().size() + " spots, done with " + part.getDone())
+			.collect(Collectors.joining("; "));
+		return "of " + before.size() + " before the last: " + (stillToDo.isEmpty() ? "none" : stillToDo) + "; then the step itself";
 	}
 
 	/**
@@ -384,37 +403,39 @@ class RouteLines
 	}
 
 	/**
-	 * On the client thread: asks what the plugin's own search asks, so that the ways to begin it ranked can be shown.
+	 * On the client thread: asks what the plugin's own search asks on the way to the first place still to go to, so that
+	 * the ways to begin it ranked can be shown.
 	 * What comes back runs off the client thread, as it may flood.
 	 */
 	private Optional<Runnable> whatShowsTheNextBest(Injector mainPlugin, BiConsumer<String, String> show, Consumer<String> gameLog,
 		List<Transport> teleportsBefore)
 	{
 		Optional<PlayerState> player = mainPlugin.getInstance(PlayerReader.class).state();
-		Optional<Area> area = mainPlugin.getInstance(ClueInHand.class).steps().stream()
-			.filter(step -> step.getArea() != null || step.getTile() != null)
-			.findFirst()
-			.map(WalkCostOverlay::areaOf);
-		if (player.isEmpty() || area.isEmpty())
+		Routes routes = mainPlugin.getInstance(Routes.class);
+		List<Area> places = player.isEmpty() ? List.of() : mainPlugin.getInstance(ClueInHand.class).steps().stream().findFirst()
+			.map(step -> routes.placesStillToDo(step, player.get()))
+			.orElse(List.of());
+		if (places.isEmpty())
 		{
 			return Optional.empty();
 		}
 		Transports transports = mainPlugin.getInstance(Transports.class);
 		ClueHelperConfig config = mainPlugin.getInstance(ClueHelperConfig.class);
-		List<Transports.Usable> usable = transports.usable(player.get(), config.allowedSpellbookChanges());
+		List<Transports.Usable> usable = transports.usable(player.get(), config.allowedSpellbookChanges()).stream()
+			.filter(row -> places.size() == 1 || !row.isSpellbookLeftChanged())
+			.collect(Collectors.toList());
 		List<Transports.Usable> teleports = usable.stream()
 			.filter(row -> row.isOnPlayersSpellbook() && row.getTransport().getStart() == null)
 			.collect(Collectors.toList());
 		OpenRows rows = transports.openRows(player.get(), usable);
 		Map<Transport, List<Integer>> toPutOn = transports.toPutOn(player.get());
 		Walks walks = mainPlugin.getInstance(Walks.class);
-		Routes routes = mainPlugin.getInstance(Routes.class);
 		ClueHelperConfig.SaveConsumables saving = config.saveConsumables();
 		Supplies supplies = new Supplies(player.get(), null, Map.of(), transports.usesTakenByVar(player.get()));
 		ToIntFunction<Transport> feeOf = row -> supplies.feeOf(row, saving);
 		return Optional.of(() ->
 		{
-			Optional<WalkCosts> costs = walks.costsTo(area.get(), rows);
+			Optional<WalkCosts> costs = walks.costsTo(places.get(0), rows);
 			long asked = System.nanoTime();
 			RouteSearch.Start start = routes.startOf(player.get().getTile(), teleports, toPutOn, rows);
 			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "
@@ -464,6 +485,10 @@ class RouteLines
 	private String inWords(Route route)
 	{
 		List<String> lines = route.getStretches().stream().map(stretch -> inWords(stretch, route)).collect(Collectors.toList());
+		for (int part = route.getPartsAfterStretches().size() - 1; part >= 0; part--)
+		{
+			lines.add(route.getPartsAfterStretches().get(part), "Part " + (part + 1) + "'s place, part " + (part + 2) + " begins");
+		}
 		Route.BankStop stop = route.getStop();
 		if (stop != null)
 		{

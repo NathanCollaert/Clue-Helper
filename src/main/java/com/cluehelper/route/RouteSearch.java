@@ -54,6 +54,19 @@ public final class RouteSearch
 	}
 
 	/**
+	 * What the best way on ranks at from each tile of a place on the way: what a flood to that place begins at there.
+	 * A tile nothing leads on from is left out.
+	 */
+	static Map<WorldPoint, Integer> ranksOfTheWayOnFrom(Area place, Function<WorldPoint, Start> startAt, WalkCosts costs,
+		ToIntFunction<Transport> feeOf)
+	{
+		Map<WorldPoint, Integer> rankByTile = new HashMap<>();
+		place.getRectangles().stream().flatMap(Area.Rectangle::tiles).forEach(tile ->
+			firstMoves(startAt.apply(tile), costs, feeOf).stream().findFirst().ifPresent(best -> rankByTile.put(tile, best.rank())));
+		return rankByTile;
+	}
+
+	/**
 	 * What the rest of a route costs from each tile of the banks: the stop, and of the walk on and the teleports the
 	 * way that ranks best with what is taken out for it. The teleports are weighed once for each Wilderness level a
 	 * bank stands at: one lands where it lands, whichever tile it is taken on. A tile nothing reaches the area from
@@ -91,50 +104,38 @@ public final class RouteSearch
 
 	/**
 	 * The best route that stops at a bank: the way to begin over the flood to the banks, the stop where its course
-	 * ends, and the rest from there. Empty where no bank is reached, and where the stop takes nothing out.
+	 * ends, and the rest from there. Empty where no bank is reached, and where no such route can be finished.
 	 *
 	 * @param toTheBanks the flood in which each tile of a bank began at the rank of its rest
-	 * @param listOf     what to take out at a stop between the rows before it and the rows after it
+	 * @param finish     gives a route with a stop that takes nothing out yet what it still lacks, or nothing where it is not worth a stop
 	 * @param followed   the teleports still to take before the followed stop; null where no stop is followed
 	 */
 	public static Optional<Route> throughABank(Start start, WalkCosts toTheBanks, Map<WorldPoint, Rest> restByTile, WalkCosts costsAfterTheStop,
-		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf, ToIntFunction<Transport> feeOf, List<Transport> followed)
+		Function<Route, Optional<Route>> finish, ToIntFunction<Transport> feeOf, List<Transport> followed)
 	{
 		return bestOf(firstMoves(start, toTheBanks, feeOf), followed, first ->
 		{
 			Route toTheBank = routeOf(first, start, toTheBanks);
 			WorldPoint tile = toTheBank.getStretches().isEmpty() ? first.getLanding() : lastTileOf(toTheBank.getStretches());
 			Rest rest = restByTile.get(tile);
-			return rest == null ? null : stopAt(toTheBank, rest, costsAfterTheStop, listOf);
+			return rest == null ? null : finish.apply(stopAt(toTheBank, rest, costsAfterTheStop)).orElse(null);
 		});
 	}
 
 	/**
 	 * The route from the bank the player has open where they stand: the stop, with nothing before it, and the rest from
-	 * there. Empty where the stop takes nothing out.
+	 * there. It takes nothing out yet.
 	 */
-	public static Optional<Route> fromTheOpenBank(Rest rest, WalkCosts costsAfterTheStop,
-		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf)
+	public static Route fromTheOpenBank(Rest rest, WalkCosts costsAfterTheStop)
 	{
-		Route nothingBefore = new Route(List.of(), Map.of(), null);
-		return Optional.ofNullable(stopAt(nothingBefore, rest, costsAfterTheStop, listOf));
+		return stopAt(new Route(List.of(), Map.of(), null, List.of()), rest, costsAfterTheStop);
 	}
 
-	/** The way to a bank, the stop on the rest's tile with what to take out there, and the rest from it. Null where the stop takes nothing out. */
-	private static Route stopAt(Route toTheBank, Rest rest, WalkCosts costsAfterTheStop,
-		BiFunction<List<Transport>, List<Transport>, List<Route.Withdrawal>> listOf)
+	/** The way to a bank, the stop on the rest's tile with nothing to take out yet, and the rest from it. */
+	private static Route stopAt(Route toTheBank, Rest rest, WalkCosts costsAfterTheStop)
 	{
-		Route onward = routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop);
-		List<Route.Withdrawal> withdrawals = listOf.apply(toTheBank.rows(), onward.rows());
-		if (withdrawals.isEmpty())
-		{
-			return null;
-		}
-		List<Stretch> stretches = new ArrayList<>(toTheBank.getStretches());
-		stretches.addAll(onward.getStretches());
-		Map<Transport, List<Integer>> toPutOn = new HashMap<>(onward.getToPutOn());
-		toPutOn.putAll(toTheBank.getToPutOn());
-		return new Route(stretches, toPutOn, new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), rest.getAtTheBank().getTile(), withdrawals));
+		Route.BankStop stop = new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), rest.getAtTheBank().getTile(), List.of());
+		return toTheBank.withStop(stop).then(routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop));
 	}
 
 	/**
@@ -186,7 +187,7 @@ public final class RouteSearch
 		return rows.stream().flatMap(row -> toTake.getOrDefault(row, Map.of()).keySet().stream()).collect(Collectors.toSet());
 	}
 
-	private static WorldPoint lastTileOf(List<Stretch> stretches)
+	static WorldPoint lastTileOf(List<Stretch> stretches)
 	{
 		List<WorldPoint> lastTiles = stretches.get(stretches.size() - 1).getTiles();
 		return lastTiles.get(lastTiles.size() - 1);
@@ -252,10 +253,10 @@ public final class RouteSearch
 			}
 		}
 		stretches.addAll(costs.courseFrom(first.getLanding()).orElseThrow().getStretches());
-		Route withNothingPutOn = new Route(stretches, Map.of(), null);
+		Route withNothingPutOn = new Route(stretches, Map.of(), null, List.of());
 		Map<Transport, List<Integer>> toPutOn = new HashMap<>(start.getToPutOn());
 		toPutOn.keySet().retainAll(withNothingPutOn.rows());
-		return new Route(stretches, toPutOn, null);
+		return new Route(stretches, toPutOn, null, List.of());
 	}
 
 	/** The teleport's own time, and the tick of putting on what it asks worn. */

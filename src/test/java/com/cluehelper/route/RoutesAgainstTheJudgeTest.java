@@ -17,6 +17,7 @@ import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.CollisionMap;
+import com.cluehelper.travel.Course;
 import com.cluehelper.travel.Flood;
 import com.cluehelper.travel.OpenRows;
 import com.cluehelper.travel.Transports;
@@ -87,6 +88,8 @@ public class RoutesAgainstTheJudgeTest
 	private static final String SLOWER = "slower";
 	// The judge lands some teleports one to three tiles from where v2 does.
 	private static final int TILES_BETWEEN_THE_TWO_LANDINGS = 3;
+	// The judge has one tile for a part, at most this far from one of v2's spots.
+	private static final int TILES_FROM_A_SPOT_THE_JUDGE_ENDS = 6;
 	private static final String BETWEEN_LEGS = " >> ";
 	private static final String WITHIN_A_LEG = " | ";
 	private static final String BETWEEN_WITHDRAWALS = ", ";
@@ -193,22 +196,26 @@ public class RoutesAgainstTheJudgeTest
 		List<String> slowerWithTheBank = new ArrayList<>();
 		casesByStep.forEach((key, casesOfTheStep) ->
 		{
-			Area area = areaOf(stepByKey.get(key));
+			Step step = stepByKey.get(key);
 			for (Case aCase : casesOfTheStep)
 			{
-				String accountAndTile = aCase.account + written(aCase.start);
+				PlayerState player = accountByName.get(aCase.account).playerStateAt(aCase.start);
+				List<Area> places = routes.placesStillToDo(step, player);
+				// What can be used on the way to a part before the last is judged only for a step that has one.
+				String accountAndTile = aCase.account + written(aCase.start) + places.size();
 				settings.spellbookChanges = TheJudge.spellbookChangesFor(accountByName.get(aCase.account));
 				settingsWithoutTheBank.spellbookChanges = settings.spellbookChanges;
 				Routes.Question judged = judgedByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
-					routes.questionOf(area, null, accountByName.get(aCase.account).playerStateAt(aCase.start)));
-				Routes.CanUse now = judged.getNow();
+					routes.questionOf(places, null, player));
+				Routes.CanUse now = new Routes.Question(places, null, null, null, null, null).toThePlace(0, judged.getNow());
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
 				Routes.Question judgedWithoutTheBank = withoutTheBankByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
-					withoutTheBankUsed.questionOf(area, null, accountByName.get(aCase.account).playerStateAt(aCase.start)));
-				Routes.Question withoutTheBank = new Routes.Question(area, aCase.start, judgedWithoutTheBank.getNow(),
+					withoutTheBankUsed.questionOf(places, null, player));
+				Routes.Question withoutTheBank = new Routes.Question(places, aCase.start, judgedWithoutTheBank.getNow(),
 					judgedWithoutTheBank.getAfterTheBank(), judgedWithoutTheBank.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
-				Routes.Question withTheBank = new Routes.Question(area, aCase.start, now, judged.getAfterTheBank(), judged.getSupplies(), ClueHelperConfig.SaveConsumables.OFF);
+				Routes.Question withTheBank = new Routes.Question(places, aCase.start, judged.getNow(), judged.getAfterTheBank(), judged.getSupplies(),
+					ClueHelperConfig.SaveConsumables.OFF);
 				Route ofV2 = routes.answerTo(withoutTheBank, null).getRoute();
 				Route ofV2WithTheBank = routes.answerTo(withTheBank, null).getRoute();
 				if (ofV2 != null && (ofV2WithTheBank == null || ofV2WithTheBank.halfTicks() > ofV2.halfTicks()))
@@ -300,9 +307,9 @@ public class RoutesAgainstTheJudgeTest
 	}
 
 	/**
-	 * The judge's route on v2's times: before its stop and after it, the teleports it takes at once as v2's rows and
-	 * v2's own course from where they land; its stop as v2's stop for what those rows ask from the bank, which can be
-	 * other items than the judge takes out. Empty where v2 has no such teleport or no course.
+	 * The judge's route on v2's times: before its stop, after it and past the place of each part, the teleports it takes
+	 * at once as v2's rows and v2's own course from where they land; its stop as v2's stop for what those rows ask from
+	 * the bank, which can be other items than the judge takes out. Empty where v2 has no such teleport or no course.
 	 */
 	private OptionalInt onV2sTimes(TheJudge.Route ofTheJudge, Routes.Question asked, RouteSearch.Start start)
 	{
@@ -310,53 +317,97 @@ public class RoutesAgainstTheJudgeTest
 		List<TheJudge.Leg> legs = ofTheJudge.getLegs().stream()
 			.filter(leg -> !leg.getKind().equals(SPELLBOOK_CHANGE))
 			.collect(Collectors.toList());
-		Optional<TheJudge.Leg> stop = stopOf(ofTheJudge);
-		WalkCosts toTheStep = routes.walks.costsTo(asked.getArea(), asked.getNow().getRows()).orElseThrow();
-		if (stop.isEmpty())
-		{
-			return ofTheWayToBegin(legs, RouteSearch.firstMoves(start, toTheStep, NO_FEE), RouteSearch.FirstMove::getHalfTicks);
-		}
-		if (asked.getAfterTheBank() == null)
+		if (stopOf(ofTheJudge).isPresent() && asked.getAfterTheBank() == null)
 		{
 			return OptionalInt.empty();
 		}
-		WorldPoint bank = stop.get().getTo();
-		Routes.CanUse then = asked.getAfterTheBank().getCanUse();
-		RouteSearch.Start atTheBank = new RouteSearch.Start(bank, routes.evaluator.wildernessLevelOf(bank), then.getTeleports(), List.of(), then.getToPutOn());
-		WalkCosts toTheStepAfterTheBank = routes.walks.costsTo(asked.getArea(), then.getRows()).orElseThrow();
-		OptionalInt toTheBank = ofTheWayToBegin(legs.subList(0, legs.indexOf(stop.get())),
-			RouteSearch.firstMoves(start, costsToTheJudgesBank(bank, asked.getNow().getRows()), NO_FEE), RouteSearch.FirstMove::getHalfTicks);
-		Map<Transport, Map<Integer, Condition.Has>> toTake = asked.getAfterTheBank().getToTake();
-		OptionalInt theStopAndOnward = ofTheWayToBegin(legs.subList(legs.indexOf(stop.get()) + 1, legs.size()),
-			RouteSearch.firstMoves(atTheBank, toTheStepAfterTheBank, NO_FEE),
-			way -> way.getHalfTicks() + Route.BankStop.halfTicksToTake(THE_JUDGES_BANK, way.teleports().stream()
-				.flatMap(teleport -> toTake.getOrDefault(teleport, Map.of()).keySet().stream())
-				.collect(Collectors.toSet())));
-		return toTheBank.isEmpty() || theStopAndOnward.isEmpty() ? OptionalInt.empty()
-			: OptionalInt.of(toTheBank.getAsInt() + theStopAndOnward.getAsInt());
+		Map<Transport, Map<Integer, Condition.Has>> toTake = asked.getAfterTheBank() == null ? Map.of() : asked.getAfterTheBank().getToTake();
+		Routes.CanUse canUse = asked.getNow();
+		RouteSearch.Start from = start;
+		List<Transport> takenAfterTheStop = new ArrayList<>();
+		int halfTicks = 0;
+		int place = 0;
+		int firstLeg = 0;
+		for (int leg = 0; leg < legs.size(); leg++)
+		{
+			WorldPoint to = legs.get(leg).getTo();
+			boolean isTheStop = legs.get(leg).getKind().equals(BANK);
+			boolean endsAPart = leg == legs.size() - 1 || place < asked.getPlaces().size() - 1 && leg == lastLegTo(asked.getPlaces().get(place), legs);
+			if (!isTheStop && !endsAPart)
+			{
+				continue;
+			}
+			OpenRows rows = asked.toThePlace(place, canUse).getRows();
+			WalkCosts costs = isTheStop ? costsToTheJudgesBank(to, rows) : routes.walks.costsTo(asked.getPlaces().get(place), rows).orElseThrow();
+			boolean afterTheStop = canUse != asked.getNow();
+			Optional<RouteSearch.FirstMove> way = wayToBegin(legs.subList(firstLeg, isTheStop ? leg : leg + 1), RouteSearch.firstMoves(from, costs, NO_FEE),
+				one -> one.getHalfTicks() + (afterTheStop ? halfTicksToTake(toTake, one.teleports()) : 0));
+			if (way.isEmpty())
+			{
+				return OptionalInt.empty();
+			}
+			halfTicks += way.get().getHalfTicks();
+			firstLeg = leg + 1;
+			if (afterTheStop)
+			{
+				takenAfterTheStop.addAll(way.get().teleports());
+			}
+			if (isTheStop)
+			{
+				canUse = asked.getAfterTheBank().getCanUse();
+				Routes.CanUse then = asked.toThePlace(place, canUse);
+				from = new RouteSearch.Start(to, routes.evaluator.wildernessLevelOf(to), then.getTeleports(), List.of(), then.getToPutOn());
+			}
+			else if (++place < asked.getPlaces().size())
+			{
+				Routes.CanUse then = asked.toThePlace(place, canUse);
+				List<Course.Stretch> course = costs.courseFrom(way.get().getLanding()).orElseThrow().getStretches();
+				from = routes.startOf(course.isEmpty() ? way.get().getLanding() : RouteSearch.lastTileOf(course), then.getTeleports(), then.getToPutOn(), then.getRows());
+			}
+		}
+		return OptionalInt.of(halfTicks + (stopOf(ofTheJudge).isPresent() ? halfTicksToTake(toTake, takenAfterTheStop) : 0));
+	}
+
+	private static int halfTicksToTake(Map<Transport, Map<Integer, Condition.Has>> toTake, List<Transport> teleports)
+	{
+		return Route.BankStop.halfTicksToTake(THE_JUDGES_BANK, teleports.stream()
+			.flatMap(teleport -> toTake.getOrDefault(teleport, Map.of()).keySet().stream())
+			.collect(Collectors.toSet()));
 	}
 
 	/**
-	 * The time of v2's way to begin that the judge's legs begin with, its course to the end included: the two teleports
+	 * The leg of the judge's that leads to the place of a part before the last. Its routes carry no mark of it: it is the
+	 * last leg but the route's own last that ends beside one of the place's spots.
+	 */
+	private static int lastLegTo(Area place, List<TheJudge.Leg> legs)
+	{
+		return IntStream.range(0, legs.size() - 1)
+			.filter(leg -> place.getRectangles().stream().flatMap(Area.Rectangle::tiles).anyMatch(spot ->
+				spot.getPlane() == legs.get(leg).getTo().getPlane() && spot.distanceTo2D(legs.get(leg).getTo()) <= TILES_FROM_A_SPOT_THE_JUDGE_ENDS))
+			.max()
+			.orElseThrow();
+	}
+
+	/**
+	 * v2's way to begin that the judge's legs begin with, its course to the end included: the two teleports
 	 * the judge takes one after the other, else its first, else on foot where its first move is one it walked to or
 	 * a ride of v2's catalog, which v2 has on its course. Empty where the judge begins with a teleport v2 does not have.
 	 */
-	private OptionalInt ofTheWayToBegin(List<TheJudge.Leg> legs, List<RouteSearch.FirstMove> waysOfV2, ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
+	private Optional<RouteSearch.FirstMove> wayToBegin(List<TheJudge.Leg> legs, List<RouteSearch.FirstMove> waysOfV2,
+		ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
 	{
 		List<TheJudge.Leg> moves = legs.stream().filter(RoutesAgainstTheJudgeTest::isATeleport).collect(Collectors.toList());
 		if (!moves.isEmpty())
 		{
 			TheJudge.Leg first = moves.get(0);
 			boolean thenAnother = moves.size() > 1 && legs.indexOf(moves.get(1)) == legs.indexOf(first) + 1;
-			OptionalInt byBoth = !thenAnother ? OptionalInt.empty() : waysOfV2.stream()
+			Optional<RouteSearch.FirstMove> byBoth = !thenAnother ? Optional.empty() : waysOfV2.stream()
 				.filter(way -> way.getTeleportBefore() != null && isNear(way.getLanding(), moves.get(1).getTo())
 					&& isNear(way.getTeleportBefore().getTransport().getLanding().aTile(), first.getTo()))
-				.mapToInt(halfTicksOf)
-				.min();
-			OptionalInt byTheFirst = waysOfV2.stream()
+				.min(Comparator.comparingInt(halfTicksOf));
+			Optional<RouteSearch.FirstMove> byTheFirst = waysOfV2.stream()
 				.filter(way -> way.getTeleport() != null && way.getTeleportBefore() == null && isNear(way.getLanding(), first.getTo()))
-				.mapToInt(halfTicksOf)
-				.min();
+				.min(Comparator.comparingInt(halfTicksOf));
 			boolean takenAtOnce = legs.subList(0, legs.indexOf(first)).stream().allMatch(leg -> leg.getKind().equals(WILDERNESS_EXIT)
 				|| leg.getKind().equals(WALK) && legs.get(legs.indexOf(leg) + 1).getKind().equals(WILDERNESS_EXIT));
 			boolean isARideOfV2 = ridesOfV2.stream().anyMatch(ride -> isNear(ride.getLanding().aTile(), first.getTo()));
@@ -365,7 +416,7 @@ public class RoutesAgainstTheJudgeTest
 				return byBoth.isPresent() ? byBoth : byTheFirst;
 			}
 		}
-		return waysOfV2.stream().filter(way -> way.getTeleport() == null).mapToInt(halfTicksOf).findFirst();
+		return waysOfV2.stream().filter(way -> way.getTeleport() == null).findFirst();
 	}
 
 	/** One flood for the cases that follow each other to the same bank with the same rows; none is kept beyond that. */
@@ -455,7 +506,10 @@ public class RoutesAgainstTheJudgeTest
 			.collect(Collectors.toSet());
 	}
 
-	/** A spread of the baked steps that have a place and a clue of the Clue Scroll plugin, each with that clue. */
+	/**
+	 * A spread of the baked steps with a tile and a clue of the Clue Scroll plugin, and every step that asks a monster's
+	 * key or a kill, each with that clue. A kill's step has an area and no tile, but for one.
+	 */
 	private static Map<String, ClueScroll> stepsWithTheirClues()
 	{
 		Map<String, Step> stepByKey = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
@@ -464,28 +518,23 @@ public class RoutesAgainstTheJudgeTest
 		for (ClueScroll clue : MockClue.everyEntry())
 		{
 			ClueKeys.keyOf(clue, stepByKey::containsKey)
-				.filter(key -> hasOnePlace(stepByKey.get(key)))
+				.filter(key -> stepByKey.get(key).getKind() != Step.Kind.HOT_COLD)
 				.ifPresent(key -> clueByKey.putIfAbsent(key, clue));
 		}
-		List<String> keys = new ArrayList<>(clueByKey.keySet());
+		List<String> keys = clueByKey.keySet().stream().filter(key -> stepByKey.get(key).getTile() != null).collect(Collectors.toList());
 		Map<String, ClueScroll> spread = new LinkedHashMap<>();
 		IntStream.range(0, STEPS)
 			.mapToObj(step -> keys.get(step * keys.size() / STEPS))
 			.forEach(key -> spread.put(key, clueByKey.get(key)));
+		clueByKey.forEach((key, clue) ->
+		{
+			Step step = stepByKey.get(key);
+			if (step.getParts() != null || step.getTile() == null && step.getArea() != null)
+			{
+				spread.put(key, clue);
+			}
+		});
 		return spread;
-	}
-
-	/** Where a step counts: its area, or its one tile as an area. */
-	private static Area areaOf(Step step)
-	{
-		WorldPoint tile = step.getTile();
-		return step.getArea() != null ? step.getArea()
-			: new Area(List.of(new Area.Rectangle(tile.getX(), tile.getY(), tile.getX(), tile.getY(), tile.getPlane())));
-	}
-
-	private static boolean hasOnePlace(Step step)
-	{
-		return step.getKind() != Step.Kind.HOT_COLD && (step.getArea() != null || step.getTile() != null);
 	}
 
 	private static String pageOf(List<Compared> compared)
@@ -536,6 +585,10 @@ public class RoutesAgainstTheJudgeTest
 					.map(crossing -> crossing.getRow().getName() + " at " + written(crossing.getTakenAt()))
 					.collect(Collectors.joining(", ", " [", "]")).replace(" []", ""))
 			.collect(Collectors.toList());
+		for (int part = route.getPartsAfterStretches().size() - 1; part >= 0; part--)
+		{
+			lines.add(route.getPartsAfterStretches().get(part), "the next part");
+		}
 		Route.BankStop stop = route.getStop();
 		if (stop != null)
 		{

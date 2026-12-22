@@ -4,6 +4,7 @@ import com.cluehelper.ClueHelperConfig.SaveConsumables;
 import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.*;
 import lombok.Value;
 
@@ -33,7 +34,30 @@ public class Supplies
 	/** The first row of a route, in the order taken, that what is left by then cannot pay. Empty where every row is paid. */
 	public Optional<Unpaid> firstUnpaid(Route route)
 	{
+		return firstUnpaid(route, new HashMap<>());
+	}
+
+	/**
+	 * Which rows can still be taken where a route ends: not one that spends what the route leaves none of, nor one with
+	 * a cooldown the route started. Each alone: two of them may ask the same.
+	 */
+	Predicate<Transport> stillToTakeAfter(Route route)
+	{
 		Map<Object, Integer> usesTaken = new HashMap<>();
+		firstUnpaid(route, usesTaken);
+		Set<Condition.Cooldown> started = route.rows().stream().flatMap(row -> cooldownsOf(row.getNeeds())).collect(Collectors.toSet());
+		PlayerState payer = route.getStop() == null ? player : afterTheBank;
+		return row -> pays(row, payer, new HashMap<>(usesTaken)) && cooldownsOf(row.getNeeds()).noneMatch(started::contains);
+	}
+
+	private static Stream<Condition.Cooldown> cooldownsOf(Condition needs)
+	{
+		return needs == null ? Stream.empty() : needs.getAll() == null ? Stream.ofNullable(needs.getCooldown())
+			: needs.getAll().stream().flatMap(Supplies::cooldownsOf);
+	}
+
+	private Optional<Unpaid> firstUnpaid(Route route, Map<Object, Integer> usesTaken)
+	{
 		List<Transport> rows = route.rows();
 		int rowsBeforeTheStop = rows.size() - route.rowsAfterTheStop().size();
 		for (int place = 0; place < rows.size(); place++)
@@ -66,26 +90,20 @@ public class Supplies
 			.findFirst();
 	}
 
-	/** What to take out at the stop of a route that holds one: see the other. */
+	/**
+	 * What to take out at the stop of a route that holds one. The rows before it are paid by what is carried and worn.
+	 * For each row after it, in order: what its needs lack, then what it spends beyond what is left by then, each thing
+	 * paid before the next is weighed, so two that are the same rune take the sum. Then the step's own items. Each
+	 * amount is taken from the bank as far as it holds it, and the rest from the group storage.
+	 */
 	public List<Route.Withdrawal> toWithdraw(Route route, Routes.AfterTheBank whatTheBankGives)
 	{
 		List<Transport> rows = route.rows();
 		List<Transport> rowsAfterTheStop = route.rowsAfterTheStop();
-		return toWithdraw(rows.subList(0, rows.size() - rowsAfterTheStop.size()), rowsAfterTheStop, whatTheBankGives);
-	}
-
-	/**
-	 * What to take out at a stop between some rows. The rows before it are paid by what is carried and worn. For
-	 * each row after it, in order: what its needs lack, then what it spends beyond what is left by then, each thing
-	 * paid before the next is weighed, so two that are the same rune take the sum. Then the step's own items. Each
-	 * amount is taken from the bank as far as it holds it, and the rest from the group storage.
-	 */
-	public List<Route.Withdrawal> toWithdraw(List<Transport> rowsBefore, List<Transport> rowsAfter, Routes.AfterTheBank whatTheBankGives)
-	{
 		Map<Integer, Integer> taken = new LinkedHashMap<>();
 		Map<Object, Integer> usesTaken = new HashMap<>();
-		rowsBefore.forEach(row -> pays(row, player, usesTaken));
-		for (Transport row : rowsAfter)
+		rows.subList(0, rows.size() - rowsAfterTheStop.size()).forEach(row -> pays(row, player, usesTaken));
+		for (Transport row : rowsAfterTheStop)
 		{
 			whatTheBankGives.getToTake().getOrDefault(row, Map.of()).forEach((kind, need) -> takeWhatIsLacking(kind, need, taken, usesTaken));
 			spentBy(row).forEach(spent ->

@@ -136,7 +136,7 @@ public class RouteSearchTest
 
 	private static Transports.Usable usableTo(Transport teleport, int wildernessLevel)
 	{
-		return new Transports.Usable(teleport, true, wildernessLevel, 0);
+		return new Transports.Usable(teleport, true, wildernessLevel, 0, false);
 	}
 
 	private static Transport teleport(String name, int landsOnX, int ticks, int fee)

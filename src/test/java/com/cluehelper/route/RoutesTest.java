@@ -13,9 +13,11 @@ import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.SpellbookChange;
+import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
+import com.cluehelper.travel.Course;
 import com.cluehelper.travel.Flood;
 import com.cluehelper.travel.FloodWithRowsTest;
 import com.cluehelper.travel.OpenRows;
@@ -51,6 +53,7 @@ public class RoutesTest
 	private static final WorldPoint IN_THE_FIRST_ROOM = new WorldPoint(100, 100, 0);
 	private static final Area AREA = FloodWithRowsTest.tile(104);
 	private static final Condition.Has TEN_COINS = new Condition.Has(List.of(ItemID.COINS), null, 10, false, false);
+	private static final int A_KEY = ItemID.TRAIL_CLUE_MEDIUM_RIDDLE011_KEY;
 	private static final int A_BANKED_ITEM = ItemID.DRAMEN_STAFF;
 	private static final Map<Integer, Condition.Has> A_BANKED_ITEM_FOR_IT = Map.of(A_BANKED_ITEM,
 		new Condition.Has(List.of(A_BANKED_ITEM), null, 1, true, false));
@@ -107,14 +110,14 @@ public class RoutesTest
 
 		for (Map.Entry<String, UnaryOperator<PlayerState>> change : changes.entrySet())
 		{
-			Routes.Question before = routes.questionOf(AREA, null, mid);
+			Routes.Question before = routes.questionOf(List.of(AREA), null, mid);
 			PlayerState changed = change.getValue().apply(mid);
-			Routes.Question after = routes.questionOf(AREA, null, changed);
+			Routes.Question after = routes.questionOf(List.of(AREA), null, changed);
 			assertNotSame("judged again after " + change.getKey(), before.getNow().getTeleports(), after.getNow().getTeleports());
-			assertEquals("after " + change.getKey(), judgingRoutes(catalog).questionOf(AREA, null, changed), after);
+			assertEquals("after " + change.getKey(), judgingRoutes(catalog).questionOf(List.of(AREA), null, changed), after);
 		}
 
-		Routes.Question before = routes.questionOf(AREA, null, mid);
+		Routes.Question before = routes.questionOf(List.of(AREA), null, mid);
 		Set<Integer> varpsRead = leavesReadingANumber.stream().map(Condition::getVar).filter(var -> var != null && var.isVarp())
 			.map(Condition.Var::getId).collect(Collectors.toSet());
 		int aVarpNothingReads = IntStream.range(0, MadeUpAccount.MORE_THAN_ANY_VARP).filter(varp -> !varpsRead.contains(varp)).findFirst().orElseThrow();
@@ -128,9 +131,9 @@ public class RoutesTest
 			.varbits(mid::varbit)
 			.remembered(new HashMap<>(mid.getRemembered()))
 			.build();
-		Routes.Question after = routes.questionOf(AREA, null, aStepOnInAFight);
+		Routes.Question after = routes.questionOf(List.of(AREA), null, aStepOnInAFight);
 		assertSame("nothing judged after a step, a hit and a varp no row reads", before.getNow().getTeleports(), after.getNow().getTeleports());
-		assertEquals(judgingRoutes(catalog).questionOf(AREA, null, aStepOnInAFight), after);
+		assertEquals(judgingRoutes(catalog).questionOf(List.of(AREA), null, aStepOnInAFight), after);
 	}
 
 	@Test
@@ -140,9 +143,9 @@ public class RoutesTest
 		PlayerState withAHouse = account("maxed, with a house").playerState();
 		PlayerState withAHouseNeverSeen = withAHouse.toBuilder().remembered(Map.of()).build();
 
-		assertEquals(Routes.NoRoute.HOUSE_NOT_SEEN, asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(withAHouseNeverSeen)));
-		assertNull(asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(withAHouse)));
-		assertNull(asking.whyNothingCanBeAsked(Optional.of(AREA), Optional.of(account("maxed").playerState())));
+		assertEquals(Routes.NoRoute.HOUSE_NOT_SEEN, asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(withAHouseNeverSeen)));
+		assertNull(asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(withAHouse)));
+		assertNull(asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(account("maxed").playerState())));
 	}
 
 	private static MadeUpAccount account(String name)
@@ -185,7 +188,7 @@ public class RoutesTest
 			.build();
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse());
-		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows),
+		Routes.Question asked = new Routes.Question(List.of(AREA), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows, null),
 			null, new Supplies(player, null, Map.of(), Map.of()), SaveConsumables.OFF);
 		return namesOf(routes.answerTo(asked, null).getRoute());
 	}
@@ -218,9 +221,9 @@ public class RoutesTest
 		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.COINS, 100, ItemID.SPADE, 1), 0));
 		PlayerState afterTheBank = player.carryingAll(storages.values());
 		Routes.CanUse now = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS,
-			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse()));
-		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true, row -> row.getWalkInsideTheHouse()));
-		Routes.Question asked = new Routes.Question(AREA, IN_THE_FIRST_ROOM, now,
+			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse()), null);
+		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true, row -> row.getWalkInsideTheHouse()), null);
+		Routes.Question asked = new Routes.Question(List.of(AREA), IN_THE_FIRST_ROOM, now,
 			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
 	}
@@ -279,14 +282,14 @@ public class RoutesTest
 		assertEquals("the stop, a tick slower than the shortcut, is kept by the margin", List.of("Banked teleport"),
 			namesOfTheRouteFollowing(held, withAShortcut, null));
 		assertEquals("a bank left at another step changes nothing", List.of("Banked teleport"),
-			namesOfTheRouteFollowing(held, withAShortcut, FloodWithRowsTest.tile(104)));
+			namesOfTheRouteFollowing(held, withAShortcut, List.of(AREA)));
 		assertEquals("a bank opened and left at this step: the stop counts as made", List.of("Shortcut"),
-			namesOfTheRouteFollowing(held, withAShortcut, withAShortcut.getArea()));
+			namesOfTheRouteFollowing(held, withAShortcut, withAShortcut.getPlaces()));
 	}
 
-	private List<String> namesOfTheRouteFollowing(Route held, Routes.Question asked, Area stepWhereABankWasLeft)
+	private List<String> namesOfTheRouteFollowing(Route held, Routes.Question asked, List<Area> placesWhenABankWasLeft)
 	{
-		return namesOf(routes.answerTo(asked, Routes.followed(held, asked, stepWhereABankWasLeft)).getRoute());
+		return namesOf(routes.answerTo(asked, Routes.followed(held, asked, placesWhenABankWasLeft)).getRoute());
 	}
 
 	@Test
@@ -380,6 +383,119 @@ public class RoutesTest
 		assertEquals(List.of(new Route.Withdrawal(ItemID.LAWRUNE, 1, Remembered.Storage.BANK)), afterAStop.getStop().getWithdrawals());
 	}
 
+	@Test
+	public void aStepInPartsGetsOneRouteOverItsPlacesAndAPartDoneIsLeftOut()
+	{
+		Area whereTheKeyIs = FloodWithRowsTest.tile(102);
+		Condition theKeyCarried = Condition.builder().has(new Condition.Has(List.of(A_KEY), null, 1, false, false)).build();
+		Step step = new Step("a locked chest", null, Step.Kind.CRYPTIC, null, FloodWithRowsTest.tile(108), null,
+			List.of(new Step.Part(whereTheKeyIs, theKeyCarried)));
+		List<Transport> ways = List.of(crossing("To the key", 101, 102, 3, null), crossing("On to the chest", 102, 108, 4, null),
+			crossing("Straight to the chest", 101, 108, 1, null));
+
+		List<Area> both = routes.placesStillToDo(step, playerCarrying(NOTHING));
+		List<Area> theChest = routes.placesStillToDo(step, playerCarrying(Map.of(A_KEY, 1)));
+		Route overBoth = routes.answerTo(questionOver(both, ways, List.of(), NOTHING), null).getRoute();
+		Route withTheKey = routes.answerTo(questionOver(theChest, ways, List.of(), Map.of(A_KEY, 1)), null).getRoute();
+
+		assertEquals(List.of("To the key", "On to the chest"), namesOf(overBoth));
+		assertEquals("the second part begins where the first way ends", List.of("On to the chest"),
+			namesOf(overBoth.getStretches().subList(overBoth.getPartsAfterStretches().get(0), overBoth.getStretches().size())));
+		assertEquals("a step to the crossing, its three ticks, and the four of the next", 1 + 6 + 8, overBoth.halfTicks());
+		assertEquals(List.of("Straight to the chest"), namesOf(withTheKey));
+		assertEquals(List.of(), withTheKey.getPartsAfterStretches());
+	}
+
+	@Test
+	public void whatOnePartTakesTheNextDoesNotTakeAgain()
+	{
+		Area firstPlace = FloodWithRowsTest.tile(104);
+		List<Transport> longWays = List.of(crossing("Long way to the first place", 101, 104, 50, null), crossing("Long way on", 104, 108, 50, null));
+		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null);
+		List<Transport> glories = List.of(teleport("Glory to the first place", 104, ofAGlory), teleport("Glory to the last", 108, ofAGlory));
+		List<Transport> withACooldown = List.of(withACooldown(teleport("Minigame at the first place", 104, null)),
+			withACooldown(teleport("Minigame at the last", 108, null)));
+		List<Area> places = List.of(firstPlace, FloodWithRowsTest.tile(108));
+
+		assertEquals(List.of("Glory to the first place", "Long way on"),
+			namesOf(routes.answerTo(questionOver(places, longWays, glories, Map.of(ItemID.AMULET_OF_GLORY_1, 1)), null).getRoute()));
+		assertEquals(List.of("Glory to the first place", "Glory to the last"),
+			namesOf(routes.answerTo(questionOver(places, longWays, glories, Map.of(ItemID.AMULET_OF_GLORY_1, 2)), null).getRoute()));
+		assertEquals("the first teleport starts the cooldown both wait for", List.of("Minigame at the first place", "Long way on"),
+			namesOf(routes.answerTo(questionOver(places, longWays, withACooldown, NOTHING), null).getRoute()));
+	}
+
+	@Test
+	public void theOneStopOfAStepInPartsTakesOutWhatThePartAfterTheFirstAsks()
+	{
+		Area firstPlace = FloodWithRowsTest.tile(101);
+		Transport bankedTeleport = teleport("Banked teleport", 108, null);
+		List<Transport> longWay = List.of(crossing("Long way on", 101, 108, 50, null));
+		Routes.Question atTheStart = questionFrom(100, longWay, List.of(), List.of(), List.of(bankedTeleport), List.of(bankAt("Bank", 100)),
+			Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
+
+		Routes.AfterTheBank then = atTheStart.getAfterTheBank();
+		Route route = routes.answerTo(new Routes.Question(List.of(firstPlace, FloodWithRowsTest.tile(108)), atTheStart.getTile(),
+			alsoToAPart(atTheStart.getNow()), new Routes.AfterTheBank(alsoToAPart(then.getCanUse()), then.getBanks(), then.getToTake(), Map.of()),
+			atTheStart.getSupplies(), SaveConsumables.OFF), null).getRoute();
+
+		assertEquals(List.of("Banked teleport"), namesOf(route));
+		assertEquals("the stop comes before the first place", 0, route.getStop().getAfterStretches());
+		assertEquals(List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK)), route.getStop().getWithdrawals());
+	}
+
+	@Test
+	public void aStepWithSeveralPlacesGoesToTheOneThatIsQuickestFromWhereThePlayerStands()
+	{
+		Area inTheFirstRoomAndTheLast = new Area(Stream.of(FloodWithRowsTest.tile(100), FloodWithRowsTest.tile(108))
+			.flatMap(area -> area.getRectangles().stream())
+			.collect(Collectors.toList()));
+		List<Transport> between = List.of(crossing("To the last room", 101, 107, 9, null), crossing("To the first room", 107, 101, 9, null));
+
+		assertEquals(new WorldPoint(100, 100, 0), endOfTheRouteFrom(101, inTheFirstRoomAndTheLast, between));
+		assertEquals(new WorldPoint(108, 100, 0), endOfTheRouteFrom(107, inTheFirstRoomAndTheLast, between));
+	}
+
+	@Test
+	public void aPartGoesToThePlaceTheWholeRouteIsQuickestOverNotToTheNearest()
+	{
+		Area nearOrOnTheWay = new Area(Stream.of(FloodWithRowsTest.tile(102), FloodWithRowsTest.tile(104))
+			.flatMap(area -> area.getRectangles().stream())
+			.collect(Collectors.toList()));
+		List<Transport> ways = List.of(crossing("To the near place", 101, 102, 1, null), crossing("Far on from it", 102, 108, 50, null),
+			crossing("To the place on the way", 101, 104, 10, null), crossing("On from it", 104, 108, 1, null));
+
+		assertEquals(List.of("To the place on the way", "On from it"),
+			namesOf(routes.answerTo(questionOver(List.of(nearOrOnTheWay, FloodWithRowsTest.tile(108)), ways, List.of(), NOTHING), null).getRoute()));
+	}
+
+	private WorldPoint endOfTheRouteFrom(int x, Area area, List<Transport> ways)
+	{
+		Routes.Question asked = questionFrom(x, ways, List.of(), List.of(), List.of(), List.of(), Map.of(), NOTHING, NOTHING);
+		return RouteSearch.lastTileOf(routes.answerTo(new Routes.Question(List.of(area), asked.getTile(), asked.getNow(), null, asked.getSupplies(),
+			SaveConsumables.OFF), null).getRoute().getStretches());
+	}
+
+	/** From the first tile over some places in order, with no bank. */
+	private static Routes.Question questionOver(List<Area> places, List<Transport> ways, List<Transport> teleports, Map<Integer, Integer> carried)
+	{
+		Routes.Question asked = questionFrom(100, ways, List.of(), teleports, List.of(), List.of(), Map.of(), carried, NOTHING);
+		return new Routes.Question(places, asked.getTile(), alsoToAPart(asked.getNow()), null, asked.getSupplies(), SaveConsumables.OFF);
+	}
+
+	/** Nothing here changes the spellbook, so what can be used on the way to a part is the same. */
+	private static Routes.CanUse alsoToAPart(Routes.CanUse canUse)
+	{
+		return new Routes.CanUse(canUse.getTeleports(), canUse.getToPutOn(), canUse.getRows(), canUse);
+	}
+
+	private static Transport withACooldown(Transport teleport)
+	{
+		Condition cooldown = Condition.builder().cooldown(new Condition.Cooldown(true, VarPlayerID.AIDE_TELE_TIMER, 20)).build();
+		return new Transport(teleport.getName(), null, null, teleport.getLanding(), null, Condition.builder().all(List.of(cooldown)).build(), null, 0, 0, 1,
+			null, null, 0);
+	}
+
 	/** The route from the first tile where the only other way than the ride is one crossing, open now and after a stop. */
 	private Route routeWithARide(Transport otherWay, Transport ride, boolean rideOpenNow, List<Bank> banks,
 		Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
@@ -431,15 +547,15 @@ public class RoutesTest
 		inTheBank.put(A_BANKED_ITEM, 1);
 		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(inTheBank, 0));
 		PlayerState afterTheBank = player.carryingAll(storages.values());
-		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), rowsNow);
-		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), rowsAfterTheBank);
-		return new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
+		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), rowsNow, null);
+		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), rowsAfterTheBank, null);
+		return new Routes.Question(List.of(FloodWithRowsTest.tile(108)), new WorldPoint(x, 100, 0), now,
 			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 	}
 
 	private static List<Transports.Usable> usable(List<Transport> teleports)
 	{
-		return teleports.stream().map(teleport -> new Transports.Usable(teleport, true, 0, 0)).collect(Collectors.toList());
+		return teleports.stream().map(teleport -> new Transports.Usable(teleport, true, 0, 0, false)).collect(Collectors.toList());
 	}
 
 	private static Bank bankAt(String name, int x)
@@ -455,6 +571,11 @@ public class RoutesTest
 	private static List<String> namesOf(Route route)
 	{
 		return route.rows().stream().map(Transport::getName).collect(Collectors.toList());
+	}
+
+	private static List<String> namesOf(List<Course.Stretch> stretches)
+	{
+		return namesOf(new Route(stretches, Map.of(), null, List.of()));
 	}
 
 	private Routes routesOverTheHandDrawnMap()

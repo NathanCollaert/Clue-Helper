@@ -1,5 +1,6 @@
 package com.cluehelper.model;
 
+import java.util.List;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
@@ -16,6 +17,15 @@ public class Step
 	Area area;
 	/** What the player must have to do the step. Null for a step that asks nothing. */
 	Condition needs;
+	/** What is done elsewhere before the step itself, in order. Null for a step done in one place. */
+	List<Part> parts;
+
+	@Value
+	public static class Part
+	{
+		Area place;
+		Condition done;
+	}
 
 	public enum Kind
 	{

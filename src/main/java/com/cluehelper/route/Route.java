@@ -5,10 +5,13 @@ import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.Course.*;
 import java.util.*;
 import java.util.stream.*;
-import lombok.Value;
+import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
-/** The walks and moves from where the player stands to a step's area, in order, and the stop at a bank on the way. */
+/**
+ * The walks and moves from where the player stands to a step's area, in order, by way of the place of each part still
+ * to do before the last, and the stop at a bank on the way.
+ */
 @Value
 public class Route
 {
@@ -20,7 +23,32 @@ public class Route
 	Map<Transport, List<Integer>> toPutOn;
 
 	/** Null where the route stops at no bank. */
+	@With
 	BankStop stop;
+
+	/** For each part before the last: how many of the stretches lead to its place. Empty for a route to one place. */
+	@With
+	List<Integer> partsAfterStretches;
+
+	/** This route with the place of a part reached where it ends. */
+	Route reachingAPart()
+	{
+		return withPartsAfterStretches(Stream.concat(partsAfterStretches.stream(), Stream.of(stretches.size())).collect(Collectors.toList()));
+	}
+
+	/** This route and then another, which begins where this one ends, stops at no bank and leads to one place. */
+	Route then(Route next)
+	{
+		Map<Transport, List<Integer>> toPutOnForBoth = new HashMap<>(next.toPutOn);
+		toPutOnForBoth.putAll(toPutOn);
+		return new Route(Stream.concat(stretches.stream(), next.stretches.stream()).collect(Collectors.toList()), toPutOnForBoth, stop, partsAfterStretches);
+	}
+
+	/** How many of the stretches lead to the first place on the route: past it another part begins. */
+	int stretchesToTheNextPlace()
+	{
+		return partsAfterStretches.isEmpty() ? stretches.size() : partsAfterStretches.get(0);
+	}
 
 	/** Putting on what one row asks is counted as a tick, which nobody timed in the game. */
 	public int halfTicks()
@@ -77,6 +105,7 @@ public class Route
 		Bank bank;
 		WorldPoint tile;
 		/** What to take out, in the order the rest of the route asks it. */
+		@With
 		List<Withdrawal> withdrawals;
 
 		public int halfTicks()
