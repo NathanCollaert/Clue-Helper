@@ -50,10 +50,10 @@ public class Route
 		return partsAfterStretches.isEmpty() ? stretches.size() : partsAfterStretches.get(0);
 	}
 
-	/** Putting on what one row asks is counted as a tick, which nobody timed in the game. */
+	/** Putting on what rows ask is counted as a tick, which nobody timed in the game. What is worn for one row stays on for the next. */
 	public int halfTicks()
 	{
-		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum() + toPutOn.size() * HALF_TICKS_TO_PUT_ON
+		return stretches.stream().mapToInt(Stretch::getHalfTicks).sum() + new HashSet<>(toPutOn.values()).size() * HALF_TICKS_TO_PUT_ON
 			+ (stop == null ? 0 : stop.halfTicks());
 	}
 
@@ -107,10 +107,19 @@ public class Route
 		/** What to take out, in the order the rest of the route asks it. */
 		@With
 		List<Withdrawal> withdrawals;
+		/** What to put in the bank before the Wilderness, with how many of each. */
+		@With
+		Map<Integer, Integer> deposits;
 
 		public int halfTicks()
 		{
-			return halfTicksToTake(bank, withdrawals.stream().map(Withdrawal::getItem).collect(Collectors.toSet()));
+			return halfTicksToTake(bank, withdrawals.stream().map(Withdrawal::getItem).collect(Collectors.toSet()))
+				+ deposits.size() * HALF_TICKS_A_KIND_OF_ITEM;
+		}
+
+		boolean hasNothingToMove()
+		{
+			return withdrawals.isEmpty() && deposits.isEmpty();
 		}
 
 		/** Closing the bank costs nothing: the next click does it. A bank the player has open is not opened again. */

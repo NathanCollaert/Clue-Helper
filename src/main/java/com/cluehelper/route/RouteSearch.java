@@ -134,7 +134,7 @@ public final class RouteSearch
 	/** The way to a bank, the stop on the rest's tile with nothing to take out yet, and the rest from it. */
 	private static Route stopAt(Route toTheBank, Rest rest, WalkCosts costsAfterTheStop)
 	{
-		Route.BankStop stop = new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), rest.getAtTheBank().getTile(), List.of());
+		Route.BankStop stop = new Route.BankStop(toTheBank.getStretches().size(), rest.getBank(), rest.getAtTheBank().getTile(), List.of(), Map.of());
 		return toTheBank.withStop(stop).then(routeOf(rest.getWay(), rest.getAtTheBank(), costsAfterTheStop));
 	}
 

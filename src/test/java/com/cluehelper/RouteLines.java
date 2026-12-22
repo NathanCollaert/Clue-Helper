@@ -13,6 +13,7 @@ import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
+import com.cluehelper.route.RiskInWords;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.RouteSearch;
 import com.cluehelper.route.Routes;
@@ -229,6 +230,7 @@ class RouteLines
 			+ "RuneLite's own plugins, " + listenersAtNoughtTook.in("µs"));
 		timeTheJudgingInParts(mainPlugin, show);
 		show.accept("Parts still to do", partsStillToDo(mainPlugin));
+		show.accept("Wilderness risk", wildernessRisk(mainPlugin));
 		Routes.Answer answer = mainPlugin.getInstance(Routes.class).getAnswer();
 		if (answer == shown)
 		{
@@ -260,6 +262,13 @@ class RouteLines
 		{
 			whatShowsTheNextBest(mainPlugin, show, gameLog, teleportsBefore).ifPresent(executor::execute);
 		}
+	}
+
+	private static String wildernessRisk(Injector mainPlugin)
+	{
+		Optional<PlayerState> player = mainPlugin.getInstance(PlayerReader.class).state();
+		Optional<Step> step = mainPlugin.getInstance(ClueInHand.class).steps().stream().findFirst();
+		return player.isEmpty() || step.isEmpty() ? "no step in hand" : RiskInWords.of(mainPlugin.getInstance(Routes.class), step.get(), player.get());
 	}
 
 	/** How many parts of the step in hand come before its last and which of them are not done. */
@@ -497,8 +506,12 @@ class RouteLines
 				.map(withdrawal -> itemManager.getItemComposition(withdrawal.getItem()).getName() + " x" + withdrawal.getAmount()
 					+ (withdrawal.getFrom() == Remembered.Storage.GROUP_STORAGE ? " (group storage)" : ""))
 				.collect(Collectors.joining(", "));
+			String deposit = stop.getDeposits().entrySet().stream()
+				.map(kind -> itemManager.getItemComposition(kind.getKey()).getName() + " x" + kind.getValue())
+				.collect(Collectors.joining(", "));
 			String where = stop.getBank().isOpen() ? "At the open bank" : "Bank: " + stop.getBank().getName();
-			lines.add(stop.getAfterStretches(), where + ", " + stop.halfTicks() / 2.0 + " ticks; Withdraw: " + withdraw);
+			lines.add(stop.getAfterStretches(), where + ", " + stop.halfTicks() / 2.0 + " ticks" + (deposit.isEmpty() ? "" : "; Deposit: " + deposit)
+				+ (withdraw.isEmpty() ? "" : "; Withdraw: " + withdraw));
 		}
 		return (lines.isEmpty() ? "here already" : String.join("; ", lines)) + "; " + route.ticks() + " ticks in all";
 	}

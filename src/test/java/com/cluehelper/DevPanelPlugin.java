@@ -173,6 +173,9 @@ public class DevPanelPlugin extends Plugin
 	private ClueInHandOverlay clueInHandOverlay;
 
 	@Inject
+	private DeathScreenOverlay deathScreenOverlay;
+
+	@Inject
 	private WalkCostOverlay walkCostOverlay;
 
 	@Inject
@@ -236,6 +239,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(highlightWidgetOverlay);
 		overlayManager.add(clueInHandOverlay);
 		overlayManager.add(walkCostOverlay);
+		overlayManager.add(deathScreenOverlay);
 		eventBus.register(mockClue);
 		panel.addPicker("Walk overlay", new String[]{"off", WALK_OVERLAY_ON}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
@@ -268,6 +272,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.remove(highlightWidgetOverlay);
 		overlayManager.remove(clueInHandOverlay);
 		overlayManager.remove(walkCostOverlay);
+		overlayManager.remove(deathScreenOverlay);
 		eventBus.unregister(mockClue);
 		routeLines.stopListening();
 		clientToolbar.removeNavigation(navigationButton);
@@ -305,6 +310,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
+		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
 		state.ifPresent(known ->
 		{
 			walkCostOverlay.show(stepsOfTheClueInHand, mainPlugin().getInjector().getInstance(Walks.class),

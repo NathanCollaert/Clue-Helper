@@ -1,6 +1,7 @@
 package com.cluehelper.route;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -26,6 +27,7 @@ import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.UsableTransportsTest;
 import com.cluehelper.travel.WalkCosts;
 import com.cluehelper.travel.Walks;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -168,10 +170,30 @@ public class RoutesTest
 		Routes judging = new Routes();
 		judging.evaluator = evaluator;
 		judging.transports = catalog;
+		judging.deathCosts = costingNothing();
 		judging.config = new ClueHelperConfig()
 		{
 		};
 		return judging;
+	}
+
+	/** For a test with no game running: no item has a price, and there is no player to look at for a skull. */
+	static DeathCosts costingNothing()
+	{
+		return new DeathCosts()
+		{
+			@Override
+			int kept()
+			{
+				return 0;
+			}
+
+			@Override
+			Map<Integer, Price> pricesOf(Stream<Integer> items, PlayerState player)
+			{
+				return Map.of();
+			}
+		};
 	}
 
 	/** The values the state reads, one of them set to a value. */
@@ -198,7 +220,7 @@ public class RoutesTest
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse());
 		Routes.Question asked = new Routes.Question(List.of(AREA), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows, null),
-			null, new Supplies(player, null, Map.of(), Map.of()), SaveConsumables.OFF, AvoidWilderness.NEVER);
+			null, new Supplies(player, null, Map.of(), Map.of()), Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER);
 		return namesOf(routes.answerTo(asked, null).getRoute());
 	}
 
@@ -233,7 +255,7 @@ public class RoutesTest
 			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse()), null);
 		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true, row -> row.getWalkInsideTheHouse()), null);
 		Routes.Question asked = new Routes.Question(List.of(AREA), IN_THE_FIRST_ROOM, now,
-			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF, AvoidWilderness.NEVER);
+			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages, Map.of()), Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER);
 		return routes.answerTo(asked, null).getRoute();
 	}
 
@@ -248,7 +270,7 @@ public class RoutesTest
 			Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
 		Route needingNothingBanked = routeFrom(100, longWay, List.of(), List.of(), List.of(), List.of(theOpenBank), Map.of(), NOTHING, NOTHING);
 
-		assertEquals(new Route.BankStop(0, theOpenBank, new WorldPoint(100, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK))),
+		assertEquals(new Route.BankStop(0, theOpenBank, new WorldPoint(100, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK)), Map.of()),
 			withAStop.getStop());
 		assertEquals("a tick for the item, the teleport's tick and a step", 2 + 2 + 1, withAStop.halfTicks());
 		assertEquals(List.of("Long way"), namesOf(needingNothingBanked));
@@ -267,7 +289,7 @@ public class RoutesTest
 		Route without = routeFrom(100, List.of(crossing("Long way", 101, 107, 3, null)), List.of(), List.of(), List.of(bankedTeleport), List.of(bank), toTake, NOTHING, NOTHING);
 
 		assertEquals(List.of("Banked teleport"), namesOf(withAStop));
-		assertEquals(new Route.BankStop(1, bank, new WorldPoint(101, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK))),
+		assertEquals(new Route.BankStop(1, bank, new WorldPoint(101, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK)), Map.of()),
 			withAStop.getStop());
 		assertEquals("a step to the bank, a tick to open it and one for the item, the teleport's tick and a step: a tick less than the long way",
 			1 + 2 + 2 + 2 + 1, withAStop.halfTicks());
@@ -298,7 +320,7 @@ public class RoutesTest
 
 	private List<String> namesOfTheRouteFollowing(Route held, Routes.Question asked, List<Area> placesWhenABankWasLeft)
 	{
-		return namesOf(routes.answerTo(asked, Routes.followed(held, asked, placesWhenABankWasLeft)).getRoute());
+		return namesOf(routes.answerTo(asked, routes.followed(held, asked, placesWhenABankWasLeft)).getRoute());
 	}
 
 	@Test
@@ -446,7 +468,7 @@ public class RoutesTest
 		Routes.AfterTheBank then = atTheStart.getAfterTheBank();
 		Route route = routes.answerTo(new Routes.Question(List.of(firstPlace, FloodWithRowsTest.tile(108)), atTheStart.getTile(),
 			alsoToAPart(atTheStart.getNow()), new Routes.AfterTheBank(alsoToAPart(then.getCanUse()), then.getBanks(), then.getToTake(), Map.of()),
-			atTheStart.getSupplies(), SaveConsumables.OFF, AvoidWilderness.NEVER), null).getRoute();
+			atTheStart.getSupplies(), Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER), null).getRoute();
 
 		assertEquals(List.of("Banked teleport"), namesOf(route));
 		assertEquals("the stop comes before the first place", 0, route.getStop().getAfterStretches());
@@ -536,12 +558,96 @@ public class RoutesTest
 			answerFrom(101, AvoidWilderness.AVOID, pastTheWildRoom, through, List.of(teleport("Teleport past it", 108, null))));
 	}
 
+	@Test
+	public void withTooMuchAtRiskAStepInTheWildernessIsReachedThroughABankAndTheWayToItStaysOutside()
+	{
+		List<Transport> ways = List.of(crossing("Into the wild room", 101, 102, 1, null), crossing("Out of it", 103, 107, 1, null),
+			crossing("Round it", 101, 107, 9, null), crossing("Back into it", 107, 103, 1, null));
+		Area inTheWildRoom = FloodWithRowsTest.tile(103);
+		Area thereOrOutOfReach = new Area(Stream.of(inTheWildRoom, FloodWithRowsTest.tile(105))
+			.flatMap(area -> area.getRectangles().stream())
+			.collect(Collectors.toList()));
+		Risk aWhipTooMuch = new Risk(Map.of(ItemID.ABYSSAL_WHIP, 1), Set.of(), Map.of(), Map.of(ItemID.ABYSSAL_WHIP, new DeathCosts.Price(1000, 1000, false)), null, 0, 999);
+		String throughTheBank = "Round it, a stop to deposit {" + ItemID.ABYSSAL_WHIP + "=1}, Back into it";
+
+		assertEquals("Into the wild room", stopFrom(inTheWildRoom, ways, Risk.NONE, AvoidWilderness.NEVER));
+		assertEquals(throughTheBank, stopFrom(inTheWildRoom, ways, aWhipTooMuch, AvoidWilderness.NEVER));
+		assertEquals("no place outside is reached", throughTheBank, stopFrom(thereOrOutOfReach, ways, aWhipTooMuch, AvoidWilderness.AVOID));
+		assertEquals("nor when asked again", throughTheBank, stopFrom(thereOrOutOfReach, ways, aWhipTooMuch, AvoidWilderness.AVOID));
+		assertEquals("no bank is reached from outside", "Into the wild room", stopFrom(inTheWildRoom, ways.subList(0, 2), aWhipTooMuch, AvoidWilderness.NEVER));
+	}
+
+	/** The rows of the route from the first room, with what its stop banks, where the only bank is in the last room and the second is Wilderness. */
+	private String stopFrom(Area place, List<Transport> ways, Risk risk, AvoidWilderness avoiding)
+	{
+		Routes.Question asked = questionFrom(100, ways, List.of(), List.of(), List.of(), List.of(bankAt("Bank", 107)), Map.of(), NOTHING, NOTHING);
+		Route route = routesWithAWildRoom.answerTo(new Routes.Question(List.of(place), asked.getTile(), asked.getNow(), asked.getAfterTheBank(),
+			asked.getSupplies(), risk, SaveConsumables.OFF, avoiding), null).getRoute();
+		List<String> rows = new ArrayList<>(namesOf(route));
+		if (route.getStop() != null)
+		{
+			rows.add(namesOf(route.getStretches().subList(0, route.getStop().getAfterStretches())).size(), "a stop to deposit " + route.getStop().getDeposits());
+		}
+		return String.join(", ", rows);
+	}
+
+	@Test
+	public void oneStopHoldsWhatToTakeOutAndWhatToDepositAndItsTimeCountsBoth()
+	{
+		Transport intoTheWildRoom = teleport("Banked teleport into the wild room", 103, null);
+		Bank bank = bankAt("Bank", 100);
+		Routes.Question asked = questionFrom(100, List.of(), List.of(), List.of(), List.of(intoTheWildRoom), List.of(bank),
+			Map.of(intoTheWildRoom, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
+		Risk aWhipTooMuch = new Risk(Map.of(ItemID.ABYSSAL_WHIP, 1), Set.of(), Map.of(), Map.of(ItemID.ABYSSAL_WHIP, new DeathCosts.Price(1000, 1000, false)), null, 0, 999);
+
+		Route.BankStop stop = routesWithAWildRoom.answerTo(new Routes.Question(List.of(FloodWithRowsTest.tile(103)), asked.getTile(), asked.getNow(),
+			asked.getAfterTheBank(), asked.getSupplies(), aWhipTooMuch, SaveConsumables.OFF, AvoidWilderness.NEVER), null).getRoute().getStop();
+
+		assertEquals(new Route.BankStop(0, bank, new WorldPoint(100, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK)),
+			Map.of(ItemID.ABYSSAL_WHIP, 1)), stop);
+		assertEquals("a tick to open the bank and one for each item", 2 + 2 + 2, stop.halfTicks());
+	}
+
+	@Test
+	public void nothingIsAtRiskFromInsideTheWildernessNorWithTheLimitAtNoughtWithoutABankOrForAPlaceOutside() throws InterruptedException
+	{
+		WorldPoint outside = new WorldPoint(3222, 3218, 0);
+		WorldPoint inside = new WorldPoint(3100, 3720, 0);
+		Transports catalog = UsableTransportsTest.loadedTransports();
+
+		assertNotEquals(Risk.NONE, riskOf(catalog, outside, inside, 400_000, true));
+		assertEquals(Risk.NONE, riskOf(catalog, inside, inside, 400_000, true));
+		assertEquals(Risk.NONE, riskOf(catalog, outside, inside, 0, true));
+		assertEquals(Risk.NONE, riskOf(catalog, outside, inside, 400_000, false));
+		assertEquals(Risk.NONE, riskOf(catalog, outside, outside, 400_000, true));
+	}
+
+	private Risk riskOf(Transports catalog, WorldPoint standingOn, WorldPoint place, int limit, boolean bankUsed)
+	{
+		Routes asking = judgingRoutes(catalog);
+		asking.config = new ClueHelperConfig()
+		{
+			@Override
+			public int wildernessRisk()
+			{
+				return limit;
+			}
+
+			@Override
+			public boolean useTheBank()
+			{
+				return bankUsed;
+			}
+		};
+		return asking.questionOf(List.of(Area.of(place)), null, account("mid").playerStateAt(standingOn)).getRisk();
+	}
+
 	/** The rows of the route with its deepest Wilderness level, or why there is none, where the second room is Wilderness. */
 	private String answerFrom(int x, AvoidWilderness avoiding, Area place, List<Transport> ways, List<Transport> teleports)
 	{
 		Routes.Question asked = questionFrom(x, ways, List.of(), teleports, List.of(), List.of(), Map.of(), NOTHING, NOTHING);
 		Routes.Answer answer = routesWithAWildRoom.answerTo(new Routes.Question(List.of(place), asked.getTile(), asked.getNow(), null,
-			asked.getSupplies(), SaveConsumables.OFF, avoiding), null);
+			asked.getSupplies(), Risk.NONE, SaveConsumables.OFF, avoiding), null);
 		return answer.getRoute() == null ? answer.getWhyNone().name()
 			: String.join(", ", namesOf(answer.getRoute())) + ", level " + routesWithAWildRoom.wildernessLevelOf(answer.getRoute());
 	}
@@ -567,14 +673,14 @@ public class RoutesTest
 	{
 		Routes.Question asked = questionFrom(x, ways, List.of(), List.of(), List.of(), List.of(), Map.of(), NOTHING, NOTHING);
 		return RouteSearch.lastTileOf(routes.answerTo(new Routes.Question(List.of(area), asked.getTile(), asked.getNow(), null, asked.getSupplies(),
-			SaveConsumables.OFF, AvoidWilderness.NEVER), null).getRoute().getStretches());
+			Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER), null).getRoute().getStretches());
 	}
 
 	/** From the first tile over some places in order, with no bank. */
 	private static Routes.Question questionOver(List<Area> places, List<Transport> ways, List<Transport> teleports, Map<Integer, Integer> carried)
 	{
 		Routes.Question asked = questionFrom(100, ways, List.of(), teleports, List.of(), List.of(), Map.of(), carried, NOTHING);
-		return new Routes.Question(places, asked.getTile(), alsoToAPart(asked.getNow()), null, asked.getSupplies(), SaveConsumables.OFF, AvoidWilderness.NEVER);
+		return new Routes.Question(places, asked.getTile(), alsoToAPart(asked.getNow()), null, asked.getSupplies(), Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER);
 	}
 
 	/** Nothing here changes the spellbook, so what can be used on the way to a part is the same. */
@@ -644,7 +750,7 @@ public class RoutesTest
 		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), rowsNow, null);
 		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), rowsAfterTheBank, null);
 		return new Routes.Question(List.of(FloodWithRowsTest.tile(108)), new WorldPoint(x, 100, 0), now,
-			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF, AvoidWilderness.NEVER);
+			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), Risk.NONE, SaveConsumables.OFF, AvoidWilderness.NEVER);
 	}
 
 	private static List<Transports.Usable> usable(List<Transport> teleports)

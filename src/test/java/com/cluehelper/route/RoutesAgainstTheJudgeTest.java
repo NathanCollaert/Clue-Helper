@@ -186,6 +186,8 @@ public class RoutesAgainstTheJudgeTest
 		withoutTheBankUsed.transports = routes.transports;
 		SettingsOfV2 settingsWithoutTheBank = new SettingsOfV2(false);
 		withoutTheBankUsed.config = settingsWithoutTheBank;
+		routes.deathCosts = RoutesTest.costingNothing();
+		withoutTheBankUsed.deathCosts = routes.deathCosts;
 		// What an account can use at a start, and what a route can begin with there, are the same whatever the step: the
 		// judge never stops for a step's own items, so v2 is asked with none.
 		Map<String, Routes.Question> judgedByAccountAndTile = new HashMap<>();
@@ -207,15 +209,15 @@ public class RoutesAgainstTheJudgeTest
 				settingsWithoutTheBank.spellbookChanges = settings.spellbookChanges;
 				Routes.Question judged = judgedByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.questionOf(places, null, player));
-				Routes.CanUse now = new Routes.Question(places, null, null, null, null, null, null).toThePlace(0, judged.getNow());
+				Routes.CanUse now = new Routes.Question(places, null, null, null, null, null, null, null).toThePlace(0, judged.getNow());
 				RouteSearch.Start start = startByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
 				Routes.Question judgedWithoutTheBank = withoutTheBankByAccountAndTile.computeIfAbsent(accountAndTile, asked ->
 					withoutTheBankUsed.questionOf(places, null, player));
 				Routes.Question withoutTheBank = new Routes.Question(places, aCase.start, judgedWithoutTheBank.getNow(),
-					judgedWithoutTheBank.getAfterTheBank(), judgedWithoutTheBank.getSupplies(), ClueHelperConfig.SaveConsumables.OFF, ClueHelperConfig.AvoidWilderness.NEVER);
+					judgedWithoutTheBank.getAfterTheBank(), judgedWithoutTheBank.getSupplies(), Risk.NONE, ClueHelperConfig.SaveConsumables.OFF, ClueHelperConfig.AvoidWilderness.NEVER);
 				Routes.Question withTheBank = new Routes.Question(places, aCase.start, judged.getNow(), judged.getAfterTheBank(), judged.getSupplies(),
-					ClueHelperConfig.SaveConsumables.OFF, ClueHelperConfig.AvoidWilderness.NEVER);
+					Risk.NONE, ClueHelperConfig.SaveConsumables.OFF, ClueHelperConfig.AvoidWilderness.NEVER);
 				Route ofV2 = routes.answerTo(withoutTheBank, null).getRoute();
 				Route ofV2WithTheBank = routes.answerTo(withTheBank, null).getRoute();
 				if (ofV2 != null && (ofV2WithTheBank == null || ofV2WithTheBank.halfTicks() > ofV2.halfTicks()))

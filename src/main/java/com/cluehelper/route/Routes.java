@@ -61,6 +61,10 @@ public class Routes
 	Evaluator evaluator;
 
 	@Inject
+	@PackagePrivate
+	DeathCosts deathCosts;
+
+	@Inject
 	ClientThread clientThread;
 
 	@Inject
@@ -198,12 +202,24 @@ public class Routes
 		}
 		Question read = new Question(places, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
 			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages(), transports.usesTakenByVar(player)),
-			config.saveConsumables(), config.avoidWilderness());
+			riskOf(places, stepNeeds, player), config.saveConsumables(), config.avoidWilderness());
 		for (Transport row : refused)
 		{
 			read = read.without(row);
 		}
 		return read;
+	}
+
+	/**
+	 * What a death would cost. Nothing is banked for it with the setting at 0, with no bank to use, from inside the
+	 * Wilderness, for places that all lie outside it, or once a bank was opened and left.
+	 */
+	private Risk riskOf(List<Area> places, Condition stepNeeds, PlayerState player)
+	{
+		boolean isBankedFor = config.wildernessRisk() > 0 && usesTheBank(player) && !inTheWilderness.test(player.getTile())
+			&& !places.equals(placesWhenABankWasLeft)
+			&& places.stream().anyMatch(place -> place.getRectangles().stream().flatMap(Area.Rectangle::tiles).anyMatch(inTheWilderness));
+		return isBankedFor ? Risk.of(player, judged.getPrices(), stepNeeds, deathCosts.kept(), config.wildernessRisk()) : Risk.NONE;
 	}
 
 	/**
@@ -220,7 +236,7 @@ public class Routes
 		CanUse now = canUse(player, settings);
 		if (!settings.isBankUsed())
 		{
-			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of());
+			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of(), Map.of());
 		}
 		List<Bank> banks = transports.openBanks(player);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
@@ -231,8 +247,12 @@ public class Routes
 		PlayerState wearingAfterTheBank = afterTheBank.withCarriedWorn();
 		AfterTheBank whatTheBankGives = new AfterTheBank(then, banks, toTake(now, then, wearing, wearingAfterTheBank, storages.values()),
 			forTheStep(stepNeeds, player, wearingAfterTheBank, storages.values()));
+		Stream<Integer> atRisk = Stream.of(player.getCarried(), player.getWorn(), whatTheBankGives.getForTheStep()).map(Map::keySet).flatMap(Set::stream);
+		Stream<Integer> takenForARow = whatTheBankGives.getToTake().values().stream().map(Map::keySet).flatMap(Set::stream);
+		Stream<Integer> storedInsteadOfAnother = transports.interchangeableFor(stepNeeds)
+			.filter(item -> storages.values().stream().anyMatch(storage -> storage.getItems().containsKey(item)));
 		return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, whatTheBankGives, afterTheBank,
-			storages);
+			storages, deathCosts.pricesOf(Stream.of(atRisk, takenForARow, storedInsteadOfAnother).flatMap(items -> items), player));
 	}
 
 	/**
@@ -333,7 +353,7 @@ public class Routes
 		{
 			return Why.TELEPORTS_CHANGED;
 		}
-		if (!Objects.equals(now.getAfterTheBank(), asked.getAfterTheBank()))
+		if (!Objects.equals(now.getAfterTheBank(), asked.getAfterTheBank()) || now.getRisk().isOverTheLimit() != asked.getRisk().isOverTheLimit())
 		{
 			return Why.BANK_CHANGED;
 		}
@@ -351,8 +371,22 @@ public class Routes
 			return Why.CANNOT_BE_PAID;
 		}
 		boolean listChanged = held.getStop() != null && now.getAfterTheBank() != null
-			&& !held.getStop().getWithdrawals().equals(now.getSupplies().toWithdraw(held, now.getAfterTheBank()));
+			&& !held.getStop().equals(stopOf(held, now));
 		return listChanged ? Why.LIST_CHANGED : null;
+	}
+
+	/** The stop of a route with what to take out and what to bank there, counted from what the player has now. */
+	private Route.BankStop stopOf(Route route, Question question)
+	{
+		List<Route.Withdrawal> withdrawals = question.getSupplies().toWithdraw(route, question.getAfterTheBank());
+		boolean leadsInside = Stream.concat(route.getPartsAfterStretches().stream(), Stream.of(route.getStretches().size()))
+			.anyMatch(stretches -> stretches > 0 && inTheWilderness.test(RouteSearch.lastTileOf(route.getStretches().subList(0, stretches))));
+		Map<Integer, Integer> toTake = new LinkedHashMap<>();
+		Map<Integer, Integer> toDeposit = new LinkedHashMap<>();
+		(leadsInside ? question.getRisk() : Risk.NONE)
+			.toMove(route.rowsAfterTheStop(), withdrawals, question.getSupplies().getStorages().values())
+			.forEach((item, amount) -> (amount > 0 ? toTake : toDeposit).put(item, Math.abs(amount)));
+		return route.getStop().withWithdrawals(question.getSupplies().withdrawalsOf(toTake)).withDeposits(toDeposit);
 	}
 
 	/** One search runs at a time. Its answer comes back to the client thread, where the newest question waits. */
@@ -376,7 +410,7 @@ public class Routes
 	 * @param held                   the route the player holds; null where none is held
 	 * @param placesWhenABankWasLeft the places still to go to when the bank's screen last closed; null where none closed
 	 */
-	static RouteSearch.Followed followed(Route held, Question question, List<Area> placesWhenABankWasLeft)
+	RouteSearch.Followed followed(Route held, Question question, List<Area> placesWhenABankWasLeft)
 	{
 		if (held == null)
 		{
@@ -390,7 +424,7 @@ public class Routes
 		}
 		boolean stopStillToMake = question.getAfterTheBank() != null
 			&& !question.getPlaces().equals(placesWhenABankWasLeft)
-			&& !question.getSupplies().toWithdraw(held, question.getAfterTheBank()).isEmpty();
+			&& !stopOf(held, question).hasNothingToMove();
 		List<Course.Stretch> stillToFollow = stopStillToMake ? stretches.subList(0, stop.getAfterStretches())
 			: stretches.subList(stop.getAfterStretches(), stretches.size());
 		return new RouteSearch.Followed(teleportsStillToTake(stillToFollow, question.getTile()), stopStillToMake);
@@ -514,9 +548,10 @@ public class Routes
 	}
 
 	/**
-	 * The route as the setting "Avoid Wilderness" lets it go. A way round is searched for first, and the search with
-	 * the Wilderness open is made only where there is none: to go through it, or to say that nothing else reaches. A
-	 * player who stands in the Wilderness is searched for as without the setting.
+	 * The route as the settings "Avoid Wilderness" and "Wilderness risk" let it go. A way round is searched for first,
+	 * and then, with too much at risk, one with the Wilderness closed as far as the bank: what lies inside is reached
+	 * only by a stop. The search with the Wilderness open is made only where neither is found: to go through it, or to
+	 * say that nothing else reaches. A player who stands in the Wilderness is searched for as without the settings.
 	 *
 	 * @param followed what the player follows of the route they hold; null where none is held
 	 */
@@ -525,27 +560,38 @@ public class Routes
 		boolean guidesThroughIt = asked.getAvoiding() != ClueHelperConfig.AvoidWilderness.ALWAYS;
 		boolean isAPlaceInside = asked.getPlaces().stream()
 			.anyMatch(place -> place.getRectangles().stream().flatMap(Area.Rectangle::tiles).allMatch(inTheWilderness));
-		if (asked.getAvoiding() == ClueHelperConfig.AvoidWilderness.NEVER || inTheWilderness.test(asked.getTile())
-			|| isAPlaceInside && guidesThroughIt)
-		{
-			withNoWayRound = null;
-			return searchFor(asked, followed);
-		}
-		if (isAPlaceInside)
+		boolean goesRoundIt = asked.getAvoiding() != ClueHelperConfig.AvoidWilderness.NEVER && !inTheWilderness.test(asked.getTile());
+		if (goesRoundIt && isAPlaceInside && !guidesThroughIt)
 		{
 			return new Answer(null, NoRoute.IN_THE_WILDERNESS);
 		}
+		List<Question> withTheWildernessClosed = new ArrayList<>();
+		if (goesRoundIt && !isAPlaceInside)
+		{
+			withTheWildernessClosed.add(asked.withClosedTiles(inTheWilderness));
+		}
+		if (guidesThroughIt && asked.getRisk().isOverTheLimit())
+		{
+			withTheWildernessClosed.add(asked.withNow(asked.getNow().withClosedTiles(inTheWilderness)));
+		}
 		if (!asked.isTheSameButForTheTile(withNoWayRound))
 		{
-			Answer round = searchFor(asked.withClosedTiles(inTheWilderness), followed);
-			withNoWayRound = round.getWhyNone() == NoRoute.NOTHING_REACHES ? asked : null;
-			if (round.getRoute() != null || round.getWhyNone() == NoRoute.MAP_NOT_READ)
+			withNoWayRound = null;
+			boolean nothingReaches = !withTheWildernessClosed.isEmpty();
+			for (Question closed : withTheWildernessClosed)
 			{
-				return round;
+				Answer found = searchFor(closed, followed);
+				if (found.getRoute() != null || found.getWhyNone() == NoRoute.MAP_NOT_READ)
+				{
+					return found;
+				}
+				nothingReaches &= found.getWhyNone() == NoRoute.NOTHING_REACHES;
 			}
+			withNoWayRound = nothingReaches ? asked : null;
 		}
 		Answer through = searchFor(asked, followed);
-		return through.getRoute() == null || guidesThroughIt ? through : new Answer(null, NoRoute.ONLY_THROUGH_THE_WILDERNESS);
+		return through.getRoute() == null || guidesThroughIt || withTheWildernessClosed.isEmpty() ? through
+			: new Answer(null, NoRoute.ONLY_THROUGH_THE_WILDERNESS);
 	}
 
 	/** The deepest Wilderness level a route enters, 0 where it stays outside. */
@@ -662,7 +708,7 @@ public class Routes
 		ToIntFunction<Transport> feeAfterTheStop, List<Transport> followed)
 	{
 		AfterTheBank afterTheBank = asked.getAfterTheBank();
-		if (afterTheBank == null || afterTheBank.getToTake().isEmpty() && !afterTheBank.isForced())
+		if (afterTheBank == null || afterTheBank.getToTake().isEmpty() && !afterTheBank.isForced() && !asked.getRisk().isOverTheLimit())
 		{
 			return Optional.empty();
 		}
@@ -671,8 +717,8 @@ public class Routes
 		Map<WorldPoint, RouteSearch.Rest> restByTile = RouteSearch.restsFrom(afterTheBank.getBanks(),
 			tile -> startOnTheWay(tile, then), costsAfterTheStop, afterTheBank.getToTake(), feeAfterTheStop);
 		Function<Route, Optional<Route>> finish = toTheFirst -> onToThePlacesAfter(toTheFirst, asked, afterTheBank.getCanUse(), feeAfterTheStop)
-			.map(route -> route.withStop(route.getStop().withWithdrawals(asked.getSupplies().toWithdraw(route, afterTheBank))))
-			.filter(route -> !route.getStop().getWithdrawals().isEmpty());
+			.map(route -> route.withStop(stopOf(route, asked)))
+			.filter(route -> !route.getStop().hasNothingToMove());
 		RouteSearch.Rest here = restByTile.get(asked.getTile());
 		if (here != null && here.getBank().isOpen())
 		{
@@ -701,13 +747,14 @@ public class Routes
 		@With
 		AfterTheBank afterTheBank;
 		Supplies supplies;
+		Risk risk;
 		ClueHelperConfig.SaveConsumables saving;
 		ClueHelperConfig.AvoidWilderness avoiding;
 
 		boolean isTheSameButForTheTile(Question other)
 		{
 			return other != null && places.equals(other.places) && now.equals(other.now)
-				&& Objects.equals(afterTheBank, other.afterTheBank);
+				&& Objects.equals(afterTheBank, other.afterTheBank) && risk.equals(other.risk);
 		}
 
 		/** The same question where no walk, ride or teleport may enter some tiles. */
@@ -839,6 +886,8 @@ public class Routes
 		PlayerState playerAfterTheBank;
 		/** What can be taken out at a bank, the bank first. Empty where the bank is not used. */
 		Map<Remembered.Storage, Remembered.Seen> storages;
+		/** What is carried, worn or could be taken out, as the client prices it. Empty where the bank is not used. */
+		Map<Integer, DeathCosts.Price> prices;
 	}
 
 	@Value

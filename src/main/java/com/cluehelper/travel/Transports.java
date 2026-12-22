@@ -42,6 +42,9 @@ public class Transports
 	/** The rows with a need for something worn: the only ones that can ask for an item to be put on. */
 	volatile List<Transport> rowsAskingWorn = List.of();
 
+	/** Each item of a need that several items meet, over every row. */
+	volatile Set<Integer> interchangeable = Set.of();
+
 	volatile List<Bank> banks = List.of();
 
 	volatile List<SpellbookChange> changes = List.of();
@@ -76,6 +79,7 @@ public class Transports
 			rides = Stream.concat(all.stream(), afterAChangeAtAPlace)
 				.filter(transport -> transport.getStart() != null)
 				.collect(Collectors.toList());
+			interchangeable = conditions().flatMap(Transports::interchangeableIn).collect(Collectors.toSet());
 			loaded = true;
 		});
 	}
@@ -219,8 +223,22 @@ public class Transports
 		return toPutOn;
 	}
 
+	/** Every item that can do for a need of a row or of the step where another does. */
+	public Stream<Integer> interchangeableFor(Condition stepNeeds)
+	{
+		return Stream.concat(interchangeable.stream(), Stream.ofNullable(stepNeeds).flatMap(Transports::interchangeableIn));
+	}
+
+	private static Stream<Integer> interchangeableIn(Condition needs)
+	{
+		return leavesOf(needs)
+			.flatMap(leaf -> Stream.concat(Stream.ofNullable(leaf.getHas()).map(Condition.Has::getItems), Stream.ofNullable(leaf.getWears()).map(Condition.Wears::getItems)))
+			.filter(items -> items.size() > 1)
+			.flatMap(List::stream);
+	}
+
 	/** The leaves under a condition's all and any: each thing it asks to hold. */
-	private static Stream<Condition> leavesOf(Condition condition)
+	public static Stream<Condition> leavesOf(Condition condition)
 	{
 		return condition.getAll() == null && condition.getAny() == null ? Stream.of(condition)
 			: Stream.of(condition.getAll(), condition.getAny())

@@ -55,6 +55,27 @@ public interface ClueHelperConfig extends Config
 		return AvoidWilderness.NEVER;
 	}
 
+	@ConfigItem(
+		keyName = "wildernessRisk",
+		name = "Wilderness risk",
+		description = "The most coins a death to another player may cost before a step in the Wilderness."
+			+ " Carrying more, a route passes a bank first and lists what to deposit. 0: never."
+	)
+	default int wildernessRisk()
+	{
+		return 400_000;
+	}
+
+	@ConfigItem(
+		keyName = "protectItem",
+		name = "Protect Item",
+		description = "You use the prayer Protect Item in the Wilderness: Wilderness risk counts one item more as kept."
+	)
+	default boolean protectItem()
+	{
+		return false;
+	}
+
 	enum SaveConsumables
 	{
 		OFF, FLAT_FEE, SCARCITY

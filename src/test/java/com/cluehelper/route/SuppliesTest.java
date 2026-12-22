@@ -84,6 +84,18 @@ public class SuppliesTest
 	}
 
 	@Test
+	public void aWornItemIsNoneTheLessTakenOutForANeedThatCountsOnlyWhatIsCarried()
+	{
+		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.KNIFE, 1), 0));
+		PlayerState wearingAWhip = MadeUpAccount.all().get(0).playerState().toBuilder().carried(Map.of()).worn(Map.of(ItemID.ABYSSAL_WHIP, 1)).build();
+		Condition.Has aBlade = new Condition.Has(List.of(ItemID.ABYSSAL_WHIP, ItemID.KNIFE), "a blade", 1, false, false);
+
+		assertEquals(List.of(new Route.Withdrawal(ItemID.KNIFE, 1, Remembered.Storage.BANK)),
+			new Supplies(wearingAWhip, wearingAWhip.carryingAll(storages.values()), storages, Map.of())
+				.toWithdraw(stoppingAfter(0, CHRONICLE), afterTheBank(Map.of(CHRONICLE, Map.of(ItemID.KNIFE, aBlade)))));
+	}
+
+	@Test
 	public void aRuneThatIsOnlyInABankedPouchIsTakenOutAsThePouch()
 	{
 		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder()
@@ -160,7 +172,7 @@ public class SuppliesTest
 
 	private static Route stoppingAfter(int movesBeforeTheStop, Transport... moves)
 	{
-		return routeOf(moves).withStop(new Route.BankStop(movesBeforeTheStop, null, null, List.of()));
+		return routeOf(moves).withStop(new Route.BankStop(movesBeforeTheStop, null, null, List.of(), Map.of()));
 	}
 
 	private static Route routeOf(Transport... moves)

@@ -119,7 +119,8 @@ public class Supplies
 	/** Takes out what a need lacks of what is left: as many of the item, or the pouch or kit that holds it. */
 	private void takeWhatIsLacking(int kind, Condition.Has need, Map<Integer, Integer> taken, Map<Object, Integer> usesTaken)
 	{
-		int lacking = need.getCount() - left(spentOf(need), carrying(taken), usesTaken);
+		PlayerState withIt = carrying(taken);
+		int lacking = need.getCount() - left(spentOf(need), need.isWorn() ? withIt : withIt.toBuilder().worn(Map.of()).build(), usesTaken);
 		if (lacking > 0)
 		{
 			taken.merge(kind, need.getItems().contains(kind) ? lacking : 1, Integer::sum);
@@ -156,7 +157,8 @@ public class Supplies
 		return player.carryingAll(List.of(new Remembered.Seen(taken, 0)));
 	}
 
-	private List<Route.Withdrawal> withdrawalsOf(Map<Integer, Integer> taken)
+	/** Each amount from the bank as far as it holds it, and the rest from the group storage. */
+	List<Route.Withdrawal> withdrawalsOf(Map<Integer, Integer> taken)
 	{
 		List<Route.Withdrawal> withdrawals = new ArrayList<>();
 		taken.forEach((item, amount) ->
