@@ -301,7 +301,7 @@ public final class RouteSearch
 	{
 		/** The teleports still to take, none for on foot: those before the stop while it is still to make. */
 		List<Transport> teleports;
-		/** True until what the held route stops at a bank for is carried. */
+		/** True until what the held route stops at a bank for is carried, or the player opened a bank and left it at the step. */
 		boolean stopStillToMake;
 	}
 

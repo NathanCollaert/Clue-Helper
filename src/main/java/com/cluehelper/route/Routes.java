@@ -83,6 +83,9 @@ public class Routes
 
 	boolean bankWasOpen;
 
+	/** The step at which the bank's screen last closed: a stop held there counts as made. Null until one closes. */
+	Area stepWhereABankWasLeft;
+
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
 
@@ -113,6 +116,7 @@ public class Routes
 		// item would be in neither, and the route would send the player to a bank for it.
 		if (bankClosedThisTick)
 		{
+			stepWhereABankWasLeft = area.orElse(null);
 			return;
 		}
 		NoRoute nothingToAsk = whyNothingCanBeAsked(area, player);
@@ -341,7 +345,7 @@ public class Routes
 	private void search(Question question)
 	{
 		searching = true;
-		RouteSearch.Followed followed = followed(question);
+		RouteSearch.Followed followed = followed(answer.getRoute(), question, stepWhereABankWasLeft);
 		executor.execute(() ->
 		{
 			Answer found = answerTo(question, followed);
@@ -351,12 +355,15 @@ public class Routes
 
 	/**
 	 * What a new search keeps to while it can: the held route's stop while something of its list is still to take
-	 * out, and the teleports before it; once all of it is carried, the teleports after the stop, as those of a route
-	 * with none. Null where no route is held.
+	 * out, and the teleports before it; once all of it is carried, or once the player opened a bank and left it at
+	 * this step, the teleports after the stop, as those of a route with none. What was left in the bank is not
+	 * fetched again for the margin's sake. Null where no route is held.
+	 *
+	 * @param held                  the route the player holds; null where none is held
+	 * @param stepWhereABankWasLeft the step at which the bank's screen last closed; null where none closed
 	 */
-	private RouteSearch.Followed followed(Question question)
+	static RouteSearch.Followed followed(Route held, Question question, Area stepWhereABankWasLeft)
 	{
-		Route held = answer.getRoute();
 		if (held == null)
 		{
 			return null;
@@ -368,6 +375,7 @@ public class Routes
 			return new RouteSearch.Followed(teleportsStillToTake(stretches, question.getTile()), false);
 		}
 		boolean stopStillToMake = question.getAfterTheBank() != null
+			&& !question.getArea().equals(stepWhereABankWasLeft)
 			&& !question.getSupplies().toWithdraw(held, question.getAfterTheBank()).isEmpty();
 		List<Course.Stretch> stillToFollow = stopStillToMake ? stretches.subList(0, stop.getAfterStretches())
 			: stretches.subList(stop.getAfterStretches(), stretches.size());

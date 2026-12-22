@@ -265,6 +265,31 @@ public class RoutesTest
 	}
 
 	@Test
+	public void aFollowedStopIsKeptByTheMarginUntilABankWasOpenedAndLeftAtTheStep()
+	{
+		Transport bankedTeleport = teleport("Banked teleport", 108, null);
+		List<Bank> banks = List.of(bankAt("Bank", 101));
+		Map<Transport, Map<Integer, Condition.Has>> toTake = Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT);
+		Route held = routeFrom(100, List.of(crossing("Long way", 101, 107, 4, null)), List.of(), List.of(), List.of(bankedTeleport), banks, toTake,
+			NOTHING, NOTHING);
+		Routes.Question withAShortcut = questionFrom(100, List.of(crossing("Shortcut", 100, 107, 2, null)), List.of(), List.of(),
+			List.of(bankedTeleport), banks, toTake, NOTHING, NOTHING);
+
+		assertEquals(List.of("Banked teleport"), namesOf(held));
+		assertEquals("the stop, a tick slower than the shortcut, is kept by the margin", List.of("Banked teleport"),
+			namesOfTheRouteFollowing(held, withAShortcut, null));
+		assertEquals("a bank left at another step changes nothing", List.of("Banked teleport"),
+			namesOfTheRouteFollowing(held, withAShortcut, FloodWithRowsTest.tile(104)));
+		assertEquals("a bank opened and left at this step: the stop counts as made", List.of("Shortcut"),
+			namesOfTheRouteFollowing(held, withAShortcut, withAShortcut.getArea()));
+	}
+
+	private List<String> namesOfTheRouteFollowing(Route held, Routes.Question asked, Area stepWhereABankWasLeft)
+	{
+		return namesOf(routes.answerTo(asked, Routes.followed(held, asked, stepWhereABankWasLeft)).getRoute());
+	}
+
+	@Test
 	public void ofTwoBanksTheOneThatMakesTheWholeRouteQuickestIsStoppedAtAndNotTheNearest()
 	{
 		Transport bridge = crossing("Bridge", 106, 107, 1, null);
@@ -377,13 +402,29 @@ public class RoutesTest
 		List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried,
 		Map<Integer, Integer> banked)
 	{
-		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
-		return routeFrom(x, OpenRows.of(List.of(), crossings, crossingsOpenNow::contains, row -> row.getWalkInsideTheHouse()), OpenRows.of(List.of(), crossings, row -> true, row -> row.getWalkInsideTheHouse()),
-			teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked);
+		return routes.answerTo(questionFrom(x, crossingsOpenNow, crossingsTheBankOpens, teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked),
+			null).getRoute();
 	}
 
 	private Route routeFrom(int x, OpenRows rowsNow, OpenRows rowsAfterTheBank, List<Transport> teleportsNow, List<Transport> teleportsAfterTheBank,
 		List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+	{
+		return routes.answerTo(questionFrom(x, rowsNow, rowsAfterTheBank, teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked), null)
+			.getRoute();
+	}
+
+	private static Routes.Question questionFrom(int x, List<Transport> crossingsOpenNow, List<Transport> crossingsTheBankOpens,
+		List<Transport> teleportsNow, List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake,
+		Map<Integer, Integer> carried, Map<Integer, Integer> banked)
+	{
+		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
+		return questionFrom(x, OpenRows.of(List.of(), crossings, crossingsOpenNow::contains, row -> row.getWalkInsideTheHouse()), OpenRows.of(List.of(), crossings, row -> true, row -> row.getWalkInsideTheHouse()),
+			teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked);
+	}
+
+	private static Routes.Question questionFrom(int x, OpenRows rowsNow, OpenRows rowsAfterTheBank, List<Transport> teleportsNow,
+		List<Transport> teleportsAfterTheBank, List<Bank> banks, Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried,
+		Map<Integer, Integer> banked)
 	{
 		PlayerState player = playerCarrying(carried);
 		Map<Integer, Integer> inTheBank = new HashMap<>(banked);
@@ -392,9 +433,8 @@ public class RoutesTest
 		PlayerState afterTheBank = player.carryingAll(storages.values());
 		Routes.CanUse now = new Routes.CanUse(usable(teleportsNow), Map.of(), rowsNow);
 		Routes.CanUse then = new Routes.CanUse(usable(teleportsAfterTheBank), Map.of(), rowsAfterTheBank);
-		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
+		return new Routes.Question(FloodWithRowsTest.tile(108), new WorldPoint(x, 100, 0), now,
 			new Routes.AfterTheBank(then, banks, toTake, Map.of()), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
-		return routes.answerTo(asked, null).getRoute();
 	}
 
 	private static List<Transports.Usable> usable(List<Transport> teleports)
