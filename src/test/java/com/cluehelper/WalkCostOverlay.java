@@ -69,7 +69,7 @@ class WalkCostOverlay extends Overlay
 	private volatile String howItWasMade = "no clue in hand";
 	private volatile String floodTimes = "no flood yet";
 	private boolean firstFloodMade;
-	private volatile boolean drawn = true;
+	private volatile boolean drawn;
 	private int framesThisTick;
 	private long nanosDrawingThisTick;
 	private long slowestFrameNanosThisTick;

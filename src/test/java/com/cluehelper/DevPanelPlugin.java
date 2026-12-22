@@ -237,7 +237,7 @@ public class DevPanelPlugin extends Plugin
 		overlayManager.add(clueInHandOverlay);
 		overlayManager.add(walkCostOverlay);
 		eventBus.register(mockClue);
-		panel.addPicker("Walk overlay", new String[]{WALK_OVERLAY_ON, "off"}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
+		panel.addPicker("Walk overlay", new String[]{"off", WALK_OVERLAY_ON}, picked -> walkCostOverlay.draw(WALK_OVERLAY_ON.equals(picked)));
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
 		panel.addField("Refuse a row of the route", typed -> routeLines.refuse(mainPlugin().getInjector(), typed, panel::show));
