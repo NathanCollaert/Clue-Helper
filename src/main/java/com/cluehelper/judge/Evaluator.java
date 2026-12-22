@@ -19,10 +19,19 @@ public class Evaluator
 	// The levels are counted from here; the Wilderness itself begins a few tiles north, past the ditch.
 	private static final int WILDERNESS_SOUTH = 3520;
 	private static final int WILDERNESS_FIRST_Y = 3525;
+	private static final int WILDERNESS_FIRST_Y_UNDERGROUND = 3518;
 	private static final int WILDERNESS_NORTH = 3967;
 	private static final int TILES_PER_WILDERNESS_LEVEL = 8;
 	// The Wilderness's dungeons lie this far north of the surface above them.
 	private static final int UNDERGROUND_OFFSET = 6400;
+	/** What lies between those bounds and is no Wilderness, on every plane: west, south, east and north of each. */
+	private static final int[][] NOT_WILDERNESS = {
+		// The Ferox Enclave.
+		{3123, 3622, 3124, 3631}, {3125, 3617, 3140, 3639}, {3138, 3636, 3155, 3645}, {3141, 3625, 3154, 3635}, {3141, 3619, 3147, 3624},
+		// North of the Black Knights' Fortress, inside the ditch.
+		{2997, 3525, 3030, 3533}, {3005, 3534, 3025, 3543}, {3000, 3534, 3004, 3538}, {3031, 3525, 3032, 3526},
+		// Under Falador, and from under the Enclave to the Slayer Tower's basement: so far south only Edgeville's dungeon is.
+		{2944, 9918, 3071, 9983}, {3136, 9918, 3461, 10047}};
 	// The kinds of account in varbit IRONMAN, as RuneLite's AccountType orders them.
 	private static final int ULTIMATE_IRONMAN = 2;
 	private static final Set<Integer> GROUP_IRONMAN_KINDS = Set.of(4, 5, 6);
@@ -299,11 +308,10 @@ public class Evaluator
 		return player.isMembersWorld();
 	}
 
-	/** The player as they would be judged standing at a Wilderness level: 0 for outside it. */
-	public PlayerState atWildernessLevel(PlayerState player, int level)
+	/** The player as they would be judged standing outside the Wilderness. */
+	public PlayerState outsideTheWilderness(PlayerState player)
 	{
-		int y = level == 0 ? WILDERNESS_SOUTH : WILDERNESS_SOUTH + (level - 1) * TILES_PER_WILDERNESS_LEVEL;
-		return player.toBuilder().tile(new WorldPoint(WILDERNESS_WEST, y, 0)).build();
+		return player.toBuilder().tile(new WorldPoint(WILDERNESS_WEST, WILDERNESS_SOUTH, 0)).build();
 	}
 
 	/** 0 outside the Wilderness. Reads the tile alone, so it can be asked on any thread. */
@@ -312,7 +320,9 @@ public class Evaluator
 		boolean underground = tile.getY() > UNDERGROUND_OFFSET;
 		int y = underground ? tile.getY() - UNDERGROUND_OFFSET : tile.getY();
 		boolean inside = WILDERNESS_WEST <= tile.getX() && tile.getX() <= (underground ? WILDERNESS_EAST_UNDERGROUND : WILDERNESS_EAST)
-			&& WILDERNESS_FIRST_Y <= y && y <= WILDERNESS_NORTH;
+			&& (underground ? WILDERNESS_FIRST_Y_UNDERGROUND : WILDERNESS_FIRST_Y) <= y && y <= WILDERNESS_NORTH
+			&& Arrays.stream(NOT_WILDERNESS).noneMatch(left ->
+				left[0] <= tile.getX() && left[1] <= tile.getY() && tile.getX() <= left[2] && tile.getY() <= left[3]);
 		return inside ? (y - WILDERNESS_SOUTH) / TILES_PER_WILDERNESS_LEVEL + 1 : 0;
 	}
 }

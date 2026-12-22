@@ -128,10 +128,10 @@ public final class Flood
 		}
 	}
 
-	private static void reach(int tile, int cost, WalkCosts costs, TilesByCost reached)
+	private void reach(int tile, int cost, WalkCosts costs, TilesByCost reached)
 	{
 		int costSoFar = costOf(tile, costs);
-		if (costSoFar == WalkCosts.NOT_REACHED || cost < costSoFar)
+		if ((costSoFar == WalkCosts.NOT_REACHED || cost < costSoFar) && !rows.closedTiles.test(unpacked(tile)))
 		{
 			costs.set(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y, cost);
 			reached.add(cost, tile);

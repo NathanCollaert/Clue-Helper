@@ -1,5 +1,6 @@
 package com.cluehelper.travel;
 
+import com.cluehelper.model.*;
 import java.util.*;
 import java.util.stream.*;
 import lombok.*;
@@ -16,6 +17,13 @@ public final class WalkCosts
 
 	// West, east, south, north, then south-west, south-east, north-west, north-east, as places among Flood's steps.
 	private static final int[] STEPS_IN_THE_GAMES_ORDER = {6, 2, 4, 0, 5, 3, 7, 1};
+	/**
+	 * Of two rows as quick from a tile the one with the smaller fee is taken, then the one that spends less, since a
+	 * fare of coins has no fee, then the first by name.
+	 */
+	private static final Comparator<Transport> LEAST_USED_UP = Comparator.comparingInt(Transport::getFee)
+		.thenComparingInt(row -> row.getUsesUp() == null ? 0 : row.getUsesUp().stream().mapToInt(Condition.Has::getCount).sum())
+		.thenComparing(Transport::getName);
 	private static final int REGIONS_ACROSS = 256;
 	private static final int TILES_ACROSS = REGIONS_ACROSS * 64;
 	private static final int PLANES = 4;
@@ -133,18 +141,10 @@ public final class WalkCosts
 
 	private Optional<Hop> rowOnFrom(WorldPoint tile)
 	{
-		for (OpenRows.Link row : rowsByStart.linksAt(Flood.packed(tile.getX(), tile.getY(), tile.getPlane())))
-		{
-			for (int packedLanding : row.getOtherEndTiles())
-			{
-				WorldPoint landing = Flood.unpacked(packedLanding);
-				if (from(landing) != NOT_REACHED && from(landing) == from(tile) - row.getHalfTicks())
-				{
-					return Optional.of(new Hop(row, landing));
-				}
-			}
-		}
-		return Optional.empty();
+		return Arrays.stream(rowsByStart.linksAt(Flood.packed(tile.getX(), tile.getY(), tile.getPlane())))
+			.flatMap(row -> Arrays.stream(row.getOtherEndTiles()).mapToObj(landing -> new Hop(row, Flood.unpacked(landing))))
+			.filter(hop -> from(hop.getTo()) != NOT_REACHED && from(hop.getTo()) == from(tile) - hop.getRow().getHalfTicks())
+			.min(Comparator.comparing(hop -> hop.getRow().getRow(), LEAST_USED_UP));
 	}
 
 	/**

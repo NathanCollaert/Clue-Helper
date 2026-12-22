@@ -166,6 +166,33 @@ public class EvaluatorTest
 		return new Area(List.of(new Area.Rectangle(x - 1, y - 1, x + 1, y + 1, 0)));
 	}
 
+	@org.junit.Test
+	public void aTileHasTheWildernessLevelTheGameCountsAndNoneInAPlaceLeftOut()
+	{
+		int[][] tilesWithTheirLevel = {
+			// The ditch, the first levels, and the edges to the west, the east and the north.
+			{3100, 3524, 0, 0}, {3100, 3525, 0, 1}, {3100, 3527, 0, 1}, {3100, 3528, 0, 2}, {2943, 3600, 0, 0}, {2944, 3600, 0, 11},
+			{3391, 3600, 0, 11}, {3392, 3600, 0, 0}, {3100, 3967, 0, 56}, {3100, 3968, 0, 0},
+			// The Ferox Enclave: the corners of its five rectangles, a floor up, and the tiles beside it.
+			{3123, 3622, 0, 0}, {3124, 3631, 0, 0}, {3125, 3617, 0, 0}, {3140, 3639, 0, 0}, {3138, 3636, 0, 0}, {3155, 3645, 0, 0},
+			{3141, 3625, 0, 0}, {3154, 3635, 0, 0}, {3141, 3619, 0, 0}, {3147, 3624, 0, 0}, {3135, 3629, 1, 0},
+			{3122, 3625, 0, 14}, {3135, 3616, 0, 13}, {3135, 3640, 0, 16}, {3156, 3640, 0, 16},
+			// North of the Black Knights' Fortress: the corners of its four, and the tiles beside them.
+			{2997, 3525, 0, 0}, {3030, 3533, 0, 0}, {3005, 3534, 0, 0}, {3025, 3543, 0, 0}, {3000, 3534, 0, 0}, {3004, 3538, 0, 0},
+			{3031, 3525, 0, 0}, {3032, 3526, 0, 0}, {2996, 3526, 0, 1}, {3033, 3526, 0, 1}, {3026, 3540, 0, 3}, {3010, 3544, 0, 4},
+			// Underground: Edgeville's dungeon, the Revenant Caves, and the tiles beside the two rectangles left out.
+			{3132, 9917, 0, 0}, {3132, 9918, 0, 1}, {3120, 9960, 0, 6}, {3200, 10060, 0, 18}, {3072, 9950, 0, 4}, {3135, 9950, 0, 4},
+			{2944, 9984, 0, 9}, {3300, 10048, 0, 17},
+			// Their corners, and in them the passageway under Falador, the Enclave's dungeon and the Slayer Tower's basement.
+			{2944, 9918, 0, 0}, {3071, 9983, 0, 0}, {3136, 9918, 0, 0}, {3461, 10047, 0, 0},
+			{3065, 9951, 0, 0}, {3158, 10027, 0, 0}, {3412, 9932, 3, 0}};
+
+		for (int[] tile : tilesWithTheirLevel)
+		{
+			assertEquals("at " + tile[0] + " " + tile[1] + " " + tile[2], tile[3], evaluator.wildernessLevelOf(new WorldPoint(tile[0], tile[1], tile[2])));
+		}
+	}
+
 	private static Condition level(Skill skill, int atLeast, boolean boosted)
 	{
 		return Condition.builder().level(new Condition.Level(skill, atLeast, boosted)).build();

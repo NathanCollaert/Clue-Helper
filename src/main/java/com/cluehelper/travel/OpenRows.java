@@ -5,6 +5,8 @@ import java.util.*;
 import java.util.function.*;
 import java.util.stream.*;
 import lombok.*;
+import lombok.experimental.PackagePrivate;
+import net.runelite.api.coords.WorldPoint;
 
 /**
  * The yes or no of every ride and crossing for a player at one moment, with the walk inside the player's house before
@@ -16,6 +18,7 @@ public final class OpenRows
 {
 	private static final Link[] NO_LINKS = {};
 	private static final int HALF_TICKS_A_TICK = 2;
+	private static final Predicate<WorldPoint> NOWHERE = tile -> false;
 
 	/** The rides first, then the crossings. */
 	final List<Transport> rows;
@@ -25,6 +28,7 @@ public final class OpenRows
 
 	/** The yes of each row, by its place among the rows. */
 	@EqualsAndHashCode.Include
+	@With(AccessLevel.PRIVATE)
 	final BitSet open;
 
 	/** The ticks walked inside the house before each row, by its place among the rows. */
@@ -34,6 +38,12 @@ public final class OpenRows
 	/** What a tick of a row costs. A test counts as Shortest Path does: a tick as much as a tile. */
 	@With(AccessLevel.PACKAGE)
 	final int halfTicksATick;
+
+	/** The tiles a flood may not enter. Two of these are equal only with the very same test. */
+	@EqualsAndHashCode.Include
+	@With
+	@PackagePrivate
+	final Predicate<WorldPoint> closedTiles;
 
 	/** Asks about every row once, in the order given, and for each open row its walk inside the house. */
 	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen,
@@ -47,7 +57,7 @@ public final class OpenRows
 			open.set(place, isOpen.test(rows.get(place)));
 			walks[place] = open.get(place) ? walkOf.applyAsInt(rows.get(place)) : 0;
 		}
-		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK);
+		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK, NOWHERE);
 	}
 
 	/** These answers with one row closed. The same answers for a row that is not among them. */
@@ -59,7 +69,7 @@ public final class OpenRows
 		{
 			stillOpen.clear(place);
 		}
-		return new OpenRows(rows, crossingsFrom, stillOpen, walks, halfTicksATick);
+		return withOpen(stillOpen);
 	}
 
 	/** The rows open here that the other answers close. Both are answers about the same rows. */

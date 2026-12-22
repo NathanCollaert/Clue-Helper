@@ -41,7 +41,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.swing.JButton;
@@ -64,9 +63,11 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.EventBus;
@@ -82,6 +83,7 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ColorUtil;
+import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Clue Helper development panel",
@@ -108,7 +110,6 @@ public class DevPanelPlugin extends Plugin
 	private static final String STRIP_PICKER = "Strip";
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final long NANOS_PER_MICRO = 1_000;
-	private static final int DEEPEST_WILDERNESS_LEVEL = 56;
 	private static final String[] SIDEBAR_ICON_ROWS = {
 		"................",
 		"................",
@@ -439,7 +440,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Levels a boost changed", boostedLevelsLine(state));
 		panel.show("Total level", String.valueOf(state.getTotalLevel()));
 		panel.show("Combat level", String.valueOf(state.getCombatLevel()));
-		panel.show("Wilderness level", String.valueOf(wildernessLevel(state)));
+		panel.show("Wilderness level", wildernessLine(state));
 		panel.show("Spellbook", String.valueOf(state.varbit(VarbitID.SPELLBOOK)));
 		panel.show("Quests", state.getFinishedQuests().size() + " finished, "
 			+ state.getStartedQuests().size() + " started");
@@ -575,7 +576,8 @@ public class DevPanelPlugin extends Plugin
 		int levelHere = mainPlugin().getInjector().getInstance(Evaluator.class).wildernessLevelOf(state.getTile());
 		panel.show("Teleports usable", namesOf(usable, use -> use.getTransport().getStart() == null && use.isOnPlayersSpellbook()
 			&& use.getWildernessAtMost() >= levelHere));
-		panel.show("Teleports after a walk out", namesOf(usable, use -> use.getWildernessAtMost() < levelHere));
+		panel.show("Teleports after a walk out", namesOf(usable, use -> use.getTransport().getStart() == null
+			&& use.getWildernessAtMost() < levelHere));
 		panel.show("Teleports on another book", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
 		panel.show("Rides from this tile", namesOf(usable, use -> use.getTransport().getStart() != null
 			&& use.getTransport().getStart().contains(state.getTile())));
@@ -606,14 +608,13 @@ public class DevPanelPlugin extends Plugin
 		return names.size() + ": " + String.join(", ", names);
 	}
 
-	/** The level the evaluator works out for the player's tile, found by asking it level after level. */
-	private int wildernessLevel(PlayerState state)
+	/** The level the evaluator works out for the player's tile, beside what the game says of it. */
+	private String wildernessLine(PlayerState state)
 	{
-		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
-		return IntStream.rangeClosed(0, DEEPEST_WILDERNESS_LEVEL)
-			.filter(level -> evaluator.holds(Condition.builder().place(new Condition.Place(null, level, false)).build(), state))
-			.findFirst()
-			.orElse(DEEPEST_WILDERNESS_LEVEL);
+		Widget counter = client.getWidget(InterfaceID.PvpIcons.WILDERNESSLEVEL);
+		return mainPlugin().getInjector().getInstance(Evaluator.class).wildernessLevelOf(state.getTile()) + " by the formula; the game says "
+			+ (state.varbit(VarbitID.INSIDE_WILDERNESS) == 0 ? "outside" : "inside") + ", and its counter shows "
+			+ (counter == null || counter.isHidden() ? "nothing" : Text.removeTags(counter.getText()));
 	}
 
 	private String whatTheStepsLack(List<Step> stepsOfTheClueInHand, PlayerState state)

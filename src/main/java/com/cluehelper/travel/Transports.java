@@ -20,9 +20,6 @@ public class Transports
 	private static final String CROSSINGS_FILE = "crossings";
 	private static final String BANKS_FILE = "banks";
 	private static final String CHANGES_FILE = "spellbook-changes";
-	/** The Wilderness levels a teleport can ask for, the deepest first. */
-	private static final int[] WILDERNESS_LEVELS = {30, 20, 0};
-	private static final int NOWHERE = -1;
 
 	@Inject
 	BakedFile bakedFile;
@@ -162,19 +159,18 @@ public class Transports
 	}
 
 	/**
-	 * Every transport whose needs hold with what is carried taken as worn, wherever it starts, and every teleport from
-	 * anywhere that fails only because the player stands too deep in the Wilderness. Then, for each spell among them
-	 * that is of another spellbook than the player's, the teleport that changes to its spellbook first, by every change
-	 * that is allowed and whose needs hold: each change is judged once, and such a teleport never as a row. None until
-	 * the catalog is loaded.
+	 * Every transport whose needs hold with what is carried taken as worn, wherever it starts and however deep in the
+	 * Wilderness the player stands. Then, for each spell among them that is of another spellbook than the player's, the
+	 * teleport that changes to its spellbook first, by every change that is allowed and whose needs hold: each change is
+	 * judged once, and such a teleport never as a row. None until the catalog is loaded.
 	 */
 	public List<Usable> usable(PlayerState player, SpellbookChanges allowed)
 	{
-		PlayerState wearing = player.withCarriedWorn();
+		PlayerState wearing = evaluator.outsideTheWilderness(player.withCarriedWorn());
 		List<Usable> usable = all.stream()
+			.filter(transport -> holdsFor(transport, wearing))
 			.map(transport -> new Usable(transport, isOnPlayersSpellbook(transport, player),
-				deepestWildernessOf(transport, wearing), evaluator.wildernessLevelOf(transport.getLanding().aTile()), false))
-			.filter(row -> row.getWildernessAtMost() != NOWHERE)
+				deepestWildernessOf(transport), evaluator.wildernessLevelOf(transport.getLanding().aTile()), false))
 			.collect(Collectors.toList());
 		List<SpellbookChange> open = changes.stream()
 			.filter(change -> isAllowed(change, allowed) && holds(change.getNeeds(), wearing))
@@ -233,21 +229,16 @@ public class Transports
 				.flatMap(Transports::leavesOf);
 	}
 
-	/**
-	 * The player's own Wilderness level where the transport's needs hold there. Else, for a teleport from anywhere,
-	 * the deepest shallower level they hold at. {@link #NOWHERE} where they hold at none.
-	 */
-	private int deepestWildernessOf(Transport transport, PlayerState player)
+	/** The deepest level a transport's needs allow. Every teleport from anywhere asks one; 0 for a ride, which is taken where it starts. */
+	private static int deepestWildernessOf(Transport transport)
 	{
-		int levelHere = evaluator.wildernessLevelOf(player.getTile());
-		if (holdsFor(transport, player))
-		{
-			return levelHere;
-		}
-		return transport.getStart() != null ? NOWHERE : IntStream.of(WILDERNESS_LEVELS)
-			.filter(level -> level < levelHere && holdsFor(transport, evaluator.atWildernessLevel(player, level)))
-			.findFirst()
-			.orElse(NOWHERE);
+		return Stream.ofNullable(transport.getNeeds())
+			.flatMap(Transports::leavesOf)
+			.map(Condition::getPlace)
+			.filter(place -> place != null && place.getWildernessAtMost() != null)
+			.mapToInt(Condition.Place::getWildernessAtMost)
+			.min()
+			.orElse(0);
 	}
 
 	private boolean holdsFor(Transport transport, PlayerState player)
@@ -283,7 +274,7 @@ public class Transports
 		 * for a spell cast after a spellbook change, which is that change.
 		 */
 		boolean onPlayersSpellbook;
-		/** The deepest Wilderness level it can be used at: the player's own level, or a shallower one to walk to first. */
+		/** The deepest Wilderness level it can be used at, wherever the player stands. */
 		int wildernessAtMost;
 		/** The Wilderness level of where it lands: what a move after it has to work at. */
 		int landsAtWilderness;

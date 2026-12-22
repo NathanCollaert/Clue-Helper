@@ -42,9 +42,27 @@ public interface ClueHelperConfig extends Config
 		return SpellbookChanges.ALL;
 	}
 
+	// Not "avoidWilderness": the plugin's first version kept its own setting under that key in this group.
+	@ConfigItem(
+		keyName = "avoidTheWilderness",
+		name = "Avoid Wilderness",
+		description = "Never: a route goes through the Wilderness where that is quicker."
+			+ " Avoid: only where the step is there or nothing else reaches it. Always: a step in the Wilderness,"
+			+ " or one reached only through it, gets a warning in place of a route."
+	)
+	default AvoidWilderness avoidWilderness()
+	{
+		return AvoidWilderness.NEVER;
+	}
+
 	enum SaveConsumables
 	{
 		OFF, FLAT_FEE, SCARCITY
+	}
+
+	enum AvoidWilderness
+	{
+		NEVER, AVOID, ALWAYS
 	}
 
 	enum SpellbookChanges

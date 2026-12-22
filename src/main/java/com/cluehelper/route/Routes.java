@@ -86,6 +86,16 @@ public class Routes
 	/** The places still to go to when the bank's screen last closed: a stop held for them counts as made. Null until one closes. */
 	List<Area> placesWhenABankWasLeft;
 
+	/** The one test of a closed tile: the floods kept are told apart by it. */
+	final Predicate<WorldPoint> inTheWilderness = tile -> evaluator.wildernessLevelOf(tile) > 0;
+
+	/**
+	 * The last question that nothing answered with the Wilderness closed. That holds at every tile walked to outside it,
+	 * so it is not searched for again there: the floods of both searches are more than are kept. Null where the last
+	 * search found a way round, or needed none. For the search alone.
+	 */
+	volatile Question withNoWayRound;
+
 	@Getter
 	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
 
@@ -172,7 +182,7 @@ public class Routes
 
 	/**
 	 * The rows and teleports are judged again only for a player who changed in something a condition can ask, or for
-	 * another step. No row asks a place but by its Wilderness level, so a step within one level keeps the judging.
+	 * another step. No row asks a place but by its Wilderness level, which is no part of the judging, so a walk keeps it.
 	 * Visible in the package for the tests.
 	 *
 	 * @param places    the place of each part still to do, the step's own last
@@ -180,14 +190,15 @@ public class Routes
 	 */
 	Question questionOf(List<Area> places, Condition stepNeeds, PlayerState player)
 	{
-		PlayerState asJudged = evaluator.atWildernessLevel(player, evaluator.wildernessLevelOf(player.getTile()));
+		PlayerState asJudged = evaluator.outsideTheWilderness(player);
 		Settings settings = new Settings(usesTheBank(player), config.allowedSpellbookChanges(), places.size() > 1);
 		if (!isJudgedFor(asJudged, player, stepNeeds, settings))
 		{
 			judged = judge(player, asJudged, stepNeeds, settings);
 		}
 		Question read = new Question(places, player.getTile(), judged.getNow(), judged.getAfterTheBank(),
-			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages(), transports.usesTakenByVar(player)), config.saveConsumables());
+			new Supplies(player, judged.getPlayerAfterTheBank(), judged.getStorages(), transports.usesTakenByVar(player)),
+			config.saveConsumables(), config.avoidWilderness());
 		for (Transport row : refused)
 		{
 			read = read.without(row);
@@ -212,15 +223,8 @@ public class Routes
 			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of());
 		}
 		List<Bank> banks = transports.openBanks(player);
-		// One judging serves every bank: what works at the deepest of them works at the others.
-		int deepestBank = banks.stream()
-			.flatMap(bank -> bank.getTiles().getRectangles().stream())
-			.flatMap(Area.Rectangle::tiles)
-			.mapToInt(evaluator::wildernessLevelOf)
-			.max()
-			.orElse(0);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
-		PlayerState afterTheBank = evaluator.atWildernessLevel(player.carryingAll(storages.values()), deepestBank);
+		PlayerState afterTheBank = evaluator.outsideTheWilderness(player.carryingAll(storages.values()));
 		CanUse then = canUse(afterTheBank, settings);
 		// A row was judged with what is carried taken as worn, so what it lacks is looked for the same way.
 		PlayerState wearing = player.withCarriedWorn();
@@ -232,7 +236,7 @@ public class Routes
 	}
 
 	/**
-	 * The last judging holds for a player at its Wilderness level, at the same step, whose levels and vars give every
+	 * The last judging holds for a player wherever they stand, at the same step, whose levels and vars give every
 	 * leaf that reads one the same verdict, and while the settings are as they were.
 	 */
 	private boolean isJudgedFor(PlayerState asJudged, PlayerState player, Condition stepNeeds, Settings settings)
@@ -324,7 +328,8 @@ public class Routes
 		{
 			return Why.ROWS_CHANGED;
 		}
-		if (!now.getNow().equals(asked.getNow()) || now.getSaving() != asked.getSaving())
+		if (!now.getNow().equals(asked.getNow()) || now.getSaving() != asked.getSaving()
+			|| now.getAvoiding() != asked.getAvoiding())
 		{
 			return Why.TELEPORTS_CHANGED;
 		}
@@ -509,6 +514,51 @@ public class Routes
 	}
 
 	/**
+	 * The route as the setting "Avoid Wilderness" lets it go. A way round is searched for first, and the search with
+	 * the Wilderness open is made only where there is none: to go through it, or to say that nothing else reaches. A
+	 * player who stands in the Wilderness is searched for as without the setting.
+	 *
+	 * @param followed what the player follows of the route they hold; null where none is held
+	 */
+	Answer answerTo(Question asked, RouteSearch.Followed followed)
+	{
+		boolean guidesThroughIt = asked.getAvoiding() != ClueHelperConfig.AvoidWilderness.ALWAYS;
+		boolean isAPlaceInside = asked.getPlaces().stream()
+			.anyMatch(place -> place.getRectangles().stream().flatMap(Area.Rectangle::tiles).allMatch(inTheWilderness));
+		if (asked.getAvoiding() == ClueHelperConfig.AvoidWilderness.NEVER || inTheWilderness.test(asked.getTile())
+			|| isAPlaceInside && guidesThroughIt)
+		{
+			withNoWayRound = null;
+			return searchFor(asked, followed);
+		}
+		if (isAPlaceInside)
+		{
+			return new Answer(null, NoRoute.IN_THE_WILDERNESS);
+		}
+		if (!asked.isTheSameButForTheTile(withNoWayRound))
+		{
+			Answer round = searchFor(asked.withClosedTiles(inTheWilderness), followed);
+			withNoWayRound = round.getWhyNone() == NoRoute.NOTHING_REACHES ? asked : null;
+			if (round.getRoute() != null || round.getWhyNone() == NoRoute.MAP_NOT_READ)
+			{
+				return round;
+			}
+		}
+		Answer through = searchFor(asked, followed);
+		return through.getRoute() == null || guidesThroughIt ? through : new Answer(null, NoRoute.ONLY_THROUGH_THE_WILDERNESS);
+	}
+
+	/** The deepest Wilderness level a route enters, 0 where it stays outside. */
+	public int wildernessLevelOf(Route route)
+	{
+		return route.getStretches().stream()
+			.flatMap(stretch -> stretch.getTiles().stream())
+			.mapToInt(evaluator::wildernessLevelOf)
+			.max()
+			.orElse(0);
+	}
+
+	/**
 	 * Floods, searches, and counts what the route spends against what the player has. A step in parts is flooded from its
 	 * last place back and searched part by part, and one whole route over their places is ranked, paid and given. The answer is the route without a stop, or
 	 * the one through a bank where that ranks better, or where the step's own items force it. A route that cannot be
@@ -518,7 +568,7 @@ public class Routes
 	 *
 	 * @param followed what the player follows of the route they hold; null where none is held
 	 */
-	Answer answerTo(Question asked, RouteSearch.Followed followed)
+	private Answer searchFor(Question asked, RouteSearch.Followed followed)
 	{
 		ToIntFunction<Transport> feeOf = row -> asked.getSupplies().feeOf(row, asked.getSaving());
 		ToIntFunction<Transport> feeAfterTheStop = row -> asked.getSupplies().afterTheStop().feeOf(row, asked.getSaving());
@@ -652,6 +702,20 @@ public class Routes
 		AfterTheBank afterTheBank;
 		Supplies supplies;
 		ClueHelperConfig.SaveConsumables saving;
+		ClueHelperConfig.AvoidWilderness avoiding;
+
+		boolean isTheSameButForTheTile(Question other)
+		{
+			return other != null && places.equals(other.places) && now.equals(other.now)
+				&& Objects.equals(afterTheBank, other.afterTheBank);
+		}
+
+		/** The same question where no walk, ride or teleport may enter some tiles. */
+		Question withClosedTiles(Predicate<WorldPoint> closed)
+		{
+			return withNow(now.withClosedTiles(closed)).withAfterTheBank(
+				afterTheBank == null ? null : afterTheBank.withCanUse(afterTheBank.canUse.withClosedTiles(closed)));
+		}
 
 		/** The same question for a player who cannot use one row, with or without the bank: a teleport, a ride or a crossing. */
 		Question without(Transport row)
@@ -694,6 +758,11 @@ public class Routes
 		 */
 		CanUse toAPart;
 
+		CanUse withClosedTiles(Predicate<WorldPoint> closed)
+		{
+			return new CanUse(teleports, toPutOn, rows.withClosedTiles(closed), toAPart == null ? null : toAPart.withClosedTiles(closed));
+		}
+
 		CanUse without(Transport row)
 		{
 			List<Transports.Usable> otherTeleports = teleports.stream()
@@ -707,6 +776,7 @@ public class Routes
 	@Value
 	static class AfterTheBank
 	{
+		@With
 		CanUse canUse;
 		/** The banks the player can open as they stand. */
 		List<Bank> banks;
@@ -754,7 +824,7 @@ public class Routes
 	@Value
 	static class Judged
 	{
-		/** At its own Wilderness level, so another tile at that level is the same player. */
+		/** Outside the Wilderness, so another tile is the same player. */
 		PlayerState player;
 		/** Of the catalog's conditions and the step's needs, those that read a level or a var, which the player's equality leaves out. */
 		List<Condition> leavesReadingANumber;
@@ -765,7 +835,7 @@ public class Routes
 		CanUse now;
 		/** Null where the bank is not used, and so is the player after it. */
 		AfterTheBank afterTheBank;
-		/** The player with everything owned carried, at the Wilderness level of the deepest open bank. */
+		/** The player with everything owned carried, outside the Wilderness as every bank is. */
 		PlayerState playerAfterTheBank;
 		/** What can be taken out at a bank, the bank first. Empty where the bank is not used. */
 		Map<Remembered.Storage, Remembered.Seen> storages;
@@ -816,6 +886,10 @@ public class Routes
 		HOUSE_NOT_SEEN,
 		MAP_NOT_READ,
 		NOTHING_REACHES,
+		/** Avoid Wilderness is on Always, and a place still to go to lies in the Wilderness alone. */
+		IN_THE_WILDERNESS,
+		/** Avoid Wilderness is on Always, and nothing reaches the step but through the Wilderness. */
+		ONLY_THROUGH_THE_WILDERNESS,
 		/** Every route found spends more of something than the player has. */
 		CANNOT_BE_PAID
 	}

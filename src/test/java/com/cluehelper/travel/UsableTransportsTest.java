@@ -9,7 +9,9 @@ import com.cluehelper.ClueHelperConfig.SpellbookChanges;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Bank;
 import com.cluehelper.model.Fact;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
@@ -112,17 +114,19 @@ public class UsableTransportsTest
 	}
 
 	@Test
-	public void deepInTheWildernessATeleportIsUsableAtItsLevelAndACarriedStaffIsToPutOn() throws InterruptedException
+	public void whereverThePlayerStandsATeleportIsUsableUpToItsOwnWildernessLevelAndACarriedStaffIsToPutOn() throws InterruptedException
 	{
 		Transports transports = loadedTransports();
-		PlayerState atLevel39 = MadeUpAccount.all().stream()
+		MadeUpAccount mid = MadeUpAccount.all().stream()
 			.filter(account -> account.getName().equals("mid"))
-			.findFirst().orElseThrow()
-			.playerStateAt(new WorldPoint(3200, 3830, 0));
+			.findFirst().orElseThrow();
+		PlayerState atLevel39 = mid.playerStateAt(new WorldPoint(3200, 3830, 0));
 
 		Map<String, Integer> deepestLevelByName = transports.usable(atLevel39, SpellbookChanges.OFF).stream()
 			.filter(usable -> usable.getTransport().getStart() == null)
 			.collect(Collectors.toMap(usable -> usable.getTransport().getName(), Transports.Usable::getWildernessAtMost, Math::max));
+		assertEquals("the same at level 1 as at level 39", transports.usable(atLevel39, SpellbookChanges.OFF),
+			transports.usable(mid.playerStateAt(new WorldPoint(3200, 3525, 0)), SpellbookChanges.OFF));
 		assertEquals("the ring of dueling works from level 20", Integer.valueOf(20), deepestLevelByName.get("Ring of dueling"));
 		assertEquals("nothing the account has works at level 39", List.of(),
 			deepestLevelByName.values().stream().filter(level -> level > 30).collect(Collectors.toList()));
@@ -131,6 +135,18 @@ public class UsableTransportsTest
 		List<Transport> rings = toPutOn.keySet().stream().filter(row -> row.getName().equals("Fairy ring")).collect(Collectors.toList());
 		assertEquals("every fairy ring asks the staff the account carries", false, rings.isEmpty());
 		assertEquals(List.of(ItemID.DRAMEN_STAFF), toPutOn.get(rings.get(0)));
+	}
+
+	@Test
+	public void noBankLiesInTheWilderness() throws InterruptedException
+	{
+		Evaluator evaluator = new Evaluator();
+		List<String> inside = loadedTransports().openBanks(playerOf("maxed")).stream()
+			.filter(bank -> bank.getTiles().getRectangles().stream().flatMap(Area.Rectangle::tiles).anyMatch(tile -> evaluator.wildernessLevelOf(tile) > 0))
+			.map(Bank::getName)
+			.collect(Collectors.toList());
+
+		assertEquals("a route stops at one as a player who stands outside", List.of(), inside);
 	}
 
 	@Test

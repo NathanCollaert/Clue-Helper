@@ -238,7 +238,8 @@ class RouteLines
 		List<Transport> teleportsBefore = shown == null || shown.getRoute() == null ? null : teleportsOf(shown.getRoute());
 		List<Transport> teleports = route == null ? null : teleportsOf(route);
 		shown = answer;
-		String words = route == null ? "none: " + answer.getWhyNone() : inWords(route);
+		String words = route == null ? "none: " + answer.getWhyNone()
+			: inWords(route) + "; the deepest Wilderness level is " + mainPlugin.getInstance(Routes.class).wildernessLevelOf(route);
 		show.accept("Route", words);
 		show.accept("Route uses up", route == null ? "nothing" : mainPlugin.getInstance(PlayerReader.class).state()
 			.map(player -> usedUpInWords(route, new Supplies(player, null, Map.of(), mainPlugin.getInstance(Transports.class).usesTakenByVar(player))))
@@ -442,7 +443,7 @@ class RouteLines
 				+ (System.nanoTime() - asked) / NANOS_PER_MILLI + " ms");
 			List<RouteSearch.FirstMove> ranked = costs.map(reached -> RouteSearch.firstMoves(start, reached, feeOf)).orElse(List.of());
 			show.accept("Route's rank", "Save consumables is " + saving + "; Use the bank is " + (config.useTheBank() ? "on" : "off")
-				+ "; Spellbook changes is " + config.allowedSpellbookChanges() + (ranked.isEmpty() ? "" : "; best before anything is counted: "
+				+ "; Spellbook changes is " + config.allowedSpellbookChanges() + "; Avoid Wilderness is " + config.avoidWilderness() + (ranked.isEmpty() ? "" : "; best before anything is counted: "
 				+ inWords(ranked.get(0))));
 			if (teleportsBefore != null && !ranked.isEmpty())
 			{
