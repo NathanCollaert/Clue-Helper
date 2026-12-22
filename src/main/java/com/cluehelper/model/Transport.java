@@ -20,6 +20,12 @@ public class Transport
 	Condition needs;
 	/** The book a spell is cast from. Null for what is no spell: a route may change book for a spell. */
 	Spellbook spellbook;
+	/**
+	 * From the entry portal of the player's house to the piece a row starts at, before its first click: a marked
+	 * default, which the walk measured in the player's own house replaces. 0 for a row that does not start in the house,
+	 * and for the exit portal, where every walk begins.
+	 */
+	int walkInsideTheHouse;
 	/** From the first click to the click that commits: a menu, a list, a dialled code. */
 	int ticksBefore;
 	/** From the click that commits until the player can act at the landing. */

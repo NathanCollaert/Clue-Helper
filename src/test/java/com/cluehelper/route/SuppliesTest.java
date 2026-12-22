@@ -108,12 +108,12 @@ public class SuppliesTest
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Condition aLawRuneCarried = Condition.builder().has(aLawRune).build();
 		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(100), null, aLawRuneCarried, Transport.Spellbook.STANDARD,
-			0, 1, List.of(aLawRune), null, FEE_OF_JEWELLERY);
-		Transport swapThenSpell = new SpellbookChange("Swap", Transport.Spellbook.STANDARD, null, aLawRuneCarried, 4, List.of(aLawRune), null, 0, true)
+			0, 0, 1, List.of(aLawRune), null, FEE_OF_JEWELLERY);
+		Transport swapThenSpell = new SpellbookChange("Swap", Transport.Spellbook.STANDARD, null, aLawRuneCarried, 0, 4, List.of(aLawRune), null, 0, true)
 			.before(spell);
 		Condition.Var fewerThanFiveChanges = new Condition.Var(false, VarbitID.SB_SWAP_CHECK, Condition.Var.Test.BELOW, 5);
 		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.STANDARD, null, Condition.builder().var(fewerThanFiveChanges).build(),
-			3, null, new Transport.Charge(null, null, fewerThanFiveChanges), 0, false).before(spell);
+			0, 3, null, new Transport.Charge(null, null, fewerThanFiveChanges), 0, false).before(spell);
 		Supplies withFourChangesUsed = new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
 			.carried(Map.of(ItemID.LAWRUNE, 2))
 			.varbits(id ->
@@ -167,6 +167,6 @@ public class SuppliesTest
 
 	private static Transport teleport(String name, List<Condition.Has> usesUp, Transport.Charge charge)
 	{
-		return new Transport(name, null, null, FloodWithRowsTest.tile(100), null, null, null, 0, 1, usesUp, charge, FEE_OF_JEWELLERY);
+		return new Transport(name, null, null, FloodWithRowsTest.tile(100), null, null, null, 0, 0, 1, usesUp, charge, FEE_OF_JEWELLERY);
 	}
 }

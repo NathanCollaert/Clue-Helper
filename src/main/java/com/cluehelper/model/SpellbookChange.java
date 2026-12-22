@@ -15,6 +15,8 @@ public class SpellbookChange
 	Area start;
 	/** Everything the change asks, with what its spellbook asks of the player. */
 	Condition needs;
+	/** As a transport's: a change in the player's house is made at a piece of it. */
+	int walkInsideTheHouse;
 	/** From the first click until a spell of the new spellbook is taken. */
 	int ticks;
 	/** The items it spends, each with its count. Null for none. */
@@ -38,7 +40,7 @@ public class SpellbookChange
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
 		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), start, spell.getLanding(), null,
-			Condition.builder().all(List.of(needs, spell.getNeeds())).build(), null, ticks + spell.getTicksBefore(), spell.getTicks(),
-			spent.isEmpty() ? null : spent, charge, fee + spell.getFee());
+			Condition.builder().all(List.of(needs, spell.getNeeds())).build(), null, walkInsideTheHouse, ticks + spell.getTicksBefore(),
+			spell.getTicks(), spent.isEmpty() ? null : spent, charge, fee + spell.getFee());
 	}
 }

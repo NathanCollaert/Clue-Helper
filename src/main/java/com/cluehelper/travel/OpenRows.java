@@ -7,8 +7,8 @@ import java.util.stream.*;
 import lombok.*;
 
 /**
- * The yes or no of every ride and crossing for a player at one moment: what a flood follows besides the map. Two of
- * these are equal when every row has the same answer.
+ * The yes or no of every ride and crossing for a player at one moment, with the walk inside the player's house before
+ * each: what a flood follows besides the map. Two of these are equal when every row has the same answer and walk.
  */
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
@@ -27,20 +27,27 @@ public final class OpenRows
 	@EqualsAndHashCode.Include
 	final BitSet open;
 
+	/** The ticks walked inside the house before each row, by its place among the rows. */
+	@EqualsAndHashCode.Include
+	final int[] walks;
+
 	/** What a tick of a row costs. A test counts as Shortest Path does: a tick as much as a tile. */
 	@With(AccessLevel.PACKAGE)
 	final int halfTicksATick;
 
-	/** Asks about every row once, in the order given. */
-	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen)
+	/** Asks about every row once, in the order given, and for each open row its walk inside the house. */
+	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen,
+		ToIntFunction<Transport> walkOf)
 	{
 		List<Transport> rows = Stream.concat(rides.stream(), crossings.stream()).collect(Collectors.toList());
 		BitSet open = new BitSet();
+		int[] walks = new int[rows.size()];
 		for (int place = 0; place < rows.size(); place++)
 		{
 			open.set(place, isOpen.test(rows.get(place)));
+			walks[place] = open.get(place) ? walkOf.applyAsInt(rows.get(place)) : 0;
 		}
-		return new OpenRows(rows, rides.size(), open, HALF_TICKS_A_TICK);
+		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK);
 	}
 
 	/** These answers with one row closed. The same answers for a row that is not among them. */
@@ -52,7 +59,7 @@ public final class OpenRows
 		{
 			stillOpen.clear(place);
 		}
-		return new OpenRows(rows, crossingsFrom, stillOpen, halfTicksATick);
+		return new OpenRows(rows, crossingsFrom, stillOpen, walks, halfTicksATick);
 	}
 
 	/** The rows open here that the other answers close. Both are answers about the same rows. */
@@ -95,36 +102,37 @@ public final class OpenRows
 	private List<Link> links()
 	{
 		List<Link> links = new ArrayList<>();
-		Map<String, List<Transport>> stopsByNetwork = new HashMap<>();
+		Map<String, List<Integer>> stopsByNetwork = new HashMap<>();
 		for (int place = open.nextSetBit(0); place >= 0; place = open.nextSetBit(place + 1))
 		{
-			Transport row = rows.get(place);
-			if (row.getNetwork() == null)
+			String network = rows.get(place).getNetwork();
+			if (network == null)
 			{
-				links.add(link(row, row, place >= crossingsFrom));
+				links.add(link(rows.get(place), place, place >= crossingsFrom));
 			}
 			else
 			{
-				stopsByNetwork.computeIfAbsent(row.getNetwork(), network -> new ArrayList<>()).add(row);
+				stopsByNetwork.computeIfAbsent(network, stops -> new ArrayList<>()).add(place);
 			}
 		}
-		for (List<Transport> stops : stopsByNetwork.values())
+		for (List<Integer> stops : stopsByNetwork.values())
 		{
-			for (Transport landedOn : stops)
+			for (int landedOn : stops)
 			{
 				// A stop is reached from where every other stop of its network is boarded, and never from itself.
 				stops.stream()
 					.filter(boarded -> boarded != landedOn)
-					.forEach(boarded -> links.add(link(landedOn, boarded, false)));
+					.forEach(boarded -> links.add(link(rows.get(landedOn), boarded, false)));
 			}
 		}
 		return links;
 	}
 
-	private Link link(Transport row, Transport boarded, boolean isCrossing)
+	/** A row's own time, after the walk to where it is boarded: for a stop of a network, the stop boarded at. */
+	private Link link(Transport row, int boardedAt, boolean isCrossing)
 	{
-		int halfTicks = halfTicksATick * (row.getTicksBefore() + row.getTicks());
-		return new Link(row, tilesOf(boarded.getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
+		int halfTicks = halfTicksATick * (walks[boardedAt] + row.getTicksBefore() + row.getTicks());
+		return new Link(row, tilesOf(rows.get(boardedAt).getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
 	}
 
 	private static int[] tilesOf(Area area)

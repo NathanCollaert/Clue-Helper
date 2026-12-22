@@ -33,6 +33,12 @@ public class Fact
 	/** A house piece: the objects that show it in the scene, in every form. */
 	List<Integer> objects;
 
+	/** The name the walk from the house's entry portal to one of its pieces is remembered by. */
+	public static String walkTo(String piece)
+	{
+		return "walk to " + piece;
+	}
+
 	/** A key of another plugin's saved settings that holds a count. */
 	@Value
 	public static class SavedCount

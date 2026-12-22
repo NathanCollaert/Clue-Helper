@@ -499,10 +499,16 @@ public class DevPanelPlugin extends Plugin
 		}
 		List<String> has = learned.stream()
 			.filter(piece -> state.getRemembered().get(piece.getName()).getValue() > 0)
-			.map(piece -> piece.getName() + " (" + (state.getMinuteNow()
+			.map(piece -> piece.getName() + " (" + walkLine(state, piece) + (state.getMinuteNow()
 				- state.getRemembered().get(piece.getName()).getMinuteLastSeen()) + " min ago)")
 			.collect(Collectors.toList());
 		return "has " + has.size() + " of " + learned.size() + ": " + String.join(", ", has);
+	}
+
+	private static String walkLine(PlayerState state, Fact piece)
+	{
+		Remembered.Value walk = state.getRemembered().get(Fact.walkTo(piece.getName()));
+		return walk == null ? "no walk, " : "walk " + walk.getValue() + " ticks, ";
 	}
 
 	/** When each storage was last sent, how many kinds it holds, and those of them a baked row or step names. */

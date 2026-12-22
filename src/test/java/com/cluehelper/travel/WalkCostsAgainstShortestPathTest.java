@@ -76,7 +76,8 @@ public class WalkCostsAgainstShortestPathTest
 		{
 			PlayerState player = account.playerState();
 			rowsByAccount.put(account.getName(), OpenRows
-				.of(rides, crossings, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player))
+				.of(rides, crossings, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player),
+					row -> row.getWalkInsideTheHouse())
 				.withHalfTicksATick(1));
 		}
 		Set<String> found = new TreeSet<>();
@@ -157,7 +158,7 @@ public class WalkCostsAgainstShortestPathTest
 	private static Transport withTicks(Transport row, int ticks)
 	{
 		return new Transport(row.getName(), row.getDestination(), row.getStart(), row.getLanding(), row.getNetwork(),
-			row.getNeeds(), row.getSpellbook(), 0, ticks, row.getUsesUp(), row.getCharge(), row.getFee());
+			row.getNeeds(), row.getSpellbook(), 0, 0, ticks, row.getUsesUp(), row.getCharge(), row.getFee());
 	}
 
 	/**

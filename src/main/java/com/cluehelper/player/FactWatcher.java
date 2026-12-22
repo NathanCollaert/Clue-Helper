@@ -13,7 +13,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.*;
@@ -52,6 +52,8 @@ public class FactWatcher
 	// From the click on a way in until the last look around: the way in takes some ticks, and the house's objects come
 	// in over the first ticks inside.
 	private static final int TICKS_TO_LOOK_AROUND_THE_HOUSE = 25;
+	// As the flood counts a step: half a tick.
+	private static final int TILES_RUN_A_TICK = 2;
 
 	@Inject
 	Client client;
@@ -211,27 +213,85 @@ public class FactWatcher
 		facts.forEach(this::takeTheCountOfAnotherPlugin);
 	}
 
-	/** Each tick inside, the house as it stands then: a later look sees the objects that came in since. */
+	/**
+	 * Each tick inside, the house as it stands then, and the walk from its exit portal to each piece: a later look sees
+	 * the objects that came in since.
+	 */
 	private void lookAroundTheHouse()
 	{
-		Set<Integer> objects = client.getTopLevelWorldView().isInstance() ? objectsInTheScene() : Set.of();
-		if (!Collections.disjoint(objects, HOUSE_EXITS))
-		{
-			whatTheHouseHas(facts, objects).forEach(this::learn);
-		}
+		Map<Integer, List<WorldPoint>> objects = client.getTopLevelWorldView().isInstance() ? objectsInTheScene() : Map.of();
+		HOUSE_EXITS.stream()
+			.map(objects::get)
+			.filter(Objects::nonNull)
+			.findFirst()
+			.ifPresent(exit ->
+			{
+				whatTheHouseHas(facts, objects.keySet()).forEach(this::learn);
+				walksFrom(stepsFrom(exit), facts, objects)
+					.forEach((piece, ticks) -> learn(Fact.walkTo(piece.getName()), ticks, Remembered.Life.UNTIL_SEEN_AGAIN));
+			});
 	}
 
-	private Set<Integer> objectsInTheScene()
+	/** Each object's id with the tiles it stands on: a large object is on each tile it covers. */
+	private Map<Integer, List<WorldPoint>> objectsInTheScene()
 	{
 		return Stream.of(client.getTopLevelWorldView().getScene().getTiles())
 			.flatMap(Stream::of)
 			.flatMap(Stream::of)
 			.filter(Objects::nonNull)
 			.flatMap(tile -> Stream.concat(Stream.of(tile.getGameObjects()),
-				Stream.of(tile.getWallObject(), tile.getDecorativeObject(), tile.getGroundObject())))
-			.filter(Objects::nonNull)
-			.map(TileObject::getId)
-			.collect(Collectors.toSet());
+					Stream.of(tile.getWallObject(), tile.getDecorativeObject(), tile.getGroundObject()))
+				.filter(Objects::nonNull)
+				.map(object -> Map.entry(object.getId(), tile.getWorldLocation())))
+			.collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+	}
+
+	/**
+	 * The steps from the exit portal to every tile of its floor a player can walk to, one step at a time where the
+	 * scene's collision lets them: walls count, and a closed door blocks.
+	 */
+	private Map<WorldPoint, Integer> stepsFrom(List<WorldPoint> exit)
+	{
+		WorldView scene = client.getTopLevelWorldView();
+		Map<WorldPoint, Integer> steps = new HashMap<>();
+		Queue<WorldPoint> toStepFrom = new ArrayDeque<>(exit);
+		toStepFrom.forEach(tile -> steps.put(tile, 0));
+		while (!toStepFrom.isEmpty())
+		{
+			WorldPoint tile = toStepFrom.poll();
+			for (int dx = -1; dx <= 1; dx++)
+			{
+				for (int dy = -1; dy <= 1; dy++)
+				{
+					WorldPoint next = tile.dx(dx).dy(dy);
+					if (!steps.containsKey(next) && new WorldArea(tile, 1, 1).canTravelInDirection(scene, dx, dy))
+					{
+						steps.put(next, steps.get(tile) + 1);
+						toStepFrom.add(next);
+					}
+				}
+			}
+		}
+		return steps;
+	}
+
+	/**
+	 * Each piece the steps reach: the fewest to a tile beside one of its objects, run, in ticks. A piece on another floor,
+	 * or behind a closed door, has none.
+	 */
+	private static Map<Fact, Integer> walksFrom(Map<WorldPoint, Integer> steps, List<Fact> facts, Map<Integer, List<WorldPoint>> objects)
+	{
+		Map<Fact, Integer> walks = new HashMap<>();
+		for (Fact piece : facts)
+		{
+			piece.getObjects().stream()
+				.flatMap(object -> objects.getOrDefault(object, List.of()).stream())
+				.flatMap(tile -> steps.entrySet().stream().filter(step -> tile.distanceTo(step.getKey()) <= 1))
+				.mapToInt(Map.Entry::getValue)
+				.min()
+				.ifPresent(fewest -> walks.put(piece, (fewest + TILES_RUN_A_TICK - 1) / TILES_RUN_A_TICK));
+		}
+		return walks;
 	}
 
 	/** Every piece a house can have: 1 where one of its objects is among those seen, else 0. */
@@ -306,13 +366,18 @@ public class FactWatcher
 		}
 	}
 
-	// Each learning is saved, so what is known already is not learned again.
 	private void learn(Fact fact, int value)
 	{
-		Remembered.Value known = remembered.values().get(fact.getName());
+		learn(fact.getName(), value, lifeOf(fact.getKind()));
+	}
+
+	// Each learning is saved, so what is known already is not learned again.
+	private void learn(String name, int value, Remembered.Life life)
+	{
+		Remembered.Value known = remembered.values().get(name);
 		if (known == null || known.getValue() != value)
 		{
-			remembered.learn(fact.getName(), value, lifeOf(fact.getKind()));
+			remembered.learn(name, value, life);
 		}
 	}
 

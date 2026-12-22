@@ -48,7 +48,7 @@ public class StepsNoWalkReachesTest
 			.collect(Collectors.toList());
 		List<Transport> crossings = baked.load("crossings", Transport.class);
 		OpenRows rows = OpenRows.of(rides, crossings,
-			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
+			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse());
 		List<Transport> closed = Stream.concat(rides.stream(), crossings.stream())
 			.filter(row -> row.getNeeds() != null && !evaluator.holds(row.getNeeds(), player))
 			.collect(Collectors.toList());

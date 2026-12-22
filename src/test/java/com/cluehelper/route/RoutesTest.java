@@ -184,7 +184,7 @@ public class RoutesTest
 			.carried(Map.of(ItemID.COINS, coins))
 			.build();
 		OpenRows rows = OpenRows.of(List.of(), CROSSINGS,
-			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player));
+			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse());
 		Routes.Question asked = new Routes.Question(FloodWithRowsTest.tile(104), IN_THE_FIRST_ROOM, new Routes.CanUse(List.of(), Map.of(), rows),
 			null, new Supplies(player, null, Map.of(), Map.of()), SaveConsumables.OFF);
 		return namesOf(routes.answerTo(asked, null).getRoute());
@@ -218,8 +218,8 @@ public class RoutesTest
 		Map<Remembered.Storage, Remembered.Seen> storages = Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.COINS, 100, ItemID.SPADE, 1), 0));
 		PlayerState afterTheBank = player.carryingAll(storages.values());
 		Routes.CanUse now = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS,
-			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player)));
-		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true));
+			row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player), row -> row.getWalkInsideTheHouse()));
+		Routes.CanUse then = new Routes.CanUse(List.of(), Map.of(), OpenRows.of(List.of(), CROSSINGS, row -> true, row -> row.getWalkInsideTheHouse()));
 		Routes.Question asked = new Routes.Question(AREA, IN_THE_FIRST_ROOM, now,
 			new Routes.AfterTheBank(then, List.of(bankAt("Bank", 102)), Map.of(), forTheStep), new Supplies(player, afterTheBank, storages, Map.of()), SaveConsumables.OFF);
 		return routes.answerTo(asked, null).getRoute();
@@ -305,8 +305,8 @@ public class RoutesTest
 		Condition.Has aCape = new Condition.Has(List.of(ItemID.SKILLCAPE_MAGIC), null, 1, true, false);
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(107), null, Condition.builder().has(aLawRune).build(),
-			Transport.Spellbook.ANCIENT, 0, 1, List.of(aLawRune), null, 0);
-		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 3, null, null, 0, false)
+			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0);
+		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 0, 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> capeAndRune = Map.of(ItemID.SKILLCAPE_MAGIC, 1, ItemID.LAWRUNE, 1);
 		Bank bank = bankAt("Bank", 101);
@@ -335,9 +335,9 @@ public class RoutesTest
 	{
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, FloodWithRowsTest.tile(108), null, Condition.builder().has(aLawRune).build(),
-			Transport.Spellbook.ANCIENT, 0, 1, List.of(aLawRune), null, 0);
+			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0);
 		Transport altarThenSpell = new SpellbookChange("Altar", Transport.Spellbook.ANCIENT, FloodWithRowsTest.tile(101),
-			Condition.builder().level(new Condition.Level(Skill.MAGIC, 1, false)).build(), 3, null, null, 0, false)
+			Condition.builder().level(new Condition.Level(Skill.MAGIC, 1, false)).build(), 0, 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> aRune = Map.of(ItemID.LAWRUNE, 1);
 		Map<Integer, Condition.Has> toTakeForIt = evaluator.toTake(altarThenSpell.getNeeds(), playerCarrying(NOTHING), playerCarrying(aRune),
@@ -359,8 +359,8 @@ public class RoutesTest
 	private Route routeWithARide(Transport otherWay, Transport ride, boolean rideOpenNow, List<Bank> banks,
 		Map<Transport, Map<Integer, Condition.Has>> toTake, Map<Integer, Integer> carried, Map<Integer, Integer> banked)
 	{
-		OpenRows now = OpenRows.of(List.of(ride), List.of(otherWay), row -> row == otherWay || rideOpenNow);
-		OpenRows then = OpenRows.of(List.of(ride), List.of(otherWay), row -> true);
+		OpenRows now = OpenRows.of(List.of(ride), List.of(otherWay), row -> row == otherWay || rideOpenNow, row -> row.getWalkInsideTheHouse());
+		OpenRows then = OpenRows.of(List.of(ride), List.of(otherWay), row -> true, row -> row.getWalkInsideTheHouse());
 		return routeFrom(100, now, then, List.of(), List.of(), banks, toTake, carried, banked);
 	}
 
@@ -378,7 +378,7 @@ public class RoutesTest
 		Map<Integer, Integer> banked)
 	{
 		List<Transport> crossings = Stream.concat(crossingsOpenNow.stream(), crossingsTheBankOpens.stream()).collect(Collectors.toList());
-		return routeFrom(x, OpenRows.of(List.of(), crossings, crossingsOpenNow::contains), OpenRows.of(List.of(), crossings, row -> true),
+		return routeFrom(x, OpenRows.of(List.of(), crossings, crossingsOpenNow::contains, row -> row.getWalkInsideTheHouse()), OpenRows.of(List.of(), crossings, row -> true, row -> row.getWalkInsideTheHouse()),
 			teleportsNow, teleportsAfterTheBank, banks, toTake, carried, banked);
 	}
 
@@ -409,7 +409,7 @@ public class RoutesTest
 
 	private static Transport teleport(String name, int landsOnX, Transport.Charge charge)
 	{
-		return new Transport(name, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 1, null, charge, 0);
+		return new Transport(name, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 0, 1, null, charge, 0);
 	}
 
 	private static List<String> namesOf(Route route)
@@ -442,6 +442,6 @@ public class RoutesTest
 	private static Transport crossing(String name, int fromX, int toX, int ticks, Condition.Has toll)
 	{
 		return new Transport(name, null, FloodWithRowsTest.tile(fromX), FloodWithRowsTest.tile(toX), null,
-			toll == null ? null : Condition.builder().has(toll).build(), null, 0, ticks, toll == null ? null : List.of(toll), null, 0);
+			toll == null ? null : Condition.builder().has(toll).build(), null, 0, 0, ticks, toll == null ? null : List.of(toll), null, 0);
 	}
 }

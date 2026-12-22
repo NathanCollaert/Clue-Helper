@@ -253,14 +253,17 @@ public final class TheJudge
 
 	/**
 	 * The account's house as the judge reads it from a look around: the objects of every piece the account has learned,
-	 * the destinations its nexus's slots hold, and v2's walk to each piece.
+	 * the destinations its nexus's slots hold, and v2's walk to each piece: the account's own, else the default. An object
+	 * of two pieces, as the spiritual fairy tree, takes the shorter walk.
 	 */
 	private Object houseOf(MadeUpAccount account)
 	{
-		Set<Integer> furniture = FACTS.stream()
+		Map<Integer, Integer> walkTicks = FACTS.stream()
 			.filter(fact -> account.getFacts().getOrDefault(fact.getName(), 0) > 0)
-			.flatMap(fact -> fact.getObjects().stream())
-			.collect(Collectors.toSet());
+			.flatMap(piece -> piece.getObjects().stream().map(object -> Map.entry(object,
+				account.getFacts().getOrDefault(Fact.walkTo(piece.getName()), WALK_INSIDE_THE_HOUSE))))
+			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, Math::min));
+		Set<Integer> furniture = walkTicks.keySet();
 		Set<Integer> nexusKeys = Stream.of(VarbitID.class.getFields())
 			.filter(field -> field.getName().startsWith(NEXUS_SLOT))
 			.map(field -> account.getVarbits().getOrDefault(valueOf(field), 0))
@@ -270,7 +273,7 @@ public final class TheJudge
 		call(house, "furniture", furniture);
 		call(house, "nexusKeys", nexusKeys);
 		call(house, "nexusLines", Map.of());
-		call(house, "walkTicks", furniture.stream().collect(Collectors.toMap(object -> object, object -> WALK_INSIDE_THE_HOUSE)));
+		call(house, "walkTicks", walkTicks);
 		call(house, "source", constant(PLAYER + "HouseState$Source", "SCAN"));
 		return call(house, "build");
 	}

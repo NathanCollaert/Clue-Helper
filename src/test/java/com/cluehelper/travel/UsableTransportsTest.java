@@ -1,22 +1,30 @@
 package com.cluehelper.travel;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import com.cluehelper.ClueHelperConfig.SpellbookChanges;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.TheJudge;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.model.Area;
+import com.cluehelper.model.Fact;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
 import com.google.gson.Gson;
 import com.google.inject.Guice;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -41,6 +49,11 @@ public class UsableTransportsTest
 	private static final String ON_THE_ANCIENT_SPELLBOOK = "maxed, on the Ancient spellbook";
 	private static final String ON_THE_LUNAR_SPELLBOOK = "maxed, on the Lunar spellbook";
 	private static final String ON_THE_ARCEUUS_SPELLBOOK = "maxed, on the Arceuus spellbook";
+	private static final String WITH_A_HOUSE = "maxed, with a house";
+	private static final WorldPoint INSIDE_THE_HOUSE = new WorldPoint(1858, 7051, 0);
+	private static final String OCCULT_ALTAR = "house occult altar";
+	private static final String MAX_CAPE = "house max cape";
+	private static final int WALK_NEVER_MEASURED = 5;
 
 	@Test
 	public void differsFromTheJudgeOnlyWhereThatHasBeenRead() throws Exception
@@ -214,6 +227,62 @@ public class UsableTransportsTest
 	{
 		return transports.usable(player, allowed).stream()
 			.anyMatch(usable -> usable.isOnPlayersSpellbook() && usable.getTransport().getName().equals(name));
+	}
+
+	@Test
+	public void aRideFromTheHouseCountsTheWalkMeasuredToItsPieceElseTheDefault() throws Exception
+	{
+		Transports transports = loadedTransports();
+		CollisionMap map;
+		try (InputStream file = BakedFile.class.getResourceAsStream("collision-map.bin"))
+		{
+			map = CollisionMap.read(file);
+		}
+		Area lassar = new BakedFile(RuneLiteAPI.GSON).load("transports", Transport.class).stream()
+			.filter(spell -> spell.getName().equals("Lassar Teleport"))
+			.findFirst().orElseThrow()
+			.getLanding();
+		OpenRows altarNear = openRows(transports, walksOf(Map.of(OCCULT_ALTAR, 1, MAX_CAPE, 9)));
+		OpenRows capeNear = openRows(transports, walksOf(Map.of(OCCULT_ALTAR, 9, MAX_CAPE, 1)));
+		OpenRows neverMeasured = openRows(transports, walksOf(Map.of()));
+
+		Course byTheAltar = new Flood(map, altarNear).from(INSIDE_THE_HOUSE, lassar::contains).orElseThrow();
+		Course byTheCape = new Flood(map, capeNear).from(INSIDE_THE_HOUSE, lassar::contains).orElseThrow();
+		Course byTheDefault = new Flood(map, neverMeasured).from(INSIDE_THE_HOUSE, lassar::contains).orElseThrow();
+		assertTrue(firstMoveOf(byTheAltar).startsWith("Occult altar"));
+		assertTrue(firstMoveOf(byTheCape).startsWith("Mounted Max cape"));
+		assertEquals(byTheAltar.halfTicks() + 2 * (WALK_NEVER_MEASURED - 1), byTheDefault.halfTicks());
+		// Walks keeps a flood for equal rows: other walks must be other rows.
+		assertNotEquals(altarNear, capeNear);
+	}
+
+	/**
+	 * The account with a house, its nexus left out so a spellbook change in the house is the quickest way out, and with
+	 * these walks in place of its own.
+	 */
+	private static PlayerState walksOf(Map<String, Integer> walkByPiece)
+	{
+		PlayerState withAHouse = playerOf(WITH_A_HOUSE);
+		Map<String, Remembered.Value> remembered = new HashMap<>(withAHouse.getRemembered());
+		remembered.keySet().removeIf(name -> name.startsWith(Fact.walkTo("")));
+		remembered.put("house portal nexus", new Remembered.Value(0, Remembered.Life.UNTIL_SEEN_AGAIN, 0));
+		walkByPiece.forEach((piece, ticks) ->
+			remembered.put(Fact.walkTo(piece), new Remembered.Value(ticks, Remembered.Life.UNTIL_SEEN_AGAIN, 0)));
+		return withAHouse.toBuilder().tile(INSIDE_THE_HOUSE).remembered(remembered).build();
+	}
+
+	private static OpenRows openRows(Transports transports, PlayerState player)
+	{
+		return transports.openRows(player, transports.usable(player, SpellbookChanges.ALL));
+	}
+
+	private static String firstMoveOf(Course course)
+	{
+		return course.getStretches().stream()
+			.map(Course.Stretch::getMove)
+			.filter(Objects::nonNull)
+			.findFirst().orElseThrow()
+			.getName();
 	}
 
 	private static PlayerState playerOf(String account)

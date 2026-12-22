@@ -78,17 +78,17 @@ public class FloodWithRowsTest
 			.findFirst()
 			.orElseThrow();
 		Evaluator evaluator = new Evaluator();
-		return OpenRows.of(RINGS, CROSSINGS, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player.playerState()));
+		return OpenRows.of(RINGS, CROSSINGS, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player.playerState()), row -> row.getWalkInsideTheHouse());
 	}
 
 	private static Transport crossing(String name, int fromX, int toX, Condition needs, int ticks)
 	{
-		return new Transport(name, null, tile(fromX), tile(toX), null, needs, null, 0, ticks, null, null, 0);
+		return new Transport(name, null, tile(fromX), tile(toX), null, needs, null, 0, 0, ticks, null, null, 0);
 	}
 
 	private static Transport ring(int x, Condition needs)
 	{
-		return new Transport("Fairy ring", null, tile(x), tile(x), "fairy rings", needs, null, 1, 2, null, null, 0);
+		return new Transport("Fairy ring", null, tile(x), tile(x), "fairy rings", needs, null, 0, 1, 2, null, null, 0);
 	}
 
 	public static Area tile(int x)

@@ -4,7 +4,7 @@ import com.cluehelper.ClueHelperConfig.SpellbookChanges;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.*;
-import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.*;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.*;
@@ -66,7 +66,7 @@ public class Transports
 			all = bakedFile.load(TRANSPORTS_FILE, Transport.class);
 			crossings = bakedFile.load(CROSSINGS_FILE, Transport.class);
 			rowsAskingWorn = Stream.concat(all.stream(), crossings.stream())
-				.filter(row -> row.getNeeds() != null && wornLeavesOf(row.getNeeds()).findAny().isPresent())
+				.filter(row -> row.getNeeds() != null && leavesOf(row.getNeeds()).anyMatch(leaf -> leaf.getWears() != null))
 				.collect(Collectors.toList());
 			banks = bakedFile.load(BANKS_FILE, Bank.class);
 			changes = bakedFile.load(CHANGES_FILE, SpellbookChange.class);
@@ -86,8 +86,8 @@ public class Transports
 	/**
 	 * Which rides and crossings the player can use, with what is carried taken as worn: see {@link #toPutOn}. A ride is
 	 * open where {@link #usable} gave it for the same player, so a spell after a change at a place is open as its two
-	 * parts are; each crossing is judged once. Asked on the client thread, where a var is read; the flood that follows
-	 * them asks no condition.
+	 * parts are; each crossing is judged once. Each open row from the player's house comes with its walk there. Asked on
+	 * the client thread, where a var is read; the flood that follows them asks no condition.
 	 */
 	public OpenRows openRows(PlayerState player, List<Usable> usable)
 	{
@@ -96,7 +96,27 @@ public class Transports
 		Set<Transport> open = Collections.newSetFromMap(new IdentityHashMap<>());
 		usable.stream().map(Usable::getTransport).filter(transport -> transport.getStart() != null).forEach(open::add);
 		crossings.stream().filter(crossing -> holdsFor(crossing, wearing)).forEach(open::add);
-		return OpenRows.of(rides, crossings, open::contains);
+		return OpenRows.of(rides, crossings, open::contains, row -> walkInsideTheHouse(row, player.getRemembered()));
+	}
+
+	/**
+	 * For a row with a walk inside the house, the shortest walk remembered to a piece its needs ask and the house has:
+	 * a row may ask any of the jewellery boxes, and one removed keeps its old walk. Else the row's marked default.
+	 */
+	private static int walkInsideTheHouse(Transport row, Map<String, Remembered.Value> remembered)
+	{
+		if (row.getWalkInsideTheHouse() == 0)
+		{
+			return 0;
+		}
+		return leavesOf(row.getNeeds())
+			.map(Condition::getFact)
+			.filter(piece -> piece != null && remembered.containsKey(piece) && remembered.get(piece).getValue() > 0)
+			.map(piece -> remembered.get(Fact.walkTo(piece)))
+			.filter(Objects::nonNull)
+			.mapToInt(Remembered.Value::getValue)
+			.min()
+			.orElse(row.getWalkInsideTheHouse());
 	}
 
 	/**
@@ -187,7 +207,9 @@ public class Transports
 		for (Transport row : rowsAskingWorn)
 		{
 			List<Integer> carriedOfWhatIsMissing = evaluator.missing(row.getNeeds(), player).stream()
-				.flatMap(Transports::wornLeavesOf)
+				.flatMap(Transports::leavesOf)
+				.map(Condition::getWears)
+				.filter(Objects::nonNull)
 				.flatMap(worn -> worn.getItems().stream().filter(player.getCarried()::containsKey).limit(1))
 				.distinct()
 				.collect(Collectors.toList());
@@ -201,13 +223,14 @@ public class Transports
 		return toPutOn;
 	}
 
-	private static Stream<Condition.Wears> wornLeavesOf(Condition condition)
+	/** The leaves under a condition's all and any: each thing it asks to hold. */
+	private static Stream<Condition> leavesOf(Condition condition)
 	{
-		return condition.getWears() != null ? Stream.of(condition.getWears())
+		return condition.getAll() == null && condition.getAny() == null ? Stream.of(condition)
 			: Stream.of(condition.getAll(), condition.getAny())
 				.filter(Objects::nonNull)
 				.flatMap(List::stream)
-				.flatMap(Transports::wornLeavesOf);
+				.flatMap(Transports::leavesOf);
 	}
 
 	/**

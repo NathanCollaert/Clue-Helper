@@ -18,7 +18,7 @@ public class FloodTest
 		"|. . . . .|",
 		"+-+-+-+-+-+");
 	private static final int TILES_NOT_SHUT_IN = 12;
-	static final OpenRows NO_ROWS = OpenRows.of(List.of(), List.of(), row -> true);
+	static final OpenRows NO_ROWS = OpenRows.of(List.of(), List.of(), row -> true, row -> row.getWalkInsideTheHouse());
 
 	@Test
 	public void aRunCostsAHalfTickATileStraightOrDiagonal()
