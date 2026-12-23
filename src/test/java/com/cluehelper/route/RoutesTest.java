@@ -338,6 +338,24 @@ public class RoutesTest
 	}
 
 	@Test
+	public void aCooldownIsStartedOnTheSideOfTheStopWhereItSavesTheMost()
+	{
+		assertEquals(List.of("Way to the bank", "Minigame at the gate", "Gate"), namesOf(routeWithACooldownOnBothSidesOfTheStop(10, 30)));
+		assertEquals(List.of("Minigame at the bank", "Way to the gate", "Gate"), namesOf(routeWithACooldownOnBothSidesOfTheStop(30, 10)));
+	}
+
+	private Route routeWithACooldownOnBothSidesOfTheStop(int ticksToTheBank, int ticksToTheGate)
+	{
+		Transport gate = crossing("Gate", 102, 108, 1, null);
+		List<Transport> ways = List.of(crossing("Way to the bank", 101, 104, ticksToTheBank, null),
+			crossing("Way to the gate", 104, 102, ticksToTheGate, null), crossing("Way round", 101, 108, 90, null));
+		List<Transport> ofOneCooldown = List.of(withACooldown(teleport("Minigame at the bank", 104, null)),
+			withACooldown(teleport("Minigame at the gate", 103, null)));
+		return routeFrom(100, ways, List.of(gate), ofOneCooldown, ofOneCooldown, List.of(bankAt("Bank", 105)),
+			Map.of(gate, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
+	}
+
+	@Test
 	public void aSpellAfterASpellbookChangeIsTakenWhereItIsQuickerWithTheChangesTimeAndTheStopTakesOutWhatBothAsk()
 	{
 		Condition.Has aCape = new Condition.Has(List.of(ItemID.SKILLCAPE_MAGIC), null, 1, true, false);

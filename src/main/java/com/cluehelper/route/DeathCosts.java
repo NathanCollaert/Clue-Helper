@@ -44,7 +44,7 @@ public class DeathCosts
 		return (NOT_SKULLED.contains(client.getLocalPlayer().getSkullIcon()) ? KEPT_WITHOUT_A_SKULL : 0) + (protects ? 1 : 0);
 	}
 
-	/** The price of each item, a rune pouch's and a scroll book's with all that is in it. */
+	/** The price of each item, a rune pouch's, a scroll book's and a quiver's with all that is in it. */
 	Map<Integer, Price> pricesOf(Stream<Integer> items, PlayerState player)
 	{
 		return items.distinct().collect(Collectors.toMap(item -> item, item -> priceOf(item, player)));
@@ -62,7 +62,13 @@ public class DeathCosts
 		long runes = PlayerState.RUNE_POUCHES.contains(item)
 			? player.getPouchRunes().entrySet().stream().mapToLong(rune -> clientPriceOf(rune.getKey()) * rune.getValue()).sum() : 0;
 		long inside = row.inside.entrySet().stream().mapToLong(held -> clientPriceOf(held.getValue()) * player.varbit(held.getKey())).sum();
-		return new Price(row.keptAs == null ? byAlchemy : priceOfAll(row.keptAs), row.coins + priceOfAll(row.drops) + runes + inside, row.takesNoPlace);
+		return new Price(row.keptAs == null ? byAlchemy : priceOfAll(row.keptAs), row.coins + priceOfAll(row.drops) + runes + inside + ammunitionIn(row, player), row.takesNoPlace);
+	}
+
+	private long ammunitionIn(Row row, PlayerState player)
+	{
+		int amount = row.ammunition == null ? 0 : player.varp(row.ammunition.amountVarp);
+		return amount == 0 ? 0 : clientPriceOf(player.varp(row.ammunition.itemVarp)) * amount;
 	}
 
 	/** Its high alchemy value where players can trade an item that the client has no price of. */
@@ -107,5 +113,15 @@ public class DeathCosts
 		List<Integer> keptAs;
 		/** What it holds and loses with it, by the varbit that counts it. */
 		Map<Integer, Integer> inside;
+		/** What a quiver holds and loses with it. Null for anything else. */
+		Ammunition ammunition;
+	}
+
+	/** Ammunition of any kind, by the varps that hold which item it is and how many. */
+	@Value
+	public static class Ammunition
+	{
+		int itemVarp;
+		int amountVarp;
 	}
 }

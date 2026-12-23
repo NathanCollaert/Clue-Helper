@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Before;
@@ -51,6 +52,8 @@ public class DeathCostsTest
 	private static final int CLUE_BOX = ItemID.BH_CLUE_BOX;
 	private static final int POUCH_NOTE = 24587;
 	private static final int EMBLEM = ItemID.WILD_CAVE_ARTIFACT_500;
+	private static final int QUIVER = ItemID.DIZANAS_QUIVER_CHARGED;
+	private static final int LOCKED_QUIVER = ItemID.DIZANAS_QUIVER_CHARGED_TROUVER;
 	private static final int THREE_LEFT = 3;
 	private static final int FOUR_LEFT = 4;
 
@@ -136,6 +139,20 @@ public class DeathCostsTest
 			.varbits(varbit -> varbit == VarbitID.BOOKOFSCROLLS_REVENANTS ? 48 : 0).build();
 
 		assertEquals(41_674 + 48 * 600, deathCosts.pricesOf(Stream.of(SCROLL_BOOK), player).get(SCROLL_BOOK).getLost());
+	}
+
+	@Test
+	public void aQuiverCostsItsAmmunitionTooAndALockedOneNothingElse()
+	{
+		int[] varps = new int[MadeUpAccount.MORE_THAN_ANY_VARP];
+		varps[VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO] = BODY;
+		varps[VarPlayerID.DIZANAS_QUIVER_TEMP_AMMO_AMOUNT] = 40;
+		PlayerState player = MadeUpAccount.all().get(0).playerState().toBuilder().varps(varps).build();
+
+		Map<Integer, DeathCosts.Price> prices = deathCosts.pricesOf(Stream.of(QUIVER, LOCKED_QUIVER), player);
+
+		assertEquals(500_000 + 40 * 7_418, prices.get(QUIVER).getLost());
+		assertEquals(40 * 7_418, prices.get(LOCKED_QUIVER).getLost());
 	}
 
 	/** The items a death takes that cost the player something. */

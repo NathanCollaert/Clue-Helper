@@ -50,6 +50,26 @@ public class Supplies
 		return row -> pays(row, payer, new HashMap<>(usesTaken)) && cooldownsOf(row.getNeeds()).noneMatch(started::contains);
 	}
 
+	/**
+	 * A cooldown the route starts before its stop and waits for after it, so that no player can follow it. On one side
+	 * of the stop no route does: of two teleports in a row the first can be taken deeper in the Wilderness than the second,
+	 * and those of one cooldown can all be taken equally deep.
+	 */
+	static Optional<Condition.Cooldown> startedTwice(Route route)
+	{
+		List<Transport> rows = route.rows();
+		List<Transport> afterTheStop = route.rowsAfterTheStop();
+		return rows.subList(0, rows.size() - afterTheStop.size()).stream()
+			.flatMap(row -> cooldownsOf(row.getNeeds()))
+			.filter(started -> afterTheStop.stream().anyMatch(row -> waitsFor(row, started)))
+			.findFirst();
+	}
+
+	static boolean waitsFor(Transport row, Condition.Cooldown cooldown)
+	{
+		return cooldownsOf(row.getNeeds()).anyMatch(cooldown::equals);
+	}
+
 	private static Stream<Condition.Cooldown> cooldownsOf(Condition needs)
 	{
 		return needs == null ? Stream.empty() : needs.getAll() == null ? Stream.ofNullable(needs.getCooldown())

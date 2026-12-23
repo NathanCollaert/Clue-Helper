@@ -707,7 +707,8 @@ public class Routes
 	 * the one through a bank where that ranks better, or where the step's own items force it. A route that cannot be
 	 * paid is not given: the row it could not pay is closed, before the stop or after it, and the search runs again; a
 	 * row closed before the stop is taken after one where the bank holds what it lacks. That can miss a route that would
-	 * have paid another row with the same coins; it never gives one that cannot be followed.
+	 * have paid another row with the same coins; it never gives one that cannot be followed. Of a cooldown that both
+	 * sides of the stop would start, each side is searched without, and the quicker of the two is the answer.
 	 *
 	 * @param followed what the player follows of the route they hold; null where none is held
 	 */
@@ -739,6 +740,15 @@ public class Routes
 			if (route.isEmpty())
 			{
 				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID, ranShort, null, null);
+			}
+			Optional<Condition.Cooldown> startedTwice = Supplies.startedTwice(route.get());
+			if (startedTwice.isPresent())
+			{
+				return Stream.of(left.withoutAfterTheStop(startedTwice.get()), left.withoutBeforeTheStop(startedTwice.get()))
+					.map(oneSide -> searchFor(oneSide, followed))
+					.filter(answer -> answer.getRoute() != null)
+					.min(Comparator.comparingInt(answer -> RouteSearch.rankOf(answer.getRoute(), feeOf, feeAfterTheStop)))
+					.orElse(new Answer(null, NoRoute.CANNOT_BE_PAID));
 			}
 			Optional<Supplies.Unpaid> unpaid = asked.getSupplies().firstUnpaid(route.get());
 			if (unpaid.isEmpty())
@@ -884,6 +894,16 @@ public class Routes
 			return withNow(now.without(unpaid.getRow())).withAfterTheBank(withAStop);
 		}
 
+		Question withoutBeforeTheStop(Condition.Cooldown cooldown)
+		{
+			return withNow(now.without(cooldown));
+		}
+
+		Question withoutAfterTheStop(Condition.Cooldown cooldown)
+		{
+			return withAfterTheBank(afterTheBank.withCanUse(afterTheBank.canUse.without(cooldown)));
+		}
+
 		/** Of what the player can use, what they can on the way to one of the places. */
 		CanUse toThePlace(int place, CanUse canUse)
 		{
@@ -915,6 +935,15 @@ public class Routes
 				.filter(usable -> usable.getTransport() != row)
 				.collect(Collectors.toList());
 			return new CanUse(otherTeleports, toPutOn, rows.without(row), toAPart == null ? null : toAPart.without(row));
+		}
+
+		/** The same without the teleports that wait for a cooldown. No ride or crossing waits for one. */
+		CanUse without(Condition.Cooldown cooldown)
+		{
+			List<Transports.Usable> otherTeleports = teleports.stream()
+				.filter(usable -> !Supplies.waitsFor(usable.getTransport(), cooldown))
+				.collect(Collectors.toList());
+			return new CanUse(otherTeleports, toPutOn, rows, toAPart == null ? null : toAPart.without(cooldown));
 		}
 	}
 
@@ -1060,7 +1089,7 @@ public class Routes
 		IN_THE_WILDERNESS,
 		/** Avoid Wilderness is on Always, and nothing reaches the step but through the Wilderness. */
 		ONLY_THROUGH_THE_WILDERNESS,
-		/** Every route found spends more of something than the player has. */
+		/** Every route found spends more of something than the player has, or starts a cooldown twice. */
 		CANNOT_BE_PAID
 	}
 }
