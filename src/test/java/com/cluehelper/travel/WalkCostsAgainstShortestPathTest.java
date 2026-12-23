@@ -4,7 +4,6 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
-import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import java.io.IOException;
@@ -47,7 +46,6 @@ public class WalkCostsAgainstShortestPathTest
 	private static final String COSTS_OF_SHORTEST_PATH = "/com/cluehelper/data/shortest-path-walk-costs.tsv";
 	private static final List<WorldPoint> STARTS = List.of(
 		new WorldPoint(3222, 3218, 0), new WorldPoint(2662, 3305, 0), new WorldPoint(1697, 3140, 0));
-	private static final int TARGETS = 40;
 	private static final String NO_WAY = "none";
 	private static final String NOT_ASKED = "not asked";
 
@@ -58,12 +56,12 @@ public class WalkCostsAgainstShortestPathTest
 	public void differsFromShortestPathOnlyWhereThatHasBeenRead() throws IOException
 	{
 		CollisionMap map = map();
-		List<WorldPoint> targets = targets(map);
+		Map<String, String> costOfShortestPath = cellOfShortestPath(3);
+		List<WorldPoint> targets = goalsOf(costOfShortestPath.keySet());
 		Files.createDirectories(PAIRS.getParent());
 		Files.write(PAIRS, STARTS.stream()
 			.flatMap(start -> targets.stream().map(target -> written(start) + "\t" + written(target)))
 			.collect(Collectors.toList()));
-		Map<String, String> costOfShortestPath = cellOfShortestPath(3);
 		Map<String, String> rowsOfShortestPath = cellOfShortestPath(4);
 		List<Transport> rides = baked.load("transports", Transport.class).stream()
 			.filter(transport -> transport.getStart() != null)
@@ -122,17 +120,18 @@ public class WalkCostsAgainstShortestPathTest
 		return flood.to(new Area(List.of(new Area.Rectangle(target.getX(), target.getY(), target.getX(), target.getY(), target.getPlane()))));
 	}
 
-	/** A spread of the places of the baked steps with a tile: the first tile of each that a player can stand on. */
-	private List<WorldPoint> targets(CollisionMap map)
+	/**
+	 * The goals Shortest Path was asked about: forty places of steps, as the steps stood then. They are not drawn from the
+	 * steps again, as each corrected place would shift the draw, and with it every difference that has been read.
+	 */
+	private static List<WorldPoint> goalsOf(Set<String> pairs)
 	{
-		List<WorldPoint> everyPlace = baked.load("steps", Step.class).stream()
-			.filter(step -> step.getTile() != null)
-			.map(step -> step.getArea() != null ? step.getArea().getRectangles().get(0).tiles().findFirst().orElseThrow() : step.getTile())
-			.filter(tile -> map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
+		return pairs.stream()
+			.map(pair -> pair.split("\t")[2])
 			.distinct()
-			.collect(Collectors.toList());
-		return IntStream.range(0, TARGETS)
-			.mapToObj(place -> everyPlace.get(place * everyPlace.size() / TARGETS))
+			.sorted()
+			.map(goal -> goal.split(","))
+			.map(goal -> new WorldPoint(Integer.parseInt(goal[0]), Integer.parseInt(goal[1]), Integer.parseInt(goal[2])))
 			.collect(Collectors.toList());
 	}
 
