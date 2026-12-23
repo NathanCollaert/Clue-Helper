@@ -182,6 +182,9 @@ public class DevPanelPlugin extends Plugin
 	private MockClue mockClue;
 
 	@Inject
+	private ConditionInWords conditionInWords;
+
+	@Inject
 	private RouteLines routeLines;
 
 	@Inject
@@ -463,7 +466,7 @@ public class DevPanelPlugin extends Plugin
 		for (ExampleCondition example : exampleConditions)
 		{
 			panel.show(example.getName(), evaluator.missing(example.getCondition(), state)
-				.map(missing -> "missing: " + textOf(missing))
+				.map(missing -> "missing: " + conditionInWords.of(missing))
 				.orElse("holds"));
 		}
 	}
@@ -628,7 +631,7 @@ public class DevPanelPlugin extends Plugin
 		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
 		return stepsOfTheClueInHand.isEmpty() ? "no clue in hand" : stepsOfTheClueInHand.stream()
 			.map(step -> step.getNeeds() == null ? "asks nothing" : evaluator.missing(step.getNeeds(), state)
-				.map(DevPanelPlugin::textOf)
+				.map(conditionInWords::of)
 				.orElse("nothing"))
 			.collect(Collectors.joining("; "));
 	}
@@ -661,34 +664,6 @@ public class DevPanelPlugin extends Plugin
 			.map(skill -> skill.getName() + " " + state.boostedLevel(skill) + " of " + state.level(skill))
 			.collect(Collectors.joining(", "));
 		return levels.isEmpty() ? "none" : levels;
-	}
-
-	private static String textOf(Condition condition)
-	{
-		if (condition.getAll() != null)
-		{
-			return joined("all", condition.getAll());
-		}
-		if (condition.getAny() != null)
-		{
-			return joined("any", condition.getAny());
-		}
-		if (condition.getNone() != null)
-		{
-			return joined("none", condition.getNone());
-		}
-		return Stream.of(condition.getLevel(), condition.getQuest(), condition.getVar(), condition.getHas(),
-				condition.getWears(), condition.getEmpty(), condition.getPlace(), condition.getTotal(),
-				condition.getCooldown(), condition.getCombatLevel(), condition.getFact(), condition.getCharged())
-			.filter(Objects::nonNull)
-			.map(leaf -> leaf.toString().replace("Condition.", ""))
-			.findFirst()
-			.orElse("nothing");
-	}
-
-	private static String joined(String join, List<Condition> parts)
-	{
-		return parts.stream().map(DevPanelPlugin::textOf).collect(Collectors.joining(", ", join + "(", ")"));
 	}
 
 	private void remember(String typed)

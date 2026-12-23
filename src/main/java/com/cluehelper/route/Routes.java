@@ -29,8 +29,11 @@ import net.runelite.client.eventbus.*;
 public class Routes
 {
 	private static final int SEARCHES_AGAIN = 3;
+	private static final int INVENTORY_SLOTS = 28;
 	/** The game lands a teleport up to this many tiles from where its row says. */
 	private static final int LANDED_WITHIN = 5;
+	/** A player further than this from where the last search was asked did not walk there. */
+	private static final int WALKED_AT_MOST = 10;
 	private static final int NO_ANIMATION = -1;
 	private static final float AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ = -3;
 	// Learned at every visit to the own house: never learned, the house was never seen inside.
@@ -100,8 +103,16 @@ public class Routes
 	 */
 	volatile Question withNoWayRound;
 
+	/** The last question nothing reached, at the tile it was last asked from, and what was found to shut its way. For the search alone. */
+	volatile Question shutFor;
+	volatile Answer whatShutIt;
+
+	/** What the last search found, a route to a step that cannot be done yet among it. */
+	Answer found = new Answer(null, NoRoute.NO_PLAYER);
+
+	/** What is told of it: no route while the player lacks something the step asks. */
 	@Getter
-	volatile Answer answer = new Answer(null, NoRoute.NO_PLAYER);
+	volatile Answer answer = found;
 
 	public void start()
 	{
@@ -142,14 +153,15 @@ public class Routes
 		Question now = questionOf(places, step.get().getNeeds(), player.get());
 		Why why = whyToSearch(now);
 		boolean isTheSameStep = why != Why.FIRST && why != Why.NEW_STEP;
+		if (!isTheSameStep)
+		{
+			found = new Answer(null, NoRoute.SEARCHING);
+		}
+		tell();
 		// What a move spends leaves the inventory at its click. Asked then, another route would show until the landing.
 		if (why == null || isTheSameStep && client.getLocalPlayer().getAnimation() != NO_ANIMATION)
 		{
 			return;
-		}
-		if (why == Why.NEW_STEP)
-		{
-			answer = new Answer(null, NoRoute.SEARCHING);
 		}
 		log.debug("Route asked for: {}", why);
 		asked = now;
@@ -175,12 +187,48 @@ public class Routes
 		refused.add(row);
 	}
 
+	/**
+	 * Answers with what was found and what the player lacks at this tick, on the client thread, where a condition is
+	 * judged. That changes with nothing to search for again, as when a spade is picked up.
+	 */
+	private void tell()
+	{
+		Condition lackedByTheStep = lackedOf(judged.getStepNeeds());
+		boolean leadsToAStepThatCannotBeDone = found.getRoute() != null && lackedByTheStep != null;
+		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : null;
+		Answer told = new Answer(leadsToAStepThatCannotBeDone ? null : found.getRoute(),
+			leadsToAStepThatCannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
+		if (!told.equals(answer))
+		{
+			answer = told;
+		}
+	}
+
+	/** Null where the player owns or has done all of it. */
+	private Condition lackedOf(Condition needs)
+	{
+		return needs == null ? null : evaluator.missing(needs, judged.getOwningAll()).orElse(null);
+	}
+
+	/** All the closed ways, and of the rows that are the same way any one. A row the game refused can ask nothing. */
+	private static Condition whatTheWayAsks(List<Transport> closed)
+	{
+		List<Transport> asking = closed.stream().filter(row -> row.getNeeds() != null).collect(Collectors.toList());
+		return Condition.builder().all(asking.stream()
+			.map(row -> Condition.builder()
+				.any(asking.stream().filter(row::isTheSameWayAs).map(Transport::getNeeds).distinct().collect(Collectors.toList()))
+				.build())
+			.distinct()
+			.collect(Collectors.toList())).build();
+	}
+
 	private void askNothing(NoRoute why)
 	{
 		asked = null;
 		if (answer.getWhyNone() != why)
 		{
-			answer = new Answer(null, why);
+			found = new Answer(null, why);
+			answer = found;
 		}
 	}
 
@@ -236,7 +284,8 @@ public class Routes
 		CanUse now = canUse(player, settings);
 		if (!settings.isBankUsed())
 		{
-			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of(), Map.of());
+			return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, null, null, Map.of(), Map.of(),
+				ableToPutAnythingOn(asJudged.carryingAll(List.of())));
 		}
 		List<Bank> banks = transports.openBanks(player);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
@@ -252,7 +301,13 @@ public class Routes
 		Stream<Integer> storedInsteadOfAnother = transports.interchangeableFor(stepNeeds)
 			.filter(item -> storages.values().stream().anyMatch(storage -> storage.getItems().containsKey(item)));
 		return new Judged(catalogRead ? asJudged : null, leavesReadingANumber, verdicts, stepNeeds, settings, now, whatTheBankGives, afterTheBank,
-			storages, deathCosts.pricesOf(Stream.of(atRisk, takenForARow, storedInsteadOfAnother).flatMap(items -> items), player));
+			storages, deathCosts.pricesOf(Stream.of(atRisk, takenForARow, storedInsteadOfAnother).flatMap(items -> items), player), ableToPutAnythingOn(afterTheBank));
+	}
+
+	/** With all that is carried worn and nothing in the way: a slot to empty is something to do, not something the player lacks. */
+	private static PlayerState ableToPutAnythingOn(PlayerState player)
+	{
+		return player.withCarriedWorn().toBuilder().filledSlots(Set.of()).freeInventorySlots(INVENTORY_SLOTS).build();
 	}
 
 	/**
@@ -361,7 +416,7 @@ public class Routes
 		{
 			return Why.NEW_PLACE;
 		}
-		Route held = answer.getRoute();
+		Route held = found.getRoute();
 		if (held == null)
 		{
 			return null;
@@ -393,11 +448,11 @@ public class Routes
 	private void search(Question question)
 	{
 		searching = true;
-		RouteSearch.Followed followed = followed(answer.getRoute(), question, placesWhenABankWasLeft);
+		RouteSearch.Followed followed = followed(found.getRoute(), question, placesWhenABankWasLeft);
 		executor.execute(() ->
 		{
-			Answer found = answerTo(question, followed);
-			clientThread.invokeLater(() -> take(question, found));
+			Answer justFound = answerTo(question, followed);
+			clientThread.invokeLater(() -> take(question, justFound));
 		});
 	}
 
@@ -457,15 +512,16 @@ public class Routes
 	 * An answer for another step than the one asked about by now is dropped. One for an earlier tile of this step is
 	 * held until the newest question is answered.
 	 */
-	private void take(Question question, Answer found)
+	private void take(Question question, Answer justFound)
 	{
 		searching = false;
 		if (asked != null && asked.getPlaces().equals(question.getPlaces()))
 		{
-			answer = found;
+			found = justFound;
+			tell();
 			log.debug("Route answered: {}", found.getRoute() == null ? found.getWhyNone() : "a route");
 		}
-		if (found.getWhyNone() == NoRoute.MAP_NOT_READ)
+		if (justFound.getWhyNone() == NoRoute.MAP_NOT_READ)
 		{
 			// Asked again at the next tick, until the map is read.
 			asked = null;
@@ -504,7 +560,7 @@ public class Routes
 	}
 
 	/** Null where a route can be asked for. */
-	NoRoute whyNothingCanBeAsked(List<Area> places, Optional<PlayerState> player)
+	private NoRoute whyNothingCanBeAsked(List<Area> places, Optional<PlayerState> player)
 	{
 		if (player.isEmpty())
 		{
@@ -512,7 +568,7 @@ public class Routes
 		}
 		if (places.isEmpty())
 		{
-			return NoRoute.NO_PLACE;
+			return clueInHand.isStepUnknown() ? NoRoute.STEP_NOT_IN_THE_DATA : clueInHand.steps().isEmpty() ? NoRoute.NO_CLUE : NoRoute.NO_ONE_PLACE;
 		}
 		if (player.get().isInInstance() || player.get().isAboardBoat())
 		{
@@ -590,8 +646,49 @@ public class Routes
 			withNoWayRound = nothingReaches ? asked : null;
 		}
 		Answer through = searchFor(asked, followed);
+		if (through.getWhyNone() == NoRoute.NOTHING_REACHES)
+		{
+			return whatShutsTheWay(asked);
+		}
 		return through.getRoute() == null || guidesThroughIt || withTheWildernessClosed.isEmpty() ? through
 			: new Answer(null, NoRoute.ONLY_THROUGH_THE_WILDERNESS);
+	}
+
+	/** Found once for a player who walks on with the same to use: it takes a flood to each place, which is not kept. */
+	private Answer whatShutsTheWay(Question asked)
+	{
+		if (!asked.isTheSameButForTheTile(shutFor) || asked.getTile().distanceTo(shutFor.getTile()) > WALKED_AT_MOST)
+		{
+			whatShutIt = findWhatShutsTheWay(asked);
+		}
+		shutFor = asked;
+		return whatShutIt;
+	}
+
+	/**
+	 * The closed rows on the way a player who lacks nothing would take, by as few of those as can be, from where the
+	 * player gets by the teleports they own. Where that player has no way either, the baked data has none.
+	 */
+	private Answer findWhatShutsTheWay(Question asked)
+	{
+		CanUse owned = asked.getAfterTheBank() == null ? asked.getNow() : asked.getAfterTheBank().getCanUse();
+		List<Transport> shut = new ArrayList<>();
+		WorldPoint tile = asked.getTile();
+		for (int place = 0; place < asked.getPlaces().size(); place++)
+		{
+			CanUse canUse = asked.toThePlace(place, owned);
+			OpenRows everyRow = canUse.getRows().withEveryRowOpen(transports::isASpellAfterAChange);
+			Optional<Route> way = RouteSearch.quickest(startOf(tile, canUse.getTeleports(), Map.of(), everyRow),
+				walks.costsOnceTo(asked.getPlaces().get(place), everyRow), row -> 0, null);
+			if (way.isEmpty())
+			{
+				return new Answer(null, NoRoute.NO_WAY_IN_THE_DATA);
+			}
+			List<Transport> closed = everyRow.openButNotIn(canUse.getRows());
+			way.get().rows().stream().filter(closed::contains).flatMap(taken -> closed.stream().filter(taken::isTheSameWayAs)).forEach(shut::add);
+			tile = way.get().getStretches().isEmpty() ? tile : RouteSearch.lastTileOf(way.get().getStretches());
+		}
+		return new Answer(null, NoRoute.NOTHING_REACHES, shut, null, null);
 	}
 
 	/** The deepest Wilderness level a route enters, 0 where it stays outside. */
@@ -620,6 +717,7 @@ public class Routes
 		ToIntFunction<Transport> feeAfterTheStop = row -> asked.getSupplies().afterTheStop().feeOf(row, asked.getSaving());
 		boolean followsAStop = followed != null && followed.isStopStillToMake();
 		Question left = asked;
+		List<Transport> ranShort = new ArrayList<>();
 		for (int search = 0; search <= SEARCHES_AGAIN; search++)
 		{
 			Question toSearch = left;
@@ -640,16 +738,17 @@ public class Routes
 				.or(() -> withoutAStop);
 			if (route.isEmpty())
 			{
-				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID);
+				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID, ranShort, null, null);
 			}
 			Optional<Supplies.Unpaid> unpaid = asked.getSupplies().firstUnpaid(route.get());
 			if (unpaid.isEmpty())
 			{
 				return new Answer(route.get(), null);
 			}
+			ranShort.add(unpaid.get().getRow());
 			left = left.without(unpaid.get());
 		}
-		return new Answer(null, NoRoute.CANNOT_BE_PAID);
+		return new Answer(null, NoRoute.CANNOT_BE_PAID, ranShort, null, null);
 	}
 
 	/**
@@ -888,15 +987,29 @@ public class Routes
 		Map<Remembered.Storage, Remembered.Seen> storages;
 		/** What is carried, worn or could be taken out, as the client prices it. Empty where the bank is not used. */
 		Map<Integer, DeathCosts.Price> prices;
+		/** The player with everything owned carried and worn: what they lack still is owned nowhere. */
+		PlayerState owningAll;
 	}
 
 	@Value
+	@AllArgsConstructor
 	public static class Answer
 	{
 		/** Null where there is no route. */
 		Route route;
 		/** Null with a route. */
 		NoRoute whyNone;
+		/** The closed rows that shut the way where nothing reaches, or those that ran short where a route cannot be paid. Else empty. */
+		List<Transport> rows;
+		/** What those closed rows ask that the player owns or has done nowhere. Null for any other answer. */
+		Condition lackedByTheWay;
+		/** What the step itself asks that the player owns or has done nowhere. There is no route then. Null where nothing. */
+		Condition lackedByTheStep;
+
+		private Answer(Route route, NoRoute whyNone)
+		{
+			this(route, whyNone, List.of(), null, null);
+		}
 	}
 
 	/** Why a search is asked for. */
@@ -923,18 +1036,26 @@ public class Routes
 	{
 		/** A new step, and its route is not found yet. */
 		SEARCHING,
-		/** No clue in hand, or its step has no one place. */
-		NO_PLACE,
+		NO_CLUE,
+		/** The baked data does not know the step of the clue in hand: the plugin's gap. */
+		STEP_NOT_IN_THE_DATA,
+		/** A step done anywhere, or whose place is found on the way: a skill challenge, hot and cold. */
+		NO_ONE_PLACE,
 		/** No player was read yet since the login. */
 		NO_PLAYER,
-		/** In an instance that is no house, or aboard a boat. */
+		/** In an instance that is no house, or aboard a boat: where the player is on the map is not known. */
 		OFF_THE_MAP,
 		/** The account has a bank the plugin never saw open: what a stop there would give is not known. */
 		BANK_NOT_SEEN,
 		/** The account has a house the plugin never saw inside: what it has is not known. */
 		HOUSE_NOT_SEEN,
 		MAP_NOT_READ,
+		/** A way leads there, and the step itself asks something the player lacks. */
+		STEP_CANNOT_BE_DONE,
+		/** Every way asks something the player lacks. */
 		NOTHING_REACHES,
+		/** No way leads to the step whatever the player has: the plugin's gap. */
+		NO_WAY_IN_THE_DATA,
 		/** Avoid Wilderness is on Always, and a place still to go to lies in the Wilderness alone. */
 		IN_THE_WILDERNESS,
 		/** Avoid Wilderness is on Always, and nothing reaches the step but through the Wilderness. */

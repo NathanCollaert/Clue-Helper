@@ -37,6 +37,12 @@ public class Transport
 	/** The half ticks a route ranks behind for using it, where consumables are saved. 0 for what uses up nothing but a fare. */
 	int fee;
 
+	/** Whether another row leads from the same place to the same landing: another blade for one web, another fare for one boat. */
+	public boolean isTheSameWayAs(Transport other)
+	{
+		return Objects.equals(start, other.start) && landing.equals(other.landing);
+	}
+
 	@Value
 	public static class Charge
 	{

@@ -3,12 +3,16 @@ package com.cluehelper.route;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
 import com.cluehelper.player.PlayerState;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 
 /** What the plugin reckons a death in the Wilderness costs, for the development panel. */
 public final class RiskInWords
 {
+	private static final Set<Routes.NoRoute> NOTHING_WAS_ASKED = EnumSet.of(Routes.NoRoute.NO_PLAYER, Routes.NoRoute.NO_ONE_PLACE,
+		Routes.NoRoute.OFF_THE_MAP, Routes.NoRoute.BANK_NOT_SEEN, Routes.NoRoute.HOUSE_NOT_SEEN);
+
 	private RiskInWords()
 	{
 	}
@@ -17,7 +21,7 @@ public final class RiskInWords
 	public static String of(Routes routes, Step step, PlayerState player)
 	{
 		List<Area> places = routes.placesStillToDo(step, player);
-		if (routes.whyNothingCanBeAsked(places, Optional.of(player)) != null)
+		if (places.isEmpty() || NOTHING_WAS_ASKED.contains(routes.getAnswer().getWhyNone()))
 		{
 			return "no route is asked for";
 		}

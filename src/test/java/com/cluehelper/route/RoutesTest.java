@@ -3,7 +3,6 @@ package com.cluehelper.route;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 import com.cluehelper.ClueHelperConfig;
@@ -145,18 +144,6 @@ public class RoutesTest
 		Routes.Question after = routes.questionOf(List.of(AREA), null, aStepOnInAFight);
 		assertSame("nothing judged after a step into the Wilderness, a hit and a varp no row reads", before.getNow().getTeleports(), after.getNow().getTeleports());
 		assertEquals(judgingRoutes(catalog).questionOf(List.of(AREA), null, aStepOnInAFight), after);
-	}
-
-	@Test
-	public void aHouseNeverSeenHoldsTheRouteBackOnlyForAnAccountKnownToHaveOne()
-	{
-		Routes asking = judgingRoutes(null);
-		PlayerState withAHouse = account("maxed, with a house").playerState();
-		PlayerState withAHouseNeverSeen = withAHouse.toBuilder().remembered(Map.of()).build();
-
-		assertEquals(Routes.NoRoute.HOUSE_NOT_SEEN, asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(withAHouseNeverSeen)));
-		assertNull(asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(withAHouse)));
-		assertNull(asking.whyNothingCanBeAsked(List.of(AREA), Optional.of(account("maxed").playerState())));
 	}
 
 	private static MadeUpAccount account(String name)
@@ -515,7 +502,7 @@ public class RoutesTest
 		assertEquals("ONLY_THROUGH_THE_WILDERNESS", answerFrom(100, AvoidWilderness.ALWAYS, pastTheWildRoom, through, List.of()));
 		assertEquals("Into the wild room, level 14", answerFrom(100, AvoidWilderness.AVOID, inTheWildRoom, through, List.of()));
 		assertEquals("IN_THE_WILDERNESS", answerFrom(100, AvoidWilderness.ALWAYS, inTheWildRoom, through, List.of()));
-		assertEquals("NOTHING_REACHES", answerFrom(100, AvoidWilderness.ALWAYS, pastTheWildRoom, List.of(), List.of()));
+		assertEquals("NO_WAY_IN_THE_DATA", answerFrom(100, AvoidWilderness.ALWAYS, pastTheWildRoom, List.of(), List.of()));
 	}
 
 	@Test
@@ -782,6 +769,7 @@ public class RoutesTest
 	{
 		Routes over = new Routes();
 		over.evaluator = evaluator;
+		over.transports = new Transports();
 		over.walks = new Walks()
 		{
 			@Override
@@ -789,6 +777,12 @@ public class RoutesTest
 			{
 				floodsToAPlace++;
 				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(area));
+			}
+
+			@Override
+			public WalkCosts costsOnceTo(Area area, OpenRows rows)
+			{
+				return new Flood(FloodWithRowsTest.MAP, rows).to(area);
 			}
 
 			@Override

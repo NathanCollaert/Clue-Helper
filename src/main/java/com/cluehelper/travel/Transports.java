@@ -247,6 +247,12 @@ public class Transports
 				.flatMap(Transports::leavesOf);
 	}
 
+	/** Whether a row is a spell after a spellbook change: a teleport, though one after a change at a place stands among the rides. */
+	public boolean isASpellAfterAChange(Transport row)
+	{
+		return afterAChange.values().stream().anyMatch(byChange -> byChange.containsValue(row));
+	}
+
 	/** The deepest level a transport's needs allow. Every teleport from anywhere asks one; 0 for a ride, which is taken where it starts. */
 	private static int deepestWildernessOf(Transport transport)
 	{

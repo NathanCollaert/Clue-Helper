@@ -74,6 +74,9 @@ class RouteLines
 	private ItemManager itemManager;
 
 	@Inject
+	private ConditionInWords conditionInWords;
+
+	@Inject
 	private EventBus eventBus;
 
 	private final AppenderBase<ILoggingEvent> heard = new AppenderBase<>()
@@ -240,9 +243,11 @@ class RouteLines
 		List<Transport> teleportsBefore = shown == null || shown.getRoute() == null ? null : teleportsOf(shown.getRoute());
 		List<Transport> teleports = route == null ? null : teleportsOf(route);
 		shown = answer;
-		String words = route == null ? "none: " + answer.getWhyNone()
+		String words = route == null ? "none: " + whyNone(answer)
 			: inWords(route) + "; the deepest Wilderness level is " + mainPlugin.getInstance(Routes.class).wildernessLevelOf(route);
 		show.accept("Route", words);
+		show.accept("Owned nowhere for the step", answer.getLackedByTheStep() == null ? "nothing, or no step was judged"
+			: conditionInWords.of(answer.getLackedByTheStep()));
 		show.accept("Route uses up", route == null ? "nothing" : mainPlugin.getInstance(PlayerReader.class).state()
 			.map(player -> usedUpInWords(route, new Supplies(player, null, Map.of(), mainPlugin.getInstance(Transports.class).usesTakenByVar(player))))
 			.orElse("no player"));
@@ -262,6 +267,46 @@ class RouteLines
 		{
 			whatShowsTheNextBest(mainPlugin, show, gameLog, teleportsBefore).ifPresent(executor::execute);
 		}
+	}
+
+	private String whyNone(Routes.Answer answer)
+	{
+		String rows = answer.getRows().stream().map(Transport::getName).distinct().collect(Collectors.joining(", "));
+		switch (answer.getWhyNone())
+		{
+			case NOTHING_REACHES:
+				return "the way is shut at " + rows + "; " + (answer.getLackedByTheWay() == null ? "nothing is lacking for it"
+					: "lacking for it: " + conditionInWords.of(answer.getLackedByTheWay()));
+			case STEP_CANNOT_BE_DONE:
+				return "the step cannot be done yet; lacking for it: " + conditionInWords.of(answer.getLackedByTheStep());
+			case CANNOT_BE_PAID:
+				return "the player cannot pay, and these ran short: " + rows;
+			case NO_WAY_IN_THE_DATA:
+				return "the plugin's data has no way there, whatever the player has";
+			case STEP_NOT_IN_THE_DATA:
+				return "the plugin's data does not know this step";
+			case NO_ONE_PLACE:
+				return "the step has no one place";
+			case NO_CLUE:
+				return "no clue in hand";
+			case OFF_THE_MAP:
+				return "the player's place is not known: in an instance that is no house, or aboard a boat";
+			case NO_PLAYER:
+				return "no player is logged in";
+			case BANK_NOT_SEEN:
+				return "the bank was never opened";
+			case HOUSE_NOT_SEEN:
+				return "the house was never visited";
+			case MAP_NOT_READ:
+				return "the map is not read yet";
+			case SEARCHING:
+				return "searching";
+			case IN_THE_WILDERNESS:
+				return "the step is in the Wilderness, which is to be avoided";
+			case ONLY_THROUGH_THE_WILDERNESS:
+				return "every way goes through the Wilderness, which is to be avoided";
+		}
+		throw new IllegalStateException("No words for " + answer.getWhyNone());
 	}
 
 	private static String wildernessRisk(Injector mainPlugin)

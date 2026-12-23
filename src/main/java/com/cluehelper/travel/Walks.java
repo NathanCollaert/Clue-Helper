@@ -54,6 +54,13 @@ public class Walks
 		return kept(costsToBeginAt, rows, flood -> flood.to(costsToBeginAt));
 	}
 
+	/** As {@link #costsTo(Area, OpenRows)}, once the map is read, and never kept: the floods a search asks for again stay. */
+	public WalkCosts costsOnceTo(Area area, OpenRows rows)
+	{
+		log.debug("Flood made");
+		return new Flood(map, rows).to(area);
+	}
+
 	private Optional<WalkCosts> kept(Object madeFor, OpenRows rows, Function<Flood, WalkCosts> make)
 	{
 		CollisionMap read = map;

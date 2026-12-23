@@ -18,6 +18,8 @@ public final class OpenRows
 {
 	private static final Link[] NO_LINKS = {};
 	private static final int HALF_TICKS_A_TICK = 2;
+	/** With every row open: what one the player cannot use adds, so that it is taken only where no way of 500 ticks more goes round it. */
+	private static final int HALF_TICKS_FOR_A_CLOSED_ROW = 1000;
 	private static final Predicate<WorldPoint> NOWHERE = tile -> false;
 
 	/** The rides first, then the crossings. */
@@ -45,6 +47,11 @@ public final class OpenRows
 	@PackagePrivate
 	final Predicate<WorldPoint> closedTiles;
 
+	/** The rows open only by {@link #withEveryRowOpen}. */
+	@EqualsAndHashCode.Include
+	@With(AccessLevel.PRIVATE)
+	final BitSet opened;
+
 	/** Asks about every row once, in the order given, and for each open row its walk inside the house. */
 	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen,
 		ToIntFunction<Transport> walkOf)
@@ -57,7 +64,7 @@ public final class OpenRows
 			open.set(place, isOpen.test(rows.get(place)));
 			walks[place] = open.get(place) ? walkOf.applyAsInt(rows.get(place)) : 0;
 		}
-		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK, NOWHERE);
+		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK, NOWHERE, new BitSet());
 	}
 
 	/** These answers with one row closed. The same answers for a row that is not among them. */
@@ -70,6 +77,16 @@ public final class OpenRows
 			stillOpen.clear(place);
 		}
 		return withOpen(stillOpen);
+	}
+
+	/** These answers for a player who lacks nothing, each row closed here at a cost of its own. A row to leave out stays as it is. */
+	public OpenRows withEveryRowOpen(Predicate<Transport> isLeftOut)
+	{
+		BitSet everyRow = (BitSet) open.clone();
+		IntStream.range(0, rows.size()).filter(place -> !isLeftOut.test(rows.get(place))).forEach(everyRow::set);
+		BitSet closed = (BitSet) everyRow.clone();
+		closed.andNot(open);
+		return withOpen(everyRow).withOpened(closed);
 	}
 
 	/** The rows open here that the other answers close. Both are answers about the same rows. */
@@ -118,7 +135,7 @@ public final class OpenRows
 			String network = rows.get(place).getNetwork();
 			if (network == null)
 			{
-				links.add(link(rows.get(place), place, place >= crossingsFrom));
+				links.add(link(place, place, place >= crossingsFrom));
 			}
 			else
 			{
@@ -132,16 +149,18 @@ public final class OpenRows
 				// A stop is reached from where every other stop of its network is boarded, and never from itself.
 				stops.stream()
 					.filter(boarded -> boarded != landedOn)
-					.forEach(boarded -> links.add(link(rows.get(landedOn), boarded, false)));
+					.forEach(boarded -> links.add(link(landedOn, boarded, false)));
 			}
 		}
 		return links;
 	}
 
 	/** A row's own time, after the walk to where it is boarded: for a stop of a network, the stop boarded at. */
-	private Link link(Transport row, int boardedAt, boolean isCrossing)
+	private Link link(int landedOn, int boardedAt, boolean isCrossing)
 	{
-		int halfTicks = halfTicksATick * (walks[boardedAt] + row.getTicksBefore() + row.getTicks());
+		Transport row = rows.get(landedOn);
+		int forAClosedRow = opened.get(landedOn) || opened.get(boardedAt) ? HALF_TICKS_FOR_A_CLOSED_ROW : 0;
+		int halfTicks = halfTicksATick * (walks[boardedAt] + row.getTicksBefore() + row.getTicks()) + forAClosedRow;
 		return new Link(row, tilesOf(rows.get(boardedAt).getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
 	}
 

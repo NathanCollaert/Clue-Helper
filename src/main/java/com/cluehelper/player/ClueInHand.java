@@ -7,6 +7,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Function;
 import java.util.stream.*;
 import javax.inject.*;
+import lombok.Getter;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
@@ -40,6 +41,10 @@ public class ClueInHand
 	ClueScroll clue;
 	List<Step> steps = List.of();
 
+	/** A clue was read that the baked steps do not hold: the plugin's gap. */
+	@Getter
+	boolean stepUnknown;
+
 	public void start()
 	{
 		executor.execute(() -> stepByKey = bakedFile.load(STEPS_FILE, Step.class).stream()
@@ -52,6 +57,7 @@ public class ClueInHand
 		eventBus.unregister(this);
 		clue = null;
 		steps = List.of();
+		stepUnknown = false;
 	}
 
 	/**
@@ -77,10 +83,12 @@ public class ClueInHand
 			remembered.forgetTheStep();
 		}
 		clue = clueNow;
-		steps = stepsOf(clueNow);
+		List<ClueScroll> stillToDo = stillToDo(clueNow);
+		steps = stillToDo.stream().flatMap(this::stepOf).collect(Collectors.toList());
+		stepUnknown = steps.isEmpty() && !stillToDo.isEmpty();
 	}
 
-	private List<Step> stepsOf(ClueScroll clue)
+	private static List<ClueScroll> stillToDo(ClueScroll clue)
 	{
 		if (clue == null)
 		{
@@ -90,10 +98,10 @@ public class ClueInHand
 		{
 			return ((ThreeStepCrypticClue) clue).getClueSteps().stream()
 				.filter(part -> !part.getValue())
-				.flatMap(part -> stepOf(part.getKey()))
+				.map(Map.Entry::getKey)
 				.collect(Collectors.toList());
 		}
-		return stepOf(clue).collect(Collectors.toList());
+		return List.of(clue);
 	}
 
 	private Stream<Step> stepOf(ClueScroll clue)
