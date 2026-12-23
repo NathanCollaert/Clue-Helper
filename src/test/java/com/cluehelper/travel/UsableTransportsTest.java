@@ -117,9 +117,7 @@ public class UsableTransportsTest
 	public void whereverThePlayerStandsATeleportIsUsableUpToItsOwnWildernessLevelAndACarriedStaffIsToPutOn() throws InterruptedException
 	{
 		Transports transports = loadedTransports();
-		MadeUpAccount mid = MadeUpAccount.all().stream()
-			.filter(account -> account.getName().equals("mid"))
-			.findFirst().orElseThrow();
+		MadeUpAccount mid = MadeUpAccount.named("mid");
 		PlayerState atLevel39 = mid.playerStateAt(new WorldPoint(3200, 3830, 0));
 
 		Map<String, Integer> deepestLevelByName = transports.usable(atLevel39, SpellbookChanges.OFF).stream()
@@ -141,7 +139,7 @@ public class UsableTransportsTest
 	public void noBankLiesInTheWilderness() throws InterruptedException
 	{
 		Evaluator evaluator = new Evaluator();
-		List<String> inside = loadedTransports().openBanks(playerOf("maxed")).stream()
+		List<String> inside = loadedTransports().openBanks(MadeUpAccount.named("maxed").playerState()).stream()
 			.filter(bank -> bank.getTiles().getRectangles().stream().flatMap(Area.Rectangle::tiles).anyMatch(tile -> evaluator.wildernessLevelOf(tile) > 0))
 			.map(Bank::getName)
 			.collect(Collectors.toList());
@@ -159,7 +157,7 @@ public class UsableTransportsTest
 
 		spellbookByAccount.forEach((account, spellbook) ->
 		{
-			List<Transports.Usable> spells = transports.usable(playerOf(account), SpellbookChanges.OFF).stream()
+			List<Transports.Usable> spells = transports.usable(MadeUpAccount.named(account).playerState(), SpellbookChanges.OFF).stream()
 				.filter(usable -> usable.getTransport().getSpellbook() != null)
 				.collect(Collectors.toList());
 			Set<Transport.Spellbook> saidToBeOfThePlayers = spellbooksOf(spells, true);
@@ -183,8 +181,8 @@ public class UsableTransportsTest
 	public void aSpellAfterASpellbookChangeIsUsableOnlyWhereTheChangeIsOpenAllowedAndNeeded() throws InterruptedException
 	{
 		Transports transports = loadedTransports();
-		PlayerState onLunar = playerOf(ON_THE_LUNAR_SPELLBOOK);
-		PlayerState withAMagicCape = playerOf(ON_THE_ANCIENT_SPELLBOOK);
+		PlayerState onLunar = MadeUpAccount.named(ON_THE_LUNAR_SPELLBOOK).playerState();
+		PlayerState withAMagicCape = MadeUpAccount.named(ON_THE_ANCIENT_SPELLBOOK).playerState();
 		Set<Integer> withoutDreamMentor = new HashSet<>(onLunar.getFinishedQuests());
 		withoutDreamMentor.remove(Quest.DREAM_MENTOR.getId());
 		PlayerState fiveCapeChangesUsed = withAMagicCape.toBuilder()
@@ -213,8 +211,8 @@ public class UsableTransportsTest
 	public void aSpellAfterAChangeAtAPlaceIsARideOpenOnlyOnAllAndOnlyForAnotherSpellbookThanThePlayers() throws InterruptedException
 	{
 		Transports transports = loadedTransports();
-		PlayerState onArceuus = playerOf(ON_THE_ARCEUUS_SPELLBOOK);
-		PlayerState onLunar = playerOf(ON_THE_LUNAR_SPELLBOOK);
+		PlayerState onArceuus = MadeUpAccount.named(ON_THE_ARCEUUS_SPELLBOOK).playerState();
+		PlayerState onLunar = MadeUpAccount.named(ON_THE_LUNAR_SPELLBOOK).playerState();
 
 		Set<String> openedOnArceuus = ridesTheSettingOpens(transports, onArceuus, SpellbookChanges.ALL);
 		Set<String> openedOnLunar = ridesTheSettingOpens(transports, onLunar, SpellbookChanges.ALL);
@@ -278,7 +276,7 @@ public class UsableTransportsTest
 	 */
 	private static PlayerState walksOf(Map<String, Integer> walkByPiece)
 	{
-		PlayerState withAHouse = playerOf(WITH_A_HOUSE);
+		PlayerState withAHouse = MadeUpAccount.named(WITH_A_HOUSE).playerState();
 		Map<String, Remembered.Value> remembered = new HashMap<>(withAHouse.getRemembered());
 		remembered.keySet().removeIf(name -> name.startsWith(Fact.walkTo("")));
 		remembered.put("house portal nexus", new Remembered.Value(0, Remembered.Life.UNTIL_SEEN_AGAIN, 0));
@@ -299,14 +297,6 @@ public class UsableTransportsTest
 			.filter(Objects::nonNull)
 			.findFirst().orElseThrow()
 			.getName();
-	}
-
-	private static PlayerState playerOf(String account)
-	{
-		return MadeUpAccount.all().stream()
-			.filter(madeUp -> madeUp.getName().equals(account))
-			.findFirst().orElseThrow()
-			.playerState();
 	}
 
 	public static Transports loadedTransports() throws InterruptedException

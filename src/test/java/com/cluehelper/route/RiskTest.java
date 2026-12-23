@@ -1,8 +1,11 @@
 package com.cluehelper.route;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import com.cluehelper.MadeUpAccount;
+import com.cluehelper.TheJudge;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
@@ -10,6 +13,10 @@ import com.cluehelper.player.Remembered;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.runelite.api.gameval.ItemID;
@@ -43,6 +50,7 @@ public class RiskTest
 	private static final int NO_SKULL_AND_PROTECT_ITEM = 4;
 	private static final int SKULL = 0;
 	private static final int SKULL_AND_PROTECT_ITEM = 1;
+	private static final int MADE_UP_INVENTORIES = 62_133;
 
 	@Test
 	public void aDeathCostsWhatIsNotAmongTheMostValuablePiecesItLeaves()
@@ -155,6 +163,50 @@ public class RiskTest
 		assertEquals("under the limit", Map.of(), risk(Map.of(WHIP, 1), SKULL, 1_000_000).toMove(List.of(web), List.of(), List.of(aScimitarStored)));
 		assertEquals("what the row spends", Map.of(),
 			risk(Map.of(WHIP, 1, SCIMITAR, 1), SKULL, 400_000).toMove(List.of(theBladeIsSpent), List.of(), List.of()));
+	}
+
+	/**
+	 * Plain inventories only: with worn pieces or items the step asks, v2 picks others than the judge on purpose. Skipped
+	 * on a PC without the judge.
+	 */
+	@Test
+	public void banksWhatTheJudgeBanksOfMadeUpInventories()
+	{
+		Optional<TheJudge> judge = TheJudge.onThisPc();
+		assumeTrue(judge.isPresent());
+		PlayerState emptyHanded = MadeUpAccount.all().get(0).playerState().toBuilder().worn(Map.of()).pouchRunes(Map.of()).build();
+		Random random = new Random(7);
+		int inventoriesWithSomethingToBank = 0;
+
+		for (int inventory = 0; inventory < MADE_UP_INVENTORIES; inventory++)
+		{
+			Map<Integer, Integer> held = new HashMap<>();
+			Map<Integer, DeathCosts.Price> prices = new HashMap<>();
+			int kinds = 1 + random.nextInt(12);
+			for (int item = 1; item <= kinds; item++)
+			{
+				boolean isAStack = random.nextInt(4) == 0;
+				// No two prices are the same: which of two equal ones goes first is not what is compared.
+				long price = (long) Math.pow(10, 2 + random.nextDouble() * (isAStack ? 1 : 5)) * 20 + item;
+				held.put(item, isAStack ? 2 + random.nextInt(3000) : 1);
+				prices.put(item, new DeathCosts.Price(price, random.nextInt(5) == 0 ? price / 3 : price, random.nextInt(15) == 0));
+			}
+			int kept = random.nextInt(NO_SKULL_AND_PROTECT_ITEM + 1);
+			long limit = List.of(50_000L, 400_000L, 2_000_000L).get(random.nextInt(3));
+
+			Set<Integer> ofV2 = Risk.of(emptyHanded.toBuilder().carried(held).build(), prices, null, kept, limit).toMove(List.of(), List.of(), List.of()).keySet();
+
+			Set<Integer> ofTheJudge = judge.get().banked(held, mapped(prices, DeathCosts.Price::getKeptBy), mapped(prices, DeathCosts.Price::getLost),
+				prices.keySet().stream().filter(item -> prices.get(item).isTakesNoPlace()).collect(Collectors.toSet()), kept, limit);
+			assertEquals("held " + held + ", " + prices + ", kept " + kept + ", limit " + limit, ofTheJudge, ofV2);
+			inventoriesWithSomethingToBank += ofV2.isEmpty() ? 0 : 1;
+		}
+		assertTrue("most inventories have something to bank", inventoriesWithSomethingToBank > MADE_UP_INVENTORIES / 2);
+	}
+
+	private static Map<Integer, Long> mapped(Map<Integer, DeathCosts.Price> prices, Function<DeathCosts.Price, Long> what)
+	{
+		return prices.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, price -> what.apply(price.getValue())));
 	}
 
 	private static DeathCosts.Price sold(long price)

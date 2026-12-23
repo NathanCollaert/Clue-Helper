@@ -217,6 +217,8 @@ public class DevPanelPlugin extends Plugin
 	private static final Path CLOSED_ROWS_FILE = Path.of("build", "dev-closed-rows.tsv");
 	private static final Path GAME_LOG = Path.of("build", "dev-game-log.txt");
 	private static final int TICKS_BETWEEN_PANEL_FILES = 5;
+	private static final String BETWEEN_A_CHANGE_AND_ITS_SPELL = ", then ";
+	private static final int SPELLS_NAMED_A_CHANGE = 3;
 
 	private DevPanel panel;
 	private NavigationButton navigationButton;
@@ -584,10 +586,11 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Judging every transport", micros + " µs this tick, " + slowestJudgingMicros + " µs at the slowest");
 		int levelHere = mainPlugin().getInjector().getInstance(Evaluator.class).wildernessLevelOf(state.getTile());
 		panel.show("Teleports usable", namesOf(usable, use -> use.getTransport().getStart() == null && use.isOnPlayersSpellbook()
-			&& use.getWildernessAtMost() >= levelHere));
+			&& !isAfterAChange(use.getTransport()) && use.getWildernessAtMost() >= levelHere));
+		panel.show("Teleports after a spellbook change", spellsByChange(usable));
 		panel.show("Teleports after a walk out", namesOf(usable, use -> use.getTransport().getStart() == null
-			&& use.getWildernessAtMost() < levelHere));
-		panel.show("Teleports on another book", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
+			&& !isAfterAChange(use.getTransport()) && use.getWildernessAtMost() < levelHere));
+		panel.show("Teleports on another spellbook", namesOf(usable, use -> !use.isOnPlayersSpellbook()));
 		panel.show("Rides from this tile", namesOf(usable, use -> use.getTransport().getStart() != null
 			&& use.getTransport().getStart().contains(state.getTile())));
 	}
@@ -603,6 +606,25 @@ public class DevPanelPlugin extends Plugin
 			.map(fact -> fact.getName() + ": " + fact.getDoOnce())
 			.collect(Collectors.toList());
 		panel.show("To show once, or missing", toShow.size() + ": " + String.join(" ", toShow));
+	}
+
+	private static boolean isAfterAChange(Transport transport)
+	{
+		return transport.getName().contains(BETWEEN_A_CHANGE_AND_ITS_SPELL);
+	}
+
+	/** Each change of spellbook once, with how many spells it opens and the first few. */
+	private static String spellsByChange(List<Transports.Usable> usable)
+	{
+		Map<String, List<String>> spellsByChange = usable.stream()
+			.map(Transports.Usable::getTransport)
+			.filter(transport -> transport.getStart() == null && isAfterAChange(transport))
+			.map(transport -> transport.getName().split(BETWEEN_A_CHANGE_AND_ITS_SPELL, 2))
+			.collect(Collectors.groupingBy(change -> change[0], TreeMap::new, Collectors.mapping(change -> change[1], Collectors.toList())));
+		return spellsByChange.isEmpty() ? "0" : spellsByChange.entrySet().stream()
+			.map(change -> change.getKey() + ": " + change.getValue().size() + (change.getValue().size() == 1 ? " spell, " : " spells, as ")
+				+ change.getValue().stream().limit(SPELLS_NAMED_A_CHANGE).collect(Collectors.joining(", ")))
+			.collect(Collectors.joining("; "));
 	}
 
 	private static String namesOf(List<Transports.Usable> usable, Predicate<Transports.Usable> shown)

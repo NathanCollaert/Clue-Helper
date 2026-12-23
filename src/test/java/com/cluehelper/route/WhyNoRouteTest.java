@@ -120,13 +120,13 @@ public class WhyNoRouteTest
 	public void aHouseNeverSeenHoldsTheRouteBackOnlyForAnAccountKnownToHaveOne()
 	{
 		Routes routes = routesOver(List.of(), new WorldPoint(101, 100, 0));
-		PlayerState withAHouse = account("maxed, with a house").playerStateAt(new WorldPoint(100, 100, 0));
+		PlayerState withAHouse = MadeUpAccount.named("maxed, with a house").playerStateAt(new WorldPoint(100, 100, 0));
 
 		player = withAHouse.toBuilder().remembered(Map.of()).build();
 		assertEquals(Routes.NoRoute.HOUSE_NOT_SEEN, answerAtATick(routes).getWhyNone());
 		player = withAHouse;
 		assertNotNull(answerAtATick(routes).getRoute());
-		player = account("maxed").playerStateAt(new WorldPoint(100, 100, 0));
+		player = MadeUpAccount.named("maxed").playerStateAt(new WorldPoint(100, 100, 0));
 		assertNotNull(answerAtATick(routes).getRoute());
 	}
 
@@ -136,14 +136,9 @@ public class WhyNoRouteTest
 		return routes.getAnswer();
 	}
 
-	private static MadeUpAccount account(String name)
-	{
-		return MadeUpAccount.all().stream().filter(account -> account.getName().equals(name)).findFirst().orElseThrow();
-	}
-
 	private static PlayerState player(int x)
 	{
-		return account("new").playerStateAt(new WorldPoint(x, 100, 0)).toBuilder().carried(Map.of()).worn(Map.of()).finishedQuests(Set.of()).build();
+		return MadeUpAccount.named("new").playerStateAt(new WorldPoint(x, 100, 0)).toBuilder().carried(Map.of()).worn(Map.of()).finishedQuests(Set.of()).build();
 	}
 
 	private static Condition item(int item)

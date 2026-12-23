@@ -7,13 +7,17 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Getter;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 
 /** A test player, as the bake wrote it from the hand-written table of accounts. */
@@ -25,6 +29,8 @@ public class MadeUpAccount
 	private static final int TICKS_SINCE_LOGIN = 100;
 	// A varp the account's table does not name reads 0, as it does in the client.
 	public static final int MORE_THAN_ANY_VARP = 10_000;
+	private static final String QUEST_CAPE_EARNED = "quest cape earned";
+	private static final String MUSIC_CAPE_EARNED = "music cape earned";
 
 	private String name;
 	private boolean membersWorld;
@@ -49,7 +55,12 @@ public class MadeUpAccount
 		return new BakedFile(RuneLiteAPI.GSON).load("accounts", MadeUpAccount.class);
 	}
 
-	/** The account as v2 reads a player: standing on the main map, nothing boosted, its facts remembered, nothing seen now, its bank and group storage as if opened at minute 0. */
+	public static MadeUpAccount named(String name)
+	{
+		return all().stream().filter(account -> account.getName().equals(name)).findFirst().orElseThrow();
+	}
+
+	/** The account as v2 reads a player: standing on the main map, nothing boosted, its facts remembered, nothing seen now but the capes it has earned, its bank and group storage as if opened at minute 0. */
 	public PlayerState playerState()
 	{
 		return playerStateAt(tile);
@@ -77,12 +88,23 @@ public class MadeUpAccount
 			.startedQuests(startedQuests)
 			.finishedQuests(finishedQuests)
 			.membersWorld(membersWorld)
-			.seenNow(Set.of())
+			.seenNow(seenNow())
 			.remembered(rememberedFacts())
 			.stored(stored())
 			.pouchRunes(pouch)
 			.ticksSinceLogin(TICKS_SINCE_LOGIN)
 			.build();
+	}
+
+	/** The facts the plugin works out of the account's vars at every read, as it does in the game. */
+	private Set<String> seenNow()
+	{
+		int questPointsThereAre = varbits.getOrDefault(VarbitID.QP_MAX, 0);
+		boolean questCapeEarned = questPointsThereAre > 0 && varps.getOrDefault(VarPlayerID.QP, 0) == questPointsThereAre;
+		boolean musicCapeEarned = varbits.getOrDefault(VarbitID.MUSIC_CAPE_STATUS, 0) > 0;
+		return Stream.of(questCapeEarned ? QUEST_CAPE_EARNED : null, musicCapeEarned ? MUSIC_CAPE_EARNED : null)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet());
 	}
 
 	private Map<String, Remembered.Value> rememberedFacts()

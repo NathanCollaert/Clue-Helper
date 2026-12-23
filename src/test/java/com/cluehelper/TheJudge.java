@@ -8,27 +8,34 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.Value;
+import net.runelite.api.Client;
+import net.runelite.api.NPCComposition;
 import net.runelite.api.Quest;
 import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.http.api.RuneLiteAPI;
 
@@ -164,6 +171,17 @@ public final class TheJudge
 			routePlanner = new RoutePlanner();
 		}
 		return routePlanner.nearestStart(tile);
+	}
+
+	/**
+	 * What the judge puts in the bank so that a death leaves a loss under the limit, of an inventory of items a death ranks
+	 * and prices as given, none of them worn or asked by the step.
+	 */
+	public Set<Integer> banked(Map<Integer, Integer> held, Map<Integer, Long> keptBy, Map<Integer, Long> loss, Set<Integer> neverKept, int kept, long limit)
+	{
+		Object atRisk = make(ROUTE + "WildernessRisk$AtRisk", held, keptBy, loss, neverKept, Set.of(), Set.of(), kept, limit);
+		IntPredicate isNeeded = item -> false;
+		return ((Collection<?>) call(atRisk, "toBank", isNeeded)).stream().map(Integer.class::cast).collect(Collectors.toSet());
 	}
 
 	private Stream<?> teleportsFromAnywhere()
@@ -312,6 +330,47 @@ public final class TheJudge
 			? ClueHelperConfig.SpellbookChanges.OFF : ClueHelperConfig.SpellbookChanges.ALL;
 	}
 
+	/**
+	 * The Clue Scroll plugin as a clue asks it: some ciphers and anagrams read a var of the player before they say where
+	 * they lead, and a cipher its NPC, whose name no route needs.
+	 */
+	private static ClueScrollPlugin clueScrollPluginOf(MadeUpAccount account)
+	{
+		NPCComposition anyNpc = answering(NPCComposition.class, (method, arguments) -> method.getReturnType() == int.class ? -1 : null);
+		Client client = answering(Client.class, (method, arguments) ->
+		{
+			switch (method.getName())
+			{
+				case "getVarbitValue":
+					return account.getVarbits().getOrDefault((Integer) arguments[0], 0);
+				case "getVarpValue":
+					return account.getVarps().getOrDefault((Integer) arguments[0], 0);
+				case "getNpcDefinition":
+					return anyNpc;
+				default:
+					throw new IllegalStateException("A clue asks the client for " + method.getName() + ", which nothing answers here");
+			}
+		});
+		ClueScrollPlugin plugin = new ClueScrollPlugin();
+		try
+		{
+			Field clientOfThePlugin = ClueScrollPlugin.class.getDeclaredField("client");
+			clientOfThePlugin.setAccessible(true);
+			clientOfThePlugin.set(plugin, client);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException("The Clue Scroll plugin cannot be given a client", e);
+		}
+		return plugin;
+	}
+
+	private static <T> T answering(Class<T> type, BiFunction<Method, Object[], Object> answer)
+	{
+		return type.cast(Proxy.newProxyInstance(TheJudge.class.getClassLoader(), new Class<?>[]{type},
+			(proxy, method, arguments) -> answer.apply(method, arguments)));
+	}
+
 	private Object constant(String type, String name)
 	{
 		return Stream.of(typeOf(type).getEnumConstants())
@@ -442,7 +501,7 @@ public final class TheJudge
 			call(player, "bank", Map.of());
 			call(player, "groupStorage", Map.of());
 			Object input = callStatic(ROUTE + "PlanInput", "builder");
-			call(input, "step", call(stepResolver, "resolve", clue, null));
+			call(input, "step", call(stepResolver, "resolve", clue, clueScrollPluginOf(account)));
 			call(input, "player", call(player, "build"));
 			call(input, "required", staticField(ROUTE + "RequiredItems", "NONE"));
 			call(input, "engine", engine);

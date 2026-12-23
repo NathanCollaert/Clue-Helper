@@ -40,8 +40,7 @@ public class StepsNoWalkReachesTest
 		{
 			map = CollisionMap.read(file);
 		}
-		PlayerState player = MadeUpAccount.all().stream()
-			.filter(account -> account.getName().equals(MAXED)).findFirst().orElseThrow().playerState();
+		PlayerState player = MadeUpAccount.named(MAXED).playerState();
 		Evaluator evaluator = new Evaluator();
 		List<Transport> rides = baked.load("transports", Transport.class).stream()
 			.filter(transport -> transport.getStart() != null)

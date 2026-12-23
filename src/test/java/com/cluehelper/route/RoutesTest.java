@@ -92,10 +92,7 @@ public class RoutesTest
 	public void theRowsAndTeleportsAreJudgedAgainAfterEveryKindOfChangeARowReadsAndNotAfterAStepOrAHit() throws InterruptedException
 	{
 		Transports catalog = UsableTransportsTest.loadedTransports();
-		PlayerState mid = MadeUpAccount.all().stream()
-			.filter(account -> account.getName().equals("mid"))
-			.findFirst().orElseThrow()
-			.playerState();
+		PlayerState mid = MadeUpAccount.named("mid").playerState();
 		Map<String, UnaryOperator<PlayerState>> changes = new LinkedHashMap<>();
 		changes.put("an item", player -> player.toBuilder().carried(Map.of()).build());
 		changes.put("a worn item", player -> player.toBuilder().worn(Map.of(ItemID.DRAMEN_STAFF, 1)).build());
@@ -144,11 +141,6 @@ public class RoutesTest
 		Routes.Question after = routes.questionOf(List.of(AREA), null, aStepOnInAFight);
 		assertSame("nothing judged after a step into the Wilderness, a hit and a varp no row reads", before.getNow().getTeleports(), after.getNow().getTeleports());
 		assertEquals(judgingRoutes(catalog).questionOf(List.of(AREA), null, aStepOnInAFight), after);
-	}
-
-	private static MadeUpAccount account(String name)
-	{
-		return MadeUpAccount.all().stream().filter(account -> account.getName().equals(name)).findFirst().orElseThrow();
 	}
 
 	/** A routes that judges for itself, on the baked catalog. */
@@ -626,7 +618,7 @@ public class RoutesTest
 				return bankUsed;
 			}
 		};
-		return asking.questionOf(List.of(Area.of(place)), null, account("mid").playerStateAt(standingOn)).getRisk();
+		return asking.questionOf(List.of(Area.of(place)), null, MadeUpAccount.named("mid").playerStateAt(standingOn)).getRisk();
 	}
 
 	/** The rows of the route with its deepest Wilderness level, or why there is none, where the second room is Wilderness. */

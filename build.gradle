@@ -37,13 +37,32 @@ tasks.withType(JavaCompile).configureEach {
 	options.release.set(11)
 }
 
-// The unit tests are small; a small heap lets them run next to an open development client.
+// A small heap lets the tests run next to an open development client. The comparison with the judge takes the most of
+// it: four threads with tables of their own.
 tasks.named('test') {
 	// A list a test writes only when asked for: gradlew test --tests '*StepsNoWalkReachesTest' -DlistStepsNoWalkReaches=true
 	systemProperty 'listStepsNoWalkReaches', System.getProperty('listStepsNoWalkReaches', 'false')
 	// The judge's routes, written into the recordings repository only when asked for: gradlew test --tests '*RoutesAgainstTheJudgeTest' -DwriteTheJudgesRoutes=true
 	systemProperty 'writeTheJudgesRoutes', System.getProperty('writeTheJudgesRoutes', 'false')
-	maxHeapSize = '256m'
+	maxHeapSize = '768m'
+}
+
+// v2's routes beside the judge's for every made-up account, step with a place and start, 35 to 45 minutes: gradlew wholeTestSet
+// Only some steps: gradlew wholeTestSet "-Dsteps=2681;2792"
+// It writes build/pages/the-whole-test-set.html and build/the-whole-test-set.tsv, and is no part of the tests.
+tasks.register('wholeTestSet', Test) {
+	group = 'verification'
+	description = 'Compare the routes of every account, step and start with the judge: gradlew wholeTestSet'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	filter {
+		includeTestsMatching 'com.cluehelper.route.RoutesAgainstTheJudgeTest.theWholeTestSet'
+	}
+	systemProperty 'wholeTestSet', 'true'
+	systemProperty 'steps', System.getProperty('steps', '')
+	outputs.upToDateWhen { false }
+	testLogging.showStandardStreams = true
+	maxHeapSize = '2g'
 }
 
 // Development only (test sources are never shipped): `gradlew dev` starts a client with the plugin

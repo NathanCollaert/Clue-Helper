@@ -73,10 +73,7 @@ public class FloodWithRowsTest
 
 	public static OpenRows rowsOpenTo(String account)
 	{
-		MadeUpAccount player = MadeUpAccount.all().stream()
-			.filter(madeUp -> madeUp.getName().equals(account))
-			.findFirst()
-			.orElseThrow();
+		MadeUpAccount player = MadeUpAccount.named(account);
 		Evaluator evaluator = new Evaluator();
 		return OpenRows.of(RINGS, CROSSINGS, row -> row.getNeeds() == null || evaluator.holds(row.getNeeds(), player.playerState()), row -> row.getWalkInsideTheHouse());
 	}
