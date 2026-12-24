@@ -20,12 +20,25 @@ public class Course
 	@Value
 	public static class Stretch
 	{
+		/** The game lands a teleport up to this many tiles from where its row says. */
+		private static final int LANDED_WITHIN = 5;
+
 		/** Every tile stood on, the first and the last too. For a move the tile it is taken at and the one it lands on. */
 		List<WorldPoint> tiles;
 		int halfTicks;
 		/** Null on a walk. */
 		Transport move;
 		List<Crossing> crossings;
+
+		public boolean isTeleport()
+		{
+			return move != null && move.getStart() == null;
+		}
+
+		public boolean isTeleportLandingBy(WorldPoint tile)
+		{
+			return isTeleport() && tiles.get(1).distanceTo(tile) <= LANDED_WITHIN;
+		}
 	}
 
 	@Value

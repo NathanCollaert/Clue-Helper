@@ -1,11 +1,11 @@
 package com.cluehelper;
 
+import com.cluehelper.guide.Guide;
 import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
 import com.cluehelper.travel.*;
 import com.google.inject.Provides;
 import javax.inject.Inject;
-import net.runelite.api.Client;
 import net.runelite.client.config.*;
 import net.runelite.client.plugins.*;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
@@ -18,9 +18,6 @@ import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 @PluginDependency(ClueScrollPlugin.class)
 public class ClueHelperPlugin extends Plugin
 {
-	@Inject
-	Client client;
-
 	@Inject
 	ClueInHand clueInHand;
 
@@ -39,6 +36,9 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	Routes routes;
 
+	@Inject
+	Guide guide;
+
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
 	{
@@ -54,19 +54,16 @@ public class ClueHelperPlugin extends Plugin
 		walks.load();
 		clueInHand.start();
 		routes.start();
+		guide.start();
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		guide.stop();
 		routes.stop();
 		clueInHand.stop();
 		playerReader.stop();
 		factWatcher.stop();
-	}
-
-	public boolean onSpecialWorld()
-	{
-		return RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD;
 	}
 }

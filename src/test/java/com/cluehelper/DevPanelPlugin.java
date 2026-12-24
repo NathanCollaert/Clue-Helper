@@ -5,6 +5,8 @@ import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.guide.Guide;
+import com.cluehelper.guide.GuideInWords;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Fact;
@@ -12,6 +14,8 @@ import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
+import com.cluehelper.route.Route;
+import com.cluehelper.route.Routes;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.Walks;
 import java.awt.BorderLayout;
@@ -40,6 +44,7 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -70,6 +75,7 @@ import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -99,12 +105,14 @@ public class DevPanelPlugin extends Plugin
 	private static final String CLUE_LINE = "Clue in hand";
 	private static final String STEP_LACKS_LINE = "Its step lacks";
 	private static final String PROGRAM_LINE = "Its program";
+	private static final String BOX_LINE = "The guide shows";
+	private static final String GUIDE_LIST_LINE = "The guide's list";
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
 	private static final String WALK_OVERLAY_ON = "on";
 	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final String MOCK_CLUE_LINE = "Mock clue is";
 	// After the plugin under test has asked for the clue, so the panel shows what it knows in the same tick.
-	private static final float AFTER_THE_MAIN_PLUGIN = -4;
+	private static final float AFTER_THE_MAIN_PLUGIN = -5;
 	private static final String REMEMBER_FIELD = "Remember";
 	private static final String REMEMBER_HINT = "name value life, as: test charges 5 FOR_GOOD";
 	private static final String BOX_PICKER = "Box";
@@ -146,6 +154,7 @@ public class DevPanelPlugin extends Plugin
 
 	private long slowestJudgingMicros;
 	private PlayerState stateLastTick;
+	private String boxLastTick;
 	private final Map<String, Integer> changedTicksByPart = new ConcurrentSkipListMap<>();
 
 	@Inject
@@ -317,6 +326,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		panel.show(PROGRAM_LINE, state.map(known -> programsOf(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
+		showTheGuide(stepsOfTheClueInHand.stream().findFirst().orElse(null), state);
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
 		state.ifPresent(known ->
@@ -354,6 +364,23 @@ public class DevPanelPlugin extends Plugin
 		return countByRowAndLack.entrySet().stream()
 			.map(rowAndLack -> rowAndLack.getValue() + "\t" + rowAndLack.getKey())
 			.collect(Collectors.joining("\n"));
+	}
+
+	/** What the box is to show, and the list it is taken from. Another box than last tick is a line of the game log too. */
+	private void showTheGuide(Step step, Optional<PlayerState> state)
+	{
+		Guide guide = mainPlugin().getInjector().getInstance(Guide.class);
+		Route route = mainPlugin().getInjector().getInstance(Routes.class).getAnswer().getRoute();
+		IntFunction<String> nameOfItem = item -> itemManager.getItemComposition(item).getName();
+		String box = GuideInWords.of(guide.getShown(), nameOfItem, conditionInWords::of);
+		panel.show(BOX_LINE, box);
+		panel.show(GUIDE_LIST_LINE, route == null || state.isEmpty() ? "no route"
+			: GuideInWords.listOf(guide, step, state.get(), route, nameOfItem));
+		if (!box.equals(boxLastTick))
+		{
+			boxLastTick = box;
+			appendToTheGameLog("GUIDE\t" + box);
+		}
 	}
 
 	@Subscribe
@@ -766,7 +793,7 @@ public class DevPanelPlugin extends Plugin
 		{
 			return "not logged in";
 		}
-		return mainPlugin().onSpecialWorld() ? "special, the plugin stays off" : "normal";
+		return RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD ? "special, the plugin stays off" : "normal";
 	}
 
 	private String areaLine(WorldPoint tile)

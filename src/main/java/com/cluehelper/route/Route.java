@@ -45,9 +45,20 @@ public class Route
 	}
 
 	/** How many of the stretches lead to the first place on the route: past it another part begins. */
-	int stretchesToTheNextPlace()
+	public int stretchesToTheNextPlace()
 	{
 		return partsAfterStretches.isEmpty() ? stretches.size() : partsAfterStretches.get(0);
+	}
+
+	/** The stretches after the last teleport whose landing the player stands at: all up to there are taken. */
+	public static List<Stretch> stillToTake(List<Stretch> stretches, WorldPoint tile)
+	{
+		int taken = stretches.size();
+		while (taken > 0 && !stretches.get(taken - 1).isTeleportLandingBy(tile))
+		{
+			taken--;
+		}
+		return stretches.subList(taken, stretches.size());
 	}
 
 	/** Putting on what rows ask is counted as a tick, which nobody timed in the game. What is worn for one row stays on for the next. */

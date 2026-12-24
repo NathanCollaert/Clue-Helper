@@ -305,6 +305,8 @@ class RouteLines
 				return "the step is in the Wilderness, which is to be avoided";
 			case ONLY_THROUGH_THE_WILDERNESS:
 				return "every way goes through the Wilderness, which is to be avoided";
+			case SEARCH_FAILED:
+				return "the search threw an error, which is in the client's log";
 		}
 		throw new IllegalStateException("No words for " + answer.getWhyNone());
 	}

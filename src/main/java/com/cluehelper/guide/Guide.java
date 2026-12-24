@@ -1,0 +1,338 @@
+package com.cluehelper.guide;
+
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
+import com.cluehelper.model.*;
+import com.cluehelper.player.*;
+import com.cluehelper.route.*;
+import com.cluehelper.travel.*;
+import java.util.*;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Function;
+import java.util.stream.*;
+import javax.inject.*;
+import lombok.*;
+import net.runelite.api.Client;
+import net.runelite.api.events.GameTick;
+import net.runelite.client.config.RuneScapeProfileType;
+import net.runelite.client.eventbus.*;
+
+/**
+ * Makes one list of the route's sub-steps and those of the step's program, and holds the first still to do. It is
+ * worked out anew each tick, so what is undone comes back by itself.
+ */
+@Singleton
+public class Guide
+{
+	private static final String WORDS_FILE = "box-words";
+	private static final float AFTER_THE_ROUTE_IS_KNOWN = -4;
+
+	@Inject
+	Client client;
+
+	@Inject
+	EventBus eventBus;
+
+	@Inject
+	ScheduledExecutorService executor;
+
+	@Inject
+	BakedFile bakedFile;
+
+	@Inject
+	PlayerReader playerReader;
+
+	@Inject
+	ClueInHand clueInHand;
+
+	@Inject
+	Routes routes;
+
+	@Inject
+	Evaluator evaluator;
+
+	/** By the name of a reason for no route or of a line of the guide's own. Empty until read. */
+	volatile Map<String, Words> wordsByKey = Map.of();
+
+	/**
+	 * How many of each item to withdraw the player is to end with. Kept from the bank's opening until it is closed and
+	 * the route was worked out again: until then the route still asks for what was taken.
+	 */
+	final Map<Integer, Integer> wantedByItem = new LinkedHashMap<>();
+	PlayerState beforeTheBank;
+	Routes.Answer lastAnswerAtTheBank;
+
+	/** Null where there is nothing to show. For the client thread, like every field but the words. */
+	@Getter
+	Shown shown;
+
+	public void start()
+	{
+		executor.execute(() -> wordsByKey = bakedFile.load(WORDS_FILE, Words.class).stream()
+			.collect(Collectors.toMap(Words::getKey, Function.identity())));
+		eventBus.register(this);
+	}
+
+	public void stop()
+	{
+		eventBus.unregister(this);
+		shown = null;
+	}
+
+	@Subscribe(priority = AFTER_THE_ROUTE_IS_KNOWN)
+	public void onGameTick(GameTick tick)
+	{
+		Optional<PlayerState> player = playerReader.state();
+		boolean isOnASpecialWorld = RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD;
+		if (player.isEmpty() || isOnASpecialWorld || wordsByKey.isEmpty())
+		{
+			shown = null;
+			return;
+		}
+		shown = bakedFile.isBroken() ? inWords(Line.DATA_NOT_LOADED, Stream.empty())
+			: shownFor(clueInHand.steps().stream().findFirst().orElse(null), player.get(), routes.getAnswer());
+	}
+
+	/**
+	 * Reads nothing but what it is given and what the bank asked for at the last ticks, so that a recording of the
+	 * three can be played again.
+	 *
+	 * @param step null where no step is known
+	 */
+	Shown shownFor(Step step, PlayerState player, Routes.Answer answer)
+	{
+		rememberWhatIsWanted(player, answer);
+		Route route = answer.getRoute();
+		if (route == null)
+		{
+			return inWords(answer.getWhyNone(), Stream.of(answer.getLackedByTheWay(), answer.getLackedByTheStep()));
+		}
+		List<Entry> stillToDo = listOf(step, player, route).stream()
+			.filter(entry -> isStillToDo(entry.getSubStep(), player))
+			.collect(Collectors.toList());
+		int wildernessLevel = routes.wildernessLevelOf(route);
+		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
+		if (stillToDo.isEmpty() && danger == null)
+		{
+			return null;
+		}
+		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, List.of(), null,
+			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep());
+	}
+
+	/** Every sub-step of the route the player has not behind them, and then the program's, done or not. */
+	List<Entry> listOf(Step step, PlayerState player, Route route)
+	{
+		Stream<Entry> program = step == null || step.getProgram() == null ? Stream.empty()
+			: step.getProgram().stream().map(subStep -> new Entry(subStep, List.of()));
+		return Stream.concat(onTheRoute(route, player).stream(), program).collect(Collectors.toList());
+	}
+
+	private boolean isStillToDo(SubStep subStep, PlayerState player)
+	{
+		return (subStep.getOnlyWhen() == null || evaluator.holds(subStep.getOnlyWhen(), player))
+			&& (subStep.getDoneWhen() == null || !evaluator.holds(subStep.getDoneWhen(), player));
+	}
+
+	/** While the bank's screen is open its list comes first, also once all of it is taken and the route has no stop any more. */
+	private List<Entry> onTheRoute(Route route, PlayerState player)
+	{
+		List<Course.Stretch> stretches = route.getStretches();
+		Route.BankStop stop = route.getStop();
+		List<Entry> atTheBank = atTheBank(route, player);
+		boolean isStopAhead = stop != null && !atTheBank.isEmpty();
+		int from = stop == null || isStopAhead ? 0 : stop.getAfterStretches();
+		int to = isStopAhead ? stop.getAfterStretches() : route.stretchesToTheNextPlace();
+		List<Course.Stretch> stillToTake = Route.stillToTake(stretches.subList(from, to), player.getTile());
+		List<Course.Stretch> beyond = stretches.subList(to, stretches.size());
+		Set<Integer> wornByThen = new HashSet<>(player.getWorn().keySet());
+		return Stream.of(isStopAhead ? List.<Entry>of() : atTheBank, moves(stillToTake, route, wornByThen),
+				isStopAhead ? atTheBank : List.<Entry>of(), moves(beyond, route, wornByThen))
+			.flatMap(List::stream)
+			.collect(Collectors.toList());
+	}
+
+	/** The moves with what to put on before each. A walk has a line only where it leads to where a teleport works. */
+	private List<Entry> moves(List<Course.Stretch> stretches, Route route, Set<Integer> wornByThen)
+	{
+		List<Entry> entries = new ArrayList<>();
+		for (int i = 0; i < stretches.size(); i++)
+		{
+			Course.Stretch stretch = stretches.get(i);
+			Transport move = stretch.getMove();
+			List<Picture> toPutOn = Stream.concat(stretch.getCrossings().stream().map(Course.Crossing::getRow), Stream.ofNullable(move))
+				.flatMap(row -> route.getToPutOn().getOrDefault(row, List.of()).stream())
+				.filter(wornByThen::add)
+				.map(item -> new Picture(item, null, false))
+				.collect(Collectors.toList());
+			entries.addAll(listed(Line.PUT_ON, toPutOn));
+			if (move != null)
+			{
+				entries.add(new Entry(new SubStep(lineOf(move), null, null, null), List.of()));
+			}
+			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
+			{
+				entries.add(walkOutFor(stretches.get(i + 1).getMove()));
+			}
+		}
+		return entries;
+	}
+
+	private static String lineOf(Transport move)
+	{
+		return move.getName() + (move.getDestination() == null ? "" : ": [" + move.getDestination() + "]");
+	}
+
+	private Entry walkOutFor(Transport teleport)
+	{
+		int level = Transports.deepestWildernessOf(teleport);
+		Condition isShallowEnough = Condition.builder().place(new Condition.Place(null, level, false)).build();
+		String line = lineOf(level == 0 ? Line.WALK_OUT_OF_THE_WILDERNESS : Line.WALK_TO_WILDERNESS_LEVEL, level);
+		return new Entry(new SubStep(line, null, isShallowEnough, null), List.of());
+	}
+
+	/** What to take off, to deposit and to withdraw, in that order: a deposit frees the slots a withdrawal needs. */
+	private List<Entry> atTheBank(Route route, PlayerState player)
+	{
+		Map<Integer, Integer> deposits = route.getStop() == null ? Map.of() : route.getStop().getDeposits();
+		List<Picture> toTakeOff = new ArrayList<>();
+		List<Picture> toDeposit = new ArrayList<>();
+		deposits.forEach((item, amount) ->
+		{
+			int stillToDeposit = Math.min(amount, had(item, player));
+			if (stillToDeposit > player.getCarried().getOrDefault(item, 0))
+			{
+				toTakeOff.add(new Picture(item, null, false));
+			}
+			if (stillToDeposit > 0)
+			{
+				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : String.valueOf(stillToDeposit), false));
+			}
+		});
+		List<Picture> toWithdraw = toWithdraw(route, player);
+		boolean isAllTaken = toWithdraw.stream().allMatch(Picture::isTaken);
+		return Stream.of(listed(Line.TAKE_OFF, toTakeOff), listed(Line.DEPOSIT, toDeposit),
+				listed(Line.WITHDRAW, isAllTaken && !player.isBankOpen() ? List.of() : toWithdraw))
+			.flatMap(List::stream)
+			.collect(Collectors.toList());
+	}
+
+	/** What the route asks from the bank, and what was taken there though the route asks it no more. */
+	private List<Picture> toWithdraw(Route route, PlayerState player)
+	{
+		Map<Integer, Integer> asked = askedOfTheBank(route);
+		return wantedByItem.entrySet().stream()
+			.map(wanted -> new Picture(wanted.getKey(), had(wanted.getKey(), player) + "/" + wanted.getValue(),
+				had(wanted.getKey(), player) >= wanted.getValue()))
+			.filter(picture -> picture.isTaken() || asked.containsKey(picture.getItem()))
+			.collect(Collectors.toList());
+	}
+
+	/**
+	 * The route counts from what the player had when it was asked for, and lags behind what they take. So how many of an
+	 * item are wanted is set only while none of it was taken.
+	 */
+	private void rememberWhatIsWanted(PlayerState player, Routes.Answer answer)
+	{
+		if (beforeTheBank == null || !player.isBankOpen() && answer != lastAnswerAtTheBank)
+		{
+			wantedByItem.clear();
+			beforeTheBank = player;
+		}
+		if (player.isBankOpen())
+		{
+			lastAnswerAtTheBank = answer;
+		}
+		askedOfTheBank(answer.getRoute()).forEach((item, amount) ->
+		{
+			if (had(item, player) == had(item, beforeTheBank))
+			{
+				wantedByItem.put(item, had(item, player) + amount);
+			}
+		});
+	}
+
+	/** By item, from whichever storage it comes. */
+	private static Map<Integer, Integer> askedOfTheBank(Route route)
+	{
+		return route == null || route.getStop() == null ? Map.of() : route.getStop().getWithdrawals().stream()
+			.collect(Collectors.toMap(Route.Withdrawal::getItem, Route.Withdrawal::getAmount, Integer::sum, LinkedHashMap::new));
+	}
+
+	private static int had(int item, PlayerState player)
+	{
+		return player.getCarried().getOrDefault(item, 0) + player.getWorn().getOrDefault(item, 0);
+	}
+
+	private List<Entry> listed(Line line, List<Picture> pictures)
+	{
+		return pictures.isEmpty() ? List.of() : List.of(new Entry(new SubStep(lineOf(line), null, null, null), pictures));
+	}
+
+	private String lineOf(Line line, Object... numbers)
+	{
+		return String.format(wordsByKey.get(line.name()).getLine(), numbers);
+	}
+
+	/** What is said in place of a sub-step. Null where the words are none. */
+	private Shown inWords(Enum<?> why, Stream<Condition> lacking)
+	{
+		Words words = wordsByKey.get(why.name());
+		List<Condition> missing = words.isMissingNamed() ? lacking.filter(Objects::nonNull).collect(Collectors.toList()) : List.of();
+		boolean hasALine = words.getLine() != null && (!words.isMissingNamed() || !missing.isEmpty());
+		if (!hasALine && words.getNotes().isEmpty())
+		{
+			return null;
+		}
+		return new Shown(hasALine ? new Entry(new SubStep(words.getLine(), null, null, null), List.of()) : null, null,
+			words.getNotes(), missing.isEmpty() ? null : Condition.builder().all(missing).build(), null);
+	}
+
+	/** What the guide says of its own accord, each with its words in the baked file. */
+	public enum Line
+	{
+		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WILDERNESS_LEVEL, DATA_NOT_LOADED
+	}
+
+	@Value
+	public static class Words
+	{
+		/** The name of a reason for no route, or of a line of the guide's own. */
+		String key;
+		/** Null where there is none. */
+		String line;
+		List<String> notes;
+		/** Whether what the player lacks goes under the line. The line is left out where nothing is lacking. */
+		boolean missingNamed;
+	}
+
+	/** What there is to show at a tick. */
+	@Value
+	public static class Shown
+	{
+		/** Null where there is only a danger or notes. */
+		Entry now;
+		String danger;
+		List<String> notes;
+		Condition missing;
+		/** The next sub-step still to do. Null for none. */
+		SubStep after;
+	}
+
+	/** A sub-step of the list with its pictures. */
+	@Value
+	public static class Entry
+	{
+		SubStep subStep;
+		List<Picture> pictures;
+	}
+
+	@Value
+	public static class Picture
+	{
+		int item;
+		/** "0/1" had of wanted, or "3". Null for none. */
+		String count;
+		boolean taken;
+	}
+}

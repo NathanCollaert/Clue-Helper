@@ -254,7 +254,7 @@ public class Transports
 	}
 
 	/** The deepest level a transport's needs allow. Every teleport from anywhere asks one; 0 for a ride, which is taken where it starts. */
-	private static int deepestWildernessOf(Transport transport)
+	public static int deepestWildernessOf(Transport transport)
 	{
 		return Stream.ofNullable(transport.getNeeds())
 			.flatMap(Transports::leavesOf)

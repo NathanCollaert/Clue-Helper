@@ -27,6 +27,9 @@ public class Walks
 	@Inject
 	ScheduledExecutorService executor;
 
+	@Inject
+	BakedFile bakedFile;
+
 	/** Null until the map is read. */
 	volatile CollisionMap map;
 
@@ -100,19 +103,19 @@ public class Walks
 		WalkCosts costs;
 	}
 
-	private static CollisionMap readMap()
+	private CollisionMap readMap()
 	{
 		try (InputStream file = BakedFile.class.getResourceAsStream(MAP_FILE))
 		{
 			if (file == null)
 			{
-				throw new IllegalStateException("Baked file " + MAP_FILE + " is missing");
+				throw bakedFile.failed(MAP_FILE, null);
 			}
 			return CollisionMap.read(file);
 		}
 		catch (IOException e)
 		{
-			throw new IllegalStateException("Baked file " + MAP_FILE + " cannot be read", e);
+			throw bakedFile.failed(MAP_FILE, e);
 		}
 	}
 }

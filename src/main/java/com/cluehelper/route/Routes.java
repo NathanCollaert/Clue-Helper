@@ -6,7 +6,7 @@ import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import com.cluehelper.travel.*;
 import java.util.*;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.*;
 import java.util.function.*;
 import java.util.stream.*;
 import javax.inject.*;
@@ -30,8 +30,6 @@ public class Routes
 {
 	private static final int SEARCHES_AGAIN = 3;
 	private static final int INVENTORY_SLOTS = 28;
-	/** The game lands a teleport up to this many tiles from where its row says. */
-	private static final int LANDED_WITHIN = 5;
 	/** A player further than this from where the last search was asked did not walk there. */
 	private static final int WALKED_AT_MOST = 10;
 	private static final int NO_ANIMATION = -1;
@@ -449,11 +447,14 @@ public class Routes
 	{
 		searching = true;
 		RouteSearch.Followed followed = followed(found.getRoute(), question, placesWhenABankWasLeft);
-		executor.execute(() ->
-		{
-			Answer justFound = answerTo(question, followed);
-			clientThread.invokeLater(() -> take(question, justFound));
-		});
+		// A search that throws is answered too: without an answer no other would ever run.
+		CompletableFuture.supplyAsync(() -> answerTo(question, followed), executor)
+			.exceptionally(thrown ->
+			{
+				log.error("The search for a route failed", thrown);
+				return new Answer(null, NoRoute.SEARCH_FAILED);
+			})
+			.thenAccept(justFound -> clientThread.invokeLater(() -> take(question, justFound)));
 	}
 
 	/**
@@ -485,27 +486,13 @@ public class Routes
 		return new RouteSearch.Followed(teleportsStillToTake(stillToFollow, question.getTile()), stopStillToMake);
 	}
 
-	/**
-	 * The teleports among stretches that the player has not taken yet, in order. One whose landing the player stands at
-	 * is taken, and so is every one before it.
-	 */
+	/** The teleports among stretches that the player has not taken yet, in order. */
 	private static List<Transport> teleportsStillToTake(List<Course.Stretch> stretches, WorldPoint tile)
 	{
-		List<Transport> toTake = new ArrayList<>();
-		for (Course.Stretch stretch : stretches)
-		{
-			Transport move = stretch.getMove();
-			if (move != null && move.getStart() == null)
-			{
-				toTake.add(move);
-				WorldPoint landing = stretch.getTiles().get(1);
-				if (landing.distanceTo(tile) <= LANDED_WITHIN)
-				{
-					toTake.clear();
-				}
-			}
-		}
-		return toTake;
+		return Route.stillToTake(stretches, tile).stream()
+			.filter(Course.Stretch::isTeleport)
+			.map(Course.Stretch::getMove)
+			.collect(Collectors.toList());
 	}
 
 	/**
@@ -1090,6 +1077,8 @@ public class Routes
 		/** Avoid Wilderness is on Always, and nothing reaches the step but through the Wilderness. */
 		ONLY_THROUGH_THE_WILDERNESS,
 		/** Every route found spends more of something than the player has, or starts a cooldown twice. */
-		CANNOT_BE_PAID
+		CANNOT_BE_PAID,
+		/** The search threw: the plugin's fault. */
+		SEARCH_FAILED
 	}
 }
