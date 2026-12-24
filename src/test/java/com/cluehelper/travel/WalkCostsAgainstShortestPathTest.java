@@ -157,8 +157,8 @@ public class WalkCostsAgainstShortestPathTest
 	/** The row at one time, with nothing before the click: Shortest Path has one time for a row. */
 	private static Transport withTicks(Transport row, int ticks)
 	{
-		return new Transport(row.getName(), row.getDestination(), row.getStart(), row.getLanding(), row.getNetwork(),
-			row.getNeeds(), row.getSpellbook(), 0, 0, ticks, row.getUsesUp(), row.getCharge(), row.getFee());
+		return new Transport(row.getName(), row.getDestination(), row.getKey(), row.getStart(), row.getLanding(), row.getNetwork(),
+			row.getNeeds(), row.getSpellbook(), 0, 0, ticks, row.getUsesUp(), row.getCharge(), row.getFee(), row.getProgram());
 	}
 
 	/**

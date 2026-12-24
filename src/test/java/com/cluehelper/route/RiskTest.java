@@ -150,8 +150,8 @@ public class RiskTest
 	public void ofTheItemsThatDoForANeedOnlyTheCheapestStaysAndIsTakenOutWhereTheBankHasIt()
 	{
 		Transport web = asking(Condition.builder().has(new Condition.Has(List.of(WHIP, SCIMITAR), "blade", 1, true, false)).build());
-		Transport theBladeIsSpent = new Transport("a teleport", null, null, null, null, web.getNeeds(), null, 0, 0, 1, null,
-			new Transport.Charge(Map.of(WHIP, 1), null, null), 0);
+		Transport theBladeIsSpent = new Transport("a teleport", null, null, null, null, null, web.getNeeds(), null, 0, 0, 1, null,
+			new Transport.Charge(Map.of(WHIP, 1), null, null), 0, null);
 		Remembered.Seen aScimitarStored = new Remembered.Seen(Map.of(SCIMITAR, 1), 0);
 		List<Route.Withdrawal> theWhipForIt = List.of(new Route.Withdrawal(WHIP, 1, Remembered.Storage.BANK));
 
@@ -255,7 +255,7 @@ public class RiskTest
 
 	private static Transport asking(Condition needs)
 	{
-		return new Transport("a teleport", null, null, null, null, needs, null, 0, 0, 1, null, null, 0);
+		return new Transport("a teleport", null, null, null, null, null, needs, null, 0, 0, 1, null, null, 0, null);
 	}
 
 	private static Map<Integer, Integer> with(Map<Integer, Integer> held, Integer... itemsAndAmounts)

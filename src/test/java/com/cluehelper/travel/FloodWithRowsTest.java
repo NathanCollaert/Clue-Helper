@@ -80,12 +80,12 @@ public class FloodWithRowsTest
 
 	private static Transport crossing(String name, int fromX, int toX, Condition needs, int ticks)
 	{
-		return new Transport(name, null, tile(fromX), tile(toX), null, needs, null, 0, 0, ticks, null, null, 0);
+		return new Transport(name, null, null, tile(fromX), tile(toX), null, needs, null, 0, 0, ticks, null, null, 0, null);
 	}
 
 	private static Transport ring(int x, Condition needs)
 	{
-		return new Transport("Fairy ring", null, tile(x), tile(x), "fairy rings", needs, null, 0, 1, 2, null, null, 0);
+		return new Transport("Fairy ring", null, null, tile(x), tile(x), "fairy rings", needs, null, 0, 1, 2, null, null, 0, null);
 	}
 
 	public static Area tile(int x)

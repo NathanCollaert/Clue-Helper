@@ -141,7 +141,7 @@ public class RouteSearchTest
 
 	private static Transport teleport(String name, int landsOnX, int ticks, int fee)
 	{
-		return new Transport(name, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 0, ticks, null, null, fee);
+		return new Transport(name, null, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 0, ticks, null, null, fee, null);
 	}
 
 	private static List<String> namesOf(Route route)

@@ -39,8 +39,8 @@ public class SpellbookChange
 			.filter(Objects::nonNull)
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
-		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), start, spell.getLanding(), null,
+		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), spell.getKey(), start, spell.getLanding(), null,
 			Condition.builder().all(List.of(needs, spell.getNeeds())).build(), null, walkInsideTheHouse, ticks + spell.getTicksBefore(),
-			spell.getTicks(), spent.isEmpty() ? null : spent, charge, fee + spell.getFee());
+			spell.getTicks(), spent.isEmpty() ? null : spent, charge, fee + spell.getFee(), spell.getProgram());
 	}
 }

@@ -11,6 +11,8 @@ public class Transport
 	String name;
 	/** The place as the game's list names it: "Burthorpe". Null for a transport with one place. */
 	String destination;
+	/** What is pressed in that list to pick the place: "1", or a fairy ring's code. Null where no key is known. */
+	String key;
 	/** Where it is used from; for a stop of a network, where that stop is boarded. Null for anywhere. */
 	Area start;
 	Area landing;
@@ -36,6 +38,8 @@ public class Transport
 	Charge charge;
 	/** The half ticks a route ranks behind for using it, where consumables are saved. 0 for what uses up nothing but a fare. */
 	int fee;
+	/** What the guide shows in place of the move's one line, one for each act. Null for a move that is one act. */
+	List<SubStep> program;
 
 	/** Whether another row leads from the same place to the same landing: another blade for one web, another fare for one boat. */
 	public boolean isTheSameWayAs(Transport other)

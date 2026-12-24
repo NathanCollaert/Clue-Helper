@@ -43,7 +43,7 @@ public class GuideTest
 
 	private static final Course.Stretch WALK = new Course.Stretch(List.of(BY_THE_BANK), 1, null, List.of());
 	private static final Course.Stretch TELEPORT = new Course.Stretch(List.of(BY_THE_BANK, LANDING), 1,
-		new Transport("Games necklace", "Burthorpe", null, Area.of(LANDING), null, null, null, 0, 0, 1, null, null, 0), List.of());
+		new Transport("Games necklace", "Burthorpe", "1", null, Area.of(LANDING), null, null, null, 0, 0, 1, null, null, 0, null), List.of());
 	private static final Routes.Answer BY_THE_BANK_FOR_BOTH = route(new Route.BankStop(1, null, BY_THE_BANK,
 		List.of(withdrawal(NECKLACE), withdrawal(SPADE)), Map.of()), WALK, TELEPORT, WALK);
 	private static final Routes.Answer NO_STOP_LEFT = route(null, TELEPORT, WALK);
@@ -59,13 +59,13 @@ public class GuideTest
 	@Test
 	public void theCursorFollowsThePlayerThroughADigAndBackWhenTheyWalkOff()
 	{
-		assertShown("the bank is ahead", "Withdraw: N 0/1, S 0/1 | then: Games necklace: [Burthorpe]", DIG, closed(BY_THE_BANK, NOTHING), BY_THE_BANK_FOR_BOTH);
-		assertShown("the bank is open", "Withdraw: N 0/1, S 0/1 | then: Games necklace: [Burthorpe]", DIG, open(NOTHING), BY_THE_BANK_FOR_BOTH);
-		assertShown("one is taken, the route lags", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe]", DIG, open(THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
-		assertShown("all is taken, the route has no stop", "Withdraw: N 1/1 taken, S 1/1 taken | then: Games necklace: [Burthorpe]", DIG, open(BOTH), NO_STOP_LEFT);
-		assertShown("the spade is put back", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe]", DIG, open(THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
-		assertShown("closed before the spade came", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe]", DIG, closed(BY_THE_BANK, THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
-		assertShown("the spade came, the route lags", "Games necklace: [Burthorpe] | then: Walk to the dig spot", DIG, closed(BY_THE_BANK, BOTH), BY_THE_BANK_FOR_BOTH);
+		assertShown("the bank is ahead", "Withdraw: N 0/1, S 0/1 | then: Games necklace: [Burthorpe] - {1}", DIG, closed(BY_THE_BANK, NOTHING), BY_THE_BANK_FOR_BOTH);
+		assertShown("the bank is open", "Withdraw: N 0/1, S 0/1 | then: Games necklace: [Burthorpe] - {1}", DIG, open(NOTHING), BY_THE_BANK_FOR_BOTH);
+		assertShown("one is taken, the route lags", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe] - {1}", DIG, open(THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
+		assertShown("all is taken, the route has no stop", "Withdraw: N 1/1 taken, S 1/1 taken | then: Games necklace: [Burthorpe] - {1}", DIG, open(BOTH), NO_STOP_LEFT);
+		assertShown("the spade is put back", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe] - {1}", DIG, open(THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
+		assertShown("closed before the spade came", "Withdraw: N 1/1 taken, S 0/1 | then: Games necklace: [Burthorpe] - {1}", DIG, closed(BY_THE_BANK, THE_NECKLACE), BY_THE_BANK_FOR_BOTH);
+		assertShown("the spade came, the route lags", "Games necklace: [Burthorpe] - {1} | then: Walk to the dig spot", DIG, closed(BY_THE_BANK, BOTH), BY_THE_BANK_FOR_BOTH);
 		assertShown("landed, the route lags", "Walk to the dig spot | then: Dig", DIG, closed(LANDED, BOTH), BY_THE_BANK_FOR_BOTH);
 		assertShown("walking", "Walk to the dig spot | then: Dig", DIG, closed(LANDED, BOTH), ONLY_THE_WALK);
 		assertShown("at the spot", "Dig", DIG, closed(DIG_SPOT, BOTH), ONLY_THE_WALK);

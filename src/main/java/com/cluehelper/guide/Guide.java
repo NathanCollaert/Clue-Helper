@@ -124,8 +124,13 @@ public class Guide
 	List<Entry> listOf(Step step, PlayerState player, Route route)
 	{
 		Stream<Entry> program = step == null || step.getProgram() == null ? Stream.empty()
-			: step.getProgram().stream().map(subStep -> new Entry(subStep, List.of()));
+			: step.getProgram().stream().map(Guide::entryOf);
 		return Stream.concat(onTheRoute(route, player).stream(), program).collect(Collectors.toList());
+	}
+
+	private static Entry entryOf(SubStep subStep)
+	{
+		return new Entry(subStep, List.of());
 	}
 
 	private boolean isStillToDo(SubStep subStep, PlayerState player)
@@ -168,7 +173,7 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, toPutOn));
 			if (move != null)
 			{
-				entries.add(new Entry(new SubStep(lineOf(move), null, null, null), List.of()));
+				actsOf(move).forEach(act -> entries.add(entryOf(act)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
 			{
@@ -178,9 +183,15 @@ public class Guide
 		return entries;
 	}
 
+	private static List<SubStep> actsOf(Transport move)
+	{
+		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move), null, null, null));
+	}
+
 	private static String lineOf(Transport move)
 	{
-		return move.getName() + (move.getDestination() == null ? "" : ": [" + move.getDestination() + "]");
+		return move.getName() + (move.getDestination() == null ? "" : ": [" + move.getDestination() + "]")
+			+ (move.getKey() == null ? "" : " - {" + move.getKey() + "}");
 	}
 
 	private Entry walkOutFor(Transport teleport)
