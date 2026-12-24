@@ -58,6 +58,8 @@ public final class TheJudge
 	// v2's default for the walk from where the player lands inside the house to a piece, in the tools' table of times.
 	private static final int WALK_INSIDE_THE_HOUSE = 5;
 	private static final String NEXUS_SLOT = "POH_NEXUS_TELE_";
+	/** The judge asks for Grand Exchange, Seers' Village and Yanille by numbers no slot holds: they come with the first place. */
+	private static final Map<Integer, Integer> SECOND_LINE_IN_THE_NEXUS = Map.of(1, 151, 4, 154, 6, 156);
 	private static final List<Fact> FACTS = new BakedFile(RuneLiteAPI.GSON).load("facts", Fact.class);
 
 	private final ClassLoader classes;
@@ -285,6 +287,7 @@ public final class TheJudge
 		Set<Integer> nexusKeys = Stream.of(VarbitID.class.getFields())
 			.filter(field -> field.getName().startsWith(NEXUS_SLOT))
 			.map(field -> account.getVarbits().getOrDefault(valueOf(field), 0))
+			.flatMap(key -> Stream.of(key, SECOND_LINE_IN_THE_NEXUS.getOrDefault(key, key)))
 			.filter(key -> key > 0)
 			.collect(Collectors.toSet());
 		Object house = callStatic(PLAYER + "HouseState", "builder");

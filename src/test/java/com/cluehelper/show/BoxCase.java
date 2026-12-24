@@ -97,6 +97,7 @@ public class BoxCase
 			inWords("12 Nothing reaches", Routes.NoRoute.NOTHING_REACHES, all(has(ItemID.ROPE), quest(Quest.LOST_CITY))),
 			inWords("12 In the Wilderness", Routes.NoRoute.IN_THE_WILDERNESS, null),
 			inWords("12 Only through the Wilderness", Routes.NoRoute.ONLY_THROUGH_THE_WILDERNESS, null),
+			inWords("12 Gear missing", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(has(ItemID.IRON_2H_SWORD), has(ItemID.GNOME_ROBETOP_GREEN), has(ItemID.MITHRIL_PLATELEGS))),
 			inWords("12 Cannot be paid", Routes.NoRoute.CANNOT_BE_PAID, all(hasOf(ItemID.COINS, 6400), hasOf(ItemID.AIRRUNE, 6))),
 			inWords("12 Cannot be paid, no item", Routes.NoRoute.CANNOT_BE_PAID, null),
 			inWords("12 Step not in the data", Routes.NoRoute.STEP_NOT_IN_THE_DATA, null),

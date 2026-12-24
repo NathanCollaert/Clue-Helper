@@ -3,6 +3,7 @@ package com.cluehelper.show;
 import java.awt.Color;
 import java.util.List;
 import javax.inject.*;
+import lombok.Getter;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.cluescrolls.*;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
@@ -20,6 +21,7 @@ class ClueScrollsBox
 	PluginManager pluginManager;
 
 	/** Null while it stands where it belongs. */
+	@Getter
 	ClueScrollOverlay hidden;
 
 	/** To call at every tick: Clue Scroll puts its box back each time it is turned on. */

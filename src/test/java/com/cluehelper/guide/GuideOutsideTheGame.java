@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import java.util.concurrent.ScheduledExecutorService;
 import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 import net.runelite.http.api.RuneLiteAPI;
 
 /** The guide wired as in the client, with the words the plugin ships, for whoever asks it with a player and an answer of their own. */
@@ -26,6 +27,7 @@ final class GuideOutsideTheGame
 		{
 			binder.bind(Client.class).toProvider(() -> standInFor(Client.class));
 			binder.bind(ScheduledExecutorService.class).toProvider(() -> standInFor(ScheduledExecutorService.class));
+			binder.bind(ClueScrollService.class).toProvider(() -> standInFor(ClueScrollService.class));
 			binder.bind(ClientThread.class).toProvider(ClientThread::new);
 			binder.bind(ClueHelperConfig.class).toProvider(OnlyDefaults::new);
 			binder.bind(BakedFile.class).toProvider(() -> new BakedFile(RuneLiteAPI.GSON));

@@ -9,10 +9,12 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
 import java.util.*;
+import java.util.stream.Collectors;
 import javax.inject.*;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.*;
+import net.runelite.client.plugins.Plugin;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.components.*;
@@ -83,6 +85,22 @@ public class Box extends OverlayPanel
 	public String getName()
 	{
 		return "ClueHelperBox";
+	}
+
+	/** The right-click options of Clue Scroll's box while that is hidden, since nothing else would offer them. */
+	@Override
+	public List<OverlayMenuEntry> getMenuEntries()
+	{
+		Overlay hidden = clueScrollsBox.getHidden();
+		return hidden == null ? super.getMenuEntries() : hidden.getMenuEntries();
+	}
+
+	/** The one whose settings RuneLite opens for the option "Configure". */
+	@Override
+	public Plugin getPlugin()
+	{
+		Overlay hidden = clueScrollsBox.getHidden();
+		return hidden == null ? super.getPlugin() : hidden.getPlugin();
 	}
 
 	@Subscribe(priority = AFTER_THE_GUIDE)
@@ -188,7 +206,10 @@ public class Box extends OverlayPanel
 		}
 	}
 
-	/** By need a row or more. A box the player made wider or narrower stays as they made it. */
+	/**
+	 * What is needed whatever the player picks stands together, first; a need with a choice has rows of its own, so that
+	 * its "or" joins nothing else. A box the player made wider or narrower stays as they made it.
+	 */
 	private void addPictures(Collection<List<List<Guide.Picture>>> needs)
 	{
 		add(new ImageComponent(new BufferedImage(1, GAP_ABOVE_PICTURES, BufferedImage.TYPE_INT_ARGB)));
@@ -197,7 +218,16 @@ public class Box extends OverlayPanel
 			panelComponent.setPreferredSize(new Dimension(WIDTH_FOR_MORE, 0));
 		}
 		Dimension size = getPreferredSize() == null ? panelComponent.getPreferredSize() : getPreferredSize();
-		needs.forEach(ways -> add(itemPictures.inRows(ways, size.width - 2 * ComponentConstants.STANDARD_BORDER)));
+		int width = size.width - 2 * ComponentConstants.STANDARD_BORDER;
+		List<Guide.Picture> neededAnyway = needs.stream()
+			.filter(ways -> ways.size() == 1)
+			.flatMap(ways -> ways.get(0).stream())
+			.collect(Collectors.toList());
+		if (!neededAnyway.isEmpty())
+		{
+			add(itemPictures.inRows(List.of(neededAnyway), width));
+		}
+		needs.stream().filter(ways -> ways.size() > 1).forEach(ways -> add(itemPictures.inRows(ways, width)));
 	}
 
 	/** An empty line, but at the top of the box and right under its title. */

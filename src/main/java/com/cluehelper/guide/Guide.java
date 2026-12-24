@@ -17,6 +17,7 @@ import net.runelite.api.Client;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.*;
+import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 
 /**
  * Makes one list of the route's sub-steps and those of the step's program, and holds the first still to do. It is
@@ -45,6 +46,10 @@ public class Guide
 
 	@Inject
 	ClueInHand clueInHand;
+
+	/** Knows a clue is held also where the baked steps, and so its step, could not be read. */
+	@Inject
+	ClueScrollService clueScrollService;
 
 	@Inject
 	Routes routes;
@@ -85,7 +90,8 @@ public class Guide
 	{
 		Optional<PlayerState> player = playerReader.state();
 		boolean isOnASpecialWorld = RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD;
-		if (player.isEmpty() || isOnASpecialWorld || wordsByKey.isEmpty())
+		boolean hasNoClueToSayItFor = bakedFile.isBroken() && clueScrollService.getClue() == null;
+		if (player.isEmpty() || isOnASpecialWorld || wordsByKey.isEmpty() || hasNoClueToSayItFor)
 		{
 			shown = null;
 			return;
@@ -152,14 +158,14 @@ public class Guide
 		List<Course.Stretch> stillToTake = Route.stillToTake(stretches.subList(from, to), player.getTile());
 		List<Course.Stretch> beyond = stretches.subList(to, stretches.size());
 		Set<Integer> wornByThen = new HashSet<>(player.getWorn().keySet());
-		return Stream.of(isStopAhead ? List.<Entry>of() : atTheBank, moves(stillToTake, route, wornByThen),
-				isStopAhead ? atTheBank : List.<Entry>of(), moves(beyond, route, wornByThen))
+		return Stream.of(isStopAhead ? List.<Entry>of() : atTheBank, moves(stillToTake, route, player, wornByThen),
+				isStopAhead ? atTheBank : List.<Entry>of(), moves(beyond, route, player, wornByThen))
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
 	}
 
 	/** The moves with what to put on before each. A walk has a line only where it leads to where a teleport works. */
-	private List<Entry> moves(List<Course.Stretch> stretches, Route route, Set<Integer> wornByThen)
+	private List<Entry> moves(List<Course.Stretch> stretches, Route route, PlayerState player, Set<Integer> wornByThen)
 	{
 		List<Entry> entries = new ArrayList<>();
 		for (int i = 0; i < stretches.size(); i++)
@@ -174,7 +180,7 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, toPutOn));
 			if (move != null)
 			{
-				actsOf(move).forEach(act -> entries.add(entryOf(act)));
+				actsOf(move, player).forEach(act -> entries.add(entryOf(act)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
 			{
@@ -184,15 +190,16 @@ public class Guide
 		return entries;
 	}
 
-	private static List<SubStep> actsOf(Transport move)
+	private static List<SubStep> actsOf(Transport move, PlayerState player)
 	{
-		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move), null, null, null));
+		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move, player), null, null, null));
 	}
 
-	private static String lineOf(Transport move)
+	private static String lineOf(Transport move, PlayerState player)
 	{
+		String key = move.getName().equals(PortalNexus.NAME) ? PortalNexus.keyOf(move, player) : move.getKey();
 		return move.getName() + (move.getDestination() == null ? "" : ": [" + move.getDestination() + "]")
-			+ (move.getKey() == null ? "" : " - {" + move.getKey() + "}");
+			+ (key == null ? "" : " - {" + key + "}");
 	}
 
 	private Entry walkOutFor(Transport teleport)
