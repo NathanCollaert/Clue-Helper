@@ -193,7 +193,7 @@ public class Routes
 	{
 		Condition lackedByTheStep = lackedOf(judged.getStepNeeds());
 		boolean leadsToAStepThatCannotBeDone = found.getRoute() != null && lackedByTheStep != null;
-		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : null;
+		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : found.getLackedByTheWay();
 		Answer told = new Answer(leadsToAStepThatCannotBeDone ? null : found.getRoute(),
 			leadsToAStepThatCannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
 		if (!told.equals(answer))
@@ -706,6 +706,7 @@ public class Routes
 		boolean followsAStop = followed != null && followed.isStopStillToMake();
 		Question left = asked;
 		List<Transport> ranShort = new ArrayList<>();
+		Condition lacked = null;
 		for (int search = 0; search <= SEARCHES_AGAIN; search++)
 		{
 			Question toSearch = left;
@@ -726,7 +727,7 @@ public class Routes
 				.or(() -> withoutAStop);
 			if (route.isEmpty())
 			{
-				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID, ranShort, null, null);
+				return new Answer(null, search == 0 ? NoRoute.NOTHING_REACHES : NoRoute.CANNOT_BE_PAID, ranShort, lacked, null);
 			}
 			Optional<Condition.Cooldown> startedTwice = Supplies.startedTwice(route.get());
 			if (startedTwice.isPresent())
@@ -743,9 +744,10 @@ public class Routes
 				return new Answer(route.get(), null);
 			}
 			ranShort.add(unpaid.get().getRow());
+			lacked = lacked == null ? asked.getSupplies().lackedFor(route.get()) : lacked;
 			left = left.without(unpaid.get());
 		}
-		return new Answer(null, NoRoute.CANNOT_BE_PAID, ranShort, null, null);
+		return new Answer(null, NoRoute.CANNOT_BE_PAID, ranShort, lacked, null);
 	}
 
 	/**
@@ -1017,7 +1019,10 @@ public class Routes
 		NoRoute whyNone;
 		/** The closed rows that shut the way where nothing reaches, or those that ran short where a route cannot be paid. Else empty. */
 		List<Transport> rows;
-		/** What those closed rows ask that the player owns or has done nowhere. Null for any other answer. */
+		/**
+		 * What those closed rows ask that the player owns or has done nowhere, or the items the best route spends too many
+		 * of where none can be paid. Null where nothing.
+		 */
 		Condition lackedByTheWay;
 		/** What the step itself asks that the player owns or has done nowhere. There is no route then. Null where nothing. */
 		Condition lackedByTheStep;

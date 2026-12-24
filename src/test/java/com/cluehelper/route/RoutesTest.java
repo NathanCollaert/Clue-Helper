@@ -89,6 +89,16 @@ public class RoutesTest
 	}
 
 	@Test
+	public void whereNoRouteCanBePaidTheAnswerNamesAllTheBestOneSpends()
+	{
+		List<Transport> bothGates = List.of(CROSSINGS.get(0), CROSSINGS.get(2));
+		Routes.Answer answer = routes.answerTo(questionOver(List.of(AREA), bothGates, List.of(), Map.of(ItemID.COINS, 10)), null);
+
+		assertEquals(Routes.NoRoute.CANNOT_BE_PAID, answer.getWhyNone());
+		assertEquals(20, answer.getLackedByTheWay().getAll().get(0).getHas().getCount());
+	}
+
+	@Test
 	public void theRowsAndTeleportsAreJudgedAgainAfterEveryKindOfChangeARowReadsAndNotAfterAStepOrAHit() throws InterruptedException
 	{
 		Transports catalog = UsableTransportsTest.loadedTransports();

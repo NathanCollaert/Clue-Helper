@@ -16,6 +16,8 @@ import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
+import com.cluehelper.show.BoxCase;
+import com.cluehelper.show.PickedBox;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.Walks;
 import java.awt.BorderLayout;
@@ -117,7 +119,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String REMEMBER_HINT = "name value life, as: test charges 5 FOR_GOOD";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
-	private static final String STRIP_PICKER = "Strip";
+	private static final BoxCase WHAT_THE_GUIDE_HOLDS = new BoxCase("What the guide holds", null);
 	private static final int LAST_IN_SIDEBAR = Integer.MAX_VALUE;
 	private static final long NANOS_PER_MICRO = 1_000;
 	private static final String[] SIDEBAR_ICON_ROWS = {
@@ -172,7 +174,7 @@ public class DevPanelPlugin extends Plugin
 	private OverlayManager overlayManager;
 
 	@Inject
-	private BoxMockOverlay boxMockOverlay;
+	private PickedBox pickedBox;
 
 	@Inject
 	private HighlightMockSceneOverlay highlightSceneOverlay;
@@ -247,10 +249,9 @@ public class DevPanelPlugin extends Plugin
 		clientToolbar.addNavigation(navigationButton);
 		showWhetherMainPluginIsOn();
 		panel.show(WORLD_LINE, worldLine(client.getGameState()));
-		panel.addPicker(BOX_PICKER, BoxMockCase.ALL, boxMockOverlay::show);
-		overlayManager.add(boxMockOverlay);
+		panel.addPicker(BOX_PICKER, boxesToPick(), picked -> pickedBox.show(picked == WHAT_THE_GUIDE_HOLDS ? null : picked, mainPlugin().getInjector().getInstance(Guide.class)));
+		eventBus.register(pickedBox);
 		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
-		panel.addPicker(STRIP_PICKER, StripMockStep.ALL, this::showStripStep);
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 		overlayManager.add(clueInHandOverlay);
@@ -283,7 +284,7 @@ public class DevPanelPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
-		overlayManager.remove(boxMockOverlay);
+		eventBus.unregister(pickedBox);
 		overlayManager.remove(highlightSceneOverlay);
 		overlayManager.remove(highlightWidgetOverlay);
 		overlayManager.remove(clueInHandOverlay);
@@ -769,10 +770,9 @@ public class DevPanelPlugin extends Plugin
 		}
 	}
 
-	private void showStripStep(StripMockStep picked)
+	private static BoxCase[] boxesToPick()
 	{
-		boxMockOverlay.show(picked.getBox());
-		showHighlight(picked.getHighlight());
+		return Stream.concat(Stream.of(WHAT_THE_GUIDE_HOLDS), BoxCase.all().stream()).toArray(BoxCase[]::new);
 	}
 
 	private void showHighlight(HighlightMockCase picked)

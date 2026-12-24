@@ -38,6 +38,30 @@ public class Supplies
 	}
 
 	/**
+	 * The items a route spends more of than the player owns, each with all the route spends of it. Null where there is
+	 * none, as where a charge that no item holds runs out.
+	 */
+	Condition lackedFor(Route route)
+	{
+		PlayerState owningAll = afterTheBank == null ? player : afterTheBank;
+		Map<Map<?, Integer>, Integer> spentBySource = new LinkedHashMap<>();
+		route.rows().stream().flatMap(Supplies::spentBy)
+			.filter(spent -> !isMetAnotherWay(spent, owningAll))
+			.forEach(spent -> spentBySource.merge(spent.getUsesBySource(), spent.getUses(), Integer::sum));
+		List<Condition> lacked = new ArrayList<>();
+		spentBySource.forEach((usesBySource, uses) ->
+		{
+			List<Integer> items = usesBySource.keySet().stream().filter(Integer.class::isInstance).map(Integer.class::cast).collect(Collectors.toList());
+			if (!items.isEmpty() && usesAtTheStart(new Spent(usesBySource, uses), owningAll) < uses)
+			{
+				boolean isOneUseEach = usesBySource.values().stream().allMatch(usesOfOne -> usesOfOne == 1);
+				lacked.add(Condition.builder().has(new Condition.Has(items, null, isOneUseEach ? uses : 1, true, true)).build());
+			}
+		});
+		return lacked.isEmpty() ? null : Condition.builder().all(lacked).build();
+	}
+
+	/**
 	 * Which rows can still be taken where a route ends: not one that spends what the route leaves none of, nor one with
 	 * a cooldown the route started. Each alone: two of them may ask the same.
 	 */

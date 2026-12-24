@@ -1,0 +1,228 @@
+package com.cluehelper.show;
+
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.guide.Guide;
+import com.cluehelper.model.Condition;
+import com.cluehelper.model.Step;
+import com.cluehelper.model.SubStep;
+import com.cluehelper.model.Transport;
+import com.cluehelper.route.Routes;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import lombok.Value;
+import net.runelite.api.Quest;
+import net.runelite.api.Skill;
+import net.runelite.api.gameval.ItemID;
+import net.runelite.http.api.RuneLiteAPI;
+
+/** One kind of box, or one of its worst cases, as the guide would hold it: to look at in the game or outside it. */
+@Value
+public class BoxCase
+{
+	private static final BakedFile BAKED = new BakedFile(RuneLiteAPI.GSON);
+	private static final String NECKLACE_TO_BURTHORPE = "Games necklace: [Burthorpe] - {1}";
+	private static final String WALK_TO_DIG = "Walk to the dig spot";
+	private static final String DIG = "Dig";
+
+	String name;
+	/** Null for no box. */
+	Guide.Shown shown;
+
+	@Override
+	public String toString()
+	{
+		return name;
+	}
+
+	public static List<BoxCase> all()
+	{
+		List<BoxCase> cases = new ArrayList<>(approved());
+		cases.addAll(sinceTheMockups());
+		cases.addAll(worst());
+		return cases;
+	}
+
+	/** Those approved as mockups. */
+	static List<BoxCase> approved()
+	{
+		List<Guide.Picture> outfit = List.of(picture(ItemID.RUNE_FULL_HELM, null), picture(ItemID.BLUE_DRAGONHIDE_CHAPS, null),
+			picture(ItemID.FIRE_BATTLESTAFF, null));
+		List<Guide.Picture> deposits = List.of(picture(ItemID.DRAGON_SCIMITAR, null), picture(ItemID.DRAGON_PARRYINGDAGGER, null),
+			picture(ItemID.FRIS_KINGLY_HELM, null), picture(ItemID.FIRE_BATTLESTAFF, null), picture(ItemID.TZHAAR_CAPE_FIRE, null),
+			picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.RUNE_PLATELEGS, null), picture(ItemID.DRAGON_BOOTS, null),
+			picture(ItemID.HUNDRED_GAUNTLETS_LEVEL_10, null), picture(ItemID.RING_OF_WEALTH, null),
+			picture(ItemID.BOOKOFSCROLLS_CHARGED, null), picture(ItemID._4DOSEPRAYERRESTORE, "3"), picture(ItemID.SHARK, "8"),
+			picture(ItemID.COINS, "250K"));
+		return List.of(
+			line("1 Go: a move", NECKLACE_TO_BURTHORPE, WALK_TO_DIG),
+			line("1 Go: the walk to a dig", WALK_TO_DIG, DIG),
+			list("2 Bank: nothing taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.SPADE, "0/1"),
+				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
+			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", true),
+				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
+			list("3 Do: with a list", Guide.Line.PUT_ON, "Perform [Clap]", outfit.toArray(new Guide.Picture[0])),
+			line("3 Do: no list", "Talk to [Hans]", null),
+			line("4 Longest: a move", "Ornate jewellery box: [Fountain of Rune] - {J}", WALK_TO_DIG),
+			line("4 Longest: an act", "Use [Greenman's ale(m)] on [Charlie the Tramp]", null),
+			list("5 Most items", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, deposits.toArray(new Guide.Picture[0])),
+			line("6 Nothing: the last act", DIG, null),
+			inWords("6 Nothing: loading", Routes.NoRoute.SEARCHING, null),
+			new BoxCase("7 No route: the player", new Guide.Shown(null, null, wordsOf(Routes.NoRoute.NOTHING_REACHES).getNotes(), null, null)),
+			inWords("7 No route: the plugin", Routes.NoRoute.NO_WAY_IN_THE_DATA, null),
+			inWords("8 Something missing", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(has(ItemID.SPADE),
+				any(has(ItemID.ROPE), has(ItemID.XBOWS_GRAPPLE_TIP_BOLT_MITHRIL_ROPE)), level(Skill.AGILITY, 59), level(Skill.THIEVING, 50),
+				quest(Quest.LOST_CITY))),
+			new BoxCase("9 Warning: a risk", new Guide.Shown(entry(WALK_TO_DIG), lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, subStep(DIG))),
+			inWords("9 Bank not seen yet", Routes.NoRoute.BANK_NOT_SEEN, null),
+			line("10 Combined", "Lumbridge Teleport", "Talk to [Hans]"));
+	}
+
+	private static List<BoxCase> sinceTheMockups()
+	{
+		Condition pastAQuest = Condition.builder().var(new Condition.Var(false, 1, Condition.Var.Test.IS, 1)).build();
+		return List.of(
+			line("11 An item with one place", "Skull sceptre: [Barbarian Village]", WALK_TO_DIG),
+			line("11 A fairy ring", "Fairy ring: [Mudskipper Point] - {A I Q}", WALK_TO_DIG),
+			line("11 A code with no name", "Fairy ring: {D J Q}", WALK_TO_DIG),
+			list("11 Take off", Guide.Line.TAKE_OFF, "Deposit:", picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.TZHAAR_CAPE_FIRE, null)),
+			line("11 To where a teleport works", lineOf(Guide.Line.WALK_TO_WILDERNESS_LEVEL, 20), NECKLACE_TO_BURTHORPE),
+			line("11 Out of the Wilderness", lineOf(Guide.Line.WALK_OUT_OF_THE_WILDERNESS), "Lumbridge Teleport"),
+			new BoxCase("11 At the place, in danger", new Guide.Shown(null, lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, null)),
+			inWords("12 House not seen", Routes.NoRoute.HOUSE_NOT_SEEN, null),
+			inWords("12 Off the map", Routes.NoRoute.OFF_THE_MAP, null),
+			inWords("12 Nothing reaches", Routes.NoRoute.NOTHING_REACHES, all(has(ItemID.ROPE), quest(Quest.LOST_CITY))),
+			inWords("12 In the Wilderness", Routes.NoRoute.IN_THE_WILDERNESS, null),
+			inWords("12 Only through the Wilderness", Routes.NoRoute.ONLY_THROUGH_THE_WILDERNESS, null),
+			inWords("12 Cannot be paid", Routes.NoRoute.CANNOT_BE_PAID, all(hasOf(ItemID.COINS, 6400), hasOf(ItemID.AIRRUNE, 6))),
+			inWords("12 Cannot be paid, no item", Routes.NoRoute.CANNOT_BE_PAID, null),
+			inWords("12 Step not in the data", Routes.NoRoute.STEP_NOT_IN_THE_DATA, null),
+			inWords("12 The search failed", Routes.NoRoute.SEARCH_FAILED, null),
+			inWords("12 Data not loaded", Guide.Line.DATA_NOT_LOADED, null),
+			inWords("12 Only a level and a quest", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.AGILITY, 59), quest(Quest.LOST_CITY))),
+			inWords("13 Lacking, with no name", Routes.NoRoute.NOTHING_REACHES, pastAQuest),
+			inWords("13 Lacking, to do once", Routes.NoRoute.NOTHING_REACHES, fact("spirit tree grown at farming guild")),
+			inWords("13 Lacking a piece of the house", Routes.NoRoute.NOTHING_REACHES, fact("house portal to varrock")),
+			new BoxCase("14 Nothing to show", null));
+	}
+
+	private static List<BoxCase> worst()
+	{
+		int[] carriedAndWorn = IntStream.concat(IntStream.of(ItemID.DRAGON_BOOTS, ItemID.TZHAAR_CAPE_FIRE, ItemID.RUNE_PLATEBODY, ItemID.RUNE_PLATELEGS,
+			ItemID.RING_OF_WEALTH, ItemID.FIRE_BATTLESTAFF, ItemID.DRAGON_SCIMITAR), IntStream.range(ItemID.SHARK, ItemID.SHARK + 32)).toArray();
+		Guide.Picture[] everything = IntStream.of(carriedAndWorn).mapToObj(item -> picture(item, null)).toArray(Guide.Picture[]::new);
+		everything[everything.length - 1] = picture(ItemID.COINS, "2.1B");
+		return List.of(
+			line("20 The longest line", "Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]", WALK_TO_DIG),
+			line("20 The longest with a key", "Fairy ring: [Myreque hideout under The Hollows] - {D L S}",
+				"Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]"),
+			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
+			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
+				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", true)),
+			inWords("22 A web, eighteen ways", Routes.NoRoute.NOTHING_REACHES, web()),
+			inWords("22 The most needs", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Enchant some Dragonstone Jewellery.")),
+			inWords("22 Any whole set of six", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Do a jig at the barrows chest.")),
+			inWords("22 The longest quest", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(quest(longestQuest()), level(Skill.RUNECRAFT, 99))));
+	}
+
+	private static Condition web()
+	{
+		List<Condition> ways = BAKED.load("crossings", Transport.class).stream()
+			.filter(row -> row.getName().equals("Slash Web"))
+			.collect(Collectors.groupingBy(Transport::getStart)).values().iterator().next().stream()
+			.map(Transport::getNeeds)
+			.collect(Collectors.toList());
+		return Condition.builder().any(ways).build();
+	}
+
+	private static Condition needsOf(String startOfTheKey)
+	{
+		return BAKED.load("steps", Step.class).stream().filter(step -> step.getKey().startsWith(startOfTheKey)).findFirst().orElseThrow().getNeeds();
+	}
+
+	private static Quest longestQuest()
+	{
+		return Stream.of(Quest.values()).max(Comparator.comparingInt(quest -> quest.getName().length())).orElseThrow();
+	}
+
+	private static BoxCase line(String name, String line, String after)
+	{
+		return new BoxCase(name, new Guide.Shown(entry(line), null, List.of(), null, after == null ? null : subStep(after)));
+	}
+
+	private static BoxCase list(String name, Guide.Line line, String after, Guide.Picture... pictures)
+	{
+		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures)), null, List.of(), null, subStep(after)));
+	}
+
+	/** As the guide says it. */
+	private static BoxCase inWords(String name, Enum<?> why, Condition missing)
+	{
+		Guide.Words words = wordsOf(why);
+		return new BoxCase(name, new Guide.Shown(words.getLine() == null ? null : entry(words.getLine()), null,
+			missing == null ? words.getNotes() : List.of(), missing, null));
+	}
+
+	private static Guide.Words wordsOf(Enum<?> why)
+	{
+		return BAKED.load("box-words", Guide.Words.class).stream().filter(words -> words.getKey().equals(why.name())).findFirst().orElseThrow();
+	}
+
+	static String lineOf(Guide.Line line, Object... numbers)
+	{
+		return String.format(wordsOf(line).getLine(), numbers);
+	}
+
+	private static Guide.Entry entry(String line)
+	{
+		return new Guide.Entry(subStep(line), List.of());
+	}
+
+	private static SubStep subStep(String line)
+	{
+		return new SubStep(line, null, null, null);
+	}
+
+	private static Guide.Picture picture(int item, String count)
+	{
+		return new Guide.Picture(item, count, false);
+	}
+
+	private static Condition all(Condition... parts)
+	{
+		return Condition.builder().all(List.of(parts)).build();
+	}
+
+	private static Condition any(Condition... ways)
+	{
+		return Condition.builder().any(List.of(ways)).build();
+	}
+
+	private static Condition has(int item)
+	{
+		return hasOf(item, 1);
+	}
+
+	private static Condition hasOf(int item, int count)
+	{
+		return Condition.builder().has(new Condition.Has(List.of(item), null, count, false, false)).build();
+	}
+
+	private static Condition level(Skill skill, int atLeast)
+	{
+		return Condition.builder().level(new Condition.Level(skill, atLeast, false)).build();
+	}
+
+	private static Condition quest(Quest quest)
+	{
+		return Condition.builder().quest(new Condition.QuestAt(quest.getId(), false)).build();
+	}
+
+	private static Condition fact(String name)
+	{
+		return Condition.builder().fact(name).build();
+	}
+}

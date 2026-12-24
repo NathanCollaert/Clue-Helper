@@ -6,6 +6,9 @@ import net.runelite.client.config.*;
 @ConfigGroup("cluehelper")
 public interface ClueHelperConfig extends Config
 {
+	@ConfigSection(name = "Guidance", description = "How a step is shown", position = 1)
+	String GUIDANCE = "guidance";
+
 	@ConfigItem(
 		keyName = "saveConsumables",
 		name = "Save consumables",
@@ -74,6 +77,34 @@ public interface ClueHelperConfig extends Config
 	default boolean protectItem()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "overlayShown",
+		name = "Overlay",
+		description = "Combined: one box, with Clue Scroll's own lines above Clue Helper's. None: no box, Clue Scroll's neither."
+			+ " Separate: a box under Clue Scroll's. Helper only: Clue Helper's box alone.",
+		section = GUIDANCE
+	)
+	default OverlayShown overlayShown()
+	{
+		return OverlayShown.COMBINED;
+	}
+
+	@ConfigItem(
+		keyName = "showTheNextStep",
+		name = "Show the next step",
+		description = "What comes after the line for now, small and dim.",
+		section = GUIDANCE
+	)
+	default boolean showTheNextStep()
+	{
+		return true;
+	}
+
+	enum OverlayShown
+	{
+		COMBINED, NONE, SEPARATE, HELPER_ONLY
 	}
 
 	enum SaveConsumables

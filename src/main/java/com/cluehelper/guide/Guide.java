@@ -6,6 +6,7 @@ import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
 import com.cluehelper.travel.*;
+import java.math.*;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Function;
@@ -217,7 +218,7 @@ public class Guide
 			}
 			if (stillToDeposit > 0)
 			{
-				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : String.valueOf(stillToDeposit), false));
+				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : Picture.inShort(stillToDeposit, RoundingMode.UP), false));
 			}
 		});
 		List<Picture> toWithdraw = toWithdraw(route, player);
@@ -233,7 +234,8 @@ public class Guide
 	{
 		Map<Integer, Integer> asked = askedOfTheBank(route);
 		return wantedByItem.entrySet().stream()
-			.map(wanted -> new Picture(wanted.getKey(), had(wanted.getKey(), player) + "/" + wanted.getValue(),
+			.map(wanted -> new Picture(wanted.getKey(), Picture.inShort(had(wanted.getKey(), player), RoundingMode.DOWN)
+					+ "/" + Picture.inShort(wanted.getValue(), RoundingMode.UP),
 				had(wanted.getKey(), player) >= wanted.getValue()))
 			.filter(picture -> picture.isTaken() || asked.containsKey(picture.getItem()))
 			.collect(Collectors.toList());
@@ -280,7 +282,7 @@ public class Guide
 		return pictures.isEmpty() ? List.of() : List.of(new Entry(new SubStep(lineOf(line), null, null, null), pictures));
 	}
 
-	private String lineOf(Line line, Object... numbers)
+	public String lineOf(Line line, Object... numbers)
 	{
 		return String.format(wordsByKey.get(line.name()).getLine(), numbers);
 	}
@@ -290,19 +292,22 @@ public class Guide
 	{
 		Words words = wordsByKey.get(why.name());
 		List<Condition> missing = words.isMissingNamed() ? lacking.filter(Objects::nonNull).collect(Collectors.toList()) : List.of();
+		List<String> notes = missing.isEmpty() ? words.getNotes() : List.of();
 		boolean hasALine = words.getLine() != null && (!words.isMissingNamed() || !missing.isEmpty());
-		if (!hasALine && words.getNotes().isEmpty())
+		if (!hasALine && notes.isEmpty())
 		{
 			return null;
 		}
 		return new Shown(hasALine ? new Entry(new SubStep(words.getLine(), null, null, null), List.of()) : null, null,
-			words.getNotes(), missing.isEmpty() ? null : Condition.builder().all(missing).build(), null);
+			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null);
 	}
 
 	/** What the guide says of its own accord, each with its words in the baked file. */
 	public enum Line
 	{
-		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WILDERNESS_LEVEL, DATA_NOT_LOADED
+		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WILDERNESS_LEVEL, DATA_NOT_LOADED,
+		/** For what the player lacks that is no item, level or quest, and that nothing they do once would show. */
+		NOT_NAMED
 	}
 
 	@Value
@@ -313,7 +318,7 @@ public class Guide
 		/** Null where there is none. */
 		String line;
 		List<String> notes;
-		/** Whether what the player lacks goes under the line. The line is left out where nothing is lacking. */
+		/** Whether what the player lacks goes under the line, in place of the notes. The line is left out where nothing is lacking. */
 		boolean missingNamed;
 	}
 
@@ -345,5 +350,13 @@ public class Guide
 		/** "0/1" had of wanted, or "3". Null for none. */
 		String count;
 		boolean taken;
+
+		/** "3.2K" for 3200. What is wanted is to be rounded up, so that taking the count shown is enough. */
+		public static String inShort(int count, RoundingMode rounding)
+		{
+			int thousands = (String.valueOf(count).length() - 1) / 3;
+			return BigDecimal.valueOf(count, 3 * thousands).setScale(Math.min(thousands, 1), rounding).stripTrailingZeros().toPlainString()
+				+ List.of("", "K", "M", "B").get(thousands);
+		}
 	}
 }

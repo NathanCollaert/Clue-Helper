@@ -73,6 +73,7 @@ public class FactWatcher
 	@Inject
 	ConfigManager configManager;
 
+	@Getter
 	volatile List<Fact> facts = List.of();
 	List<Fact> factsOfTheClickedItem = List.of();
 	int ticksSinceTheClick;

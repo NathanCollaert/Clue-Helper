@@ -18,6 +18,7 @@ import com.cluehelper.route.Routes;
 import com.cluehelper.travel.Course;
 import com.google.inject.Guice;
 import java.lang.reflect.Proxy;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,15 @@ public class GuideTest
 		new SubStep("Dig", null, null, null)));
 
 	private final Guide guide = guide();
+
+	@Test
+	public void aCountWantedIsNeverShownAsLessThanItIsNorACountHadAsMore()
+	{
+		assertEquals("1.3K", Guide.Picture.inShort(1_250, RoundingMode.UP));
+		assertEquals("1.2K", Guide.Picture.inShort(1_250, RoundingMode.DOWN));
+		assertEquals("999", Guide.Picture.inShort(999, RoundingMode.UP));
+		assertEquals("20K", Guide.Picture.inShort(20_000, RoundingMode.UP));
+	}
 
 	@Test
 	public void theCursorFollowsThePlayerThroughADigAndBackWhenTheyWalkOff()
