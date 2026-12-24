@@ -10,6 +10,7 @@ import com.cluehelper.model.Condition;
 import com.cluehelper.model.Fact;
 import com.cluehelper.model.HotColdSpot;
 import com.cluehelper.model.Step;
+import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.Walks;
@@ -97,6 +98,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String AREA_LINE = "In the area of";
 	private static final String CLUE_LINE = "Clue in hand";
 	private static final String STEP_LACKS_LINE = "Its step lacks";
+	private static final String PROGRAM_LINE = "Its program";
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
 	private static final String WALK_OVERLAY_ON = "on";
 	private static final long NANOS_PER_MILLI = 1_000_000;
@@ -313,6 +315,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show(CLUE_LINE, stepsOfTheClueInHand.isEmpty() ? "none"
 			: stepsOfTheClueInHand.stream().map(Step::getKey).collect(Collectors.joining(", ")));
 		panel.show(STEP_LACKS_LINE, state.map(known -> whatTheStepsLack(stepsOfTheClueInHand, known)).orElse("not known yet"));
+		panel.show(PROGRAM_LINE, state.map(known -> programsOf(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
@@ -656,6 +659,25 @@ public class DevPanelPlugin extends Plugin
 				.map(conditionInWords::of)
 				.orElse("nothing"))
 			.collect(Collectors.joining("; "));
+	}
+
+	private String programsOf(List<Step> stepsOfTheClueInHand, PlayerState state)
+	{
+		return stepsOfTheClueInHand.isEmpty() ? "no clue in hand" : stepsOfTheClueInHand.stream()
+			.map(step -> step.getProgram() == null ? "none yet" : step.getProgram().stream()
+				.map(subStep -> subStep.getLine() + " (" + whetherDone(subStep, state) + ")")
+				.collect(Collectors.joining(", then ")))
+			.collect(Collectors.joining("; "));
+	}
+
+	private String whetherDone(SubStep subStep, PlayerState state)
+	{
+		if (subStep.getDoneWhen() == null)
+		{
+			return "done when the step is gone";
+		}
+		Evaluator evaluator = mainPlugin().getInjector().getInstance(Evaluator.class);
+		return evaluator.holds(subStep.getDoneWhen(), state) ? "done" : "not done";
 	}
 
 	/** Reads the two baked tables of rows once more, to time it: the plugin's own read has passed when the panel starts. */

@@ -234,7 +234,7 @@ public class WhyNoRouteTest
 
 	private ClueInHand holdingAStepAt(WorldPoint goal)
 	{
-		Step step = new Step("a step", null, Step.Kind.COORDINATE, goal, null, stepNeeds, null);
+		Step step = new Step("a step", null, Step.Kind.COORDINATE, goal, null, stepNeeds, null, null);
 		return new ClueInHand()
 		{
 			@Override

@@ -19,6 +19,8 @@ public class Step
 	Condition needs;
 	/** What is done elsewhere before the step itself, in order. Null for a step done in one place. */
 	List<Part> parts;
+	/** The step's own acts at its place, in order. Null for a step whose acts are not written yet. */
+	List<SubStep> program;
 
 	@Value
 	public static class Part
