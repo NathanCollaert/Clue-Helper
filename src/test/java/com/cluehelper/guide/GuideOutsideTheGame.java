@@ -1,0 +1,53 @@
+package com.cluehelper.guide;
+
+import com.cluehelper.ClueHelperConfig;
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.player.ClueInHand;
+import com.cluehelper.player.PlayerReader;
+import com.cluehelper.route.DeathCosts;
+import com.google.inject.Guice;
+import java.lang.reflect.Proxy;
+import java.util.concurrent.ScheduledExecutorService;
+import net.runelite.api.Client;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.http.api.RuneLiteAPI;
+
+/** The guide wired as in the client, with the words the plugin ships, for whoever asks it with a player and an answer of their own. */
+final class GuideOutsideTheGame
+{
+	private GuideOutsideTheGame()
+	{
+	}
+
+	static Guide started()
+	{
+		// Each comes from a provider: Guice would fill the injected fields of an instance, which here stand for the client's.
+		Guide guide = Guice.createInjector(binder ->
+		{
+			binder.bind(Client.class).toProvider(() -> standInFor(Client.class));
+			binder.bind(ScheduledExecutorService.class).toProvider(() -> standInFor(ScheduledExecutorService.class));
+			binder.bind(ClientThread.class).toProvider(ClientThread::new);
+			binder.bind(ClueHelperConfig.class).toProvider(OnlyDefaults::new);
+			binder.bind(BakedFile.class).toProvider(() -> new BakedFile(RuneLiteAPI.GSON));
+			binder.bind(PlayerReader.class).toProvider(PlayerReader::new);
+			binder.bind(ClueInHand.class).toProvider(ClueInHand::new);
+			binder.bind(DeathCosts.class).toProvider(DeathCosts::new);
+		}).getInstance(Guide.class);
+		guide.start();
+		return guide;
+	}
+
+	/** Runs a task it is given, and is asked nothing else. */
+	private static <T> T standInFor(Class<T> type)
+	{
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, asked, arguments) ->
+		{
+			((Runnable) arguments[0]).run();
+			return null;
+		}));
+	}
+
+	private static final class OnlyDefaults implements ClueHelperConfig
+	{
+	}
+}

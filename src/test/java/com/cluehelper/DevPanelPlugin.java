@@ -7,6 +7,7 @@ import com.cluehelper.player.Remembered;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.guide.GuideInWords;
+import com.cluehelper.guide.Recorder;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Fact;
@@ -117,6 +118,7 @@ public class DevPanelPlugin extends Plugin
 	private static final float AFTER_THE_MAIN_PLUGIN = -5;
 	private static final String REMEMBER_FIELD = "Remember";
 	private static final String REMEMBER_HINT = "name value life, as: test charges 5 FOR_GOOD";
+	private static final String RECORDING_LINE = "Recording";
 	private static final String BOX_PICKER = "Box";
 	private static final String HIGHLIGHT_PICKER = "Highlight";
 	private static final BoxCase WHAT_THE_GUIDE_HOLDS = new BoxCase("What the guide holds", null);
@@ -251,6 +253,8 @@ public class DevPanelPlugin extends Plugin
 		panel.show(WORLD_LINE, worldLine(client.getGameState()));
 		panel.addPicker(BOX_PICKER, boxesToPick(), picked -> pickedBox.show(picked == WHAT_THE_GUIDE_HOLDS ? null : picked, mainPlugin().getInjector().getInstance(Guide.class)));
 		eventBus.register(pickedBox);
+		recorder().start(pickedBox::isACasePicked);
+		panel.addButton("Record, or stop recording", () -> recorder().turnOnOrOff());
 		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
@@ -285,6 +289,7 @@ public class DevPanelPlugin extends Plugin
 	protected void shutDown()
 	{
 		eventBus.unregister(pickedBox);
+		recorder().stop();
 		overlayManager.remove(highlightSceneOverlay);
 		overlayManager.remove(highlightWidgetOverlay);
 		overlayManager.remove(clueInHandOverlay);
@@ -328,6 +333,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show(PROGRAM_LINE, state.map(known -> programsOf(stepsOfTheClueInHand, known)).orElse("not known yet"));
 		clueInHandOverlay.show(stepsOfTheClueInHand);
 		showTheGuide(stepsOfTheClueInHand.stream().findFirst().orElse(null), state);
+		panel.show(RECORDING_LINE, recorder().inWords());
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
 		state.ifPresent(known ->
@@ -592,7 +598,7 @@ public class DevPanelPlugin extends Plugin
 		return conditions.flatMap(DevPanelPlugin::itemsNamedIn).collect(Collectors.toUnmodifiableSet());
 	}
 
-	private static Stream<Integer> itemsNamedIn(Condition condition)
+	public static Stream<Integer> itemsNamedIn(Condition condition)
 	{
 		if (condition == null)
 		{
@@ -806,6 +812,11 @@ public class DevPanelPlugin extends Plugin
 			.map(HotColdSpot::getName);
 		String names = Stream.concat(stepKeys, spotNames).collect(Collectors.joining(", "));
 		return names.isEmpty() ? "none" : names;
+	}
+
+	private Recorder recorder()
+	{
+		return mainPlugin().getInjector().getInstance(Recorder.class);
 	}
 
 	private ClueHelperPlugin mainPlugin()

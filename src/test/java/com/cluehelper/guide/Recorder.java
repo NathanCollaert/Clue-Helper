@@ -1,0 +1,290 @@
+package com.cluehelper.guide;
+
+import com.cluehelper.DevPanelPlugin;
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
+import com.cluehelper.model.Bank;
+import com.cluehelper.model.Condition;
+import com.cluehelper.model.SpellbookChange;
+import com.cluehelper.model.Step;
+import com.cluehelper.model.SubStep;
+import com.cluehelper.model.Transport;
+import com.cluehelper.player.ClueInHand;
+import com.cluehelper.player.PlayerReader;
+import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
+import com.cluehelper.route.Route;
+import com.cluehelper.route.Routes;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import javax.inject.Inject;
+import javax.inject.Singleton;
+import lombok.RequiredArgsConstructor;
+import net.runelite.api.Client;
+import net.runelite.api.events.GameTick;
+import net.runelite.client.config.RuneScapeProfileType;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.eventbus.Subscribe;
+
+/**
+ * Writes what the guide was given and what it held at each tick into the recordings repository, a file a clue step.
+ * It has to come from the plugin's own injector, whose guide it records.
+ */
+@Singleton
+public class Recorder
+{
+	private static final float AFTER_THE_BOX = -6;
+	private static final int LONGEST_NAME = 60;
+
+	@Inject
+	private Client client;
+
+	@Inject
+	private EventBus eventBus;
+
+	@Inject
+	private ScheduledExecutorService executor;
+
+	@Inject
+	private BakedFile bakedFile;
+
+	@Inject
+	private Evaluator evaluator;
+
+	@Inject
+	private PlayerReader playerReader;
+
+	@Inject
+	private ClueInHand clueInHand;
+
+	@Inject
+	private Routes routes;
+
+	@Inject
+	private Guide guide;
+
+	private BooleanSupplier isACasePicked;
+
+	/** The conditions whose vars are written. Empty until the baked files are read. */
+	private volatile List<Condition> leavesReadingANumber = List.of();
+	private volatile boolean on;
+
+	private Routes.Answer lastAnswerAtTheBank;
+	/** Null while nothing is written. */
+	private OpenFile file;
+	private String lastWritten = "nothing written yet";
+
+	/** @param isACasePicked whether the box shows a picked case in place of what the guide found: nothing is recorded then */
+	public void start(BooleanSupplier isACasePicked)
+	{
+		this.isACasePicked = isACasePicked;
+		executor.execute(() -> leavesReadingANumber = evaluator.leavesReadingANumber(everyBakedCondition()));
+		eventBus.register(this);
+	}
+
+	public void stop()
+	{
+		eventBus.unregister(this);
+	}
+
+	public void turnOnOrOff()
+	{
+		on = !on;
+	}
+
+	/** For the client thread. */
+	public String inWords()
+	{
+		if (isACasePicked.getAsBoolean())
+		{
+			return "off while a case is picked in Box; " + lastWritten;
+		}
+		if (file != null)
+		{
+			return "on, " + file.inWords();
+		}
+		return (on ? "waits for a clue, with the bank closed; " : "off; ") + lastWritten;
+	}
+
+	@Subscribe(priority = AFTER_THE_BOX)
+	public void onGameTick(GameTick tick)
+	{
+		Optional<PlayerState> player = playerReader.state();
+		Routes.Answer answer = routes.getAnswer();
+		boolean isBankOpen = player.map(PlayerState::isBankOpen).orElse(false);
+		if (isBankOpen)
+		{
+			lastAnswerAtTheBank = answer;
+		}
+		if (on && isACasePicked.getAsBoolean())
+		{
+			on = false;
+		}
+		boolean isOnASpecialWorld = RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD;
+		if (!on || player.isEmpty() || isOnASpecialWorld)
+		{
+			endTheFile();
+			return;
+		}
+		boolean isTheFirstTickOfALogin = player.get().getTicksSinceLogin() == 1;
+		if (isTheFirstTickOfALogin)
+		{
+			endTheFile();
+		}
+		// Only then does the guide remember nothing of a bank, as the guide of a replay at its first line.
+		boolean canAFileBegin = !isBankOpen && answer != lastAnswerAtTheBank && !leavesReadingANumber.isEmpty();
+		recordTick(clueInHand.steps().stream().findFirst().orElse(null), player.get(), answer, canAFileBegin);
+	}
+
+	/** The tick at which a step is gone or another is the last of its file, and the first of the next. */
+	private void recordTick(Step step, PlayerState player, Routes.Answer answer, boolean canAFileBegin)
+	{
+		String key = step == null ? null : step.getKey();
+		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer, guide.getShown());
+		if (file != null)
+		{
+			write(tick);
+			if (file.step.equals(key))
+			{
+				return;
+			}
+			endTheFile();
+		}
+		if (key != null && canAFileBegin)
+		{
+			file = new OpenFile(key, newFileFor(key), new Recording.Writer(leavesReadingANumber));
+			write(tick);
+		}
+	}
+
+	private void write(Recording.Tick tick)
+	{
+		Path path = file.path;
+		String line = file.writer.next(tick) + "\n";
+		file.ticks++;
+		executor.execute(() -> append(path, line));
+	}
+
+	private void endTheFile()
+	{
+		if (file != null)
+		{
+			lastWritten = "wrote " + file.inWords();
+			file = null;
+		}
+	}
+
+	private static void append(Path path, String line)
+	{
+		try
+		{
+			Files.writeString(path, line, StandardOpenOption.APPEND);
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("A tick cannot be written to " + path, e);
+		}
+	}
+
+	/** An empty file named after the step, numbered from the second on. */
+	private static Path newFileFor(String step)
+	{
+		String words = step.replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
+		String name = words.substring(0, Math.min(words.length(), LONGEST_NAME));
+		Path path = IntStream.iterate(1, number -> number + 1)
+			.mapToObj(number -> Recording.FOLDER.resolve(name + (number == 1 ? "" : "-" + number) + Recording.FILE_ENDING))
+			.filter(Files::notExists)
+			.findFirst()
+			.orElseThrow();
+		try
+		{
+			Files.createDirectories(Recording.FOLDER);
+			return Files.createFile(path);
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("The recording " + path + " cannot be made", e);
+		}
+	}
+
+	/** The recordings may be read by others one day: a whole bank is not for them. */
+	private static PlayerState withOnlyTheItemsNamed(PlayerState player, Set<Integer> named)
+	{
+		Map<Remembered.Storage, Remembered.Seen> stored = player.getStored().entrySet().stream()
+			.collect(Collectors.toMap(Map.Entry::getKey, storage -> new Remembered.Seen(
+				storage.getValue().getItems().entrySet().stream()
+					.filter(item -> named.contains(item.getKey()))
+					.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
+				storage.getValue().getMinuteLastSeen())));
+		return player.toBuilder().stored(stored).build();
+	}
+
+	/** By the sub-steps of the step and of the route's moves, and by the route's stop. */
+	private static Set<Integer> itemsNamedBy(Step step, Route route)
+	{
+		Stream<List<SubStep>> programs = Stream.concat(Stream.ofNullable(step).map(Step::getProgram),
+			Stream.ofNullable(route).flatMap(held -> held.rows().stream()).map(Transport::getProgram));
+		Stream<Integer> toWithdraw = Stream.ofNullable(route).map(Route::getStop).filter(Objects::nonNull)
+			.flatMap(stop -> stop.getWithdrawals().stream())
+			.map(Route.Withdrawal::getItem);
+		return Stream.concat(programs.filter(Objects::nonNull).flatMap(List::stream).flatMap(Recorder::itemsNamedBy), toWithdraw)
+			.collect(Collectors.toSet());
+	}
+
+	private static Stream<Integer> itemsNamedBy(SubStep subStep)
+	{
+		Stream<Integer> clicked = Stream.ofNullable(subStep.getTarget()).map(SubStep.Target::getItems).filter(Objects::nonNull).flatMap(List::stream);
+		return Stream.concat(clicked, conditionsOf(subStep).flatMap(DevPanelPlugin::itemsNamedIn));
+	}
+
+	private static Stream<Condition> conditionsOf(SubStep subStep)
+	{
+		return Stream.of(subStep.getDoneWhen(), subStep.getOnlyWhen()).filter(Objects::nonNull);
+	}
+
+	private Stream<Condition> everyBakedCondition()
+	{
+		List<Step> steps = bakedFile.load("steps", Step.class);
+		List<Transport> rows = Stream.of("transports", "crossings")
+			.flatMap(table -> bakedFile.load(table, Transport.class).stream())
+			.collect(Collectors.toList());
+		return Stream.of(
+				steps.stream().map(Step::getNeeds),
+				steps.stream().map(Step::getParts).filter(Objects::nonNull).flatMap(List::stream).map(Step.Part::getDone),
+				rows.stream().map(Transport::getNeeds),
+				bakedFile.load("banks", Bank.class).stream().map(Bank::getNeeds),
+				bakedFile.load("spellbook-changes", SpellbookChange.class).stream().map(SpellbookChange::getNeeds),
+				Stream.concat(steps.stream().map(Step::getProgram), rows.stream().map(Transport::getProgram))
+					.filter(Objects::nonNull).flatMap(List::stream).flatMap(Recorder::conditionsOf))
+			.flatMap(Function.identity())
+			.filter(Objects::nonNull);
+	}
+
+	@RequiredArgsConstructor
+	private static final class OpenFile
+	{
+		private final String step;
+		private final Path path;
+		private final Recording.Writer writer;
+		private int ticks;
+
+		private String inWords()
+		{
+			return path.getFileName() + ", " + ticks + " ticks";
+		}
+	}
+}

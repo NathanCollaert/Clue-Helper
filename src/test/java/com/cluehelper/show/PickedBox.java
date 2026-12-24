@@ -21,6 +21,11 @@ public class PickedBox
 		this.picked = picked;
 	}
 
+	public boolean isACasePicked()
+	{
+		return picked != null;
+	}
+
 	@Subscribe(priority = BETWEEN_THE_GUIDE_AND_THE_BOX)
 	public void onGameTick(GameTick tick) throws ReflectiveOperationException
 	{

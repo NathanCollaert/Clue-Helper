@@ -3,30 +3,23 @@ package com.cluehelper.guide;
 import static org.junit.Assert.assertEquals;
 
 import com.cluehelper.MadeUpAccount;
-import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
-import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
 import com.cluehelper.travel.Course;
-import com.google.inject.Guice;
-import java.lang.reflect.Proxy;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ScheduledExecutorService;
-import net.runelite.api.Client;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
 /** A dig with a bank on the way, a tick a line: what the box is to show for each player and answer. */
@@ -55,7 +48,7 @@ public class GuideTest
 		new SubStep("Walk to the dig spot", null, Condition.builder().place(new Condition.Place(Area.of(DIG_SPOT), null, false)).build(), null),
 		new SubStep("Dig", null, null, null)));
 
-	private final Guide guide = guide();
+	private final Guide guide = GuideOutsideTheGame.started();
 
 	@Test
 	public void aCountWantedIsNeverShownAsLessThanItIsNorACountHadAsMore()
@@ -106,40 +99,5 @@ public class GuideTest
 	private static Routes.Answer route(Route.BankStop stop, Course.Stretch... stretches)
 	{
 		return new Routes.Answer(new Route(List.of(stretches), Map.of(), stop, List.of()), null, List.of(), null, null);
-	}
-
-	/** Wired as in the client, with the words the plugin ships and an executor that runs at once. */
-	private static Guide guide()
-	{
-		Guide guide = Guice.createInjector(binder ->
-		{
-			binder.bind(Client.class).toProvider(() -> standInFor(Client.class));
-			binder.bind(ScheduledExecutorService.class).toProvider(() -> standInFor(ScheduledExecutorService.class));
-			binder.bind(BakedFile.class).toProvider(() -> new BakedFile(RuneLiteAPI.GSON));
-			binder.bind(PlayerReader.class).toProvider(PlayerReader::new);
-			binder.bind(ClueInHand.class).toProvider(ClueInHand::new);
-			binder.bind(Routes.class).toProvider(OutsideTheWilderness::new);
-		}).getInstance(Guide.class);
-		guide.start();
-		return guide;
-	}
-
-	private static class OutsideTheWilderness extends Routes
-	{
-		@Override
-		public int wildernessLevelOf(Route route)
-		{
-			return 0;
-		}
-	}
-
-	/** Runs a task it is given, and is asked nothing else. */
-	private static <T> T standInFor(Class<T> type)
-	{
-		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, asked, arguments) ->
-		{
-			((Runnable) arguments[0]).run();
-			return null;
-		}));
 	}
 }
