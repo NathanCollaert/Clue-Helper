@@ -148,7 +148,7 @@ public class WhyNoRouteTest
 
 	private static Transport crossing(String name, int fromX, int toX, int ticks, Condition needs)
 	{
-		return new Transport(name, null, null, FloodWithRowsTest.tile(fromX), FloodWithRowsTest.tile(toX), null, needs, null, 0, 0, ticks, null, null, 0, null);
+		return new Transport(name, null, null, FloodWithRowsTest.tile(fromX), FloodWithRowsTest.tile(toX), null, needs, null, 0, 0, ticks, null, null, 0, null, null);
 	}
 
 	/** The plugin's own routes to one tile, wired as in the client, where a search runs at once and has only some crossings to follow. */

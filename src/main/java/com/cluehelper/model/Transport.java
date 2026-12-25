@@ -40,6 +40,8 @@ public class Transport
 	int fee;
 	/** What the guide shows in place of the move's one line, one for each act. Null for a move that is one act. */
 	List<SubStep> program;
+	/** What is clicked for it. Null where that is not known, or is no one thing. */
+	Target target;
 
 	/** Whether another row leads from the same place to the same landing: another blade for one web, another fare for one boat. */
 	public boolean isTheSameWayAs(Transport other)

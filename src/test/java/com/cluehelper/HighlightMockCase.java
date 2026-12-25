@@ -23,6 +23,22 @@ enum HighlightMockCase
 
 	private final String nameOnPicker;
 
+	/** The plugin draws one like it, so the two can be compared. */
+	boolean isARealMark()
+	{
+		return isOfAnNpc() || this == OBJECT_OUTLINE || this == OBJECT_FILL;
+	}
+
+	boolean isOfAnNpc()
+	{
+		return this == NPC_OUTLINE || this == NPC_FILL;
+	}
+
+	boolean isFilled()
+	{
+		return this == NPC_FILL || this == OBJECT_FILL;
+	}
+
 	@Override
 	public String toString()
 	{

@@ -102,6 +102,18 @@ public interface ClueHelperConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "highlightTheTarget",
+		name = "Highlight",
+		description = "Outlines the object or NPC to click for the line for now, and the next door or stairs on the way."
+			+ " Its shape is filled where a left click does it.",
+		section = GUIDANCE
+	)
+	default boolean highlight()
+	{
+		return true;
+	}
+
 	enum OverlayShown
 	{
 		COMBINED, NONE, SEPARATE, HELPER_ONLY

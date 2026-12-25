@@ -19,6 +19,8 @@ import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.BoxCase;
 import com.cluehelper.show.PickedBox;
+import com.cluehelper.show.SceneMarks;
+import com.cluehelper.show.TargetFinder;
 import com.cluehelper.travel.Transports;
 import com.cluehelper.travel.Walks;
 import java.awt.BorderLayout;
@@ -185,6 +187,9 @@ public class DevPanelPlugin extends Plugin
 	private HighlightMockWidgetOverlay highlightWidgetOverlay;
 
 	@Inject
+	private MarkTool markTool;
+
+	@Inject
 	private ClueInHandOverlay clueInHandOverlay;
 
 	@Inject
@@ -256,6 +261,10 @@ public class DevPanelPlugin extends Plugin
 		recorder().start(pickedBox::isACasePicked);
 		panel.addButton("Record, or stop recording", () -> recorder().turnOnOrOff());
 		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
+		panel.addPicker("Drawn by", MarkTool.DrawnBy.values(), markTool::pick);
+		panel.addButton("Capture every pair", markTool::captureEveryPair);
+		panel.addButton("Time every mark, about 95 seconds", markTool::timeEveryMark);
+		markTool.start(mainPlugin().getInjector().getInstance(TargetFinder.class), mainPlugin().getInjector().getInstance(SceneMarks.class));
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 		overlayManager.add(clueInHandOverlay);
@@ -280,6 +289,7 @@ public class DevPanelPlugin extends Plugin
 			exampleConditions = bakedFile.load("example-conditions", ExampleCondition.class);
 			facts = bakedFile.load("facts", Fact.class);
 			itemsTheBakedDataNames = itemsTheBakedDataNames();
+			markTool.loadTheRows();
 			panel.show("Map", MapLines.timedRead());
 			panel.show("Tables", timedReadOfTheTables());
 		});
@@ -289,6 +299,7 @@ public class DevPanelPlugin extends Plugin
 	protected void shutDown()
 	{
 		eventBus.unregister(pickedBox);
+		markTool.stop();
 		recorder().stop();
 		overlayManager.remove(highlightSceneOverlay);
 		overlayManager.remove(highlightWidgetOverlay);
@@ -334,6 +345,7 @@ public class DevPanelPlugin extends Plugin
 		clueInHandOverlay.show(stepsOfTheClueInHand);
 		showTheGuide(stepsOfTheClueInHand.stream().findFirst().orElse(null), state);
 		panel.show(RECORDING_LINE, recorder().inWords());
+		markTool.show(panel::show);
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
 		state.ifPresent(known ->
@@ -784,7 +796,7 @@ public class DevPanelPlugin extends Plugin
 	private void showHighlight(HighlightMockCase picked)
 	{
 		highlight = picked;
-		highlightSceneOverlay.show(picked);
+		markTool.pick(picked);
 		highlightWidgetOverlay.show(picked);
 	}
 

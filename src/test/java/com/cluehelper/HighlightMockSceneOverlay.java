@@ -136,20 +136,30 @@ class HighlightMockSceneOverlay extends Overlay
 
 	Optional<NPC> nearestNpc()
 	{
+		return npcsByDistance().findFirst();
+	}
+
+	Stream<NPC> npcsByDistance()
+	{
 		LocalPoint player = client.getLocalPlayer().getLocalLocation();
 		return client.getTopLevelWorldView().npcs().stream()
-			.filter(npc -> npc.getLocalLocation() != null)
-			.min(Comparator.comparingInt(npc -> npc.getLocalLocation().distanceTo(player)))
+			.filter(npc -> npc.getLocalLocation() != null && npc.getConvexHull() != null)
+			.sorted(Comparator.comparingInt(npc -> npc.getLocalLocation().distanceTo(player)))
 			.map(NPC.class::cast);
 	}
 
 	private Optional<GameObject> nearestObject()
 	{
+		return objectsByDistance().findFirst();
+	}
+
+	Stream<GameObject> objectsByDistance()
+	{
 		LocalPoint player = client.getLocalPlayer().getLocalLocation();
 		return tilesNearby().stream()
 			.flatMap(tile -> Stream.of(tile.getGameObjects()))
-			.filter(object -> object != null && !(object.getRenderable() instanceof Actor))
-			.min(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player)));
+			.filter(object -> object != null && !(object.getRenderable() instanceof Actor) && object.getConvexHull() != null)
+			.sorted(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player)));
 	}
 
 	private void outlineNearestItemOnTheGround()

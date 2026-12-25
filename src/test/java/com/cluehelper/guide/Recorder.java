@@ -8,6 +8,7 @@ import com.cluehelper.model.Condition;
 import com.cluehelper.model.SpellbookChange;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
+import com.cluehelper.model.Target;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
@@ -247,7 +248,7 @@ public class Recorder
 
 	private static Stream<Integer> itemsNamedBy(SubStep subStep)
 	{
-		Stream<Integer> clicked = Stream.ofNullable(subStep.getTarget()).map(SubStep.Target::getItems).filter(Objects::nonNull).flatMap(List::stream);
+		Stream<Integer> clicked = Stream.ofNullable(subStep.getTarget()).map(Target::getItems).filter(Objects::nonNull).flatMap(List::stream);
 		return Stream.concat(clicked, conditionsOf(subStep).flatMap(DevPanelPlugin::itemsNamedIn));
 	}
 

@@ -3,7 +3,7 @@ package com.cluehelper;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
-import com.cluehelper.show.Box;
+import com.cluehelper.show.*;
 import com.cluehelper.travel.*;
 import com.google.inject.Provides;
 import javax.inject.Inject;
@@ -43,6 +43,12 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	Box box;
 
+	@Inject
+	TargetFinder targetFinder;
+
+	@Inject
+	SceneMarks sceneMarks;
+
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
 	{
@@ -60,11 +66,15 @@ public class ClueHelperPlugin extends Plugin
 		routes.start();
 		guide.start();
 		box.start();
+		targetFinder.start();
+		sceneMarks.start();
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		sceneMarks.stop();
+		targetFinder.stop();
 		box.stop();
 		guide.stop();
 		routes.stop();

@@ -1,12 +1,14 @@
 package com.cluehelper.guide;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
+import com.cluehelper.model.Target;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
@@ -37,7 +39,7 @@ public class GuideTest
 
 	private static final Course.Stretch WALK = new Course.Stretch(List.of(BY_THE_BANK), 1, null, List.of());
 	private static final Course.Stretch TELEPORT = new Course.Stretch(List.of(BY_THE_BANK, LANDING), 1,
-		new Transport("Games necklace", "Burthorpe", "1", null, Area.of(LANDING), null, null, null, 0, 0, 1, null, null, 0, null), List.of());
+		new Transport("Games necklace", "Burthorpe", "1", null, Area.of(LANDING), null, null, null, 0, 0, 1, null, null, 0, null, null), List.of());
 	private static final Routes.Answer BY_THE_BANK_FOR_BOTH = route(new Route.BankStop(1, null, BY_THE_BANK,
 		List.of(withdrawal(NECKLACE), withdrawal(SPADE)), Map.of()), WALK, TELEPORT, WALK);
 	private static final Routes.Answer NO_STOP_LEFT = route(null, TELEPORT, WALK);
@@ -74,6 +76,35 @@ public class GuideTest
 		assertShown("at the spot", "Dig", DIG, closed(DIG_SPOT, BOTH), ONLY_THE_WALK);
 		assertShown("walked off", "Walk to the dig spot | then: Dig", DIG, closed(LANDED, BOTH), ONLY_THE_WALK);
 		assertShown("the step is gone", "nothing", null, closed(DIG_SPOT, BOTH), NO_CLUE);
+	}
+
+	@Test
+	public void theCrossingHeldIsTheFirstNotYetPassed()
+	{
+		WorldPoint outside = BY_THE_BANK;
+		WorldPoint hall = outside.dx(1);
+		WorldPoint room = outside.dx(2);
+		Course.Stretch throughTwoDoors = new Course.Stretch(List.of(outside, hall, room), 4, null,
+			List.of(new Course.Crossing(door("front door"), outside), new Course.Crossing(door("inner door"), hall)));
+		Routes.Answer route = route(null, throughTwoDoors);
+
+		assertEquals("front door", crossingShownAt(outside, route).getOption());
+		assertEquals("inner door", crossingShownAt(hall, route).getOption());
+		assertNull(crossingShownAt(room, route));
+		assertEquals("on a walk with nothing for the box to say", "front door",
+			guide.shownFor(null, closed(outside, BOTH), route).getCrossing().getOption());
+		assertEquals("a tile the route does not have", "front door", crossingShownAt(outside.dx(-1), route).getOption());
+	}
+
+	private Target crossingShownAt(WorldPoint tile, Routes.Answer answer)
+	{
+		return guide.shownFor(DIG, closed(tile, BOTH), answer).getCrossing();
+	}
+
+	private static Transport door(String option)
+	{
+		return new Transport(option, null, null, null, null, null, null, null, 0, 0, 1, null, null, 0, null,
+			Target.builder().option(option).build());
 	}
 
 	private void assertShown(String tick, String expected, Step step, PlayerState player, Routes.Answer answer)

@@ -121,7 +121,7 @@ public class Box extends OverlayPanel
 		{
 			clueScrollsBox.lines().forEach(this::add);
 		}
-		if (overlay != OverlayShown.NONE && guide.getShown() != null)
+		if (overlay != OverlayShown.NONE && guide.getShown() != null && !guide.getShown().saysNothing())
 		{
 			addGap();
 			add(TitleComponent.builder().text("Clue Helper").build());

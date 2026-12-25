@@ -1,0 +1,197 @@
+package com.cluehelper.show;
+
+import com.cluehelper.show.TargetFinder.Found;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.util.BitSet;
+import javax.inject.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.client.ui.overlay.*;
+import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
+
+/** Outlines what is to be clicked in the game's world, and fills its shape where a left click does it. */
+@Singleton
+public class SceneMarks extends Overlay
+{
+	private static final Color OUTLINE = new Color(64, 208, 255);
+	private static final Color FILL = new Color(64, 208, 255, 64);
+	private static final int OUTLINE_WIDTH = 2;
+	private static final int OUTLINE_FEATHER = 2;
+	private static final int BEHIND_THE_CAMERA = Integer.MIN_VALUE;
+	/** The outline leaves out faces the game hardly draws; so does the fill, or it would reach past the outline. */
+	private static final int NOT_SEEN_THROUGH = 254;
+
+	@Inject
+	OverlayManager overlayManager;
+
+	@Inject
+	Client client;
+
+	@Inject
+	ModelOutlineRenderer outlineRenderer;
+
+	@Inject
+	TargetFinder targetFinder;
+
+	/** The pixels of the canvas a shape takes, row after row. Kept between frames to make nothing new at each. */
+	final BitSet covered = new BitSet();
+
+	public void start()
+	{
+		setPosition(OverlayPosition.DYNAMIC);
+		setLayer(OverlayLayer.ABOVE_SCENE);
+		overlayManager.add(this);
+	}
+
+	public void stop()
+	{
+		overlayManager.remove(this);
+	}
+
+	@Override
+	public Dimension render(Graphics2D graphics)
+	{
+		targetFinder.getFound().forEach(found -> mark(graphics, found));
+		return null;
+	}
+
+	private void mark(Graphics2D graphics, Found found)
+	{
+		// One that left since the tick has no definition any more, and asking it for its model throws.
+		if (found.getNpc() != null && found.getNpc().getComposition() == null)
+		{
+			return;
+		}
+		if (found.isLeftClick())
+		{
+			covered.clear();
+			if (found.getNpc() == null)
+			{
+				cover(found.getObject());
+			}
+			else
+			{
+				cover(found.getNpc());
+			}
+			fillWhatIsCovered(graphics);
+		}
+		if (found.getNpc() == null)
+		{
+			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+		}
+		else
+		{
+			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+		}
+	}
+
+	private void cover(NPC npc)
+	{
+		LocalPoint at = npc.getLocalLocation();
+		int ground = Perspective.getFootprintTileHeight(client, at, npc.getWorldView().getPlane(), npc.getFootprintSize());
+		cover(npc, npc.getWorldView(), at.getX(), at.getY(), ground, npc.getCurrentOrientation());
+	}
+
+	private void cover(TileObject object)
+	{
+		if (object instanceof GameObject)
+		{
+			GameObject thing = (GameObject) object;
+			cover(object, thing.getRenderable(), 0, 0, thing.getModelOrientation());
+		}
+		else if (object instanceof GroundObject)
+		{
+			cover(object, ((GroundObject) object).getRenderable(), 0, 0, 0);
+		}
+		else if (object instanceof WallObject)
+		{
+			WallObject wall = (WallObject) object;
+			cover(object, wall.getRenderable1(), 0, 0, 0);
+			cover(object, wall.getRenderable2(), 0, 0, 0);
+		}
+		else if (object instanceof DecorativeObject)
+		{
+			DecorativeObject decoration = (DecorativeObject) object;
+			cover(object, decoration.getRenderable(), decoration.getXOffset(), decoration.getYOffset(), 0);
+			cover(object, decoration.getRenderable2(), decoration.getXOffset2(), decoration.getYOffset2(), 0);
+		}
+	}
+
+	private void cover(TileObject object, Renderable renderable, int xOffset, int yOffset, int orientation)
+	{
+		cover(renderable, object.getWorldView(), object.getX() + xOffset, object.getY() + yOffset, object.getZ(), orientation);
+	}
+
+	private void cover(Renderable renderable, WorldView world, int x, int y, int ground, int orientation)
+	{
+		// Scenery that never moves is its own model; asking it for one gives nothing.
+		Model model = renderable == null || renderable instanceof Model ? (Model) renderable : renderable.getModel();
+		if (model == null)
+		{
+			return;
+		}
+		int[] screenX = new int[model.getVerticesCount()];
+		int[] screenY = new int[model.getVerticesCount()];
+		Perspective.modelToCanvas(client, world, model.getVerticesCount(), x, y, ground - renderable.getAnimationHeightOffset(),
+			orientation, model.getVerticesX(), model.getVerticesZ(), model.getVerticesY(), screenX, screenY);
+		byte[] transparencies = model.getFaceTransparencies();
+		for (int face = 0; face < model.getFaceCount(); face++)
+		{
+			int a = model.getFaceIndices1()[face];
+			int b = model.getFaceIndices2()[face];
+			int c = model.getFaceIndices3()[face];
+			boolean isInView = screenY[a] != BEHIND_THE_CAMERA && screenY[b] != BEHIND_THE_CAMERA && screenY[c] != BEHIND_THE_CAMERA;
+			boolean isTurnedToTheCamera = (screenY[b] - screenY[a]) * (screenX[c] - screenX[b])
+				> (screenX[b] - screenX[a]) * (screenY[c] - screenY[b]);
+			boolean isDrawn = transparencies == null || (transparencies[face] & 0xff) < NOT_SEEN_THROUGH;
+			if (isInView && isTurnedToTheCamera && isDrawn)
+			{
+				coverFace(new int[]{screenX[a], screenX[b], screenX[c]}, new int[]{screenY[a], screenY[b], screenY[c]});
+			}
+		}
+	}
+
+	/** Each row from the leftmost to the rightmost of its edges. Java's own fill of so many faces takes four times as long. */
+	private void coverFace(int[] x, int[] y)
+	{
+		int width = client.getCanvasWidth();
+		int bottom = Math.min(client.getCanvasHeight() - 1, Math.max(y[0], Math.max(y[1], y[2])));
+		for (int row = Math.max(0, Math.min(y[0], Math.min(y[1], y[2]))); row <= bottom; row++)
+		{
+			int left = width;
+			int right = -1;
+			for (int from = 0; from < x.length; from++)
+			{
+				int to = (from + 1) % x.length;
+				if (row >= Math.min(y[from], y[to]) && row <= Math.max(y[from], y[to]))
+				{
+					int edge = y[from] == y[to] ? x[from]
+						: (int) (x[from] + (long) (x[to] - x[from]) * (row - y[from]) / (y[to] - y[from]));
+					left = Math.min(left, edge);
+					right = Math.max(right, edge);
+				}
+			}
+			left = Math.max(left, 0);
+			right = Math.min(right, width - 1);
+			if (left <= right)
+			{
+				covered.set(row * width + left, row * width + right + 1);
+			}
+		}
+	}
+
+	private void fillWhatIsCovered(Graphics2D graphics)
+	{
+		int width = client.getCanvasWidth();
+		graphics.setColor(FILL);
+		int to;
+		for (int from = covered.nextSetBit(0); from >= 0; from = covered.nextSetBit(to))
+		{
+			int row = from / width;
+			to = Math.min(covered.nextClearBit(from), (row + 1) * width);
+			graphics.fillRect(from % width, row, to - from, 1);
+		}
+	}
+}

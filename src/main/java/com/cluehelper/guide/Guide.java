@@ -14,6 +14,7 @@ import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
 import net.runelite.api.Client;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.*;
@@ -68,7 +69,7 @@ public class Guide
 	PlayerState beforeTheBank;
 	Routes.Answer lastAnswerAtTheBank;
 
-	/** Null where there is nothing to show. For the client thread, like every field but the words. */
+	/** Null where nothing is known to show. For the client thread, like every field but the words. */
 	@Getter
 	Shown shown;
 
@@ -119,12 +120,8 @@ public class Guide
 			.collect(Collectors.toList());
 		int wildernessLevel = routes.wildernessLevelOf(route);
 		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
-		if (stillToDo.isEmpty() && danger == null)
-		{
-			return null;
-		}
 		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, List.of(), null,
-			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep());
+			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingAhead(route, player.getTile()));
 	}
 
 	/** Every sub-step of the route the player has not behind them, and then the program's, done or not. */
@@ -164,6 +161,26 @@ public class Guide
 			.collect(Collectors.toList());
 	}
 
+	/**
+	 * What to click at the first crossing the player has not behind them on the walk they are on. The route is found
+	 * again from every tile, so a tile it does not have is one just before its first.
+	 */
+	private static Target crossingAhead(Route route, WorldPoint tile)
+	{
+		List<Course.Stretch> stillToTake = Route.stillToTake(route.getStretches(), tile);
+		if (stillToTake.isEmpty())
+		{
+			return null;
+		}
+		Course.Stretch underWay = stillToTake.get(0);
+		int reached = underWay.getTiles().indexOf(tile);
+		return underWay.getCrossings().stream()
+			.filter(crossing -> underWay.getTiles().indexOf(crossing.getTakenAt()) >= reached)
+			.findFirst()
+			.map(crossing -> crossing.getRow().getTarget())
+			.orElse(null);
+	}
+
 	/** The moves with what to put on before each. A walk has a line only where it leads to where a teleport works. */
 	private List<Entry> moves(List<Course.Stretch> stretches, Route route, PlayerState player, Set<Integer> wornByThen)
 	{
@@ -192,7 +209,7 @@ public class Guide
 
 	private static List<SubStep> actsOf(Transport move, PlayerState player)
 	{
-		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move, player), null, null, null));
+		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move, player), move.getTarget(), null, null));
 	}
 
 	private static String lineOf(Transport move, PlayerState player)
@@ -306,7 +323,7 @@ public class Guide
 			return null;
 		}
 		return new Shown(hasALine ? new Entry(new SubStep(words.getLine(), null, null, null), List.of()) : null, null,
-			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null);
+			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null);
 	}
 
 	/** What the guide says of its own accord, each with its words in the baked file. */
@@ -340,6 +357,14 @@ public class Guide
 		Condition missing;
 		/** The next sub-step still to do. Null for none. */
 		SubStep after;
+		/** What to click at the door, stairs or other crossing next on the walk. Null for none. */
+		Target crossing;
+
+		/** On a walk that needs no line there is nothing for the box, and still a door to mark. */
+		public boolean saysNothing()
+		{
+			return now == null && danger == null && notes.isEmpty() && missing == null;
+		}
 	}
 
 	/** A sub-step of the list with its pictures. */

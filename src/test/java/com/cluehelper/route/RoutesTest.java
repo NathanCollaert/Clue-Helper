@@ -371,7 +371,7 @@ public class RoutesTest
 		Condition.Has aCape = new Condition.Has(List.of(ItemID.SKILLCAPE_MAGIC), null, 1, true, false);
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, null, FloodWithRowsTest.tile(107), null, Condition.builder().has(aLawRune).build(),
-			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null);
+			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null, null);
 		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 0, 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> capeAndRune = Map.of(ItemID.SKILLCAPE_MAGIC, 1, ItemID.LAWRUNE, 1);
@@ -401,7 +401,7 @@ public class RoutesTest
 	{
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, null, FloodWithRowsTest.tile(108), null, Condition.builder().has(aLawRune).build(),
-			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null);
+			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null, null);
 		Transport altarThenSpell = new SpellbookChange("Altar", Transport.Spellbook.ANCIENT, FloodWithRowsTest.tile(101),
 			Condition.builder().level(new Condition.Level(Skill.MAGIC, 1, false)).build(), 0, 3, null, null, 0, false)
 			.before(spell);
@@ -673,7 +673,7 @@ public class RoutesTest
 
 	private static Transport crossingThatUsesUp(String name, int fee, List<Condition.Has> items)
 	{
-		return new Transport(name, null, null, FloodWithRowsTest.tile(101), FloodWithRowsTest.tile(107), null, null, null, 0, 0, 5, items, null, fee, null);
+		return new Transport(name, null, null, FloodWithRowsTest.tile(101), FloodWithRowsTest.tile(107), null, null, null, 0, 0, 5, items, null, fee, null, null);
 	}
 
 	private WorldPoint endOfTheRouteFrom(int x, Area area, List<Transport> ways)
@@ -700,7 +700,7 @@ public class RoutesTest
 	{
 		Condition cooldown = Condition.builder().cooldown(new Condition.Cooldown(true, VarPlayerID.AIDE_TELE_TIMER, 20)).build();
 		return new Transport(teleport.getName(), null, null, null, teleport.getLanding(), null, Condition.builder().all(List.of(cooldown)).build(), null, 0, 0, 1,
-			null, null, 0, null);
+			null, null, 0, null, null);
 	}
 
 	/** The route from the first tile where the only other way than the ride is one crossing, open now and after a stop. */
@@ -772,7 +772,7 @@ public class RoutesTest
 
 	private static Transport teleport(String name, int landsOnX, Transport.Charge charge)
 	{
-		return new Transport(name, null, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 0, 1, null, charge, 0, null);
+		return new Transport(name, null, null, null, FloodWithRowsTest.tile(landsOnX), null, null, null, 0, 0, 1, null, charge, 0, null, null);
 	}
 
 	private static List<String> namesOf(Route route)
@@ -818,6 +818,6 @@ public class RoutesTest
 	private static Transport crossing(String name, int fromX, int toX, int ticks, Condition.Has toll)
 	{
 		return new Transport(name, null, null, FloodWithRowsTest.tile(fromX), FloodWithRowsTest.tile(toX), null,
-			toll == null ? null : Condition.builder().has(toll).build(), null, 0, 0, ticks, toll == null ? null : List.of(toll), null, 0, null);
+			toll == null ? null : Condition.builder().has(toll).build(), null, 0, 0, ticks, toll == null ? null : List.of(toll), null, 0, null, null);
 	}
 }

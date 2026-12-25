@@ -23,11 +23,17 @@ public final class GuideInWords
 		{
 			return "nothing";
 		}
+		String crossing = shown.getCrossing() == null ? "" : " | on the way: " + shown.getCrossing().getOption();
+		if (shown.saysNothing())
+		{
+			return "nothing" + crossing;
+		}
 		return (shown.getNow() == null ? "no line" : entry(shown.getNow(), nameOfItem))
 			+ (shown.getDanger() == null ? "" : " | danger: " + shown.getDanger())
 			+ (shown.getNotes().isEmpty() ? "" : " | notes: " + String.join(" / ", shown.getNotes()))
 			+ (shown.getMissing() == null ? "" : " | missing: " + conditionInWords.apply(shown.getMissing()))
-			+ (shown.getAfter() == null ? "" : " | then: " + shown.getAfter().getLine());
+			+ (shown.getAfter() == null ? "" : " | then: " + shown.getAfter().getLine())
+			+ crossing;
 	}
 
 	/** Every entry of the list, with ">" before the one the guide stands on. */
