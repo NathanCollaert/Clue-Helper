@@ -3,6 +3,7 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Target;
+import com.cluehelper.show.MenuMarks.Clickable;
 import com.cluehelper.show.PartFinder.Part;
 import java.util.*;
 import java.util.stream.*;
@@ -110,13 +111,13 @@ public class TargetFinder
 			return client.getTopLevelWorldView().npcs().stream()
 				.filter(npc -> target.getNpcs().contains(npc.getId()) && npc.getTransformedComposition() != null)
 				.min(Comparator.comparingInt(npc -> npc.getLocalLocation().distanceTo(player)))
-				.map(npc -> new Found(npc, null, isFirst(target, npc.getTransformedComposition().getActions())));
+				.map(npc -> found(npc, null, target, npc.getTransformedComposition().getActions()));
 		}
 		return target.getObjects() == null ? Optional.empty() : tilesToLookOn(target)
 			.flatMap(TargetFinder::objectsOn)
 			.filter(object -> target.getObjects().contains(object.getId()) && shownNow(object) != null)
 			.min(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player)))
-			.map(object -> new Found(null, object, isFirst(target, shownNow(object).getActions())));
+			.map(object -> found(null, object, target, shownNow(object).getActions()));
 	}
 
 	/** Its own tile, and for a thing with no fixed place every tile of the floor the player is on. */
@@ -147,20 +148,38 @@ public class TargetFinder
 		return composition.getImpostorIds() == null ? composition : composition.getImpostor();
 	}
 
-	/** The game's own order: a menu another plugin or a setting changes is not seen here. */
-	private static boolean isFirst(Target target, String[] options)
+	/** A thing an item is used on is never a left click: the item is clicked first. */
+	private static Found found(NPC npc, TileObject object, Target target, String[] options)
 	{
-		return target.getItems() == null
-			&& Stream.of(options).filter(Objects::nonNull).findFirst().filter(target.getOption()::equals).isPresent();
+		List<String> words = target.wordsOnTheThing();
+		return new Found(npc, object, words, target.getItems() == null && Clickable.isFirst(words, options));
 	}
 
 	/** One of the two is there, the other null. */
 	@Value
-	public static class Found
+	public static class Found implements Clickable
 	{
 		NPC npc;
 		TileObject object;
-		/** A left click does what the target asks. */
+		List<String> words;
 		boolean leftClick;
+
+		@Override
+		public int getId()
+		{
+			return npc == null ? object.getId() : npc.getId();
+		}
+
+		@Override
+		public boolean isOn(MenuEntry entry)
+		{
+			if (npc != null)
+			{
+				return entry.getNpc() == npc;
+			}
+			LocalPoint middle = object.getLocalLocation();
+			Point at = object instanceof GameObject ? ((GameObject) object).getSceneMinLocation() : new Point(middle.getSceneX(), middle.getSceneY());
+			return entry.getIdentifier() == object.getId() && entry.getParam0() == at.getX() && entry.getParam1() == at.getY();
+		}
 	}
 }

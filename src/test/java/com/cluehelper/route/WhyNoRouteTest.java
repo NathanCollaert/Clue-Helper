@@ -2,7 +2,9 @@ package com.cluehelper.route;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.MadeUpAccount;
@@ -31,7 +33,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.runelite.api.Client;
-import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.ItemID;
@@ -46,12 +47,12 @@ public class WhyNoRouteTest
 	private static final Condition ANOTHER_QUEST = Condition.builder().quest(new Condition.QuestAt(2, false)).build();
 	private static final Condition A_SPADE = item(ItemID.SPADE);
 	private static final Transport QUEST_DOOR = crossing("Quest door", 101, 102, 1, A_QUEST);
-	private static final int NO_ANIMATION = -1;
 	private static final WorldPoint IN_THE_SECOND_ROOM = new WorldPoint(103, 100, 0);
 
 	private PlayerState player = player(100);
 	private Condition stepNeeds;
 	private int floodsThatAreNotKept;
+	private int tick;
 
 	@Test
 	public void theWayThatIsShutIsNamedWithWhatThePlayerLacksForItAndNotAQuickerRowThatShutsNothing()
@@ -130,6 +131,32 @@ public class WhyNoRouteTest
 		assertNotNull(answerAtATick(routes).getRoute());
 	}
 
+	@Test
+	public void aRouteIsHeldFromTheClickOfAMoveUntilItsTimeIsOverOrThePlayerLands()
+	{
+		Transport door = crossing("Door", 101, 102, 1, null);
+		Routes routes = routesOver(List.of(door), IN_THE_SECOND_ROOM);
+		Route held = answerAtATick(routes).getRoute();
+		routes.hold(5);
+
+		player = player(101);
+		tick = 4;
+		assertSame("a tile on", held, answerAtATick(routes).getRoute());
+		tick = 5;
+		Route fromTheNextTile = answerAtATick(routes).getRoute();
+		assertNotSame("its time is over", held, fromTheNextTile);
+
+		routes.hold(5);
+		player = player(200);
+		assertNotSame("the player landed", fromTheNextTile, answerAtATick(routes).getRoute());
+
+		player = player(101);
+		assertNotNull(answerAtATick(routes).getRoute());
+		routes.hold(5);
+		routes.refuse(door);
+		assertNull("a refused row ends the hold and is in no later question", answerAtATick(routes).getRoute());
+	}
+
 	private static Routes.Answer answerAtATick(Routes routes)
 	{
 		routes.onGameTick(new GameTick());
@@ -157,7 +184,7 @@ public class WhyNoRouteTest
 		// Each comes from a provider: Guice would fill the injected fields of an instance, which here stand for the client's.
 		Injector injector = Guice.createInjector(binder ->
 		{
-			binder.bind(Client.class).toProvider(() -> standingFor(Client.class, "getLocalPlayer", asked -> standingFor(Player.class, "getAnimation", none -> NO_ANIMATION)));
+			binder.bind(Client.class).toProvider(() -> standingFor(Client.class, "getTickCount", asked -> tick));
 			binder.bind(ScheduledExecutorService.class).toProvider(() -> standingFor(ScheduledExecutorService.class, "execute", WhyNoRouteTest::run));
 			binder.bind(ClientThread.class).toProvider(RunAtOnce::new);
 			binder.bind(ClueHelperConfig.class).toProvider(WithoutTheBank::new);

@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import com.cluehelper.guide.Guide;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
@@ -413,6 +414,16 @@ class RouteLines
 				.findFirst();
 			row.ifPresent(routes::refuse);
 			show.accept("Refused", row.map(RouteLines::named).orElse("no row of the route is named " + typed));
+		});
+	}
+
+	void refuseTheMoveForNow(Injector mainPlugin, BiConsumer<String, String> show)
+	{
+		clientThread.invoke(() ->
+		{
+			Optional<Transport> move = Optional.ofNullable(mainPlugin.getInstance(Guide.class).getShown()).map(Guide.Shown::getMove);
+			move.ifPresent(mainPlugin.getInstance(Routes.class)::refuse);
+			show.accept("Refused", move.map(RouteLines::named).orElse("no teleport or ride is ahead"));
 		});
 	}
 

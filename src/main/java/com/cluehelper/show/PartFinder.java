@@ -2,9 +2,9 @@ package com.cluehelper.show;
 
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Target;
+import com.cluehelper.show.MenuMarks.Clickable;
 import java.util.*;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
@@ -14,7 +14,6 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.util.Text;
 
 /** Finds in the open interfaces what the guide has the player click next: for a thing in another tab, the tab. */
 @Singleton
@@ -35,7 +34,10 @@ public class PartFinder
 		"Grand Tree", InterfaceID.ZepBalloonMap.BTN_GNO,
 		"Taverley", InterfaceID.ZepBalloonMap.BTN_TAV,
 		"Varrock", InterfaceID.ZepBalloonMap.BTN_VARR);
-	private static final Pattern KEY_BEFORE_OR_DOT_AFTER = Pattern.compile("^\\w\\s*:\\s*|\\.$");
+	private static final List<String> PUT_ON = List.of("Wear", "Wield", "Equip", "Hold");
+	private static final List<String> TAKE_OFF = List.of("Remove");
+	/** So many left clicks are quicker than typing the amount, and slower than a line that has it. */
+	private static final int LEFT_CLICKED_ONE_BY_ONE = 4;
 
 	@Inject
 	Client client;
@@ -46,8 +48,55 @@ public class PartFinder
 		Target target = entry.getSubStep().getTarget();
 		Stream<Widget> widgets = entry.getWhere() != null ? itemsAt(entry.getWhere(), entry.itemsToClick())
 			: target == null ? Stream.empty() : nextClickOf(target);
-		return widgets.map(widget -> new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, target)))
-			.collect(Collectors.toList());
+		return widgets.map(widget -> partOf(widget, entry)).collect(Collectors.toList());
+	}
+
+	private Part partOf(Widget widget, Guide.Entry entry)
+	{
+		List<String> words = wordsOn(widget, entry);
+		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getSubStep().getTarget()),
+			words, Clickable.isFirst(words, widget.getActions()));
+	}
+
+	/** None for a tab, a button and a line in a list: any click on them does it. */
+	private List<String> wordsOn(Widget widget, Guide.Entry entry)
+	{
+		Target target = entry.getSubStep().getTarget();
+		if (entry.getWhere() == null)
+		{
+			boolean isTheThing = widget.getItemId() > 0 || target.getSpell() != null && Target.isTheSame(widget.getName(), target.getSpell());
+			return isTheThing ? target.wordsOnTheThing() : List.of();
+		}
+		if (widget.getItemId() < 1)
+		{
+			return List.of();
+		}
+		if (entry.getWhere() == Guide.Where.BANK)
+		{
+			return amounts("Withdraw-", InventoryID.BANK, widget, entry);
+		}
+		if (entry.getWhere() == Guide.Where.WORN)
+		{
+			return TAKE_OFF;
+		}
+		return shown(InterfaceID.Bankside.ITEMS).isPresent() ? amounts("Deposit-", InventoryID.INV, widget, entry) : PUT_ON;
+	}
+
+	/** The options that move as many as are still to move, the quickest first. */
+	private List<String> amounts(String verb, int container, Widget item, Guide.Entry entry)
+	{
+		int left = entry.getPictures().stream().filter(picture -> picture.getItem() == item.getItemId()).mapToInt(Guide.Picture::getLeft).sum();
+		List<Object> amounts = new ArrayList<>(List.of(left, "X"));
+		if (client.getItemContainer(container).count(item.getItemId()) <= left)
+		{
+			amounts.add(left == 1 ? 1 : 0, "All");
+		}
+		else if (left <= LEFT_CLICKED_ONE_BY_ONE && Clickable.isFirst(List.of(verb + 1), item.getActions())
+			&& !Arrays.asList(item.getActions()).contains(verb + left))
+		{
+			amounts.add(1, 1);
+		}
+		return amounts.stream().map(amount -> verb + amount).collect(Collectors.toList());
 	}
 
 	private static String countOn(Widget widget, Guide.Entry entry)
@@ -62,7 +111,7 @@ public class PartFinder
 	private static boolean isALine(Widget widget, Target target)
 	{
 		return target != null && Stream.of(target.getChoice(), target.getMinigame())
-			.anyMatch(words -> words != null && isTheSame(widget.getText(), words));
+			.anyMatch(words -> words != null && Target.isTheSame(widget.getText(), words));
 	}
 
 	private Stream<Widget> itemsAt(Guide.Where where, List<Integer> items)
@@ -143,7 +192,7 @@ public class PartFinder
 		{
 			return shown(InterfaceID.SideChannels.TAB_3);
 		}
-		if (shown(InterfaceID.Grouping.CURRENTGAME).filter(picked -> isTheSame(picked.getText(), minigame)).isPresent())
+		if (shown(InterfaceID.Grouping.CURRENTGAME).filter(picked -> Target.isTheSame(picked.getText(), minigame)).isPresent())
 		{
 			return shown(InterfaceID.Grouping.TELEPORT);
 		}
@@ -176,14 +225,14 @@ public class PartFinder
 
 	private Optional<Widget> lineIn(int list, String words)
 	{
-		return partsOf(list).filter(part -> isTheSame(part.getText(), words)).findFirst();
+		return partsOf(list).filter(part -> Target.isTheSame(part.getText(), words)).findFirst();
 	}
 
 	private Optional<Widget> buttonIn(int component, String words)
 	{
 		return partsOf(component)
 			.filter(part -> Stream.concat(Stream.of(part.getName()), Stream.ofNullable(part.getActions()).flatMap(Stream::of))
-				.anyMatch(text -> isTheSame(text, words)))
+				.anyMatch(text -> Target.isTheSame(text, words)))
 			.findFirst();
 	}
 
@@ -205,20 +254,9 @@ public class PartFinder
 		return Optional.ofNullable(client.getWidget(component)).filter(widget -> !widget.isHidden());
 	}
 
-	private static boolean isTheSame(String text, String words)
-	{
-		return text != null && wordsOf(text).equals(wordsOf(words));
-	}
-
-	/** Without colours and capitals, and of "1: Varrock" and "Stay a bit." without the key and the dot. */
-	private static String wordsOf(String text)
-	{
-		return KEY_BEFORE_OR_DOT_AFTER.matcher(Text.standardize(text)).replaceAll("");
-	}
-
 	/** Where it is on the screen is asked when it is drawn: a list scrolls and an item is dragged between two ticks. */
 	@Value
-	public static class Part
+	public static class Part implements Clickable
 	{
 		Widget widget;
 		/** Below 1 for a part that shows no item. */
@@ -227,6 +265,21 @@ public class PartFinder
 		String count;
 		/** A line of text to pick in a list. */
 		boolean line;
+		List<String> words;
+		boolean leftClick;
+
+		@Override
+		public int getId()
+		{
+			return item > 0 ? item : widget.getId();
+		}
+
+		/** A worn item is part of its slot, which has the menu. */
+		@Override
+		public boolean isOn(MenuEntry entry)
+		{
+			return entry.getParam1() == widget.getId() && (entry.getParam0() == -1 || entry.getParam0() == widget.getIndex());
+		}
 	}
 
 	/** A tab of the side panel, with the number the game gives it and its button in each of the three layouts. */

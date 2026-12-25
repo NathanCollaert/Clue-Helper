@@ -62,7 +62,7 @@ public class BoxCase
 			line("1 Go: the walk to a dig", WALK_TO_DIG, DIG),
 			list("2 Bank: nothing taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.SPADE, "0/1"),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
-			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", 1, true),
+			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", 1, 0),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
 			list("3 Do: with a list", Guide.Line.PUT_ON, "Perform [Clap]", outfit.toArray(new Guide.Picture[0])),
 			line("3 Do: no list", "Talk to [Hans]", null),
@@ -71,12 +71,12 @@ public class BoxCase
 			list("5 Most items", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, deposits.toArray(new Guide.Picture[0])),
 			line("6 Nothing: the last act", DIG, null),
 			inWords("6 Nothing: loading", Routes.NoRoute.SEARCHING, null),
-			new BoxCase("7 No route: the player", new Guide.Shown(null, null, wordsOf(Routes.NoRoute.NOTHING_REACHES).getNotes(), null, null, null)),
+			new BoxCase("7 No route: the player", new Guide.Shown(null, null, wordsOf(Routes.NoRoute.NOTHING_REACHES).getNotes(), null, null, null, null)),
 			inWords("7 No route: the plugin", Routes.NoRoute.NO_WAY_IN_THE_DATA, null),
 			inWords("8 Something missing", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(has(ItemID.SPADE),
 				any(has(ItemID.ROPE), has(ItemID.XBOWS_GRAPPLE_TIP_BOLT_MITHRIL_ROPE)), level(Skill.AGILITY, 59), level(Skill.THIEVING, 50),
 				quest(Quest.LOST_CITY))),
-			new BoxCase("9 Warning: a risk", new Guide.Shown(entry(WALK_TO_DIG), lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, subStep(DIG), null)),
+			new BoxCase("9 Warning: a risk", new Guide.Shown(entry(WALK_TO_DIG), lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, subStep(DIG), null, null)),
 			inWords("9 Bank not seen yet", Routes.NoRoute.BANK_NOT_SEEN, null),
 			line("10 Combined", "Lumbridge Teleport", "Talk to [Hans]"));
 	}
@@ -91,7 +91,7 @@ public class BoxCase
 			list("11 Take off", Guide.Line.TAKE_OFF, "Deposit:", picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.TZHAAR_CAPE_FIRE, null)),
 			line("11 To where a teleport works", lineOf(Guide.Line.WALK_TO_WILDERNESS_LEVEL, 20), NECKLACE_TO_BURTHORPE),
 			line("11 Out of the Wilderness", lineOf(Guide.Line.WALK_OUT_OF_THE_WILDERNESS), "Lumbridge Teleport"),
-			new BoxCase("11 At the place, in danger", new Guide.Shown(null, lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, null, null)),
+			new BoxCase("11 At the place, in danger", new Guide.Shown(null, lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, null, null, null)),
 			inWords("12 House not seen", Routes.NoRoute.HOUSE_NOT_SEEN, null),
 			inWords("12 Off the map", Routes.NoRoute.OFF_THE_MAP, null),
 			inWords("12 Nothing reaches", Routes.NoRoute.NOTHING_REACHES, all(has(ItemID.ROPE), quest(Quest.LOST_CITY))),
@@ -122,7 +122,7 @@ public class BoxCase
 				"Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
-				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", 3_200, true)),
+				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", 3_200, 0)),
 			inWords("22 A web, eighteen ways", Routes.NoRoute.NOTHING_REACHES, web()),
 			inWords("22 The most needs", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Enchant some Dragonstone Jewellery.")),
 			inWords("22 Any whole set of six", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Do a jig at the barrows chest.")),
@@ -151,12 +151,12 @@ public class BoxCase
 
 	private static BoxCase line(String name, String line, String after)
 	{
-		return new BoxCase(name, new Guide.Shown(entry(line), null, List.of(), null, after == null ? null : subStep(after), null));
+		return new BoxCase(name, new Guide.Shown(entry(line), null, List.of(), null, after == null ? null : subStep(after), null, null));
 	}
 
 	private static BoxCase list(String name, Guide.Line line, String after, Guide.Picture... pictures)
 	{
-		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures), null), null, List.of(), null, subStep(after), null));
+		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures), null), null, List.of(), null, subStep(after), null, null));
 	}
 
 	/** As the guide says it. */
@@ -164,7 +164,7 @@ public class BoxCase
 	{
 		Guide.Words words = wordsOf(why);
 		return new BoxCase(name, new Guide.Shown(words.getLine() == null ? null : entry(words.getLine()), null,
-			missing == null ? words.getNotes() : List.of(), missing, null, null));
+			missing == null ? words.getNotes() : List.of(), missing, null, null, null));
 	}
 
 	private static Guide.Words wordsOf(Enum<?> why)
@@ -189,7 +189,7 @@ public class BoxCase
 
 	private static Guide.Picture picture(int item, String count)
 	{
-		return new Guide.Picture(item, count, 1, false);
+		return new Guide.Picture(item, count, 1, 1);
 	}
 
 	private static Condition all(Condition... parts)

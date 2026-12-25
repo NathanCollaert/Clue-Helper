@@ -36,7 +36,7 @@ enum HighlightMockCase
 
 	boolean isOfAnNpc()
 	{
-		return this == NPC_OUTLINE || this == NPC_FILL;
+		return this == NPC_OUTLINE || this == NPC_FILL || this == MENU_OPTION;
 	}
 
 	boolean isFilled()

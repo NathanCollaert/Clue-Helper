@@ -18,6 +18,7 @@ import com.cluehelper.model.Transport;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.BoxCase;
+import com.cluehelper.show.MenuMarks;
 import com.cluehelper.show.PickedBox;
 import com.cluehelper.show.SceneMarks;
 import com.cluehelper.show.TargetFinder;
@@ -266,7 +267,8 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker("Drawn by", MarkTool.DrawnBy.values(), markTool::pick);
 		panel.addButton("Capture every pair", markTool::captureEveryPair);
 		panel.addButton("Time every mark, about 95 seconds", markTool::timeEveryMark);
-		markTool.start(mainPlugin().getInjector().getInstance(TargetFinder.class), mainPlugin().getInjector().getInstance(SceneMarks.class));
+		markTool.start(mainPlugin().getInjector().getInstance(TargetFinder.class), mainPlugin().getInjector().getInstance(SceneMarks.class),
+			mainPlugin().getInjector().getInstance(MenuMarks.class));
 		overlayManager.add(highlightSceneOverlay);
 		overlayManager.add(highlightWidgetOverlay);
 		overlayManager.add(clueInHandOverlay);
@@ -277,6 +279,7 @@ public class DevPanelPlugin extends Plugin
 		panel.addField(MOCK_CLUE_FIELD, this::setMockClue);
 		panel.addField(REMEMBER_FIELD, this::remember);
 		panel.addField("Refuse a row of the route", typed -> routeLines.refuse(mainPlugin().getInjector(), typed, panel::show));
+		panel.addButton("Refuse the move for now", () -> routeLines.refuseTheMoveForNow(mainPlugin().getInjector(), panel::show));
 		panel.addButton("Reset the route's counts", () ->
 		{
 			routeLines.resetCounts();
@@ -794,7 +797,7 @@ public class DevPanelPlugin extends Plugin
 	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
 		MenuEntry entry = event.getMenuEntry();
-		if (highlight == HighlightMockCase.MENU_OPTION && entry.getNpc() != null)
+		if (highlight == HighlightMockCase.MENU_OPTION && markTool.isTheMockDrawn() && entry.getNpc() != null)
 		{
 			entry.setOption(ColorUtil.prependColorTag(entry.getOption(), HighlightMockSceneOverlay.COLOR));
 		}

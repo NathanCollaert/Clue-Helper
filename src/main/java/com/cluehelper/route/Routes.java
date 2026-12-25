@@ -32,7 +32,6 @@ public class Routes
 	private static final int INVENTORY_SLOTS = 28;
 	/** A player further than this from where the last search was asked did not walk there. */
 	private static final int WALKED_AT_MOST = 10;
-	private static final int NO_ANIMATION = -1;
 	private static final float AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ = -3;
 	// Learned at every visit to the own house: never learned, the house was never seen inside.
 	private static final String HOUSE_SEEN = "house exit portal";
@@ -82,6 +81,9 @@ public class Routes
 	Question asked;
 
 	boolean searching;
+
+	/** The tick until which the player carries out a move of the held route. */
+	int heldUntil;
 
 	/** The route is for a scroll that was not read yet: held for when it is, and not told. */
 	boolean isAhead;
@@ -162,16 +164,29 @@ public class Routes
 		}
 		tell();
 		// What a move spends leaves the inventory at its click. Asked then, another route would show until the landing.
-		if (why == null || isTheSameStep && client.getLocalPlayer().getAnimation() != NO_ANIMATION)
+		if (why == null || isTheSameStep && isHeldAt(now.getTile()))
 		{
 			return;
 		}
 		log.debug("Route asked for: {}", why);
 		asked = now;
+		heldUntil = 0;
 		if (!searching)
 		{
 			search(now);
 		}
+	}
+
+	/** Let go once the move took the player away. */
+	private boolean isHeldAt(WorldPoint tile)
+	{
+		return client.getTickCount() < heldUntil && tile.distanceTo(asked.getTile()) <= WALKED_AT_MOST;
+	}
+
+	/** Keeps the route as it is while the player carries out its next move, at most for so many ticks. */
+	public void hold(int ticks)
+	{
+		heldUntil = client.getTickCount() + ticks;
 	}
 
 	@Subscribe
@@ -188,6 +203,7 @@ public class Routes
 	public void refuse(Transport row)
 	{
 		refused.add(row);
+		heldUntil = 0;
 	}
 
 	/**

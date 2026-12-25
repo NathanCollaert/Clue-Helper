@@ -16,7 +16,7 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 public class SceneMarks extends Overlay
 {
 	static final Color OUTLINE = new Color(64, 208, 255);
-	private static final Color FILL = new Color(64, 208, 255, 64);
+	static final Color FILL = new Color(64, 208, 255, 64);
 	private static final int OUTLINE_WIDTH = 2;
 	private static final int OUTLINE_FEATHER = 2;
 	private static final int BEHIND_THE_CAMERA = Integer.MIN_VALUE;
@@ -34,6 +34,9 @@ public class SceneMarks extends Overlay
 
 	@Inject
 	TargetFinder targetFinder;
+
+	@Inject
+	MenuMarks menuMarks;
 
 	/** The pixels of the canvas a shape takes, row after row. Kept between frames to make nothing new at each. */
 	final BitSet covered = new BitSet();
@@ -64,7 +67,7 @@ public class SceneMarks extends Overlay
 		{
 			return;
 		}
-		if (found.isLeftClick())
+		if (menuMarks.isLeftClick(found))
 		{
 			covered.clear();
 			if (found.getNpc() == null)

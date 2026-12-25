@@ -127,7 +127,8 @@ public class Guide
 		int wildernessLevel = routes.wildernessLevelOf(route);
 		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
 		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, List.of(), null,
-			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingAhead(route, player.getTile()));
+			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingAhead(route, player.getTile()),
+			moveAhead(route, player.getTile()));
 	}
 
 	/** Every sub-step of the route the player has not behind them, and then the program's, done or not. */
@@ -187,6 +188,15 @@ public class Guide
 			.orElse(null);
 	}
 
+	private static Transport moveAhead(Route route, WorldPoint tile)
+	{
+		return Route.stillToTake(route.getStretches(), tile).stream()
+			.map(Course.Stretch::getMove)
+			.filter(Objects::nonNull)
+			.findFirst()
+			.orElse(null);
+	}
+
 	/** The moves with what to put on before each. A walk has a line only where it leads to where a teleport works. */
 	private List<Entry> moves(List<Course.Stretch> stretches, Route route, PlayerState player, Set<Integer> wornByThen)
 	{
@@ -198,7 +208,7 @@ public class Guide
 			List<Picture> toPutOn = Stream.concat(stretch.getCrossings().stream().map(Course.Crossing::getRow), Stream.ofNullable(move))
 				.flatMap(row -> route.getToPutOn().getOrDefault(row, List.of()).stream())
 				.filter(wornByThen::add)
-				.map(item -> new Picture(item, null, 1, false))
+				.map(item -> new Picture(item, null, 1, 1))
 				.collect(Collectors.toList());
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
@@ -244,12 +254,12 @@ public class Guide
 			int stillToDeposit = Math.min(amount, had(item, player));
 			if (stillToDeposit > player.getCarried().getOrDefault(item, 0))
 			{
-				toTakeOff.add(new Picture(item, null, 1, false));
+				toTakeOff.add(new Picture(item, null, 1, 1));
 			}
 			if (stillToDeposit > 0)
 			{
 				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : Picture.inShort(stillToDeposit, RoundingMode.UP),
-					stillToDeposit, false));
+					stillToDeposit, stillToDeposit));
 			}
 		});
 		List<Picture> toWithdraw = toWithdraw(route, player);
@@ -270,7 +280,7 @@ public class Guide
 		return wantedByItem.entrySet().stream()
 			.map(wanted -> new Picture(wanted.getKey(), Picture.inShort(had(wanted.getKey(), player), RoundingMode.DOWN)
 					+ "/" + Picture.inShort(wanted.getValue(), RoundingMode.UP), wanted.getValue(),
-				had(wanted.getKey(), player) >= wanted.getValue()))
+				wanted.getValue() - had(wanted.getKey(), player)))
 			.filter(picture -> picture.isTaken() || asked.containsKey(picture.getItem()))
 			.collect(Collectors.toList());
 	}
@@ -334,7 +344,7 @@ public class Guide
 			return null;
 		}
 		return new Shown(hasALine ? entryOf(new SubStep(words.getLine(), null, null, null)) : null, null,
-			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null);
+			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null, null);
 	}
 
 	/** What the guide says of its own accord, each with its words in the baked file. */
@@ -370,6 +380,8 @@ public class Guide
 		SubStep after;
 		/** What to click at the door, stairs or other crossing next on the walk. Null for none. */
 		Target crossing;
+		/** The next teleport or ride still to take. Null for none. */
+		Transport move;
 
 		/** On a walk that needs no line there is nothing for the box, and still a door to mark. */
 		public boolean saysNothing()
@@ -405,7 +417,13 @@ public class Guide
 		/** "0/1" had of wanted, or "3". Null for none. */
 		String count;
 		int wanted;
-		boolean taken;
+		/** How many are still to click for. */
+		int left;
+
+		public boolean isTaken()
+		{
+			return left <= 0;
+		}
 
 		/** "3.2K" for 3200. What is wanted is to be rounded up, so that taking the count shown is enough. */
 		public static String inShort(int count, RoundingMode rounding)

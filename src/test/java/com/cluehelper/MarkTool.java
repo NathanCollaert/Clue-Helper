@@ -3,6 +3,8 @@ package com.cluehelper;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Target;
 import com.cluehelper.model.Transport;
+import com.cluehelper.show.MenuMarks;
+import com.cluehelper.show.MenuMarks.Clickable;
 import com.cluehelper.show.PartFinder.Part;
 import com.cluehelper.show.SceneMarks;
 import com.cluehelper.show.TargetFinder;
@@ -23,6 +25,7 @@ import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -34,6 +37,7 @@ import javax.inject.Inject;
 import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
+import net.runelite.api.NPC;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
@@ -87,6 +91,7 @@ class MarkTool
 	private final Timings ticks = new Timings();
 	private TargetFinder finder;
 	private TimedOverlay marks;
+	private MenuMarks menuMarks;
 	private volatile HighlightMockCase picked = HighlightMockCase.NOTHING;
 	private volatile DrawnBy drawnBy = DrawnBy.THE_MOCK;
 	private volatile List<Transport> rowsWithAThing = List.of();
@@ -116,9 +121,10 @@ class MarkTool
 		}
 	}
 
-	void start(TargetFinder finder, SceneMarks marks)
+	void start(TargetFinder finder, SceneMarks marks, MenuMarks menuMarks)
 	{
 		this.finder = finder;
+		this.menuMarks = menuMarks;
 		this.marks = new TimedOverlay(marks);
 		eventBus.register(this);
 	}
@@ -156,6 +162,11 @@ class MarkTool
 		clientThread.invoke(this::forgetTheTimes);
 	}
 
+	boolean isTheMockDrawn()
+	{
+		return drawnBy == DrawnBy.THE_MOCK;
+	}
+
 	private void showTheMock(HighlightMockCase shown)
 	{
 		mock.show(shown);
@@ -188,7 +199,7 @@ class MarkTool
 			case THE_REAL_MARK_ON_THE_LARGEST:
 				return mock.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
-					.map(object -> new Marked(List.of(new Found(null, object, picked.isFilled())), List.of()))
+					.map(object -> new Marked(List.of(new Found(null, object, List.of(), picked.isFilled())), List.of()))
 					.orElse(Marked.NOTHING);
 			case THE_REAL_MARK_ON_A_CROWD:
 				return nearest(picked, THINGS_IN_A_CROWD);
@@ -221,7 +232,7 @@ class MarkTool
 
 	private static boolean isTimed(HighlightMockCase timed, DrawnBy by)
 	{
-		return !timed.isInAnInterface() && by != DrawnBy.THE_MOCK && !(by == DrawnBy.THE_REAL_MARK_ON_THE_LARGEST && timed.isOfAnNpc());
+		return !timed.isInAnInterface() && timed != HighlightMockCase.MENU_OPTION && by != DrawnBy.THE_MOCK && !(by == DrawnBy.THE_REAL_MARK_ON_THE_LARGEST && timed.isOfAnNpc());
 	}
 
 	private void showInstead(HighlightMockCase timed, DrawnBy by)
@@ -261,11 +272,17 @@ class MarkTool
 		if (marked.isInAnInterface())
 		{
 			return new Marked(List.of(), mockInAnInterface.marked(marked).stream()
-				.map(widget -> new Part(widget, widget.getItemId(), null, false)).collect(Collectors.toList()));
+				.map(widget -> new Part(widget, widget.getItemId(), null, false, List.of(), false)).collect(Collectors.toList()));
 		}
-		Stream<Found> nearest = marked.isOfAnNpc() ? mock.npcsByDistance().map(npc -> new Found(npc, null, marked.isFilled()))
-			: mock.objectsByDistance().map(object -> new Found(null, object, marked.isFilled()));
+		Stream<Found> nearest = marked.isOfAnNpc() ? mock.npcsByDistance().map(npc -> new Found(npc, null, marked == HighlightMockCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
+			: mock.objectsByDistance().map(object -> new Found(null, object, List.of(), marked.isFilled()));
 		return new Marked(nearest.limit(count).collect(Collectors.toList()), List.of());
+	}
+
+	/** Its line is blue once the player opens its menu, so there is no picture to capture by itself. */
+	private static List<String> firstOptionOf(NPC npc)
+	{
+		return Stream.of(npc.getTransformedComposition().getActions()).filter(Objects::nonNull).limit(1).collect(Collectors.toList());
 	}
 
 	private void hold(Marked marked)
@@ -293,8 +310,12 @@ class MarkTool
 		onThePanel.accept("Finding the targets", ticks.inWords("ticks"));
 		onThePanel.accept("Drawing the marks", marks.inWords());
 		onThePanel.accept("Marked now", finder.getFound().isEmpty() && finder.getParts().isEmpty() ? "nothing"
-			: Stream.concat(finder.getFound().stream().map(MarkTool::inWords), finder.getParts().stream().map(MarkTool::inWords))
+			: Stream.concat(finder.getFound().stream().map(this::inWords), finder.getParts().stream().map(MarkTool::inWords))
 				.collect(Collectors.joining(", ")));
+		onThePanel.accept("The left click", Stream.<Clickable>concat(finder.getFound().stream(), finder.getParts().stream())
+			.filter(thing -> !thing.getWords().isEmpty())
+			.map(this::fromWhatTheLeftClickIsKnown)
+			.collect(Collectors.joining(", ")));
 		onThePanel.accept("Pairs captured", Stream.of(HighlightMockCase.values())
 			.filter(captured -> pictureOf(captured, REAL).exists())
 			.map(HighlightMockCase::toString)
@@ -328,10 +349,30 @@ class MarkTool
 			: " object " + target.getObjects() + " at " + at.getX() + " " + at.getY() + " " + at.getPlane());
 	}
 
-	private static String inWords(Found found)
+	private String fromWhatTheLeftClickIsKnown(Clickable thing)
+	{
+		return thing.getId() + " " + (menuMarks.isLeftClick(thing) ? "does " : "does not do ") + thing.getWords() + ", by "
+			+ (seenOnTop().containsKey(List.of(thing.getId(), thing.getWords(), thing.isLeftClick())) ? "the menu seen" : "the game's own order");
+	}
+
+	private Map<?, ?> seenOnTop()
+	{
+		try
+		{
+			Field seen = MenuMarks.class.getDeclaredField("seenOnTop");
+			seen.setAccessible(true);
+			return (Map<?, ?>) seen.get(menuMarks);
+		}
+		catch (ReflectiveOperationException renamed)
+		{
+			throw new IllegalStateException("MenuMarks holds what it saw under another name now", renamed);
+		}
+	}
+
+	private String inWords(Found found)
 	{
 		return (found.getNpc() == null ? "object " + found.getObject().getId() : "NPC " + found.getNpc().getId())
-			+ (found.isLeftClick() ? ", filled" : ", outline alone");
+			+ (menuMarks.isLeftClick(found) ? ", filled" : ", outline alone");
 	}
 
 	private static String inWords(Part part)
@@ -355,7 +396,7 @@ class MarkTool
 	void captureEveryPair()
 	{
 		clientThread.invoke(() -> captureTheNext(Stream.of(HighlightMockCase.values())
-			.filter(HighlightMockCase::isARealMark)
+			.filter(captured -> captured.isARealMark() && captured != HighlightMockCase.MENU_OPTION)
 			.collect(Collectors.toCollection(ArrayDeque::new))));
 	}
 

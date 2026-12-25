@@ -13,10 +13,11 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.*;
+import net.runelite.client.util.ImageUtil;
 
 /**
  * Marks what is to be clicked in the game's interfaces: an item by its outline, a line in a list by its text in the
- * colour of the marks, anything else by a box just inside it.
+ * colour of the marks, anything else by a box just inside it. An item and a box are filled where a left click does it.
  */
 @Singleton
 public class InterfaceMarks extends Overlay
@@ -39,6 +40,9 @@ public class InterfaceMarks extends Overlay
 
 	@Inject
 	TargetFinder targetFinder;
+
+	@Inject
+	MenuMarks menuMarks;
 
 	public void start()
 	{
@@ -79,7 +83,7 @@ public class InterfaceMarks extends Overlay
 		}
 		else
 		{
-			box(graphics, inView);
+			box(graphics, part, inView);
 		}
 	}
 
@@ -88,6 +92,11 @@ public class InterfaceMarks extends Overlay
 		Rectangle bounds = part.getWidget().getBounds();
 		Graphics2D inside = (Graphics2D) graphics.create();
 		inside.clip(inView);
+		if (menuMarks.isLeftClick(part))
+		{
+			inside.drawImage(ImageUtil.fillImage(itemManager.getImage(part.getItem(), part.getWidget().getItemQuantity(), false), SceneMarks.FILL),
+				bounds.x, bounds.y, null);
+		}
 		inside.drawImage(itemManager.getItemOutline(part.getItem(), part.getWidget().getItemQuantity(), SceneMarks.OUTLINE),
 			bounds.x, bounds.y, null);
 		if (part.getCount() != null)
@@ -113,8 +122,13 @@ public class InterfaceMarks extends Overlay
 		game.setDrawRegion(0, 0, game.getWidth(), game.getHeight());
 	}
 
-	private static void box(Graphics2D graphics, Rectangle inView)
+	private void box(Graphics2D graphics, Part part, Rectangle inView)
 	{
+		if (menuMarks.isLeftClick(part))
+		{
+			graphics.setColor(SceneMarks.FILL);
+			graphics.fill(inView);
+		}
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(LINE);
 		inView.grow(-HALF_THE_LINE, -HALF_THE_LINE);

@@ -1,6 +1,6 @@
 package com.cluehelper;
 
-import com.cluehelper.guide.Guide;
+import com.cluehelper.guide.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.*;
@@ -41,10 +41,16 @@ public class ClueHelperPlugin extends Plugin
 	Guide guide;
 
 	@Inject
+	MoveClicks moveClicks;
+
+	@Inject
 	Box box;
 
 	@Inject
 	TargetFinder targetFinder;
+
+	@Inject
+	MenuMarks menuMarks;
 
 	@Inject
 	SceneMarks sceneMarks;
@@ -68,8 +74,10 @@ public class ClueHelperPlugin extends Plugin
 		clueInHand.start();
 		routes.start();
 		guide.start();
+		moveClicks.start();
 		box.start();
 		targetFinder.start();
+		menuMarks.start();
 		sceneMarks.start();
 		interfaceMarks.start();
 	}
@@ -79,8 +87,10 @@ public class ClueHelperPlugin extends Plugin
 	{
 		interfaceMarks.stop();
 		sceneMarks.stop();
+		menuMarks.stop();
 		targetFinder.stop();
 		box.stop();
+		moveClicks.stop();
 		guide.stop();
 		routes.stop();
 		clueInHand.stop();

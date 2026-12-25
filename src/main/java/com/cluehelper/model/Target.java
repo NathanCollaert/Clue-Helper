@@ -1,15 +1,20 @@
 package com.cluehelper.model;
 
-import java.util.List;
+import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.*;
 import lombok.Builder;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.client.util.Text;
 
 /** The one thing that is clicked, from which every highlight is drawn. */
 @Value
 @Builder(toBuilder = true)
 public class Target
 {
+	private static final Pattern KEY_BEFORE_OR_DOT_AFTER = Pattern.compile("^\\w\\s*:\\s*|\\.$");
+
 	/** Where the act counts. Null where the thing itself says it. */
 	Area area;
 	/** The item to click: any one of these. Null where no item is clicked. */
@@ -33,4 +38,26 @@ public class Target
 	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing.
 	 */
 	String choice;
+
+	/** The options that do the act or lead to it, the nearest to it first: the pick itself may stand in the thing's own menu. */
+	public List<String> wordsOnTheThing()
+	{
+		return Stream.of(choice, wornOption, option).filter(Objects::nonNull).collect(Collectors.toList());
+	}
+
+	public static boolean isAnyOf(String text, List<String> words)
+	{
+		return words.stream().anyMatch(one -> isTheSame(text, one));
+	}
+
+	public static boolean isTheSame(String text, String words)
+	{
+		return text != null && wordsOf(text).equals(wordsOf(words));
+	}
+
+	/** Without colours and capitals, and of "1: Varrock" and "Stay a bit." without the key and the dot. */
+	private static String wordsOf(String text)
+	{
+		return KEY_BEFORE_OR_DOT_AFTER.matcher(Text.standardize(text)).replaceAll("");
+	}
 }
