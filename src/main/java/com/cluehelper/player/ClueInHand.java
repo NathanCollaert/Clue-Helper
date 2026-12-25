@@ -8,7 +8,9 @@ import java.util.function.Function;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.Getter;
+import net.runelite.api.*;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.InventoryID;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 import net.runelite.client.plugins.cluescrolls.clues.*;
@@ -21,6 +23,9 @@ public class ClueInHand
 	// The Clue Scroll plugin posts no event. It changes its clue in its own listeners, the tick's among them, so a
 	// listener that runs after those sees every change in the tick it happens.
 	private static final float AFTER_THE_CLUE_SCROLL_PLUGIN = -1;
+
+	@Inject
+	Client client;
 
 	@Inject
 	ClueScrollService clueScrollService;
@@ -40,6 +45,8 @@ public class ClueInHand
 	volatile Map<String, Step> stepByKey = Map.of();
 	ClueScroll clue;
 	List<Step> steps = List.of();
+	/** The keys of the scrolls in the inventory whose item alone tells the step, the one that came last at the end. */
+	final Set<String> scrollsCarried = new LinkedHashSet<>();
 
 	/** A clue was read that the baked steps do not hold: the plugin's gap. */
 	@Getter
@@ -57,6 +64,7 @@ public class ClueInHand
 		eventBus.unregister(this);
 		clue = null;
 		steps = List.of();
+		scrollsCarried.clear();
 		stepUnknown = false;
 	}
 
@@ -69,9 +77,19 @@ public class ClueInHand
 		return steps;
 	}
 
+	/**
+	 * While no clue is read, the step of the scroll that came into the inventory last. Never one of a beginner's or a
+	 * master's scroll: that is the same item for every step.
+	 */
+	public Optional<Step> stepNotReadYet()
+	{
+		return clue != null ? Optional.empty() : scrollsCarried.stream().reduce((earlier, later) -> later).map(stepByKey::get);
+	}
+
 	@Subscribe(priority = AFTER_THE_CLUE_SCROLL_PLUGIN)
 	public void onGameTick(GameTick event)
 	{
+		seeTheScrollsCarried();
 		ClueScroll clueNow = clueScrollService.getClue();
 		boolean partsCanHaveChanged = clueNow instanceof ThreeStepCrypticClue;
 		if (stepByKey.isEmpty() || clueNow == clue && !partsCanHaveChanged)
@@ -86,6 +104,17 @@ public class ClueInHand
 		List<ClueScroll> stillToDo = stillToDo(clueNow);
 		steps = stillToDo.stream().flatMap(this::stepOf).collect(Collectors.toList());
 		stepUnknown = steps.isEmpty() && !stillToDo.isEmpty();
+	}
+
+	private void seeTheScrollsCarried()
+	{
+		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+		Set<String> carriedNow = inventory == null ? Set.of() : Arrays.stream(inventory.getItems())
+			.map(item -> String.valueOf(item.getId()))
+			.filter(stepByKey::containsKey)
+			.collect(Collectors.toSet());
+		scrollsCarried.retainAll(carriedNow);
+		scrollsCarried.addAll(carriedNow);
 	}
 
 	private static List<ClueScroll> stillToDo(ClueScroll clue)

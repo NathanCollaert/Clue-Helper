@@ -61,11 +61,14 @@ public final class CollisionMap
 	/** The neighbours a step from this tile goes to. A diagonal step needs both ways round its corner open. */
 	public int stepsFrom(int x, int y, int plane)
 	{
-		int steps = openEdges(x, y, plane);
-		steps |= diagonal(steps, NORTH, EAST, openEdges(x, y + 1, plane), openEdges(x + 1, y, plane), NORTH_EAST);
-		steps |= diagonal(steps, SOUTH, EAST, openEdges(x, y - 1, plane), openEdges(x + 1, y, plane), SOUTH_EAST);
-		steps |= diagonal(steps, SOUTH, WEST, openEdges(x, y - 1, plane), openEdges(x - 1, y, plane), SOUTH_WEST);
-		steps |= diagonal(steps, NORTH, WEST, openEdges(x, y + 1, plane), openEdges(x - 1, y, plane), NORTH_WEST);
+		int west = flags(x - 1, y, plane);
+		int south = flags(x, y - 1, plane);
+		int southWest = flags(x - 1, y - 1, plane);
+		int steps = edges(flags(x, y, plane), south, west, NORTH_OPEN, EAST_OPEN);
+		steps |= diagonal(steps, NORTH | EAST, flags(x, y + 1, plane), flags(x + 1, y, plane), NORTH_EAST);
+		steps |= diagonal(steps, SOUTH | EAST, south, flags(x + 1, y - 1, plane), SOUTH_EAST);
+		steps |= diagonal(steps, SOUTH | WEST, southWest, southWest, SOUTH_WEST);
+		steps |= diagonal(steps, NORTH | WEST, flags(x - 1, y + 1, plane), west, NORTH_WEST);
 		return steps;
 	}
 
@@ -96,10 +99,11 @@ public final class CollisionMap
 			| ((west & eastFlag) != 0 ? WEST : 0);
 	}
 
-	private static int diagonal(int open, int upOrDown, int side, int openBeyondUpOrDown, int openBeyondSide, int step)
+	/** Each tile holds its own north and east edge, so the edges past the corner are read from two tiles. */
+	private static int diagonal(int open, int bothSides, int tileWithTheEastEdge, int tileWithTheNorthEdge, int step)
 	{
-		boolean bothWaysOpen = (open & upOrDown) != 0 && (open & side) != 0
-			&& (openBeyondUpOrDown & side) != 0 && (openBeyondSide & upOrDown) != 0;
+		boolean bothWaysOpen = (open & bothSides) == bothSides
+			&& (tileWithTheEastEdge & EAST_OPEN) != 0 && (tileWithTheNorthEdge & NORTH_OPEN) != 0;
 		return bothWaysOpen ? step : 0;
 	}
 

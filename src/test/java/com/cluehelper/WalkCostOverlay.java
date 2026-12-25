@@ -119,6 +119,8 @@ class WalkCostOverlay extends Overlay
 		{
 			long before = System.nanoTime();
 			Optional<WalkCosts> made = walks.costsTo(area.get(), rows);
+			// The overlay reads costs on the client thread, where a flood is not to be spread on.
+			made.ifPresent(costs -> costs.settleTo(WalkCosts.EVERY_COST));
 			long millis = (System.nanoTime() - before) / NANOS_PER_MILLI;
 			if (isTheFirst && made.isPresent())
 			{

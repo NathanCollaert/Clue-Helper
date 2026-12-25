@@ -326,6 +326,8 @@ final class JudgeComparison
 	private Optional<RouteSearch.FirstMove> wayToBegin(List<TheJudge.Leg> legs, RouteSearch.Start start, WalkCosts costs,
 		ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
 	{
+		// The judge's way can rank far behind v2's best.
+		costs.settleTo(WalkCosts.EVERY_COST);
 		List<RouteSearch.FirstMove> waysOfV2 = RouteSearch.firstMoves(start, costs, NO_FEE);
 		Optional<RouteSearch.FirstMove> onFoot = waysOfV2.stream().filter(way -> way.getTeleport() == null).findFirst();
 		List<TheJudge.Leg> moves = legs.stream().filter(JudgeComparison::isATeleport).collect(Collectors.toList());

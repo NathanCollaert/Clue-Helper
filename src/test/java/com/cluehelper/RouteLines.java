@@ -493,6 +493,8 @@ class RouteLines
 		return Optional.of(() ->
 		{
 			Optional<WalkCosts> costs = walks.costsTo(places.get(0), rows);
+			// The ways far behind the best are shown too.
+			costs.ifPresent(flood -> flood.settleTo(WalkCosts.EVERY_COST));
 			long asked = System.nanoTime();
 			RouteSearch.Start start = routes.startOf(player.get().getTile(), teleports, toPutOn, rows);
 			show.accept("Route's ways out", start.getWaysOut().size() + " walks to where a teleport works, found in "

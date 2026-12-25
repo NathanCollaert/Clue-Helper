@@ -44,7 +44,8 @@ public class Walks
 	/**
 	 * What the way to an area costs from every tile that reaches it, on foot and by the rows that are open. The last
 	 * answers are kept, and one is given again where the area and every row's yes or no are the same. Anything else is
-	 * worked out on the thread that asks, and slow: never to be asked on the client thread. Nothing until the map is read.
+	 * begun on the thread that asks, and spread on where it is settled further. Both are slow: never to be asked on the
+	 * client thread. Nothing until the map is read.
 	 */
 	public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 	{
@@ -77,7 +78,10 @@ public class Walks
 			.findFirst();
 		if (made.isEmpty())
 		{
-			made = Optional.of(new Kept(madeFor, rows, make.apply(new Flood(read, rows))));
+			// Sorting the rows by their tiles takes a while, and a flood over the same rows has done it.
+			Flood flood = floods.stream().filter(another -> another.getRows().equals(rows)).map(Kept::getFlood).findFirst()
+				.orElseGet(() -> new Flood(read, rows));
+			made = Optional.of(new Kept(madeFor, rows, flood, make.apply(flood)));
 			log.debug("Flood made");
 			kept = Stream.concat(made.stream(), floods.stream()).limit(FLOODS_KEPT).collect(Collectors.toList());
 		}
@@ -100,6 +104,7 @@ public class Walks
 		/** The area, or the ends with the cost each began at. */
 		Object madeFor;
 		OpenRows rows;
+		Flood flood;
 		WalkCosts costs;
 	}
 

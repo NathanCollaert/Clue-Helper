@@ -3,6 +3,7 @@ package com.cluehelper.travel;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Area.Rectangle;
 import java.util.List;
+import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
@@ -70,6 +71,18 @@ public class FloodTest
 		assertEquals(0, costs.from(103, 101, 0));
 		assertEquals(0, costs.from(102, 100, 0));
 		assertEquals("behind the chest's wall", 2, costs.from(102, 102, 0));
+	}
+
+	@Test
+	public void aTileIsReachedOnceTheFloodIsSpreadToItsCost()
+	{
+		WalkCosts costs = new Flood(MAP, NO_ROWS).to(area(100, 100, 100, 100));
+		WorldPoint fourSteps = new WorldPoint(104, 100, 0);
+
+		costs.settleTo(3);
+		assertEquals(WalkCosts.NOT_REACHED, costs.halfTicksFrom(fourSteps));
+		costs.settleTo(4);
+		assertEquals(4, costs.halfTicksFrom(fourSteps));
 	}
 
 	private static Area area(int west, int south, int east, int north)

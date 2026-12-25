@@ -20,7 +20,7 @@ public class CourseTest
 		// The third room: a doorway between its first tile and its second, and a step on to its last.
 		WorldPoint dearEnd = new WorldPoint(105, 100, 0);
 		WorldPoint cheapEnd = new WorldPoint(106, 100, 0);
-		WalkCosts costs = new Flood(FloodWithRowsTest.MAP, FloodTest.NO_ROWS).to(Map.of(dearEnd, 9, cheapEnd, 1));
+		WalkCosts costs = settled(new Flood(FloodWithRowsTest.MAP, FloodTest.NO_ROWS).to(Map.of(dearEnd, 9, cheapEnd, 1)));
 
 		Course course = costs.courseFrom(new WorldPoint(104, 100, 0)).orElseThrow();
 
@@ -32,7 +32,7 @@ public class CourseTest
 	@Test
 	public void aCourseOnFootAddsUpToTheCostAndTakesOnlyStepsTheMapAllows()
 	{
-		WalkCosts costs = new Flood(FloodTest.MAP, FloodTest.NO_ROWS).to(oneTile(100, 100));
+		WalkCosts costs = settled(new Flood(FloodTest.MAP, FloodTest.NO_ROWS).to(oneTile(100, 100)));
 
 		for (WorldPoint from : List.of(new WorldPoint(104, 100, 0), new WorldPoint(102, 102, 0), new WorldPoint(103, 101, 0)))
 		{
@@ -47,7 +47,7 @@ public class CourseTest
 	@Test
 	public void thereIsNoCourseFromWhereTheFloodDidNotReachAndOneFromBesideATileThatCannotBeStoodOn()
 	{
-		WalkCosts costs = new Flood(FloodTest.MAP, FloodTest.NO_ROWS).to(oneTile(100, 100));
+		WalkCosts costs = settled(new Flood(FloodTest.MAP, FloodTest.NO_ROWS).to(oneTile(100, 100)));
 
 		assertEquals("a room with no way in", Optional.empty(), costs.courseFrom(new WorldPoint(104, 102, 0)));
 		Course fromTheChestsTile = costs.courseFrom(new WorldPoint(102, 101, 0)).orElseThrow();
@@ -58,7 +58,7 @@ public class CourseTest
 	@Test
 	public void aPlayerWhoMeetsEveryNeedWalksThroughTheGuildDoorAndRidesTheRing()
 	{
-		WalkCosts costs = new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("maxed")).to(FloodWithRowsTest.tile(107));
+		WalkCosts costs = settled(new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("maxed")).to(FloodWithRowsTest.tile(107)));
 
 		Course course = costs.courseFrom(new WorldPoint(103, 100, 0)).orElseThrow();
 
@@ -77,7 +77,7 @@ public class CourseTest
 	@Test
 	public void aPlayerWhoLacksTheLevelTakesTheDropAndTheDoorway()
 	{
-		WalkCosts costs = new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("new")).to(FloodWithRowsTest.tile(105));
+		WalkCosts costs = settled(new Flood(FloodWithRowsTest.MAP, FloodWithRowsTest.rowsOpenTo("new")).to(FloodWithRowsTest.tile(105)));
 
 		Course course = costs.courseFrom(new WorldPoint(103, 100, 0)).orElseThrow();
 
@@ -96,11 +96,18 @@ public class CourseTest
 		WorldPoint start = new WorldPoint(103, 100, 0);
 
 		assertEquals("through the guild door and by the ring",
-			forTheMaxed.to(FloodWithRowsTest.tile(107)).courseFrom(start), forTheMaxed.from(start, tile -> tile.getX() == 107));
+			settled(forTheMaxed.to(FloodWithRowsTest.tile(107))).courseFrom(start), forTheMaxed.from(start, tile -> tile.getX() == 107));
 		assertEquals("down the drop, which is taken on its upper tile",
-			forTheNew.to(FloodWithRowsTest.tile(105)).courseFrom(start), forTheNew.from(start, tile -> tile.getX() == 105));
+			settled(forTheNew.to(FloodWithRowsTest.tile(105))).courseFrom(start), forTheNew.from(start, tile -> tile.getX() == 105));
 		assertEquals("a drop is never followed up", Optional.empty(),
 			forTheNew.from(new WorldPoint(104, 100, 0), tile -> tile.getX() == 103));
+	}
+
+	/** A course is read only from what the flood was spread to. */
+	private static WalkCosts settled(WalkCosts costs)
+	{
+		costs.settleTo(WalkCosts.EVERY_COST);
+		return costs;
 	}
 
 	/** Two tiles in a row are a step the map allows, or the two ends of a crossing taken at the first. */

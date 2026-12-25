@@ -87,6 +87,12 @@ public class Guide
 	}
 
 	@Subscribe(priority = AFTER_THE_ROUTE_IS_KNOWN)
+	public void onStepAnswered(Routes.StepAnswered answered)
+	{
+		onGameTick(null);
+	}
+
+	@Subscribe(priority = AFTER_THE_ROUTE_IS_KNOWN)
 	public void onGameTick(GameTick tick)
 	{
 		Optional<PlayerState> player = playerReader.state();

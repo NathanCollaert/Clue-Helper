@@ -5,6 +5,7 @@ import com.cluehelper.ClueHelperConfig.OverlayShown;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.*;
 import com.cluehelper.player.FactWatcher;
+import com.cluehelper.route.Routes;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.image.BufferedImage;
@@ -101,6 +102,12 @@ public class Box extends OverlayPanel
 	{
 		Overlay hidden = clueScrollsBox.getHidden();
 		return hidden == null ? super.getPlugin() : hidden.getPlugin();
+	}
+
+	@Subscribe(priority = AFTER_THE_GUIDE)
+	public void onStepAnswered(Routes.StepAnswered answered)
+	{
+		onGameTick(null);
 	}
 
 	@Subscribe(priority = AFTER_THE_GUIDE)

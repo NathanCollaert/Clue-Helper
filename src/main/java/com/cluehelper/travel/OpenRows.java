@@ -17,6 +17,9 @@ import net.runelite.api.coords.WorldPoint;
 public final class OpenRows
 {
 	private static final Link[] NO_LINKS = {};
+	/** Multiplied by this, tiles that lie together get places far apart. */
+	private static final int SPREADS_TILES = 0x9E3779B1;
+	private static final int BITS_OF_A_PLACE = 20;
 	private static final int HALF_TICKS_A_TICK = 2;
 	/** With every row open: what one the player cannot use adds, so that it is taken only where no way of 500 ticks more goes round it. */
 	private static final int HALF_TICKS_FOR_A_CLOSED_ROW = 1000;
@@ -120,7 +123,10 @@ public final class OpenRows
 				linksByTile.computeIfAbsent(tile, found -> new ArrayList<>()).add(fromThisEnd);
 			}
 		}
+		BitSet placesTaken = new BitSet();
+		linksByTile.keySet().forEach(tile -> placesTaken.set(RowsByTile.placeOf(tile)));
 		return new RowsByTile(
+			placesTaken,
 			linksByTile.keySet().stream().mapToInt(Integer::intValue).toArray(),
 			linksByTile.values().stream().map(links -> links.toArray(NO_LINKS)).toArray(Link[][]::new));
 	}
@@ -175,14 +181,22 @@ public final class OpenRows
 	@Value
 	static class RowsByTile
 	{
+		/** The place of each tile with rows. Most tiles a flood asks for have none, and this mostly says so without a search. */
+		BitSet placesTaken;
 		/** In rising order, so a tile is found by halving. */
 		int[] tiles;
 		Link[][] linksOfTile;
 
 		Link[] linksAt(int packedTile)
 		{
-			int found = Arrays.binarySearch(tiles, packedTile);
+			int found = placesTaken.get(placeOf(packedTile)) ? Arrays.binarySearch(tiles, packedTile) : -1;
 			return found < 0 ? NO_LINKS : linksOfTile[found];
+		}
+
+		/** Two tiles can share a place. */
+		private static int placeOf(int packedTile)
+		{
+			return packedTile * SPREADS_TILES >>> Integer.SIZE - BITS_OF_A_PLACE;
 		}
 	}
 

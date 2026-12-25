@@ -83,6 +83,9 @@ public class Routes
 
 	boolean searching;
 
+	/** The route is for a scroll that was not read yet: held for when it is, and not told. */
+	boolean isAhead;
+
 	/** What the player can use now and after the bank, as last judged and kept while the player is the same but for the tile. Null until the first. */
 	Judged judged;
 
@@ -129,7 +132,9 @@ public class Routes
 	@Subscribe(priority = AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ)
 	public void onGameTick(GameTick tick)
 	{
-		Optional<Step> step = clueInHand.steps().stream().findFirst();
+		Optional<Step> stepNotReadYet = clueInHand.stepNotReadYet();
+		isAhead = stepNotReadYet.isPresent();
+		Optional<Step> step = stepNotReadYet.or(() -> clueInHand.steps().stream().findFirst());
 		Optional<PlayerState> player = playerReader.state();
 		List<Area> places = step.isEmpty() || player.isEmpty() ? List.of() : placesStillToDo(step.get(), player.get());
 		boolean bankOpen = player.map(PlayerState::isBankOpen).orElse(false);
@@ -139,13 +144,13 @@ public class Routes
 		// item would be in neither, and the route would send the player to a bank for it.
 		if (bankClosedThisTick)
 		{
-			placesWhenABankWasLeft = places;
+			placesWhenABankWasLeft = isAhead ? List.of() : places;
 			return;
 		}
 		NoRoute nothingToAsk = whyNothingCanBeAsked(places, player);
 		if (nothingToAsk != null)
 		{
-			askNothing(nothingToAsk);
+			askNothing(isAhead && player.isPresent() ? NoRoute.NO_CLUE : nothingToAsk);
 			return;
 		}
 		Question now = questionOf(places, step.get().getNeeds(), player.get());
@@ -191,15 +196,20 @@ public class Routes
 	 */
 	private void tell()
 	{
-		Condition lackedByTheStep = lackedOf(judged.getStepNeeds());
-		boolean leadsToAStepThatCannotBeDone = found.getRoute() != null && lackedByTheStep != null;
-		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : found.getLackedByTheWay();
-		Answer told = new Answer(leadsToAStepThatCannotBeDone ? null : found.getRoute(),
-			leadsToAStepThatCannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
+		Answer told = isAhead ? new Answer(null, NoRoute.NO_CLUE) : whatWasFoundForThePlayerNow();
 		if (!told.equals(answer))
 		{
 			answer = told;
 		}
+	}
+
+	private Answer whatWasFoundForThePlayerNow()
+	{
+		Condition lackedByTheStep = lackedOf(judged.getStepNeeds());
+		boolean leadsToAStepThatCannotBeDone = found.getRoute() != null && lackedByTheStep != null;
+		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : found.getLackedByTheWay();
+		return new Answer(leadsToAStepThatCannotBeDone ? null : found.getRoute(),
+			leadsToAStepThatCannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
 	}
 
 	/** Null where the player owns or has done all of it. */
@@ -504,8 +514,13 @@ public class Routes
 		searching = false;
 		if (asked != null && asked.getPlaces().equals(question.getPlaces()))
 		{
+			boolean isFirstOfItsStep = found.getWhyNone() == NoRoute.SEARCHING;
 			found = justFound;
 			tell();
+			if (isFirstOfItsStep)
+			{
+				eventBus.post(new StepAnswered());
+			}
 			log.debug("Route answered: {}", found.getRoute() == null ? found.getWhyNone() : "a route");
 		}
 		if (justFound.getWhyNone() == NoRoute.MAP_NOT_READ)
@@ -720,7 +735,7 @@ public class Routes
 			Optional<Route> withoutAStop = RouteSearch.quickest(start, costs.get(), feeOf,
 					followed == null || followsAStop ? null : followed.getTeleports())
 				.flatMap(route -> onToThePlacesAfter(route, toSearch, toSearch.getNow(), feeOf));
-			int rankToBeat = left.getAfterTheBank() != null && left.getAfterTheBank().isForced() ? Integer.MAX_VALUE
+			int rankToBeat = left.getAfterTheBank() != null && left.getAfterTheBank().isForced() ? RouteSearch.NO_BOUND
 				: RouteSearch.rankToBeat(withoutAStop, feeOf, followed);
 			Optional<Route> route = throughABank(left, start, rankToBeat, feeOf, feeAfterTheStop, followsAStop ? followed.getTeleports() : null)
 				.filter(throughABank -> RouteSearch.rankOf(throughABank, feeOf, feeAfterTheStop) < rankToBeat)
@@ -829,7 +844,15 @@ public class Routes
 		Map<WorldPoint, Integer> rankOfTheRestByTile = new HashMap<>();
 		restByTile.forEach((tile, rest) -> rankOfTheRestByTile.put(tile, rest.rank()));
 		WalkCosts toTheBanks = walks.costsTo(rankOfTheRestByTile, asked.toThePlace(0, asked.getNow()).getRows()).orElseThrow();
-		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop, finish, feeOf, followed);
+		return RouteSearch.throughABank(start, toTheBanks, restByTile, costsAfterTheStop, finish, feeOf, rankToBeat, followed);
+	}
+
+	/**
+	 * Posted on the client thread when a new step has its first answer. That is between two ticks: what waited for it is
+	 * shown at once, from what the last tick read of the player.
+	 */
+	public static final class StepAnswered
+	{
 	}
 
 	/** What a search is asked: everything it needs of the player and the step, as read at one tick. */

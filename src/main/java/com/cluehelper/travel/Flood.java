@@ -4,14 +4,14 @@ import com.cluehelper.model.Area;
 import java.util.*;
 import java.util.function.*;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * One search over the collision map and the crossings and rides that are open. From an area backwards, with no bound,
- * it gives what the way to the area costs from every tile that reaches it. From a tile forwards it stops at the first
- * tile that will do. Either takes long enough to stay off the client thread.
+ * One search over the collision map and the crossings and rides that are open. From an area backwards it gives what the
+ * way to the area costs from every tile that reaches it, spread only as far as the costs are asked to settle. From a
+ * tile forwards it stops at the first tile that will do. Either takes long enough to stay off the client thread.
  */
 @RequiredArgsConstructor
 public final class Flood
@@ -28,6 +28,12 @@ public final class Flood
 
 	final CollisionMap map;
 	final OpenRows rows;
+
+	@Getter(value = AccessLevel.PRIVATE, lazy = true)
+	private final OpenRows.RowsByTile rowsByLanding = rows.byLanding();
+
+	@Getter(value = AccessLevel.PRIVATE, lazy = true)
+	private final OpenRows.RowsByTile rowsByStart = rows.byStart();
 
 	/**
 	 * The map cannot tell whether a door stands open, so every doorway costs the tick of opening it. Not final: a
@@ -52,14 +58,14 @@ public final class Flood
 
 	private WalkCosts to(Collection<WorldPoint> startTiles, Map<WorldPoint, Integer> costsAboveNought)
 	{
-		WalkCosts costs = new WalkCosts(map, rows.byStart(), halfTicksOfADoor, costsAboveNought);
 		TilesByCost reached = new TilesByCost();
+		// The search runs from the area backwards: from a tile to the tiles a step or a row leads to it from.
+		WalkCosts costs = new WalkCosts(map, getRowsByStart(), halfTicksOfADoor, costsAboveNought,
+			(soFar, upTo) -> spread(soFar, reached, getRowsByLanding(), upTo, tile -> false));
 		for (WorldPoint start : startTiles)
 		{
 			reach(packed(start.getX(), start.getY(), start.getPlane()), costsAboveNought.getOrDefault(start, 0), costs, reached);
 		}
-		// The search runs from the area backwards: from a tile to the tiles a step or a row leads to it from.
-		spread(costs, reached, rows.byLanding(), tile -> false);
 		return costs;
 	}
 
@@ -70,21 +76,23 @@ public final class Flood
 	public Optional<Course> from(WorldPoint start, Predicate<WorldPoint> willDo)
 	{
 		// The costs are counted from the start, so a course is read back to it by the rows' landings.
-		WalkCosts costs = new WalkCosts(map, rows.byLanding(), halfTicksOfADoor, Map.of());
+		WalkCosts costs = new WalkCosts(map, getRowsByLanding(), halfTicksOfADoor, Map.of(), null);
 		TilesByCost reached = new TilesByCost();
 		reach(packed(start.getX(), start.getY(), start.getPlane()), 0, costs, reached);
-		int found = spread(costs, reached, rows.byStart(), tile -> willDo.test(unpacked(tile)));
+		int found = spread(costs, reached, getRowsByStart(), Integer.MAX_VALUE, tile -> willDo.test(unpacked(tile)));
 		return found == NO_TILE ? Optional.empty() : Optional.of(costs.courseOutTo(unpacked(found)));
 	}
 
 	/**
-	 * Takes the tiles in the order of their cost and reaches on from each by a step and by the rows found at it,
-	 * until one is taken that ends the search. Gives that tile, or {@link #NO_TILE} when every tile had its turn.
+	 * Takes the tiles in the order of their cost, from where the costs are settled, and reaches on from each by a step
+	 * and by the rows found at it, until one is taken that ends the search. Gives that tile, or {@link #NO_TILE} when
+	 * every tile up to a cost had its turn.
 	 */
-	private int spread(WalkCosts costs, TilesByCost reached, OpenRows.RowsByTile rowsByThisEnd, IntPredicate endsTheSearch)
+	private int spread(WalkCosts costs, TilesByCost reached, OpenRows.RowsByTile rowsByThisEnd, int upTo, IntPredicate endsTheSearch)
 	{
-		for (int cost = 0; cost < reached.costs; cost++)
+		for (int cost = costs.settledTo + 1; cost < reached.costs && cost <= upTo; cost++)
 		{
+			costs.settledTo = cost;
 			for (int turn = 0; turn < reached.countOfCost[cost]; turn++)
 			{
 				int tile = reached.tilesOfCost[cost][turn];
@@ -105,6 +113,11 @@ public final class Flood
 					}
 				}
 			}
+			reached.tilesOfCost[cost] = null;
+		}
+		if (costs.settledTo + 1 == reached.costs)
+		{
+			costs.settledTo = WalkCosts.EVERY_COST;
 		}
 		return NO_TILE;
 	}
@@ -140,7 +153,7 @@ public final class Flood
 
 	private static int costOf(int tile, WalkCosts costs)
 	{
-		return costs.from(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y);
+		return costs.reachedAt(tile & HIGHEST_X_OR_Y, tile >> BITS_OF_X_OR_Y & HIGHEST_X_OR_Y, tile >> 2 * BITS_OF_X_OR_Y);
 	}
 
 	/** The area's tiles a player can stand on. Where there is none, as for a chest's tile, the tiles to act on it from. */

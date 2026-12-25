@@ -2,18 +2,23 @@ package com.cluehelper.travel;
 
 import com.cluehelper.model.*;
 import java.util.*;
+import java.util.function.ObjIntConsumer;
 import java.util.stream.*;
 import lombok.*;
+import lombok.experimental.PackagePrivate;
 import net.runelite.api.coords.WorldPoint;
 
 /**
  * What a flood gives: the cost of the way to its area from every tile it reached, in half ticks, so that a run of
- * one tile costs 1, and the course there read back from those costs. Never changes once the flood has ended.
+ * one tile costs 1, and the course there read back from those costs. The flood is spread only as far as it is asked
+ * to ({@link #settleTo}), and a tile it has not settled yet reads as not reached. For one thread at a time.
  */
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 public final class WalkCosts
 {
 	public static final int NOT_REACHED = -1;
+	/** To settle this is to spread the flood over all it reaches. */
+	public static final int EVERY_COST = Integer.MAX_VALUE;
 
 	// West, east, south, north, then south-west, south-east, north-west, north-east, as places among Flood's steps.
 	private static final int[] STEPS_IN_THE_GAMES_ORDER = {6, 2, 4, 0, 5, 3, 7, 1};
@@ -40,13 +45,34 @@ public final class WalkCosts
 	final int halfTicksOfADoor;
 	/** The tiles the flood began on at a cost above nought, each with that cost. */
 	final Map<WorldPoint, Integer> beganAbove;
+	/** Spreads the flood on up to a cost. Null for a search outward, which is not spread on. */
+	final ObjIntConsumer<WalkCosts> spreadOn;
+
+	/** No tile that costs this or less can still get cheaper. */
+	@PackagePrivate
+	int settledTo = -1;
 
 	@Getter
 	int tilesReached;
 
+	/** Spreads the flood on until it has every tile that costs this or less. Goes on from where it was left. */
+	public void settleTo(int halfTicks)
+	{
+		if (settledTo < halfTicks)
+		{
+			spreadOn.accept(this, halfTicks);
+		}
+	}
+
+	/** Whether the flood has every tile it can reach. */
+	public boolean isSettled()
+	{
+		return settledTo == EVERY_COST;
+	}
+
 	/**
 	 * The cheapest way to the area from a tile. From a tile the map says cannot be stood on, where a player can stand
-	 * all the same, it starts at the cheapest tile beside it. Empty where the flood did not reach. The same tile always
+	 * all the same, it starts at the cheapest tile beside it. Empty where the flood has not reached. The same tile always
 	 * gives the same course.
 	 */
 	public Optional<Course> courseFrom(WorldPoint tile)
@@ -87,8 +113,10 @@ public final class WalkCosts
 		{
 			return Optional.of(tile);
 		}
+		boolean aRowMayStillReachIt = !isSettled()
+			&& rowsByStart.linksAt(Flood.packed(tile.getX(), tile.getY(), tile.getPlane())).length > 0;
 		// A tile the map lets a player stand on and the flood did not reach is shut in: its neighbours are behind a wall.
-		if (map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
+		if (aRowMayStillReachIt || map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()))
 		{
 			return Optional.empty();
 		}
@@ -195,10 +223,19 @@ public final class WalkCosts
 
 	private int from(WorldPoint tile)
 	{
-		return from(tile.getX(), tile.getY(), tile.getPlane());
+		int cost = reachedAt(tile.getX(), tile.getY(), tile.getPlane());
+		return cost > settledTo ? NOT_REACHED : cost;
 	}
 
+	/** What the way from a tile costs however far off it is: spreads the flood over all it reaches first. */
 	public int from(int x, int y, int plane)
+	{
+		settleTo(EVERY_COST);
+		return reachedAt(x, y, plane);
+	}
+
+	/** What the flood has for a tile so far, which can still get cheaper while it is not settled. */
+	int reachedAt(int x, int y, int plane)
 	{
 		if (x < 0 || y < 0 || x >= TILES_ACROSS || y >= TILES_ACROSS || plane < 0 || plane >= PLANES)
 		{

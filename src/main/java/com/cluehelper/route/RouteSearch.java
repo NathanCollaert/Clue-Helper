@@ -24,6 +24,10 @@ public final class RouteSearch
 	private static final int HALF_TICKS_A_TICK = 2;
 	/** By how much in rank another way to begin has to beat the followed one before it takes its place: 5 ticks. */
 	private static final int MARGIN = 10;
+	/** How far a flood is spread, in half ticks, before a search first looks at what it reached. */
+	private static final int SPREAD_FIRST = 32;
+	/** What a route has to rank under where there is none to beat. */
+	static final int NO_BOUND = Integer.MAX_VALUE;
 	private static final Comparator<FirstMove> BEST_FIRST = Comparator.comparingInt(FirstMove::rank)
 		.thenComparing(RouteSearch::nameAndDestination);
 	/** The teleport to take before another: the best to its landing, and of equal ones the one that uses up least. */
@@ -86,10 +90,9 @@ public final class RouteSearch
 			{
 				Start atTheBank = startAt.apply(tile);
 				Optional<Rest> byTeleport = bestByTeleportAtLevel.computeIfAbsent(atTheBank.getWildernessLevel(), level ->
-					firstMoves(atTheBank, costs, feeOf).stream()
-						.filter(way -> way.getTeleport() != null)
-						.map(way -> new Rest(bank, atTheBank, way, Route.BankStop.halfTicksToTake(bank, taken(toTake, way.teleports()))))
-						.min(BEST_REST_FIRST));
+					bestByTeleport(bank, atTheBank, costs, toTake, feeOf));
+				// From a tile that is dearer than this on foot the teleport is the better way.
+				costs.settleTo(byTeleport.map(Rest::rank).orElse(WalkCosts.EVERY_COST));
 				Stream.concat(
 						byTeleport.stream().map(best -> new Rest(bank, atTheBank, best.getWay(),
 							Route.BankStop.halfTicksToTake(bank, taken(toTake, best.getWay().teleports())))),
@@ -102,18 +105,29 @@ public final class RouteSearch
 		return restByTile;
 	}
 
+	private static Optional<Rest> bestByTeleport(Bank bank, Start atTheBank, WalkCosts costs, Map<Transport, Map<Integer, Condition.Has>> toTake,
+		ToIntFunction<Transport> feeOf)
+	{
+		ToIntFunction<FirstMove> halfTicksOfTheStop = way -> Route.BankStop.halfTicksToTake(bank, taken(toTake, way.teleports()));
+		List<FirstMove> byTeleport = waysToBegin(atTheBank, feeOf).stream().filter(way -> way.getTeleport() != null).collect(Collectors.toList());
+		return reachedOf(byTeleport, costs, way -> halfTicksOfTheStop.applyAsInt(way) + way.rank(), 0, NO_BOUND).stream()
+			.map(way -> new Rest(bank, atTheBank, way, halfTicksOfTheStop.applyAsInt(way)))
+			.min(BEST_REST_FIRST);
+	}
+
 	/**
 	 * The best route that stops at a bank: the way to begin over the flood to the banks, the stop where its course
 	 * ends, and the rest from there. Empty where no bank is reached, and where no such route can be finished.
 	 *
 	 * @param toTheBanks the flood in which each tile of a bank began at the rank of its rest
 	 * @param finish     gives a route with a stop that takes nothing out yet what it still lacks, or nothing where it is not worth a stop
+	 * @param rankToBeat what a route has to rank under: the flood is spread no further than that asks
 	 * @param followed   the teleports still to take before the followed stop; null where no stop is followed
 	 */
 	public static Optional<Route> throughABank(Start start, WalkCosts toTheBanks, Map<WorldPoint, Rest> restByTile, WalkCosts costsAfterTheStop,
-		Function<Route, Optional<Route>> finish, ToIntFunction<Transport> feeOf, List<Transport> followed)
+		Function<Route, Optional<Route>> finish, ToIntFunction<Transport> feeOf, int rankToBeat, List<Transport> followed)
 	{
-		return bestOf(firstMoves(start, toTheBanks, feeOf), followed, first ->
+		return bestOf(reachedOf(waysToBegin(start, feeOf), toTheBanks, FirstMove::rank, MARGIN, rankToBeat), followed, first ->
 		{
 			Route toTheBank = routeOf(first, start, toTheBanks);
 			WorldPoint tile = toTheBank.getStretches().isEmpty() ? first.getLanding() : lastTileOf(toTheBank.getStretches());
@@ -147,7 +161,7 @@ public final class RouteSearch
 	{
 		if (withoutAStop.isEmpty())
 		{
-			return Integer.MAX_VALUE;
+			return NO_BOUND;
 		}
 		int rank = rankOf(withoutAStop.get(), feeOf, feeOf);
 		return followed == null ? rank : followed.isStopStillToMake() ? rank + MARGIN + 1 : rank - MARGIN;
@@ -194,11 +208,60 @@ public final class RouteSearch
 	}
 
 	/**
-	 * Every way to begin that reaches the area, the whole route that ranks best first: on foot, each teleport where it
-	 * first works, and each teleport that works only where another lands, after the best such other. Equal ones stand
-	 * by name and destination, so the order never depends on the order of the teleports given.
+	 * The ways to begin that reach the area, the whole route that ranks best first: every one that ranks no more than the
+	 * margin behind the best, and of the others those the flood was already spread to. Equal ones stand by name and
+	 * destination, so the order never depends on the order of the teleports given.
 	 */
 	public static List<FirstMove> firstMoves(Start start, WalkCosts costs, ToIntFunction<Transport> feeOf)
+	{
+		return reachedOf(waysToBegin(start, feeOf), costs, FirstMove::rank, MARGIN, NO_BOUND);
+	}
+
+	/**
+	 * Spreads the flood no further than it takes to know the best of some ways: until each way it has not reached is
+	 * sure to rank more than a margin behind the best it has, or, while it has none, to rank no better than a bound.
+	 * Gives the ways it reached with their course, the best first.
+	 *
+	 * @param rankOf what a way ranks at, before its course as after it
+	 */
+	private static List<FirstMove> reachedOf(List<FirstMove> ways, WalkCosts costs, ToIntFunction<FirstMove> rankOf, int margin, int rankToBeat)
+	{
+		int spreadTo = SPREAD_FIRST;
+		while (true)
+		{
+			costs.settleTo(spreadTo);
+			List<FirstMove> reached = new ArrayList<>();
+			List<FirstMove> notReached = new ArrayList<>();
+			for (FirstMove way : ways)
+			{
+				FirstMove whole = way.withTheCourseFrom(costs);
+				if (whole.getHalfTicks() == WalkCosts.NOT_REACHED)
+				{
+					notReached.add(way);
+				}
+				else
+				{
+					reached.add(whole);
+				}
+			}
+			int leastBeforeItsCourse = notReached.stream().mapToInt(rankOf).min().orElse(NO_BOUND);
+			OptionalInt best = reached.stream().mapToInt(rankOf).min();
+			int longestCourseThatMatters = best.isPresent() ? best.getAsInt() + margin - leastBeforeItsCourse
+				: Math.min(2 * spreadTo, rankToBeat - leastBeforeItsCourse);
+			if (longestCourseThatMatters <= spreadTo || costs.isSettled())
+			{
+				reached.sort(BEST_FIRST);
+				return reached;
+			}
+			spreadTo = longestCourseThatMatters;
+		}
+	}
+
+	/**
+	 * Every way to begin, up to its last landing: on foot, each teleport where it first works, and each teleport that
+	 * works only where another lands, after the best such other.
+	 */
+	private static List<FirstMove> waysToBegin(Start start, ToIntFunction<Transport> feeOf)
 	{
 		List<FirstMove> landings = start.getTeleports().stream()
 			.flatMap(teleport -> whereItFirstWorks(teleport, start, feeOf))
@@ -212,9 +275,6 @@ public final class RouteSearch
 				.map(first -> first.then(second, start.getToPutOn(), feeOf))
 				.stream());
 		return Stream.concat(Stream.of(onFootFrom(start)), Stream.concat(landings.stream(), afterAnother))
-			.map(first -> first.withTheCourseFrom(costs))
-			.filter(first -> first.getHalfTicks() != WalkCosts.NOT_REACHED)
-			.sorted(BEST_FIRST)
 			.collect(Collectors.toList());
 	}
 
