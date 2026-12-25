@@ -140,7 +140,7 @@ public class Guide
 
 	private static Entry entryOf(SubStep subStep)
 	{
-		return new Entry(subStep, List.of());
+		return new Entry(subStep, List.of(), null);
 	}
 
 	private boolean isStillToDo(SubStep subStep, PlayerState player)
@@ -198,9 +198,9 @@ public class Guide
 			List<Picture> toPutOn = Stream.concat(stretch.getCrossings().stream().map(Course.Crossing::getRow), Stream.ofNullable(move))
 				.flatMap(row -> route.getToPutOn().getOrDefault(row, List.of()).stream())
 				.filter(wornByThen::add)
-				.map(item -> new Picture(item, null, false))
+				.map(item -> new Picture(item, null, 1, false))
 				.collect(Collectors.toList());
-			entries.addAll(listed(Line.PUT_ON, toPutOn));
+			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
 			{
 				actsOf(move, player).forEach(act -> entries.add(entryOf(act)));
@@ -230,7 +230,7 @@ public class Guide
 		int level = Transports.deepestWildernessOf(teleport);
 		Condition isShallowEnough = Condition.builder().place(new Condition.Place(null, level, false)).build();
 		String line = lineOf(level == 0 ? Line.WALK_OUT_OF_THE_WILDERNESS : Line.WALK_TO_WILDERNESS_LEVEL, level);
-		return new Entry(new SubStep(line, null, isShallowEnough, null), List.of());
+		return entryOf(new SubStep(line, null, isShallowEnough, null));
 	}
 
 	/** What to take off, to deposit and to withdraw, in that order: a deposit frees the slots a withdrawal needs. */
@@ -244,17 +244,21 @@ public class Guide
 			int stillToDeposit = Math.min(amount, had(item, player));
 			if (stillToDeposit > player.getCarried().getOrDefault(item, 0))
 			{
-				toTakeOff.add(new Picture(item, null, false));
+				toTakeOff.add(new Picture(item, null, 1, false));
 			}
 			if (stillToDeposit > 0)
 			{
-				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : Picture.inShort(stillToDeposit, RoundingMode.UP), false));
+				toDeposit.add(new Picture(item, stillToDeposit == 1 ? null : Picture.inShort(stillToDeposit, RoundingMode.UP),
+					stillToDeposit, false));
 			}
 		});
 		List<Picture> toWithdraw = toWithdraw(route, player);
 		boolean isAllTaken = toWithdraw.stream().allMatch(Picture::isTaken);
-		return Stream.of(listed(Line.TAKE_OFF, toTakeOff), listed(Line.DEPOSIT, toDeposit),
-				listed(Line.WITHDRAW, isAllTaken && !player.isBankOpen() ? List.of() : toWithdraw))
+		boolean isOpen = player.isBankOpen();
+		Target toOpen = isOpen || route.getStop() == null ? null : route.getStop().getBank().getTarget();
+		return Stream.of(listed(Line.TAKE_OFF, null, Where.WORN, toTakeOff),
+				listed(Line.DEPOSIT, toOpen, isOpen ? Where.INVENTORY : null, toDeposit),
+				listed(Line.WITHDRAW, toOpen, isOpen ? Where.BANK : null, isAllTaken && !isOpen ? List.of() : toWithdraw))
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
 	}
@@ -265,7 +269,7 @@ public class Guide
 		Map<Integer, Integer> asked = askedOfTheBank(route);
 		return wantedByItem.entrySet().stream()
 			.map(wanted -> new Picture(wanted.getKey(), Picture.inShort(had(wanted.getKey(), player), RoundingMode.DOWN)
-					+ "/" + Picture.inShort(wanted.getValue(), RoundingMode.UP),
+					+ "/" + Picture.inShort(wanted.getValue(), RoundingMode.UP), wanted.getValue(),
 				had(wanted.getKey(), player) >= wanted.getValue()))
 			.filter(picture -> picture.isTaken() || asked.containsKey(picture.getItem()))
 			.collect(Collectors.toList());
@@ -307,9 +311,10 @@ public class Guide
 		return player.getCarried().getOrDefault(item, 0) + player.getWorn().getOrDefault(item, 0);
 	}
 
-	private List<Entry> listed(Line line, List<Picture> pictures)
+	/** @param toOpen what is clicked first, where the items cannot be clicked yet */
+	private List<Entry> listed(Line line, Target toOpen, Where where, List<Picture> pictures)
 	{
-		return pictures.isEmpty() ? List.of() : List.of(new Entry(new SubStep(lineOf(line), null, null, null), pictures));
+		return pictures.isEmpty() ? List.of() : List.of(new Entry(new SubStep(lineOf(line), toOpen, null, null), pictures, where));
 	}
 
 	public String lineOf(Line line, Object... numbers)
@@ -328,7 +333,7 @@ public class Guide
 		{
 			return null;
 		}
-		return new Shown(hasALine ? new Entry(new SubStep(words.getLine(), null, null, null), List.of()) : null, null,
+		return new Shown(hasALine ? entryOf(new SubStep(words.getLine(), null, null, null)) : null, null,
 			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null);
 	}
 
@@ -379,6 +384,18 @@ public class Guide
 	{
 		SubStep subStep;
 		List<Picture> pictures;
+		/** Where the pictures' items are clicked. Null where there are none, and while something else is clicked first. */
+		Where where;
+
+		public List<Integer> itemsToClick()
+		{
+			return pictures.stream().filter(picture -> !picture.isTaken()).map(Picture::getItem).collect(Collectors.toList());
+		}
+	}
+
+	public enum Where
+	{
+		BANK, INVENTORY, WORN
 	}
 
 	@Value
@@ -387,6 +404,7 @@ public class Guide
 		int item;
 		/** "0/1" had of wanted, or "3". Null for none. */
 		String count;
+		int wanted;
 		boolean taken;
 
 		/** "3.2K" for 3200. What is wanted is to be rounded up, so that taking the count shown is enough. */

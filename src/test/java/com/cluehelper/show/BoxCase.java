@@ -62,7 +62,7 @@ public class BoxCase
 			line("1 Go: the walk to a dig", WALK_TO_DIG, DIG),
 			list("2 Bank: nothing taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.SPADE, "0/1"),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
-			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", true),
+			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", 1, true),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
 			list("3 Do: with a list", Guide.Line.PUT_ON, "Perform [Clap]", outfit.toArray(new Guide.Picture[0])),
 			line("3 Do: no list", "Talk to [Hans]", null),
@@ -122,7 +122,7 @@ public class BoxCase
 				"Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
-				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", true)),
+				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", 3_200, true)),
 			inWords("22 A web, eighteen ways", Routes.NoRoute.NOTHING_REACHES, web()),
 			inWords("22 The most needs", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Enchant some Dragonstone Jewellery.")),
 			inWords("22 Any whole set of six", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("Do a jig at the barrows chest.")),
@@ -156,7 +156,7 @@ public class BoxCase
 
 	private static BoxCase list(String name, Guide.Line line, String after, Guide.Picture... pictures)
 	{
-		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures)), null, List.of(), null, subStep(after), null));
+		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures), null), null, List.of(), null, subStep(after), null));
 	}
 
 	/** As the guide says it. */
@@ -179,7 +179,7 @@ public class BoxCase
 
 	private static Guide.Entry entry(String line)
 	{
-		return new Guide.Entry(subStep(line), List.of());
+		return new Guide.Entry(subStep(line), List.of(), null);
 	}
 
 	private static SubStep subStep(String line)
@@ -189,7 +189,7 @@ public class BoxCase
 
 	private static Guide.Picture picture(int item, String count)
 	{
-		return new Guide.Picture(item, count, false);
+		return new Guide.Picture(item, count, 1, false);
 	}
 
 	private static Condition all(Condition... parts)

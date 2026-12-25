@@ -5,10 +5,12 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.inject.Inject;
+import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.Perspective;
 import net.runelite.api.Point;
@@ -24,6 +26,7 @@ import net.runelite.client.ui.overlay.OverlayPosition;
  * Draws one sort of highlight on the game's interface, so its look can be judged there: a spell, a
  * side-panel tab, an inventory item, the path on the minimap.
  */
+@Singleton
 class HighlightMockWidgetOverlay extends Overlay
 {
 	private static final int[] MAGIC_TAB_IN_EACH_LAYOUT = {
@@ -66,13 +69,11 @@ class HighlightMockWidgetOverlay extends Overlay
 		switch (picked)
 		{
 			case SPELL:
-				boxWidget(graphics, firstSpellShown());
-				break;
 			case TAB:
-				IntStream.of(MAGIC_TAB_IN_EACH_LAYOUT).forEach(tab -> boxWidget(graphics, client.getWidget(tab)));
+				marked(picked).ifPresent(part -> boxWidget(graphics, part));
 				break;
 			case INVENTORY_ITEM:
-				outlineFirstInventoryItem(graphics);
+				marked(picked).ifPresent(slot -> outlineItem(graphics, slot));
 				break;
 			case PATH:
 				drawPathOnMinimap(graphics, sceneOverlay.exampleTilesAhead());
@@ -83,48 +84,41 @@ class HighlightMockWidgetOverlay extends Overlay
 		return null;
 	}
 
-	private void boxWidget(Graphics2D graphics, Widget widget)
+	/** The first spell or item there is, or the tab. Empty while it is not in view. */
+	Optional<Widget> marked(HighlightMockCase picked)
 	{
-		if (widget != null && !widget.isHidden())
+		switch (picked)
 		{
-			Rectangle inside = widget.getBounds();
-			inside.grow(-HALF_THE_LINE, -HALF_THE_LINE);
-			graphics.draw(inside);
+			case SPELL:
+				return partsOf(InterfaceID.MagicSpellbook.SPELLLAYER).filter(spell -> spell.getBounds().width > 0).findFirst();
+			case INVENTORY_ITEM:
+				return partsOf(InterfaceID.Inventory.ITEMS).filter(slot -> slot.getItemId() > 0 && slot.getItemQuantity() > 0).findFirst();
+			case TAB:
+				return IntStream.of(MAGIC_TAB_IN_EACH_LAYOUT).mapToObj(client::getWidget)
+					.filter(tab -> tab != null && !tab.isHidden()).findFirst();
+			default:
+				return Optional.empty();
 		}
 	}
 
-	private Widget firstSpellShown()
+	private Stream<Widget> partsOf(int component)
 	{
-		Widget spells = client.getWidget(InterfaceID.MagicSpellbook.SPELLLAYER);
-		if (spells == null || spells.isHidden())
-		{
-			return null;
-		}
-		return Stream.of(spells.getStaticChildren(), spells.getDynamicChildren())
-			.flatMap(Stream::of)
-			.filter(spell -> !spell.isHidden() && spell.getBounds().width > 0)
-			.findFirst()
-			.orElse(null);
+		Widget widget = client.getWidget(component);
+		return widget == null || widget.isHidden() ? Stream.empty()
+			: Stream.of(widget.getStaticChildren(), widget.getDynamicChildren()).flatMap(Stream::of).filter(part -> !part.isHidden());
 	}
 
-	private void outlineFirstInventoryItem(Graphics2D graphics)
+	private static void boxWidget(Graphics2D graphics, Widget widget)
 	{
-		Widget inventory = client.getWidget(InterfaceID.Inventory.ITEMS);
-		if (inventory == null || inventory.isHidden())
-		{
-			return;
-		}
-		for (Widget slot : inventory.getDynamicChildren())
-		{
-			if (slot.getItemId() > 0 && slot.getItemQuantity() > 0)
-			{
-				Rectangle bounds = slot.getBounds();
-				graphics.drawImage(
-					itemManager.getItemOutline(slot.getItemId(), slot.getItemQuantity(), HighlightMockSceneOverlay.COLOR),
-					bounds.x, bounds.y, null);
-				return;
-			}
-		}
+		Rectangle inside = widget.getBounds();
+		inside.grow(-HALF_THE_LINE, -HALF_THE_LINE);
+		graphics.draw(inside);
+	}
+
+	private void outlineItem(Graphics2D graphics, Widget slot)
+	{
+		graphics.drawImage(itemManager.getItemOutline(slot.getItemId(), slot.getItemQuantity(), HighlightMockSceneOverlay.COLOR),
+			slot.getBounds().x, slot.getBounds().y, null);
 	}
 
 	private void drawPathOnMinimap(Graphics2D graphics, List<LocalPoint> tiles)

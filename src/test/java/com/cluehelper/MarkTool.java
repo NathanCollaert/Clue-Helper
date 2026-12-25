@@ -3,6 +3,7 @@ package com.cluehelper;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Target;
 import com.cluehelper.model.Transport;
+import com.cluehelper.show.PartFinder.Part;
 import com.cluehelper.show.SceneMarks;
 import com.cluehelper.show.TargetFinder;
 import com.cluehelper.show.TargetFinder.Found;
@@ -22,12 +23,15 @@ import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
+import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.coords.LocalPoint;
@@ -77,13 +81,16 @@ class MarkTool
 	@Inject
 	private HighlightMockSceneOverlay mock;
 
+	@Inject
+	private HighlightMockWidgetOverlay mockInAnInterface;
+
 	private final Timings ticks = new Timings();
 	private TargetFinder finder;
 	private TimedOverlay marks;
 	private volatile HighlightMockCase picked = HighlightMockCase.NOTHING;
 	private volatile DrawnBy drawnBy = DrawnBy.THE_MOCK;
 	private volatile List<Transport> rowsWithAThing = List.of();
-	private List<Found> heldLast = List.of();
+	private Marked heldLast = Marked.NOTHING;
 	private final Deque<Runnable> stillToTime = new ArrayDeque<>();
 	private int ticksUntilTheNext;
 
@@ -145,8 +152,14 @@ class MarkTool
 
 	private void showThePick()
 	{
-		mock.show(drawnBy == DrawnBy.THE_MOCK ? picked : HighlightMockCase.NOTHING);
+		showTheMock(drawnBy == DrawnBy.THE_MOCK ? picked : HighlightMockCase.NOTHING);
 		clientThread.invoke(this::forgetTheTimes);
+	}
+
+	private void showTheMock(HighlightMockCase shown)
+	{
+		mock.show(shown);
+		mockInAnInterface.show(shown);
 	}
 
 	private void forgetTheTimes()
@@ -168,15 +181,15 @@ class MarkTool
 		}
 	}
 
-	private List<Found> thingsToMark()
+	private Marked thingsToMark()
 	{
 		switch (drawnBy)
 		{
 			case THE_REAL_MARK_ON_THE_LARGEST:
 				return mock.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
-					.map(object -> List.of(new Found(null, object, picked.isFilled())))
-					.orElse(List.of());
+					.map(object -> new Marked(List.of(new Found(null, object, picked.isFilled())), List.of()))
+					.orElse(Marked.NOTHING);
 			case THE_REAL_MARK_ON_A_CROWD:
 				return nearest(picked, THINGS_IN_A_CROWD);
 			default:
@@ -189,7 +202,7 @@ class MarkTool
 		return bounds.width * bounds.height;
 	}
 
-	/** Each real mark on one thing, on ten and an object's on the largest, one after the other. The times are written beside the pictures. */
+	/** Each real mark in the scene on one thing, on ten and an object's on the largest, one after the other. The times are written beside the pictures. */
 	void timeEveryMark()
 	{
 		clientThread.invoke(() ->
@@ -208,7 +221,7 @@ class MarkTool
 
 	private static boolean isTimed(HighlightMockCase timed, DrawnBy by)
 	{
-		return by != DrawnBy.THE_MOCK && !(by == DrawnBy.THE_REAL_MARK_ON_THE_LARGEST && timed.isOfAnNpc());
+		return !timed.isInAnInterface() && by != DrawnBy.THE_MOCK && !(by == DrawnBy.THE_REAL_MARK_ON_THE_LARGEST && timed.isOfAnNpc());
 	}
 
 	private void showInstead(HighlightMockCase timed, DrawnBy by)
@@ -231,7 +244,7 @@ class MarkTool
 	private void writeTheTimes(String what)
 	{
 		String line = what + ": " + marks.inWords() + "; " + client.getFPS() + " frames a second; "
-			+ heldLast.stream().map(this::withItsSize).collect(Collectors.joining(", ")) + "\n";
+			+ heldLast.getFound().stream().map(this::withItsSize).collect(Collectors.joining(", ")) + "\n";
 		try
 		{
 			Files.createDirectories(TIMES.getParent());
@@ -243,20 +256,31 @@ class MarkTool
 		}
 	}
 
-	private List<Found> nearest(HighlightMockCase marked, int count)
+	private Marked nearest(HighlightMockCase marked, int count)
 	{
+		if (marked.isInAnInterface())
+		{
+			return new Marked(List.of(), mockInAnInterface.marked(marked).stream()
+				.map(widget -> new Part(widget, widget.getItemId(), null, false)).collect(Collectors.toList()));
+		}
 		Stream<Found> nearest = marked.isOfAnNpc() ? mock.npcsByDistance().map(npc -> new Found(npc, null, marked.isFilled()))
 			: mock.objectsByDistance().map(object -> new Found(null, object, marked.isFilled()));
-		return nearest.limit(count).collect(Collectors.toList());
+		return new Marked(nearest.limit(count).collect(Collectors.toList()), List.of());
 	}
 
-	private void hold(List<Found> found)
+	private void hold(Marked marked)
+	{
+		hold("found", marked.getFound());
+		hold("parts", marked.getParts());
+	}
+
+	private void hold(String field, List<?> things)
 	{
 		try
 		{
-			Field held = TargetFinder.class.getDeclaredField("found");
+			Field held = TargetFinder.class.getDeclaredField(field);
 			held.setAccessible(true);
-			held.set(finder, found);
+			held.set(finder, things);
 		}
 		catch (ReflectiveOperationException renamed)
 		{
@@ -268,8 +292,9 @@ class MarkTool
 	{
 		onThePanel.accept("Finding the targets", ticks.inWords("ticks"));
 		onThePanel.accept("Drawing the marks", marks.inWords());
-		onThePanel.accept("Marked now", finder.getFound().isEmpty() ? "nothing"
-			: finder.getFound().stream().map(MarkTool::inWords).collect(Collectors.joining(", ")));
+		onThePanel.accept("Marked now", finder.getFound().isEmpty() && finder.getParts().isEmpty() ? "nothing"
+			: Stream.concat(finder.getFound().stream().map(MarkTool::inWords), finder.getParts().stream().map(MarkTool::inWords))
+				.collect(Collectors.joining(", ")));
 		onThePanel.accept("Pairs captured", Stream.of(HighlightMockCase.values())
 			.filter(captured -> pictureOf(captured, REAL).exists())
 			.map(HighlightMockCase::toString)
@@ -309,6 +334,12 @@ class MarkTool
 			+ (found.isLeftClick() ? ", filled" : ", outline alone");
 	}
 
+	private static String inWords(Part part)
+	{
+		int id = part.getWidget().getId();
+		return part.getItem() > 0 ? "item " + part.getItem() : "part " + (id >>> 16) + "." + (id & 0xffff);
+	}
+
 	private String withItsSize(Found found)
 	{
 		Shape hull = hullOf(found);
@@ -336,28 +367,29 @@ class MarkTool
 			showThePick();
 			return;
 		}
-		List<Found> nearest = nearest(captured, 1);
-		if (nearest.isEmpty())
+		Marked nearest = nearest(captured, 1);
+		Optional<Rectangle> place = nearest.place();
+		if (place.isEmpty())
 		{
 			captureTheNext(stillToCapture);
 			return;
 		}
-		hold(List.of());
-		mock.show(captured);
+		hold(Marked.NOTHING);
+		showTheMock(captured);
 		afterFrames(FRAMES_UNTIL_IT_SHOWS, withTheMock ->
 		{
-			write(captured, "mock", withTheMock, nearest.get(0));
+			write(captured, "mock", withTheMock, place.get());
 			clientThread.invokeLater(() -> captureTheRealMark(captured, nearest, stillToCapture));
 		});
 	}
 
-	private void captureTheRealMark(HighlightMockCase captured, List<Found> nearest, Deque<HighlightMockCase> stillToCapture)
+	private void captureTheRealMark(HighlightMockCase captured, Marked nearest, Deque<HighlightMockCase> stillToCapture)
 	{
-		mock.show(HighlightMockCase.NOTHING);
+		showTheMock(HighlightMockCase.NOTHING);
 		hold(nearest);
 		afterFrames(FRAMES_UNTIL_IT_SHOWS, withTheMark ->
 		{
-			write(captured, REAL, withTheMark, nearest.get(0));
+			nearest.place().ifPresent(place -> write(captured, REAL, withTheMark, place));
 			clientThread.invokeLater(() -> captureTheNext(stillToCapture));
 		});
 	}
@@ -374,10 +406,9 @@ class MarkTool
 		return MarkPairsPage.FOLDER.resolve(captured.name() + "-" + drawnBy + ".png").toFile();
 	}
 
-	private void write(HighlightMockCase captured, String drawnBy, Image frame, Found found)
+	private void write(HighlightMockCase captured, String drawnBy, Image frame, Rectangle mark)
 	{
 		double scale = frame.getWidth(null) / (double) client.getCanvasWidth();
-		Rectangle mark = hullOf(found).getBounds();
 		int side = (int) (Math.max(mark.width, mark.height) * scale) + 2 * MARGIN;
 		BufferedImage square = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
 		Graphics2D graphics = square.createGraphics();
@@ -392,6 +423,23 @@ class MarkTool
 		catch (IOException e)
 		{
 			throw new UncheckedIOException(file + " cannot be written", e);
+		}
+	}
+
+	/** What the plugin is made to mark: things in the scene, or parts of an interface. */
+	@Value
+	private static class Marked
+	{
+		private static final Marked NOTHING = new Marked(List.of(), List.of());
+
+		List<Found> found;
+		List<Part> parts;
+
+		/** Of the first, on the screen. Empty for nothing, and for what is out of view. */
+		private Optional<Rectangle> place()
+		{
+			return Stream.concat(found.stream().map(MarkTool::hullOf).filter(Objects::nonNull).map(Shape::getBounds),
+				parts.stream().map(part -> part.getWidget().getBounds())).findFirst();
 		}
 	}
 }

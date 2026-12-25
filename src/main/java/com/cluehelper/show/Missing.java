@@ -76,7 +76,8 @@ class Missing
 
 	private static Guide.Picture pictureOf(Condition.Has asked)
 	{
-		return new Guide.Picture(asked.getItems().get(0), asked.getCount() > 1 ? Guide.Picture.inShort(asked.getCount(), RoundingMode.UP) : null, false);
+		return new Guide.Picture(asked.getItems().get(0), asked.getCount() > 1 ? Guide.Picture.inShort(asked.getCount(), RoundingMode.UP) : null,
+			asked.getCount(), false);
 	}
 
 	private static Stream<Condition> partsOf(Condition way)

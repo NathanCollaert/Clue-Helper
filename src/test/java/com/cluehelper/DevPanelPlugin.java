@@ -809,7 +809,6 @@ public class DevPanelPlugin extends Plugin
 	{
 		highlight = picked;
 		markTool.pick(picked);
-		highlightWidgetOverlay.show(picked);
 	}
 
 	private void showWhetherMainPluginIsOn()

@@ -3,6 +3,7 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Target;
+import com.cluehelper.show.PartFinder.Part;
 import java.util.*;
 import java.util.stream.*;
 import javax.inject.*;
@@ -10,9 +11,14 @@ import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
 
-/** Finds in the scene what the guide has the player click. Once a tick: the frames until the next one use what it found. */
+/**
+ * Finds in the scene and the interfaces what the guide has the player click. Once a tick: the frames until the next one
+ * use what it found.
+ */
 @Singleton
 public class TargetFinder
 {
@@ -30,8 +36,14 @@ public class TargetFinder
 	@Inject
 	Guide guide;
 
+	@Inject
+	PartFinder partFinder;
+
 	@Getter
 	List<Found> found = List.of();
+
+	@Getter
+	List<Part> parts = List.of();
 
 	public void start()
 	{
@@ -41,19 +53,42 @@ public class TargetFinder
 	public void stop()
 	{
 		eventBus.unregister(this);
-		found = List.of();
+		forget();
 	}
 
 	@Subscribe(priority = AFTER_THE_GUIDE)
 	public void onGameTick(GameTick tick)
 	{
 		Guide.Shown shown = guide.getShown();
-		found = shown == null || !config.highlight() ? List.of()
-			: Stream.of(shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget(), shown.getCrossing())
-				.filter(Objects::nonNull)
-				.map(this::find)
-				.flatMap(Optional::stream)
-				.collect(Collectors.toList());
+		if (shown == null || !config.highlight())
+		{
+			forget();
+			return;
+		}
+		Guide.Entry now = shown.getNow();
+		found = Stream.of(now == null ? null : now.getSubStep().getTarget(), shown.getCrossing())
+			.filter(Objects::nonNull)
+			.map(this::find)
+			.flatMap(Optional::stream)
+			.collect(Collectors.toList());
+		List<Part> before = parts;
+		parts = now == null ? List.of() : partFinder.find(now);
+		parts.stream()
+			.filter(part -> part.getWidget().getParentId() == InterfaceID.FairyringsLog.CONTENTS && !before.contains(part))
+			.forEach(code -> scrollTheLogTo(code.getWidget()));
+	}
+
+	/** Only when the code comes to be marked, so that the player can scroll on. */
+	private void scrollTheLogTo(Widget code)
+	{
+		client.runScript(ScriptID.UPDATE_SCROLLBAR, InterfaceID.FairyringsLog.SCROLLBAR, InterfaceID.FairyringsLog.CONTENTS,
+			code.getRelativeY());
+	}
+
+	private void forget()
+	{
+		found = List.of();
+		parts = List.of();
 	}
 
 	/** What was found belongs to the scene that goes. */
@@ -62,7 +97,7 @@ public class TargetFinder
 	{
 		if (change.getGameState() != GameState.LOGGED_IN)
 		{
-			found = List.of();
+			forget();
 		}
 	}
 

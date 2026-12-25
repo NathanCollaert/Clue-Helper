@@ -100,7 +100,7 @@ class ItemPictures
 		drawShadowed(graphics, or, x + OR_MARGIN, y + (HEIGHT + graphics.getFontMetrics().getAscent()) / 2, OR_COLOR);
 	}
 
-	private static void drawShadowed(Graphics2D graphics, String text, int x, int baseline, Color color)
+	public static void drawShadowed(Graphics2D graphics, String text, int x, int baseline, Color color)
 	{
 		graphics.setColor(Color.BLACK);
 		graphics.drawString(text, x + 1, baseline + 1);

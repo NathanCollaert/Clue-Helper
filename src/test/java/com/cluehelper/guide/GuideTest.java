@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
@@ -40,7 +41,8 @@ public class GuideTest
 	private static final Course.Stretch WALK = new Course.Stretch(List.of(BY_THE_BANK), 1, null, List.of());
 	private static final Course.Stretch TELEPORT = new Course.Stretch(List.of(BY_THE_BANK, LANDING), 1,
 		new Transport("Games necklace", "Burthorpe", "1", null, Area.of(LANDING), null, null, null, 0, 0, 1, null, null, 0, null, null), List.of());
-	private static final Routes.Answer BY_THE_BANK_FOR_BOTH = route(new Route.BankStop(1, null, BY_THE_BANK,
+	private static final Target BOOTH = Target.builder().objects(List.of(1)).option("Bank").build();
+	private static final Routes.Answer BY_THE_BANK_FOR_BOTH = route(new Route.BankStop(1, new Bank("A bank", null, null, false, BOOTH), BY_THE_BANK,
 		List.of(withdrawal(NECKLACE), withdrawal(SPADE)), Map.of()), WALK, TELEPORT, WALK);
 	private static final Routes.Answer NO_STOP_LEFT = route(null, TELEPORT, WALK);
 	private static final Routes.Answer ONLY_THE_WALK = route(null, WALK);
@@ -76,6 +78,18 @@ public class GuideTest
 		assertShown("at the spot", "Dig", DIG, closed(DIG_SPOT, BOTH), ONLY_THE_WALK);
 		assertShown("walked off", "Walk to the dig spot | then: Dig", DIG, closed(LANDED, BOTH), ONLY_THE_WALK);
 		assertShown("the step is gone", "nothing", null, closed(DIG_SPOT, BOTH), NO_CLUE);
+	}
+
+	@Test
+	public void theBankIsClickedUntilItIsOpenAndThenWhatIsStillToTake()
+	{
+		Guide.Entry onTheWay = guide.shownFor(DIG, closed(BY_THE_BANK, NOTHING), BY_THE_BANK_FOR_BOTH).getNow();
+		assertEquals("the booth", BOOTH, onTheWay.getSubStep().getTarget());
+		assertNull("no item yet", onTheWay.getWhere());
+		Guide.Entry atTheBank = guide.shownFor(DIG, open(THE_NECKLACE), BY_THE_BANK_FOR_BOTH).getNow();
+		assertNull("the booth is behind them", atTheBank.getSubStep().getTarget());
+		assertEquals(Guide.Where.BANK, atTheBank.getWhere());
+		assertEquals("the necklace is taken", List.of(SPADE), atTheBank.itemsToClick());
 	}
 
 	@Test

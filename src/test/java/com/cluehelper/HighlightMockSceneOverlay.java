@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.inject.Inject;
+import javax.inject.Singleton;
 import net.runelite.api.Actor;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
@@ -44,6 +45,7 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
  * Draws one sort of highlight in the game's world, so its look can be judged there. The target is
  * whatever is near the player; nothing is read from a clue.
  */
+@Singleton
 class HighlightMockSceneOverlay extends Overlay
 {
 	static final Color COLOR = new Color(64, 208, 255);

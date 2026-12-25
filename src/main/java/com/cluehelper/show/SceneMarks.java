@@ -15,7 +15,7 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 @Singleton
 public class SceneMarks extends Overlay
 {
-	private static final Color OUTLINE = new Color(64, 208, 255);
+	static final Color OUTLINE = new Color(64, 208, 255);
 	private static final Color FILL = new Color(64, 208, 255, 64);
 	private static final int OUTLINE_WIDTH = 2;
 	private static final int OUTLINE_FEATHER = 2;

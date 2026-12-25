@@ -1,0 +1,244 @@
+package com.cluehelper.show;
+
+import com.cluehelper.guide.Guide;
+import com.cluehelper.model.Target;
+import java.util.*;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import java.util.stream.*;
+import javax.inject.*;
+import lombok.*;
+import net.runelite.api.*;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarClientID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.util.Text;
+
+/** Finds in the open interfaces what the guide has the player click next: for a thing in another tab, the tab. */
+@Singleton
+public class PartFinder
+{
+	/** What holds the lines to pick, in each interface a click can open. */
+	private static final List<Integer> LISTS = List.of(InterfaceID.Chatmenu.OPTIONS, InterfaceID.Menu.LJ_LAYER1,
+		InterfaceID.MenuNew.TEXT, InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.PohJewelleryBox.UNIVERSE,
+		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.FairyringsLog.CONTENTS);
+	/** The same, where the pick is a button and its name at most a label beside it. */
+	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE,
+		InterfaceID.Bookofscrolls.CONTENTS);
+	/** The balloon map's buttons all say "Travel". */
+	private static final Map<String, Integer> BALLOON_STOPS = Map.of(
+		"Castle Wars", InterfaceID.ZepBalloonMap.BTN_CAST,
+		"Crafting Guild", InterfaceID.ZepBalloonMap.BTN_CRAFT,
+		"Entrana", InterfaceID.ZepBalloonMap.BTN_ENT,
+		"Grand Tree", InterfaceID.ZepBalloonMap.BTN_GNO,
+		"Taverley", InterfaceID.ZepBalloonMap.BTN_TAV,
+		"Varrock", InterfaceID.ZepBalloonMap.BTN_VARR);
+	private static final Pattern KEY_BEFORE_OR_DOT_AFTER = Pattern.compile("^\\w\\s*:\\s*|\\.$");
+
+	@Inject
+	Client client;
+
+	/** Empty for what is clicked in the world, and for what does not show now. */
+	public List<Part> find(Guide.Entry entry)
+	{
+		Target target = entry.getSubStep().getTarget();
+		Stream<Widget> widgets = entry.getWhere() != null ? itemsAt(entry.getWhere(), entry.itemsToClick())
+			: target == null ? Stream.empty() : nextClickOf(target);
+		return widgets.map(widget -> new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, target)))
+			.collect(Collectors.toList());
+	}
+
+	private static String countOn(Widget widget, Guide.Entry entry)
+	{
+		return entry.getWhere() != Guide.Where.BANK ? null : entry.getPictures().stream()
+			.filter(picture -> picture.getItem() == widget.getItemId() && picture.getWanted() > 1)
+			.map(Guide.Picture::getCount)
+			.findFirst()
+			.orElse(null);
+	}
+
+	private static boolean isALine(Widget widget, Target target)
+	{
+		return target != null && Stream.of(target.getChoice(), target.getMinigame())
+			.anyMatch(words -> words != null && isTheSame(widget.getText(), words));
+	}
+
+	private Stream<Widget> itemsAt(Guide.Where where, List<Integer> items)
+	{
+		if (where == Guide.Where.BANK)
+		{
+			return itemsIn(InterfaceID.Bankmain.ITEMS, items);
+		}
+		if (shown(InterfaceID.Bankmain.ITEMS).isEmpty())
+		{
+			return where == Guide.Where.WORN ? worn(items) : carried(items);
+		}
+		if (where == Guide.Where.INVENTORY)
+		{
+			return itemsIn(InterfaceID.Bankside.ITEMS, items);
+		}
+		return shown(InterfaceID.Bankmain.WORNITEMS_CONTAINER).isPresent() ? itemsIn(InterfaceID.Bankmain.WORNITEMS_CONTAINER, items)
+			: shown(InterfaceID.Bankmain.WORNITEMS_BUTTON).stream();
+	}
+
+	private Stream<Widget> nextClickOf(Target target)
+	{
+		Optional<Widget> line = Optional.ofNullable(target.getChoice()).flatMap(this::line);
+		if (line.isPresent())
+		{
+			return line.stream();
+		}
+		if (target.getSpell() != null)
+		{
+			return inTheTab(SideTab.MAGIC, () -> buttonIn(InterfaceID.MagicSpellbook.SPELLLAYER, target.getSpell()).stream());
+		}
+		if (target.getMinigame() != null)
+		{
+			return inTheTab(SideTab.CHANNELS, () -> grouping(target.getMinigame()).stream());
+		}
+		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems());
+	}
+
+	/** Any one of the items: where one is carried and one worn, the one in the tab that is open. */
+	private Stream<Widget> carriedOrWorn(List<Integer> items)
+	{
+		boolean isOneCarried = holdsOneOf(InventoryID.INV, items);
+		boolean isOneWorn = holdsOneOf(InventoryID.WORN, items);
+		return isOneWorn && (!isOneCarried || isOpen(SideTab.WORN)) ? worn(items).limit(1)
+			: isOneCarried ? carried(items).limit(1)
+			: Stream.empty();
+	}
+
+	private boolean holdsOneOf(int container, List<Integer> items)
+	{
+		ItemContainer held = client.getItemContainer(container);
+		return held != null && items.stream().anyMatch(held::contains);
+	}
+
+	private Stream<Widget> carried(List<Integer> items)
+	{
+		return inTheTab(SideTab.INVENTORY, () -> itemsIn(InterfaceID.Inventory.ITEMS, items));
+	}
+
+	private Stream<Widget> worn(List<Integer> items)
+	{
+		return inTheTab(SideTab.WORN, () -> itemsIn(InterfaceID.Wornitems.UNIVERSE, items));
+	}
+
+	private Stream<Widget> inTheTab(SideTab tab, Supplier<Stream<Widget>> inside)
+	{
+		return isOpen(tab) ? inside.get() : tab.buttons.stream().map(this::shown).flatMap(Optional::stream);
+	}
+
+	private boolean isOpen(SideTab tab)
+	{
+		return client.getVarcIntValue(VarClientID.TOPLEVEL_PANEL) == tab.number;
+	}
+
+	private Optional<Widget> grouping(String minigame)
+	{
+		if (shown(InterfaceID.Grouping.UNIVERSE).isEmpty())
+		{
+			return shown(InterfaceID.SideChannels.TAB_3);
+		}
+		if (shown(InterfaceID.Grouping.CURRENTGAME).filter(picked -> isTheSame(picked.getText(), minigame)).isPresent())
+		{
+			return shown(InterfaceID.Grouping.TELEPORT);
+		}
+		return shown(InterfaceID.Grouping.DROPDOWN_CONTENTS).isPresent() ? lineIn(InterfaceID.Grouping.DROPDOWN_CONTENTS, minigame)
+			: shown(InterfaceID.Grouping.DROPDOWN_TOP);
+	}
+
+	/** What is left to pick once a click opened its list, map or dials. Empty while none is open that has it. */
+	private Optional<Widget> line(String choice)
+	{
+		return shown(InterfaceID.Fairyrings.CONFIRM).filter(confirm -> codeDialled().equals(choice))
+			.or(() -> Optional.ofNullable(BALLOON_STOPS.get(choice)).flatMap(this::shown))
+			.or(() -> LISTS.stream().map(list -> lineIn(list, choice)).flatMap(Optional::stream).findFirst())
+			.or(() -> MAPS.stream().map(map -> buttonIn(map, choice)).flatMap(Optional::stream).findFirst());
+	}
+
+	/** The letters of each dial, in the order of the varbit that holds how far it is turned. */
+	private String codeDialled()
+	{
+		return String.format("%c %c %c", "ADCB".charAt(client.getVarbitValue(VarbitID.FAIRYRING_1)),
+			"ILKJ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_2)), "PSRQ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_3)));
+	}
+
+	/** One of each item that is there. A bank's placeholder counts as none. */
+	private Stream<Widget> itemsIn(int component, List<Integer> items)
+	{
+		List<Widget> held = partsOf(component).filter(part -> part.getItemQuantity() > 0).collect(Collectors.toList());
+		return items.stream().flatMap(item -> held.stream().filter(part -> part.getItemId() == item).limit(1));
+	}
+
+	private Optional<Widget> lineIn(int list, String words)
+	{
+		return partsOf(list).filter(part -> isTheSame(part.getText(), words)).findFirst();
+	}
+
+	private Optional<Widget> buttonIn(int component, String words)
+	{
+		return partsOf(component)
+			.filter(part -> Stream.concat(Stream.of(part.getName()), Stream.ofNullable(part.getActions()).flatMap(Stream::of))
+				.anyMatch(text -> isTheSame(text, words)))
+			.findFirst();
+	}
+
+	private Stream<Widget> partsOf(int component)
+	{
+		return shown(component).stream().flatMap(PartFinder::partsOf);
+	}
+
+	private static Stream<Widget> partsOf(Widget widget)
+	{
+		return Stream.concat(
+			Stream.of(widget.getStaticChildren()).filter(part -> !part.isSelfHidden()).flatMap(part -> Stream.concat(Stream.of(part), partsOf(part))),
+			Stream.of(widget.getDynamicChildren()).filter(part -> !part.isSelfHidden()));
+	}
+
+	/** An interface stays loaded after it closed: then it is hidden. */
+	private Optional<Widget> shown(int component)
+	{
+		return Optional.ofNullable(client.getWidget(component)).filter(widget -> !widget.isHidden());
+	}
+
+	private static boolean isTheSame(String text, String words)
+	{
+		return text != null && wordsOf(text).equals(wordsOf(words));
+	}
+
+	/** Without colours and capitals, and of "1: Varrock" and "Stay a bit." without the key and the dot. */
+	private static String wordsOf(String text)
+	{
+		return KEY_BEFORE_OR_DOT_AFTER.matcher(Text.standardize(text)).replaceAll("");
+	}
+
+	/** Where it is on the screen is asked when it is drawn: a list scrolls and an item is dragged between two ticks. */
+	@Value
+	public static class Part
+	{
+		Widget widget;
+		/** Below 1 for a part that shows no item. */
+		int item;
+		/** Of a bank item more than one of which is wanted, "0/3". Else null. */
+		String count;
+		/** A line of text to pick in a list. */
+		boolean line;
+	}
+
+	/** A tab of the side panel, with the number the game gives it and its button in each of the three layouts. */
+	@RequiredArgsConstructor
+	private enum SideTab
+	{
+		INVENTORY(3, List.of(InterfaceID.Toplevel.STONE3, InterfaceID.ToplevelOsrsStretch.STONE3, InterfaceID.ToplevelPreEoc.STONE3)),
+		WORN(4, List.of(InterfaceID.Toplevel.STONE4, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelPreEoc.STONE4)),
+		MAGIC(6, List.of(InterfaceID.Toplevel.STONE6, InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelPreEoc.STONE6)),
+		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7));
+
+		final int number;
+		final List<Integer> buttons;
+	}
+}

@@ -26,7 +26,12 @@ enum HighlightMockCase
 	/** The plugin draws one like it, so the two can be compared. */
 	boolean isARealMark()
 	{
-		return isOfAnNpc() || this == OBJECT_OUTLINE || this == OBJECT_FILL;
+		return isOfAnNpc() || this == OBJECT_OUTLINE || this == OBJECT_FILL || isInAnInterface();
+	}
+
+	boolean isInAnInterface()
+	{
+		return this == INVENTORY_ITEM || this == SPELL || this == TAB;
 	}
 
 	boolean isOfAnNpc()

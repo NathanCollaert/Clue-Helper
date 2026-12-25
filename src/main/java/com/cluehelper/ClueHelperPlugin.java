@@ -49,6 +49,9 @@ public class ClueHelperPlugin extends Plugin
 	@Inject
 	SceneMarks sceneMarks;
 
+	@Inject
+	InterfaceMarks interfaceMarks;
+
 	@Provides
 	ClueHelperConfig provideConfig(ConfigManager configManager)
 	{
@@ -68,11 +71,13 @@ public class ClueHelperPlugin extends Plugin
 		box.start();
 		targetFinder.start();
 		sceneMarks.start();
+		interfaceMarks.start();
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		interfaceMarks.stop();
 		sceneMarks.stop();
 		targetFinder.stop();
 		box.stop();
