@@ -129,7 +129,7 @@ public class Transports
 	{
 		if (player.isBankOpen())
 		{
-			return List.of(new Bank("the open bank", Area.of(player.getTile()), null, true));
+			return List.of(new Bank("the open bank", Area.of(player.getTile()), null, true, null));
 		}
 		return banks.stream().filter(bank -> holds(bank.getNeeds(), player)).collect(Collectors.toList());
 	}

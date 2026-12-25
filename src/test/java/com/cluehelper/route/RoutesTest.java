@@ -253,7 +253,7 @@ public class RoutesTest
 	{
 		Transport bankedTeleport = teleport("Banked teleport", 107, null);
 		List<Transport> longWay = List.of(crossing("Long way", 101, 107, 4, null));
-		Bank theOpenBank = new Bank("the open bank", Area.of(new WorldPoint(100, 100, 0)), null, true);
+		Bank theOpenBank = new Bank("the open bank", Area.of(new WorldPoint(100, 100, 0)), null, true, null);
 
 		Route withAStop = routeFrom(100, longWay, List.of(), List.of(), List.of(bankedTeleport), List.of(theOpenBank),
 			Map.of(bankedTeleport, A_BANKED_ITEM_FOR_IT), NOTHING, NOTHING);
@@ -767,7 +767,7 @@ public class RoutesTest
 
 	private static Bank bankAt(String name, int x)
 	{
-		return new Bank(name, FloodWithRowsTest.tile(x), null, false);
+		return new Bank(name, FloodWithRowsTest.tile(x), null, false, null);
 	}
 
 	private static Transport teleport(String name, int landsOnX, Transport.Charge charge)

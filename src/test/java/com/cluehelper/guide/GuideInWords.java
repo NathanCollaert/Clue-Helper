@@ -2,12 +2,15 @@ package com.cluehelper.guide;
 
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
+import com.cluehelper.model.Target;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.route.Route;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** What the guide holds, as the development panel writes it. */
 public final class GuideInWords
@@ -44,6 +47,46 @@ public final class GuideInWords
 		return entries.isEmpty() ? "empty" : entries.stream()
 			.map(entry -> (entry.equals(now) ? "> " : "") + entry(entry, nameOfItem))
 			.collect(Collectors.joining("; "));
+	}
+
+	/** What is clicked for the sub-step shown: the thing, the word on it and what is picked in what that opens. */
+	public static String targetOf(Guide.Shown shown, IntFunction<String> nameOfItem, IntFunction<String> nameOfObject,
+		IntFunction<String> nameOfNpc)
+	{
+		Target target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
+		if (target == null)
+		{
+			return "nothing";
+		}
+		return Stream.of(
+				thing(target, nameOfItem, nameOfObject, nameOfNpc),
+				target.getOption(),
+				target.getWornOption() == null ? null : "worn: " + target.getWornOption(),
+				target.getChoice() == null ? null : "then " + target.getChoice())
+			.filter(Objects::nonNull)
+			.collect(Collectors.joining(", "));
+	}
+
+	private static String thing(Target target, IntFunction<String> nameOfItem, IntFunction<String> nameOfObject,
+		IntFunction<String> nameOfNpc)
+	{
+		if (target.getSpell() != null)
+		{
+			return "spell " + target.getSpell();
+		}
+		if (target.getMinigame() != null)
+		{
+			return "Grouping " + target.getMinigame();
+		}
+		if (target.getItems() != null)
+		{
+			return nameOfItem.apply(target.getItems().get(0));
+		}
+		if (target.getNpcs() != null)
+		{
+			return nameOfNpc.apply(target.getNpcs().get(0));
+		}
+		return target.getObjects() == null ? null : nameOfObject.apply(target.getObjects().get(0));
 	}
 
 	private static String entry(Guide.Entry entry, IntFunction<String> nameOfItem)

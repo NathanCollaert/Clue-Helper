@@ -12,4 +12,6 @@ public class Bank
 	Condition needs;
 	/** The bank the player has open: its opening is behind them. Never so in the baked file. */
 	boolean open;
+	/** The booth, chest or banker to click. Null for the open bank. */
+	Target target;
 }

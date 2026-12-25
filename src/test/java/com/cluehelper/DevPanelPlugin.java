@@ -67,6 +67,7 @@ import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.ObjectComposition;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
@@ -112,6 +113,7 @@ public class DevPanelPlugin extends Plugin
 	private static final String PROGRAM_LINE = "Its program";
 	private static final String BOX_LINE = "The guide shows";
 	private static final String GUIDE_LIST_LINE = "The guide's list";
+	private static final String TARGET_LINE = "Its click";
 	private static final String MOCK_CLUE_FIELD = "Mock clue";
 	private static final String WALK_OVERLAY_ON = "on";
 	private static final long NANOS_PER_MILLI = 1_000_000;
@@ -393,6 +395,8 @@ public class DevPanelPlugin extends Plugin
 		IntFunction<String> nameOfItem = item -> itemManager.getItemComposition(item).getName();
 		String box = GuideInWords.of(guide.getShown(), nameOfItem, conditionInWords::of);
 		panel.show(BOX_LINE, box);
+		panel.show(TARGET_LINE, GuideInWords.targetOf(guide.getShown(), nameOfItem, this::nameOfObjectShown,
+			npc -> client.getNpcDefinition(npc).getName()));
 		panel.show(GUIDE_LIST_LINE, route == null || state.isEmpty() ? "no route"
 			: GuideInWords.listOf(guide, step, state.get(), route, nameOfItem));
 		if (!box.equals(boxLastTick))
@@ -400,6 +404,14 @@ public class DevPanelPlugin extends Plugin
 			boxLastTick = box;
 			appendToTheGameLog("GUIDE\t" + box);
 		}
+	}
+
+	/** An object a var gives another form has its name on the form. */
+	private String nameOfObjectShown(int object)
+	{
+		ObjectComposition composition = client.getObjectDefinition(object);
+		ObjectComposition shown = composition.getImpostorIds() == null ? composition : composition.getImpostor();
+		return shown == null ? composition.getName() : shown.getName();
 	}
 
 	@Subscribe

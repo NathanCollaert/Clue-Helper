@@ -41,7 +41,7 @@ final class JudgeComparison
 	static final String NO_MOVE = "-";
 	private static final ToIntFunction<Transport> NO_FEE = row -> 0;
 	/** The judge's stop is priced as a stop at a bank that is not open yet: the judge never starts at an open bank. */
-	private static final Bank THE_JUDGES_BANK = new Bank("the judge's bank", null, null, false);
+	private static final Bank THE_JUDGES_BANK = new Bank("the judge's bank", null, null, false, null);
 	private static final String NO_ROUTE = "no route";
 	private static final String WALK = "WALK";
 	private static final String TELEPORT = "TELEPORT";
