@@ -11,7 +11,7 @@ enum MarkCase
 	NPC_FILL("NPC: outline and fill"),
 	OBJECT_OUTLINE("Object: outline alone"),
 	OBJECT_FILL("Object: outline and fill"),
-	GROUND_ITEM("Item on the ground, a mock"),
+	GROUND_ITEM("Item on the ground"),
 	INVENTORY_ITEM("Inventory item"),
 	SPELL("Spell"),
 	TAB("Side-panel tab"),
@@ -19,10 +19,9 @@ enum MarkCase
 
 	private final String nameOnPicker;
 
-	/** Whether the plugin draws it. */
 	boolean isARealMark()
 	{
-		return isOfAnNpc() || this == OBJECT_OUTLINE || this == OBJECT_FILL || isInAnInterface();
+		return this != NOTHING;
 	}
 
 	boolean isInAnInterface()

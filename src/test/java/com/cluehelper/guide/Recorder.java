@@ -242,13 +242,23 @@ public class Recorder
 	/** By the sub-steps of the step and of the route's moves, and by the route's stop. */
 	private static Set<Integer> itemsNamedBy(Step step, Route route)
 	{
-		Stream<List<SubStep>> programs = Stream.concat(Stream.ofNullable(step).map(Step::getProgram),
+		Stream<List<SubStep>> programs = Stream.concat(Stream.ofNullable(step).flatMap(Recorder::programsOf),
 			Stream.ofNullable(route).flatMap(held -> held.rows().stream()).map(Transport::getProgram));
 		Stream<Integer> toWithdraw = Stream.ofNullable(route).map(Route::getStop).filter(Objects::nonNull)
 			.flatMap(stop -> stop.getWithdrawals().stream())
 			.map(Route.Withdrawal::getItem);
 		return Stream.concat(programs.filter(Objects::nonNull).flatMap(List::stream).flatMap(Recorder::itemsNamedBy), toWithdraw)
 			.collect(Collectors.toSet());
+	}
+
+	private static Stream<Step.Part> partsOf(Step step)
+	{
+		return Stream.ofNullable(step.getParts()).flatMap(List::stream);
+	}
+
+	private static Stream<List<SubStep>> programsOf(Step step)
+	{
+		return Stream.concat(partsOf(step).map(Step.Part::getProgram), Stream.of(step).map(Step::getProgram));
 	}
 
 	private static Stream<Integer> itemsNamedBy(SubStep subStep)
@@ -270,11 +280,12 @@ public class Recorder
 			.collect(Collectors.toList());
 		return Stream.of(
 				steps.stream().map(Step::getNeeds),
-				steps.stream().map(Step::getParts).filter(Objects::nonNull).flatMap(List::stream).map(Step.Part::getDone),
+				steps.stream().flatMap(Recorder::partsOf).map(Step.Part::getDone),
+				steps.stream().flatMap(Recorder::partsOf).map(Step.Part::getOnlyWhen),
 				rows.stream().map(Transport::getNeeds),
 				bakedFile.load("banks", Bank.class).stream().map(Bank::getNeeds),
 				bakedFile.load("spellbook-changes", SpellbookChange.class).stream().map(SpellbookChange::getNeeds),
-				Stream.concat(steps.stream().map(Step::getProgram), rows.stream().map(Transport::getProgram))
+				Stream.concat(steps.stream().flatMap(Recorder::programsOf), rows.stream().map(Transport::getProgram))
 					.filter(Objects::nonNull).flatMap(List::stream).flatMap(Recorder::conditionsOf))
 			.flatMap(Function.identity())
 			.filter(Objects::nonNull);

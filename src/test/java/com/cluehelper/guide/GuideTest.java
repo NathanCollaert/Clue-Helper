@@ -115,6 +115,26 @@ public class GuideTest
 	}
 
 	@Test
+	public void aKeyIsKilledForAndTakenBeforeTheWayToWhatItOpensAndAnOpenThingAsksItNoMore()
+	{
+		Step locked = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE002))).findFirst().orElseThrow();
+		Map<Integer, Integer> theKey = Map.of(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE002_KEY, 1, NECKLACE, 1);
+		Routes.Answer overTheDogs = new Routes.Answer(new Route(List.of(WALK, TELEPORT, WALK), Map.of(), null, List.of(1)), null, List.of(), null, null);
+		PlayerState atTheDogs = closed(BY_THE_BANK, THE_NECKLACE);
+
+		assertShown("no key yet", "Kill a [Guard dog] | then: Take the [Key]", locked, atTheDogs, overTheDogs);
+		assertShown("a key fell", "Take the [Key] | then: Games necklace: [Burthorpe] - {1}", locked,
+			atTheDogs.toBuilder().seenNow(Set.of("item on the ground")).build(), overTheDogs);
+		assertShown("it is gone from the ground", "Kill a [Guard dog] | then: Take the [Key]", locked, atTheDogs, overTheDogs);
+		assertShown("the key is taken, the route lags", "Games necklace: [Burthorpe] - {1} | then: Open the [Drawers]", locked, closed(BY_THE_BANK, theKey), overTheDogs);
+		assertShown("landed", "Open the [Drawers] | then: Search the [Drawers]", locked, closed(LANDED, theKey), ONLY_THE_WALK);
+		assertShown("open, and the key is used up", "Search the [Drawers]", locked,
+			closed(LANDED, NOTHING).toBuilder().seenNow(Set.of("last thing there")).build(), ONLY_THE_WALK);
+		assertShown("the key is dropped on the way, the route lags", "Kill a [Guard dog] | then: Take the [Key]", locked, closed(LANDED, NOTHING), ONLY_THE_WALK);
+	}
+
+	@Test
 	public void theBankIsClickedUntilItIsOpenAndThenWhatIsStillToTake()
 	{
 		Guide.Entry onTheWay = guide.shownFor(DIG, closed(BY_THE_BANK, NOTHING), BY_THE_BANK_FOR_BOTH).getNow();

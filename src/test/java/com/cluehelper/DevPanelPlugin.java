@@ -183,9 +183,6 @@ public class DevPanelPlugin extends Plugin
 	private PickedBox pickedBox;
 
 	@Inject
-	private GroundItemMock groundItemMock;
-
-	@Inject
 	private MarkTool markTool;
 
 	@Inject
@@ -264,7 +261,6 @@ public class DevPanelPlugin extends Plugin
 		panel.addButton("Time every mark, about 95 seconds", markTool::timeEveryMark);
 		markTool.start(mainPlugin().getInjector().getInstance(TargetFinder.class), mainPlugin().getInjector().getInstance(SceneMarks.class),
 			mainPlugin().getInjector().getInstance(MenuMarks.class));
-		overlayManager.add(groundItemMock);
 		overlayManager.add(clueInHandOverlay);
 		overlayManager.add(walkCostOverlay);
 		overlayManager.add(deathScreenOverlay);
@@ -300,7 +296,6 @@ public class DevPanelPlugin extends Plugin
 		eventBus.unregister(pickedBox);
 		markTool.stop();
 		recorder().stop();
-		overlayManager.remove(groundItemMock);
 		overlayManager.remove(clueInHandOverlay);
 		overlayManager.remove(walkCostOverlay);
 		overlayManager.remove(deathScreenOverlay);
@@ -729,7 +724,9 @@ public class DevPanelPlugin extends Plugin
 	private String programsOf(List<Step> stepsOfTheClueInHand, PlayerState state)
 	{
 		return stepsOfTheClueInHand.isEmpty() ? "no clue in hand" : stepsOfTheClueInHand.stream()
-			.map(step -> step.getProgram() == null ? "none yet" : step.getProgram().stream()
+			.map(step -> step.getProgram() == null ? "none yet" : Stream.concat(
+					Stream.ofNullable(step.getParts()).flatMap(List::stream).map(Step.Part::getProgram).filter(Objects::nonNull).flatMap(List::stream),
+					step.getProgram().stream())
 				.map(subStep -> subStep.getLine() + " (" + whetherDone(subStep, state) + ")")
 				.collect(Collectors.joining(", then ")))
 			.collect(Collectors.joining("; "));

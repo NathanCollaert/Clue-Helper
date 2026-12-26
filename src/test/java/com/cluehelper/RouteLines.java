@@ -338,10 +338,8 @@ class RouteLines
 		{
 			return "no step in hand";
 		}
-		Evaluator evaluator = mainPlugin.getInstance(Evaluator.class);
 		List<Step.Part> before = step.get().getParts() == null ? List.of() : step.get().getParts();
-		String stillToDo = before.stream()
-			.filter(part -> !evaluator.holds(part.getDone(), player.get()))
+		String stillToDo = mainPlugin.getInstance(Routes.class).partsStillToDo(step.get(), player.get()).stream()
 			.map(part -> "a place of " + part.getPlace().getRectangles().size() + " spots, done with " + part.getDone())
 			.collect(Collectors.joining("; "));
 		return "of " + before.size() + " before the last: " + (stillToDo.isEmpty() ? "none" : stillToDo) + "; then the step itself";

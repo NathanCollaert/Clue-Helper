@@ -132,12 +132,18 @@ public class Guide
 			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead), moveIn(ahead), walk);
 	}
 
-	/** Every sub-step of the route the player has not behind them, and then the program's, done or not. */
+	/** Every sub-step of the route the player has not behind them, those of the step's parts among them, and then the program's. */
 	List<Entry> listOf(Step step, PlayerState player, Route route)
 	{
-		Stream<Entry> program = step == null || step.getProgram() == null ? Stream.empty()
-			: step.getProgram().stream().map(Guide::entryOf);
-		return Stream.concat(onTheRoute(route, player).stream(), program).collect(Collectors.toList());
+		List<Step.Part> parts = step == null ? List.of() : routes.partsStillToDo(step, player);
+		return Stream.concat(onTheRoute(route, parts, player).stream(), entriesOf(step == null ? null : step.getProgram()))
+			.collect(Collectors.toList());
+	}
+
+	/** @param program null for none */
+	private static Stream<Entry> entriesOf(List<SubStep> program)
+	{
+		return Stream.ofNullable(program).flatMap(List::stream).map(Guide::entryOf);
 	}
 
 	private static Entry entryOf(SubStep subStep)
@@ -152,14 +158,32 @@ public class Guide
 	}
 
 	/** While the bank's screen is open its list comes first, also once all of it is taken and the route has no stop any more. */
-	private List<Entry> onTheRoute(Route route, PlayerState player)
+	private List<Entry> onTheRoute(Route route, List<Step.Part> parts, PlayerState player)
 	{
 		Ahead ahead = aheadOn(route, player);
 		Set<Integer> wornByThen = new HashSet<>(player.getWorn().keySet());
 		return Stream.of(ahead.isStopAhead() ? List.<Entry>of() : ahead.getAtTheBank(), moves(ahead.getToTheNextPlace(), route, player, wornByThen),
-				ahead.isStopAhead() ? ahead.getAtTheBank() : List.<Entry>of(), moves(ahead.getBeyond(), route, player, wornByThen))
+				ahead.isStopAhead() ? ahead.getAtTheBank() : List.<Entry>of(), throughTheParts(ahead.getBeyond(), parts, route, player, wornByThen))
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
+	}
+
+	/** The moves, with the acts of each part where the route reaches its place. A part the route lags behind on comes at once. */
+	private List<Entry> throughTheParts(List<Course.Stretch> beyond, List<Step.Part> parts, Route route, PlayerState player, Set<Integer> wornByThen)
+	{
+		int behind = route.getStretches().size() - beyond.size();
+		List<Integer> reachedAfter = route.getPartsAfterStretches();
+		List<Entry> entries = new ArrayList<>();
+		int from = 0;
+		for (int part = 0; part < parts.size(); part++)
+		{
+			int to = part < reachedAfter.size() ? reachedAfter.get(part) - behind : from;
+			entries.addAll(moves(beyond.subList(from, to), route, player, wornByThen));
+			entriesOf(parts.get(part).getProgram()).forEach(entries::add);
+			from = to;
+		}
+		entries.addAll(moves(beyond.subList(from, beyond.size()), route, player, wornByThen));
+		return entries;
 	}
 
 	private Ahead aheadOn(Route route, PlayerState player)

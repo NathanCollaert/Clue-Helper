@@ -19,6 +19,8 @@ import net.runelite.client.eventbus.*;
 public class StepWatcher
 {
 	private static final String ANSWER_ASKED = "answer asked";
+	private static final String ITEM_ON_THE_GROUND = "item on the ground";
+	private static final String LAST_THING_THERE = "last thing there";
 	private static final String BOX_SOLVED = "box solved";
 	/** The chat's input while the game asks a number. */
 	private static final int NUMBER_ASKED = 7;
@@ -37,6 +39,9 @@ public class StepWatcher
 	@Inject
 	ClueInHand clueInHand;
 
+	@Inject
+	SceneFinder sceneFinder;
+
 	/** Those that came for this player and not for another one near. */
 	final Set<NPC> forThePlayer = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -53,9 +58,9 @@ public class StepWatcher
 	/** Only those the step asks for: with every other one that turns to the player the route would be judged again. */
 	public Set<String> seenNow()
 	{
-		Set<String> asked = clueInHand.steps().stream()
-			.flatMap(step -> Stream.ofNullable(step.getProgram()).flatMap(List::stream))
-			.map(SubStep::getOnlyWhen)
+		List<SubStep> subSteps = clueInHand.steps().stream().flatMap(StepWatcher::subStepsOf).collect(Collectors.toList());
+		Set<String> asked = subSteps.stream()
+			.flatMap(subStep -> Stream.of(subStep.getOnlyWhen(), subStep.getDoneWhen()))
 			.filter(Objects::nonNull)
 			.map(Condition::getFact)
 			.collect(Collectors.toSet());
@@ -68,7 +73,24 @@ public class StepWatcher
 		{
 			seen.add(ANSWER_ASKED);
 		}
+		List<Target> targets = subSteps.stream().map(SubStep::getTarget).filter(Objects::nonNull).collect(Collectors.toList());
+		if (targets.stream().anyMatch(target -> sceneFinder.itemOf(target).isPresent()))
+		{
+			seen.add(ITEM_ON_THE_GROUND);
+		}
+		// What was opened or built is another object than before: the one the last line has.
+		if (targets.stream().reduce((earlier, later) -> later).flatMap(sceneFinder::objectOf).isPresent())
+		{
+			seen.add(LAST_THING_THERE);
+		}
 		return seen;
+	}
+
+	private static Stream<SubStep> subStepsOf(Step step)
+	{
+		return Stream.concat(Stream.ofNullable(step.getParts()).flatMap(List::stream).map(Step.Part::getProgram), Stream.of(step).map(Step::getProgram))
+			.filter(Objects::nonNull)
+			.flatMap(List::stream);
 	}
 
 	/** An enemy turns at once to the player it came for, and to no other. */

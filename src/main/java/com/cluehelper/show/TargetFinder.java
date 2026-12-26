@@ -5,6 +5,7 @@ import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Target;
 import com.cluehelper.show.MenuMarks.Clickable;
 import com.cluehelper.show.PartFinder.Part;
+import com.cluehelper.step.SceneFinder;
 import java.util.*;
 import java.util.stream.*;
 import javax.inject.*;
@@ -43,6 +44,9 @@ public class TargetFinder
 
 	@Inject
 	PartFinder partFinder;
+
+	@Inject
+	SceneFinder sceneFinder;
 
 	@Getter
 	List<Found> found = List.of();
@@ -107,83 +111,35 @@ public class TargetFinder
 		}
 	}
 
-	/**
-	 * Of several alike the one nearest to the player, and in a fight the one fought. Empty where none is loaded, and
-	 * where it does not show now.
-	 */
+	/** Empty where none is loaded, and where it does not show now. */
 	public Optional<Found> find(Target target)
 	{
-		Player player = client.getLocalPlayer();
-		if (target.getNpcs() != null)
-		{
-			return client.getTopLevelWorldView().npcs().stream()
-				.filter(npc -> target.getNpcs().contains(npc.getId()) && npc.getTransformedComposition() != null)
-				.min(inOrderOfTheFight(player))
-				.map(npc -> found(npc, null, target, npc.getTransformedComposition().getActions()));
-		}
-		return target.getObjects() == null ? Optional.empty() : tilesToLookOn(target)
-			.flatMap(TargetFinder::objectsOn)
-			.filter(object -> target.getObjects().contains(object.getId()) && shownNow(object) != null)
-			.min(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player.getLocalLocation())))
-			.map(object -> found(null, object, target, shownNow(object).getActions()));
-	}
-
-	/** First one that is on the player, of several the one the player is on, and then the nearest. */
-	private static Comparator<NPC> inOrderOfTheFight(Player player)
-	{
-		return Comparator.<NPC, Boolean>comparing(npc -> npc.getInteracting() != player)
-			.thenComparing(npc -> player.getInteracting() != npc)
-			.thenComparingInt(npc -> npc.getLocalLocation().distanceTo(player.getLocalLocation()));
-	}
-
-	/** Its own tile, and for a thing with no fixed place every tile of the floor the player is on. */
-	private Stream<Tile> tilesToLookOn(Target target)
-	{
-		WorldView world = client.getTopLevelWorldView();
-		Tile[][] floor = world.getScene().getTiles()[world.getPlane()];
-		WorldPoint at = target.getAt();
-		if (at == null)
-		{
-			return Stream.of(floor).flatMap(Stream::of).filter(Objects::nonNull);
-		}
-		LocalPoint tile = at.getPlane() == world.getPlane() ? LocalPoint.fromWorld(world, at) : null;
-		return tile == null ? Stream.empty() : Stream.ofNullable(floor[tile.getSceneX()][tile.getSceneY()]);
-	}
-
-	private static Stream<TileObject> objectsOn(Tile tile)
-	{
-		return Stream.concat(Stream.of(tile.getGameObjects()),
-				Stream.of(tile.getWallObject(), tile.getDecorativeObject(), tile.getGroundObject()))
-			.filter(Objects::nonNull);
-	}
-
-	/** The form a var gives an object now. Null where it is not there at all. */
-	private ObjectComposition shownNow(TileObject object)
-	{
-		ObjectComposition composition = client.getObjectDefinition(object.getId());
-		return composition.getImpostorIds() == null ? composition : composition.getImpostor();
+		return sceneFinder.npcOf(target).map(npc -> found(npc, null, null, target, npc.getTransformedComposition().getActions()))
+			.or(() -> sceneFinder.objectOf(target).map(object -> found(null, object, null, target, sceneFinder.shownNow(object).getActions())))
+			.or(() -> sceneFinder.itemOf(target).map(lying -> found(null, lying.getPile(), lying.getItem(), target, null)));
 	}
 
 	/** A thing an item is used on is never a left click: the item is clicked first. */
-	private static Found found(NPC npc, TileObject object, Target target, String[] options)
+	private static Found found(NPC npc, TileObject object, TileItem item, Target target, String[] options)
 	{
 		List<String> words = target.wordsOnTheThing();
-		return new Found(npc, object, words, target.getItems() == null && Clickable.isFirst(words, options));
+		return new Found(npc, object, item, words, target.getItems() == null && Clickable.isFirst(words, options));
 	}
 
-	/** One of the two is there, the other null. */
+	/** An NPC, an object, or an item on the ground with the pile it lies in as the object. What it is not is null. */
 	@Value
 	public static class Found implements Clickable
 	{
 		NPC npc;
 		TileObject object;
+		TileItem item;
 		List<String> words;
 		boolean leftClick;
 
 		@Override
 		public int getId()
 		{
-			return npc == null ? object.getId() : npc.getId();
+			return npc != null ? npc.getId() : item != null ? item.getId() : object.getId();
 		}
 
 		@Override
@@ -195,7 +151,7 @@ public class TargetFinder
 			}
 			LocalPoint middle = object.getLocalLocation();
 			Point at = object instanceof GameObject ? ((GameObject) object).getSceneMinLocation() : new Point(middle.getSceneX(), middle.getSceneY());
-			return entry.getIdentifier() == object.getId() && entry.getParam0() == at.getX() && entry.getParam1() == at.getY();
+			return entry.getIdentifier() == getId() && entry.getParam0() == at.getX() && entry.getParam1() == at.getY();
 		}
 	}
 }

@@ -92,7 +92,7 @@ public class MarksInJson
 		for (Found found : targetFinder.getFound())
 		{
 			JsonObject thing = new JsonObject();
-			thing.addProperty("kind", found.getNpc() == null ? "object" : "NPC");
+			thing.addProperty("kind", found.getNpc() != null ? "NPC" : found.getItem() != null ? "item on the ground" : "object");
 			thing.addProperty("id", found.getId());
 			thing.addProperty("form", menuMarks.isLeftClick(found) ? "filled" : "outlined");
 			things.add(thing);

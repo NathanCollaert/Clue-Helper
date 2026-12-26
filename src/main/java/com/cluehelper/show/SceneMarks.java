@@ -84,13 +84,17 @@ public class SceneMarks extends Overlay
 			}
 			fillWhatIsCovered(graphics);
 		}
-		if (found.getNpc() == null)
+		if (found.getNpc() != null)
 		{
-			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+		}
+		else if (found.getItem() != null)
+		{
+			outlineRenderer.drawOutline((ItemLayer) found.getObject(), found.getItem(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
 		}
 		else
 		{
-			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
 		}
 	}
 

@@ -1,5 +1,6 @@
 package com.cluehelper;
 
+import com.cluehelper.step.SceneFinder;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -46,7 +47,16 @@ class ThingsNearby
 			.sorted(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player)));
 	}
 
-	List<Tile> tilesNearby()
+	Stream<SceneFinder.ItemOnTheGround> itemsOnTheGroundByDistance()
+	{
+		LocalPoint player = client.getLocalPlayer().getLocalLocation();
+		return tilesNearby().stream()
+			.filter(tile -> tile.getItemLayer() != null && tile.getGroundItems() != null)
+			.sorted(Comparator.comparingInt(tile -> tile.getLocalLocation().distanceTo(player)))
+			.flatMap(tile -> tile.getGroundItems().stream().map(item -> new SceneFinder.ItemOnTheGround(tile.getItemLayer(), item)));
+	}
+
+	private List<Tile> tilesNearby()
 	{
 		WorldView worldView = client.getTopLevelWorldView();
 		Tile[][] tiles = worldView.getScene().getTiles()[worldView.getPlane()];

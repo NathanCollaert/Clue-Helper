@@ -17,9 +17,14 @@ public class Target
 
 	/** Where the act counts. Null where the thing itself says it. */
 	Area area;
-	/** The item to click: any one of these. Null where no item is clicked. */
+	/** The item to click where it is carried or worn: any one of these. Null where none is clicked. */
 	List<Integer> items;
-	/** The object to click: any one of these, by the id the scene holds, also where it shows as another. Null for none. */
+	/** The item to take from the ground: any one of these. Null for none. */
+	List<Integer> groundItems;
+	/**
+	 * The object to click: any one of these, by the id the scene holds, also where it shows as another. Beside NPCs, what
+	 * brings them. Null for none.
+	 */
 	List<Integer> objects;
 	/** The NPC to click: any one of these. Null for none. */
 	List<Integer> npcs;

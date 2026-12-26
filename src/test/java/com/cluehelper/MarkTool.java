@@ -36,7 +36,6 @@ import javax.imageio.ImageIO;
 import javax.inject.Inject;
 import lombok.Value;
 import net.runelite.api.Client;
-import net.runelite.api.GameObject;
 import net.runelite.api.NPC;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
@@ -84,9 +83,6 @@ class MarkTool
 
 	@Inject
 	private ThingsNearby thingsNearby;
-
-	@Inject
-	private GroundItemMock groundItemMock;
 
 	private final Timings ticks = new Timings();
 	private TargetFinder finder;
@@ -157,7 +153,6 @@ class MarkTool
 
 	private void showThePick()
 	{
-		groundItemMock.show(picked == MarkCase.GROUND_ITEM);
 		clientThread.invoke(this::forgetTheTimes);
 	}
 
@@ -187,7 +182,7 @@ class MarkTool
 			case THE_LARGEST:
 				return thingsNearby.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
-					.map(object -> new Marked(List.of(new Found(null, object, List.of(), picked.isFilled())), List.of()))
+					.map(object -> new Marked(List.of(new Found(null, object, null, List.of(), picked.isFilled())), List.of()))
 					.orElse(Marked.NOTHING);
 			case A_CROWD:
 				return nearest(picked, THINGS_IN_A_CROWD);
@@ -220,7 +215,7 @@ class MarkTool
 
 	private static boolean isTimed(MarkCase timed, DrawnOn by)
 	{
-		return !timed.isInAnInterface() && timed != MarkCase.MENU_OPTION && !(by == DrawnOn.THE_LARGEST && timed.isOfAnNpc());
+		return !timed.isInAnInterface() && timed != MarkCase.MENU_OPTION && (by != DrawnOn.THE_LARGEST || timed == MarkCase.OBJECT_OUTLINE || timed == MarkCase.OBJECT_FILL);
 	}
 
 	private void showInstead(MarkCase timed, DrawnOn by)
@@ -262,8 +257,15 @@ class MarkTool
 			return new Marked(List.of(), thingsNearby.marked(marked).stream()
 				.map(widget -> new Part(widget, widget.getItemId(), null, false, List.of(), false)).collect(Collectors.toList()));
 		}
-		Stream<Found> nearest = marked.isOfAnNpc() ? thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, marked == MarkCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
-			: thingsNearby.objectsByDistance().map(object -> new Found(null, object, List.of(), marked.isFilled()));
+		if (marked == MarkCase.GROUND_ITEM)
+		{
+			return new Marked(thingsNearby.itemsOnTheGroundByDistance()
+				.map(lying -> new Found(null, lying.getPile(), lying.getItem(), List.of(), false))
+				.limit(count)
+				.collect(Collectors.toList()), List.of());
+		}
+		Stream<Found> nearest = marked.isOfAnNpc() ? thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, null, marked == MarkCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
+			: thingsNearby.objectsByDistance().map(object -> new Found(null, object, null, List.of(), marked.isFilled()));
 		return new Marked(nearest.limit(count).collect(Collectors.toList()), List.of());
 	}
 
@@ -359,7 +361,7 @@ class MarkTool
 
 	private String inWords(Found found)
 	{
-		return (found.getNpc() == null ? "object " + found.getObject().getId() : "NPC " + found.getNpc().getId())
+		return (found.getNpc() != null ? "NPC " : found.getItem() != null ? "item on the ground " : "object ") + found.getId()
 			+ (menuMarks.isLeftClick(found) ? ", filled" : ", outline alone");
 	}
 
@@ -377,7 +379,7 @@ class MarkTool
 
 	private static Shape hullOf(Found found)
 	{
-		return found.getNpc() == null ? ((GameObject) found.getObject()).getConvexHull() : found.getNpc().getConvexHull();
+		return found.getNpc() == null ? found.getObject().getClickbox() : found.getNpc().getConvexHull();
 	}
 
 	/** A picture of each mark the plugin draws. A mock taken earlier stays on the page beside it. */

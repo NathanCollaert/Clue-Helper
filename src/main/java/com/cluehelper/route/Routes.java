@@ -601,16 +601,22 @@ public class Routes
 		return houseNeverSeen ? NoRoute.HOUSE_NOT_SEEN : null;
 	}
 
+	/** The parts that are asked now and that the player has not done, in order. */
+	public List<Step.Part> partsStillToDo(Step step, PlayerState player)
+	{
+		return Stream.ofNullable(step.getParts()).flatMap(List::stream)
+			.filter(part -> part.getOnlyWhen() == null || evaluator.holds(part.getOnlyWhen(), player))
+			.filter(part -> part.getDone() == null || !evaluator.holds(part.getDone(), player))
+			.collect(Collectors.toList());
+	}
+
 	/**
-	 * The place of each part the player has not done, in order, and last the step's own. None for a step that has no
-	 * one place. On the client thread, where a condition is judged.
+	 * The place of each part still to do, in order, and last the step's own. None for a step that has no one place. On
+	 * the client thread, where a condition is judged.
 	 */
 	public List<Area> placesStillToDo(Step step, PlayerState player)
 	{
-		return areaOf(step).stream()
-			.flatMap(area -> Stream.concat(Stream.ofNullable(step.getParts()).flatMap(List::stream)
-				.filter(part -> !evaluator.holds(part.getDone(), player))
-				.map(Step.Part::getPlace), Stream.of(area)))
+		return Stream.concat(partsStillToDo(step, player).stream().map(Step.Part::getPlace), areaOf(step).stream())
 			.collect(Collectors.toList());
 	}
 

@@ -11,7 +11,7 @@ public class Step
 	/** Null for a step whose source states no tier. */
 	Tier tier;
 	Kind kind;
-	/** Null for a step that has no one place. */
+	/** Null for a step that has no one place, or one that stands by a state: its parts then say where. */
 	WorldPoint tile;
 	/** Where the step's act counts. Null where no source says: the act then counts on the tile. */
 	Area area;
@@ -26,7 +26,12 @@ public class Step
 	public static class Part
 	{
 		Area place;
+		/** Null for the place of the step's own act, which is done when the step is gone. */
 		Condition done;
+		/** Where it does not hold, the part is no place of the step. Null for one that is always asked. */
+		Condition onlyWhen;
+		/** What is done at the place, in order. Null for a part without acts of its own. */
+		List<SubStep> program;
 	}
 
 	public enum Kind

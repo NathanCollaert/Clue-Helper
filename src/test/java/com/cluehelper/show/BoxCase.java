@@ -115,7 +115,11 @@ public class BoxCase
 			line("15 A light box", "Solve the [Light box]", "Talk to [Hans] again"),
 			line("15 A track", "Play [Vision]", "Talk to [Cecilia]"),
 			line("16 An enemy", "Kill the [Saradomin wizard]", DIG),
-			line("16 Three enemies, off the spot", "Kill the [Ancient Wizards]", WALK_TO_DIG));
+			line("16 Three enemies, off the spot", "Kill the [Ancient Wizards]", WALK_TO_DIG),
+			line("17 A key: the kill", "Kill a [Guard dog]", "Take the [Key]"),
+			line("17 A key: on the ground", "Take the [Key]", "Open the [Drawers]"),
+			line("17 What the key opens", "Open the [Drawers]", "Search the [Drawers]"),
+			line("17 The pyre ship", "Build the [Pyre site]", "Kill the [Ferocious barbarian spirit]"));
 	}
 
 	private static List<BoxCase> worst()
