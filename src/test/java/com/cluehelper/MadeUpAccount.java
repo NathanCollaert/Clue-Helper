@@ -16,6 +16,7 @@ import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Experience;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
@@ -29,6 +30,8 @@ public class MadeUpAccount
 	private static final int TICKS_SINCE_LOGIN = 100;
 	// A varp the account's table does not name reads 0, as it does in the client.
 	public static final int MORE_THAN_ANY_VARP = 10_000;
+	// The table says which slots are filled, and not with what.
+	private static final int SOME_ITEM = ItemID.BLANKOBJECT;
 	private static final String QUEST_CAPE_EARNED = "quest cape earned";
 	private static final String MUSIC_CAPE_EARNED = "music cape earned";
 
@@ -77,7 +80,7 @@ public class MadeUpAccount
 			.tile(standingOn)
 			.carried(carriedWithThePouchsRunes())
 			.worn(worn)
-			.filledSlots(filledSlots)
+			.wornBySlot(filledSlots.stream().collect(Collectors.toMap(slot -> slot, slot -> SOME_ITEM)))
 			.freeInventorySlots(Math.max(0, INVENTORY_SLOTS - carried.size()))
 			.realLevels(levelBySkill)
 			.boostedLevels(levelBySkill)

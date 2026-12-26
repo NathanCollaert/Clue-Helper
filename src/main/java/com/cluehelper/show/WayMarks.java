@@ -102,6 +102,7 @@ public class WayMarks
 		boolean isInTheWorld = itemTile != null || target.getNpcs() != null || target.getObjects() != null;
 		return isInTheWorld ? Set.of(ClueScrollsBox.IN_THE_WORLD)
 			: target.getTrack() != null ? Set.of(ClueScrollsBox.IN_THE_MUSIC_TAB)
+			: target.getEmote() != null ? Set.of(ClueScrollsBox.IN_THE_EMOTES_TAB)
 			: Set.of();
 	}
 

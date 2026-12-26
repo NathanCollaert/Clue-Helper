@@ -448,7 +448,7 @@ public class DevPanelPlugin extends Plugin
 			List<String> changed = new ArrayList<>();
 			Map<String, Function<PlayerState, Object>> parts = Map.ofEntries(
 				Map.entry("carried", PlayerState::getCarried), Map.entry("worn", PlayerState::getWorn),
-				Map.entry("filled slots", PlayerState::getFilledSlots), Map.entry("free slots", PlayerState::getFreeInventorySlots),
+				Map.entry("worn by slot", PlayerState::getWornBySlot), Map.entry("free slots", PlayerState::getFreeInventorySlots),
 				Map.entry("total level", PlayerState::getTotalLevel), Map.entry("combat level", PlayerState::getCombatLevel),
 				Map.entry("started quests", PlayerState::getStartedQuests), Map.entry("finished quests", PlayerState::getFinishedQuests),
 				Map.entry("members' world", PlayerState::isMembersWorld), Map.entry("minute", PlayerState::getMinuteNow),
@@ -500,7 +500,7 @@ public class DevPanelPlugin extends Plugin
 		panel.show("Tile on the map", MapLines.tileLine(mainPlugin().getInjector().getInstance(Walks.class), tile));
 		panel.show("Carried", itemsLine(state.getCarried()) + "; " + state.getFreeInventorySlots() + " slots free");
 		panel.show("Worn", itemsLine(state.getWorn()));
-		panel.show("Worn slots filled", state.getFilledSlots().toString());
+		panel.show("Worn by slot", state.getWornBySlot().toString());
 		panel.show("Levels a boost changed", boostedLevelsLine(state));
 		panel.show("Total level", String.valueOf(state.getTotalLevel()));
 		panel.show("Combat level", String.valueOf(state.getCombatLevel()));

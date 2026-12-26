@@ -35,7 +35,7 @@ public class EvaluatorTest
 		.tile(new WorldPoint(3100, 3600, 0))
 		.carried(Map.of(ItemID.SPADE, 1, ItemID.COINS, 500))
 		.worn(Map.of(ItemID.DRAMEN_STAFF, 1))
-		.filledSlots(Set.of(EquipmentInventorySlot.WEAPON))
+		.wornBySlot(Map.of(EquipmentInventorySlot.WEAPON, ItemID.DRAMEN_STAFF))
 		.freeInventorySlots(26)
 		.realLevels(levelsOf(50))
 		.boostedLevels(levelsOf(55))

@@ -22,6 +22,8 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.Quest;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.http.api.RuneLiteAPI;
@@ -85,8 +87,7 @@ public class GuideTest
 	@Test
 	public void theCursorFollowsAChallengeAndGoesBackToTheTalkWhenItsScrollIsDropped()
 	{
-		Step challenge = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
-			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_MEDIUM_ANAGRAM_EXP9))).findFirst().orElseThrow();
+		Step challenge = baked(ItemID.TRAIL_MEDIUM_ANAGRAM_EXP9);
 		PlayerState without = closed(DIG_SPOT, NOTHING);
 		PlayerState withTheScroll = closed(DIG_SPOT, Map.of(ItemID.TRAIL_MEDIUM_ANAGRAM_EXP9_CHALLENGE, 1));
 		PlayerState asked = withTheScroll.toBuilder().seenNow(Set.of("answer asked")).build();
@@ -101,8 +102,7 @@ public class GuideTest
 	@Test
 	public void theEnemyADigBringsIsKilledBeforeTheWalkBackAndTheDigAgain()
 	{
-		Step dig = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
-			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_HARD_SEXTANT001))).findFirst().orElseThrow();
+		Step dig = baked(ItemID.TRAIL_CLUE_HARD_SEXTANT001);
 		PlayerState atTheSpot = closed(dig.getTile(), BOTH);
 		PlayerState offTheSpot = closed(dig.getTile().dx(20), BOTH);
 		Set<String> theEnemy = Set.of("zamorak wizard");
@@ -117,8 +117,7 @@ public class GuideTest
 	@Test
 	public void aKeyIsKilledForAndTakenBeforeTheWayToWhatItOpensAndAnOpenThingAsksItNoMore()
 	{
-		Step locked = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
-			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE002))).findFirst().orElseThrow();
+		Step locked = baked(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE002);
 		Map<Integer, Integer> theKey = Map.of(ItemID.TRAIL_CLUE_MEDIUM_RIDDLE002_KEY, 1, NECKLACE, 1);
 		Routes.Answer overTheDogs = new Routes.Answer(new Route(List.of(WALK, TELEPORT, WALK), Map.of(), null, List.of(1)), null, List.of(), null, null);
 		PlayerState atTheDogs = closed(BY_THE_BANK, THE_NECKLACE);
@@ -132,6 +131,70 @@ public class GuideTest
 		assertShown("open, and the key is used up", "Search the [Drawers]", locked,
 			closed(LANDED, NOTHING).toBuilder().seenNow(Set.of("last thing there")).build(), ONLY_THE_WALK);
 		assertShown("the key is dropped on the way, the route lags", "Kill a [Guard dog] | then: Take the [Key]", locked, closed(LANDED, NOTHING), ONLY_THE_WALK);
+	}
+
+	@Test
+	public void theGearOfAnEmoteIsPutOnAgainAfterTheFightAndTheEmoteDoneAgain()
+	{
+		int scarf = ItemID.TRAIL_SARADOMIN_SCARF;
+		int shield = ItemID.RUNE_HERALDIC_KITESHIELD1;
+		Step beckon = baked(ItemID.TRAIL_HARD_EMOTE_EXP2);
+		PlayerState carried = started(beckon, Map.of(scarf, 1, shield, 1, ItemID.TRAIL_GUTHIX_SCARF, 1), NOTHING);
+		PlayerState wornInPart = started(beckon, Map.of(shield, 1), Map.of(scarf, 1));
+		PlayerState worn = started(beckon, NOTHING, Map.of(scarf, 1, shield, 1));
+		Set<String> theAgent = Set.of("double agent");
+
+		assertStep("carried", "Put on: " + scarf + ", " + shield + " | then: Perform [Beckon]", beckon, carried);
+		assertEquals("its area is shown on the way", beckon.getArea(),
+			guide.shownFor(beckon, carried, ONLY_THE_WALK).getNow().getSubStep().getTarget().getArea());
+		assertStep("one is on", "Put on: " + shield + " | then: Perform [Beckon]", beckon, wornInPart);
+		assertStep("all is on", "Perform [Beckon] | then: Talk to [Uri]", beckon, worn);
+		assertStep("the agent comes", "Kill the [Double agent] | then: Perform [Beckon]", beckon, worn.toBuilder().seenNow(theAgent).build());
+		assertStep("changed for the fight", "Kill the [Double agent] | then: Put on:", beckon, wornInPart.toBuilder().seenNow(theAgent).build());
+		assertStep("he is dead", "Put on: " + shield + " | then: Perform [Beckon]", beckon, wornInPart);
+		assertStep("on again", "Perform [Beckon] | then: Talk to [Uri]", beckon, worn);
+		assertStep("Uri comes", "Talk to [Uri]", beckon, worn.toBuilder().seenNow(Set.of("uri")).build());
+	}
+
+	@Test
+	public void theSecondOfTwoEmotesWaitsForUriAndHeForIt()
+	{
+		Step beckonAndClap = baked(ItemID.TRAIL_CLUE_MEDIUM_EMOTE004);
+		PlayerState ready = started(beckonAndClap, NOTHING, Map.of(ItemID.MITHRIL_MED_HELM, 1, ItemID.DRAGONHIDE_CHAPS, 1, ItemID.RING_OF_DUELING_8, 1));
+		PlayerState withUri = ready.toBuilder().seenNow(Set.of("uri")).build();
+		PlayerState performed = withUri.toBuilder()
+			.remembered(Map.of("second emote done", new Remembered.Value(1, Remembered.Life.FOR_A_STEP, 0))).build();
+
+		assertStep("nobody is there", "Perform [Beckon] | then: Perform [Clap]", beckonAndClap, ready);
+		assertStep("Uri comes at the first", "Perform [Clap] | then: Talk to [Uri]", beckonAndClap, withUri);
+		assertStep("the second is performed", "Talk to [Uri]", beckonAndClap, performed);
+	}
+
+	@Test
+	public void gearIsPutOnBeforeTheTalkToOneWhoStandsByAState()
+	{
+		int ring = ItemID.FD_RING_VISIBILITY;
+		int amulet = ItemID.AMULET_OF_GHOSTSPEAK;
+		Step viggora = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().startsWith("Come brave adventurer, your sense is on fire.")).findFirst().orElseThrow();
+		PlayerState carried = started(viggora, Map.of(ring, 1, amulet, 1), NOTHING).toBuilder().tile(DIG_SPOT).varbits(varbit -> 1).build();
+
+		assertStep("both are carried", "Put on: " + ring + ", " + amulet + " | then: Talk to [Viggora]", viggora, carried);
+	}
+
+	@Test
+	public void whatIsInASlotToEmptyIsTakenOffBeforeTheRestIsPutOn()
+	{
+		int whip = ItemID.ABYSSAL_WHIP;
+		int trousers = ItemID.TRAIL_FLARED_PANTS;
+		Step onlyTrousers = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().endsWith("Equip only some flared trousers.")).findFirst().orElseThrow();
+		PlayerState dressed = started(onlyTrousers, Map.of(trousers, 1), Map.of(whip, 1)).toBuilder()
+			.wornBySlot(Map.of(EquipmentInventorySlot.WEAPON, whip)).build();
+		PlayerState bare = started(onlyTrousers, Map.of(trousers, 1, whip, 1), NOTHING);
+
+		assertStep("a weapon in hand", "Take off: " + whip + " | then: Put on:", onlyTrousers, dressed);
+		assertStep("it is off", "Put on: " + trousers + " | then: Perform [Clap]", onlyTrousers, bare);
 	}
 
 	@Test
@@ -227,6 +290,24 @@ public class GuideTest
 	private void assertShown(String tick, String expected, Step step, PlayerState player, Routes.Answer answer)
 	{
 		assertEquals(tick, expected, GuideInWords.of(guide.shownFor(step, player, answer), item -> item == SPADE ? "S" : "N", Condition::toString));
+	}
+
+	/** Of an emote, with each item by its number. */
+	private void assertStep(String tick, String expected, Step step, PlayerState player)
+	{
+		assertEquals(tick, expected, GuideInWords.of(guide.shownFor(step, player, ONLY_THE_WALK), String::valueOf, Condition::toString));
+	}
+
+	private static Step baked(int clue)
+	{
+		return new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals(String.valueOf(clue))).findFirst().orElseThrow();
+	}
+
+	/** At the step's place, with its quest done and every slot empty but for what is worn. */
+	private static PlayerState started(Step step, Map<Integer, Integer> carried, Map<Integer, Integer> worn)
+	{
+		return closed(step.getTile(), carried).toBuilder().worn(worn).wornBySlot(Map.of()).startedQuests(Set.of(Quest.LEGENDS_QUEST.getId())).build();
 	}
 
 	private static PlayerState closed(WorldPoint tile, Map<Integer, Integer> carried)

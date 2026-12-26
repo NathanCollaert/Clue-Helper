@@ -40,6 +40,10 @@ public class Target
 	String minigame;
 	/** The track to play in the Music tab, by its name there. Null for every other act. */
 	String track;
+	/** The emote to perform, by its name in the Emotes tab. Null for every other act. */
+	String emote;
+	/** The player's own animations while they perform it: any one of these. Null where Uri's coming says that it was done. */
+	List<Integer> animations;
 	/**
 	 * What is picked in what the click opens, a submenu's line, a list's line or a map's button: null where the click
 	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing.

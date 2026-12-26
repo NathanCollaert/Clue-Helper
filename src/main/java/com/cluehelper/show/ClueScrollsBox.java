@@ -16,8 +16,9 @@ import net.runelite.client.ui.overlay.components.*;
 class ClueScrollsBox
 {
 	static final String IN_THE_WORLD = ClueScrollWorldOverlay.class.getSimpleName();
-	/** RuneLite keeps its class to itself. */
+	/** RuneLite keeps the classes of these two to itself. */
 	static final String IN_THE_MUSIC_TAB = "ClueScrollMusicOverlay";
+	static final String IN_THE_EMOTES_TAB = "ClueScrollEmoteOverlay";
 
 	@Inject
 	OverlayManager overlayManager;

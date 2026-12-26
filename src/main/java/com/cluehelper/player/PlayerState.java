@@ -32,7 +32,7 @@ public class PlayerState
 	/** What is in the inventory, and the runes in a rune pouch that is in the inventory. */
 	Map<Integer, Integer> carried;
 	Map<Integer, Integer> worn;
-	Set<EquipmentInventorySlot> filledSlots;
+	Map<EquipmentInventorySlot, Integer> wornBySlot;
 	int freeInventorySlots;
 	@Getter(AccessLevel.NONE)
 	@EqualsAndHashCode.Exclude

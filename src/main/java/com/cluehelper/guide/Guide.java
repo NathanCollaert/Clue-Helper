@@ -136,8 +136,34 @@ public class Guide
 	List<Entry> listOf(Step step, PlayerState player, Route route)
 	{
 		List<Step.Part> parts = step == null ? List.of() : routes.partsStillToDo(step, player);
-		return Stream.concat(onTheRoute(route, parts, player).stream(), entriesOf(step == null ? null : step.getProgram()))
+		Stream<Entry> ofTheStep = step == null || step.getProgram() == null ? Stream.empty() : atThePlace(step, player);
+		return Stream.concat(onTheRoute(route, parts, player).stream(), ofTheStep)
 			.collect(Collectors.toList());
+	}
+
+	/** The acts of a step that has them, with its gear before them but after an enemy that is there now. */
+	private Stream<Entry> atThePlace(Step step, PlayerState player)
+	{
+		List<Entry> acts = entriesOf(step.getProgram()).collect(Collectors.toList());
+		long kills = acts.stream().map(act -> act.getSubStep().getOnlyWhen()).takeWhile(asked -> asked != null && asked.getFact() != null).count();
+		acts.addAll((int) kills, Stream.ofNullable(step.getNeeds()).flatMap(needs -> gearFor(needs, step.getArea(), player)).collect(Collectors.toList()));
+		return acts.stream();
+	}
+
+	/** What to take off and to put on, from the last landing on, so that it can be done on the walk. Where several items do, those carried. */
+	private Stream<Entry> gearFor(Condition needs, Area area, PlayerState player)
+	{
+		// Out of the inventory it is chosen as out of a bank: of several whole outfits one, and never a mix.
+		List<Remembered.Seen> inventory = List.of(new Remembered.Seen(player.getCarried(), 0));
+		Set<Integer> toPutOn = evaluator.toTake(needs, player, player.carryingAll(inventory).withCarriedWorn(), inventory).keySet();
+		Stream<Integer> toTakeOff = evaluator.missing(needs, player).stream()
+			.flatMap(Transports::leavesOf)
+			.map(Condition::getEmpty)
+			.filter(empty -> empty != null && empty.getSlot() != null)
+			.map(empty -> player.getWornBySlot().get(empty.getSlot()));
+		Target place = Target.builder().area(area).build();
+		return Stream.of(listed(Line.TAKE_OFF, place, Where.WORN, toTakeOff.map(Picture::of).collect(Collectors.toList())),
+			listed(Line.PUT_ON, place, Where.INVENTORY, toPutOn.stream().map(Picture::of).collect(Collectors.toList()))).flatMap(List::stream);
 	}
 
 	/** @param program null for none */
@@ -256,7 +282,7 @@ public class Guide
 			List<Picture> toPutOn = Stream.concat(stretch.getCrossings().stream().map(Course.Crossing::getRow), Stream.ofNullable(move))
 				.flatMap(row -> route.getToPutOn().getOrDefault(row, List.of()).stream())
 				.filter(wornByThen::add)
-				.map(item -> new Picture(item, null, 1, 1))
+				.map(Picture::of)
 				.collect(Collectors.toList());
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
@@ -302,7 +328,7 @@ public class Guide
 			int stillToDeposit = Math.min(amount, had(item, player));
 			if (stillToDeposit > player.getCarried().getOrDefault(item, 0))
 			{
-				toTakeOff.add(new Picture(item, null, 1, 1));
+				toTakeOff.add(Picture.of(item));
 			}
 			if (stillToDeposit > 0)
 			{
@@ -479,6 +505,12 @@ public class Guide
 		int wanted;
 		/** How many are still to click for. */
 		int left;
+
+		/** One, without a count. */
+		private static Picture of(int item)
+		{
+			return new Picture(item, null, 1, 1);
+		}
 
 		public boolean isTaken()
 		{

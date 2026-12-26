@@ -331,7 +331,7 @@ public class Routes
 	/** With all that is carried worn and nothing in the way: a slot to empty is something to do, not something the player lacks. */
 	private static PlayerState ableToPutAnythingOn(PlayerState player)
 	{
-		return player.withCarriedWorn().toBuilder().filledSlots(Set.of()).freeInventorySlots(INVENTORY_SLOTS).build();
+		return player.withCarriedWorn().toBuilder().wornBySlot(Map.of()).freeInventorySlots(INVENTORY_SLOTS).build();
 	}
 
 	/**

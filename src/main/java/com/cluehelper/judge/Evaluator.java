@@ -105,7 +105,7 @@ public class Evaluator
 		{
 			Condition.Empty empty = leaf.getEmpty();
 			return empty.getSlot() != null
-				? !player.getFilledSlots().contains(empty.getSlot())
+				? !player.getWornBySlot().containsKey(empty.getSlot())
 				: player.getFreeInventorySlots() >= empty.getInventorySlots();
 		}
 		if (leaf.getPlace() != null)

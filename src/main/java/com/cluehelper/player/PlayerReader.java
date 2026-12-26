@@ -172,7 +172,7 @@ public class PlayerReader
 			.aboardBoat(!player.getWorldView().isTopLevel())
 			.carried(withRunesOfACarriedPouch(amountsOf(carried), pouchRunes))
 			.worn(amountsOf(worn))
-			.filledSlots(filledSlots(worn))
+			.wornBySlot(bySlot(worn))
 			.freeInventorySlots(INVENTORY_SLOTS - (int) stacksIn(carried))
 			.realLevels(client.getRealSkillLevels().clone())
 			.boostedLevels(client.getBoostedSkillLevels().clone())
@@ -269,11 +269,11 @@ public class PlayerReader
 		return Stream.of(items).filter(item -> item.getId() > 0).count();
 	}
 
-	private Set<EquipmentInventorySlot> filledSlots(Item[] worn)
+	private Map<EquipmentInventorySlot, Integer> bySlot(Item[] worn)
 	{
 		return Stream.of(EquipmentInventorySlot.values())
 			.filter(slot -> slot.getSlotIdx() < worn.length && worn[slot.getSlotIdx()].getId() > 0)
-			.collect(Collectors.toUnmodifiableSet());
+			.collect(Collectors.toUnmodifiableMap(slot -> slot, slot -> worn[slot.getSlotIdx()].getId()));
 	}
 
 	private void readQuests()

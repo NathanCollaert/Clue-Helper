@@ -151,6 +151,10 @@ public class PartFinder
 		{
 			return inTheTab(SideTab.MUSIC, () -> lineIn(InterfaceID.Music.JUKEBOX, target.getTrack()).stream());
 		}
+		if (target.getEmote() != null)
+		{
+			return inTheTab(SideTab.EMOTES, () -> buttonIn(InterfaceID.Emote.CONTENTS, target.getEmote()).stream());
+		}
 		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems());
 	}
 
@@ -294,6 +298,7 @@ public class PartFinder
 		WORN(4, List.of(InterfaceID.Toplevel.STONE4, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelPreEoc.STONE4)),
 		MAGIC(6, List.of(InterfaceID.Toplevel.STONE6, InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelPreEoc.STONE6)),
 		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7)),
+		EMOTES(12, List.of(InterfaceID.Toplevel.STONE12, InterfaceID.ToplevelOsrsStretch.STONE12, InterfaceID.ToplevelPreEoc.STONE12)),
 		MUSIC(13, List.of(InterfaceID.Toplevel.STONE13, InterfaceID.ToplevelOsrsStretch.STONE13, InterfaceID.ToplevelPreEoc.STONE13));
 
 		final int number;

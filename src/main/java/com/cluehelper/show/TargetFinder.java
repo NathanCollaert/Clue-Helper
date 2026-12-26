@@ -28,7 +28,12 @@ public class TargetFinder
 	/** By the list whose lines it moves. */
 	private static final Map<Integer, Integer> SCROLLBARS = Map.of(
 		InterfaceID.FairyringsLog.CONTENTS, InterfaceID.FairyringsLog.SCROLLBAR,
-		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLBAR);
+		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLBAR,
+		InterfaceID.Emote.CONTENTS, InterfaceID.Emote.SCROLLBAR);
+	/** What moves, for a list that lies in it. */
+	private static final Map<Integer, Integer> SCROLLED = Map.of(
+		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLABLE,
+		InterfaceID.Emote.CONTENTS, InterfaceID.Emote.SCROLLABLE);
 
 	@Inject
 	EventBus eventBus;
@@ -91,8 +96,7 @@ public class TargetFinder
 	private void scrollTo(Widget line)
 	{
 		int list = line.getParentId();
-		int moved = list == InterfaceID.Music.JUKEBOX ? InterfaceID.Music.SCROLLABLE : list;
-		client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list), moved, line.getRelativeY());
+		client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list), SCROLLED.getOrDefault(list, list), line.getRelativeY());
 	}
 
 	private void forget()

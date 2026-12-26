@@ -26,6 +26,7 @@ public class StepWatcher
 	private static final int NUMBER_ASKED = 7;
 	private static final int PUZZLE_PIECES = 24;
 	private static final String URI = "Uri";
+	private static final String SECOND_EMOTE_DONE = "second emote done";
 
 	@Inject
 	Client client;
@@ -58,7 +59,7 @@ public class StepWatcher
 	/** Only those the step asks for: with every other one that turns to the player the route would be judged again. */
 	public Set<String> seenNow()
 	{
-		List<SubStep> subSteps = clueInHand.steps().stream().flatMap(StepWatcher::subStepsOf).collect(Collectors.toList());
+		List<SubStep> subSteps = subStepsNow().collect(Collectors.toList());
 		Set<String> asked = subSteps.stream()
 			.flatMap(subStep -> Stream.of(subStep.getOnlyWhen(), subStep.getDoneWhen()))
 			.filter(Objects::nonNull)
@@ -84,6 +85,11 @@ public class StepWatcher
 			seen.add(LAST_THING_THERE);
 		}
 		return seen;
+	}
+
+	private Stream<SubStep> subStepsNow()
+	{
+		return clueInHand.steps().stream().flatMap(StepWatcher::subStepsOf);
 	}
 
 	private static Stream<SubStep> subStepsOf(Step step)
@@ -112,6 +118,20 @@ public class StepWatcher
 			.noneMatch(player -> distance(npc, player) < distance(npc, client.getLocalPlayer())))
 		{
 			forThePlayer.add(npc);
+			remembered.learn(SECOND_EMOTE_DONE, 0, Remembered.Life.FOR_A_STEP);
+		}
+	}
+
+	/** Uri comes at the first of two emotes and waits for the second, which counts only while he is there. */
+	@Subscribe
+	public void onAnimationChanged(AnimationChanged event)
+	{
+		boolean isAskedFor = event.getActor() == client.getLocalPlayer() && subStepsNow()
+			.map(SubStep::getTarget)
+			.anyMatch(target -> target != null && target.getAnimations() != null && target.getAnimations().contains(event.getActor().getAnimation()));
+		if (isAskedFor && seenNow().contains(URI.toLowerCase()))
+		{
+			remembered.learn(SECOND_EMOTE_DONE, 1, Remembered.Life.FOR_A_STEP);
 		}
 	}
 

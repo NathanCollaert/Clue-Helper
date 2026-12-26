@@ -119,7 +119,15 @@ public class BoxCase
 			line("17 A key: the kill", "Kill a [Guard dog]", "Take the [Key]"),
 			line("17 A key: on the ground", "Take the [Key]", "Open the [Drawers]"),
 			line("17 What the key opens", "Open the [Drawers]", "Search the [Drawers]"),
-			line("17 The pyre ship", "Build the [Pyre site]", "Kill the [Ferocious barbarian spirit]"));
+			line("17 The pyre ship", "Build the [Pyre site]", "Kill the [Ferocious barbarian spirit]"),
+			list("18 Slots to empty", Guide.Line.TAKE_OFF, "Put on:", picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.RUNE_PLATELEGS, null)),
+			list("18 Every slot to empty", Guide.Line.TAKE_OFF, "Perform [Headbang]", picture(ItemID.RUNE_FULL_HELM, null),
+				picture(ItemID.TZHAAR_CAPE_FIRE, null), picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.ABYSSAL_WHIP, null),
+				picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.RUNE_PLATELEGS, null), picture(ItemID.HUNDRED_GAUNTLETS_LEVEL_10, null),
+				picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.RING_OF_WEALTH, null)),
+			line("18 The first of two emotes", "Perform [Jump for Joy]", "Perform [Blow Kiss]"),
+			line("18 An emote: its last act", "Talk to [Uri]", null),
+			line("18 The bullroarer", "Swing the [Bullroarer]", "Talk to [Uri]"));
 	}
 
 	private static List<BoxCase> worst()
