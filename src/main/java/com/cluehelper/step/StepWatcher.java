@@ -19,6 +19,8 @@ import net.runelite.client.util.Text;
 @Singleton
 public class StepWatcher
 {
+	private static final String LIGHT_ENOUGH_TO_DIVE = "light enough to dive";
+	private static final int TOO_HEAVY_TO_DIVE = 28;
 	private static final String ANSWER_ASKED = "answer asked";
 	private static final String ITEM_ON_THE_GROUND = "item on the ground";
 	private static final String LAST_THING_THERE = "last thing there";
@@ -84,6 +86,10 @@ public class StepWatcher
 		if (client.getVarcIntValue(VarClientID.MESLAYERMODE) == NUMBER_ASKED)
 		{
 			seen.add(ANSWER_ASKED);
+		}
+		if (client.getWeight() < TOO_HEAVY_TO_DIVE)
+		{
+			seen.add(LIGHT_ENOUGH_TO_DIVE);
 		}
 		List<Target> targets = subSteps.stream().map(SubStep::getTarget).filter(Objects::nonNull).collect(Collectors.toList());
 		if (targets.stream().anyMatch(target -> sceneFinder.itemOf(target).isPresent()))

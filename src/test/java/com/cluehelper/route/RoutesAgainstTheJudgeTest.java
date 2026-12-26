@@ -135,13 +135,14 @@ public class RoutesAgainstTheJudgeTest
 		List<JudgeComparison.Compared> compared = inParallel(steps, threads, () ->
 		{
 			JudgeComparison comparison = new JudgeComparison();
-			return step -> casesByStep.get(step).stream()
+			return step -> casesByStep.getOrDefault(step, List.of()).stream()
 				.flatMap(aCase -> comparison.compared(aCase, withTheBankByCase.get(aCase.key())).stream())
 				.collect(Collectors.toList());
 		});
 		String howItWasAsked = String.format("%,d accounts, %,d steps and %,d starts: %,d cases, asked in %.1f minutes with %d threads.", MadeUpAccount.all().size(), steps.size(),
 			STARTS.size(), compared.size() / 2, (System.nanoTime() - before) / 1e9 / 60, threads);
 		System.out.println(howItWasAsked);
+		System.out.println("Not compared, as the judge's routes hold none for them: " + steps.stream().filter(step -> !casesByStep.containsKey(step)).collect(Collectors.toList()));
 		List<ReadDifference> read = ReadDifference.all();
 		List<ReadDifference> rowsNoCaseNeeds = !isEveryStep ? List.of() : read.stream()
 			.filter(row -> compared.stream().noneMatch(row::covers))

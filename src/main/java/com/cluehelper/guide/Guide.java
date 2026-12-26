@@ -308,7 +308,7 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
 			{
-				actsOf(move, player).forEach(act -> entries.add(entryOf(act)));
+				actsOf(move, player).forEach(act -> entries.addAll(entriesOf(act, route, player)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
 			{
@@ -316,6 +316,20 @@ public class Guide
 			}
 		}
 		return entries;
+	}
+
+	/** An act that waits for items to be gone lists those that are held, but for what the stop at the bank takes. */
+	private List<Entry> entriesOf(SubStep act, Route route, PlayerState player)
+	{
+		if (act.itemsToBeRidOf().findAny().isEmpty())
+		{
+			return List.of(entryOf(act));
+		}
+		Set<Integer> atTheBank = route.getStop() == null ? Set.of() : route.getStop().getDeposits().keySet();
+		return listed(Line.DEPOSIT, act.getTarget(), null, act.itemsToBeRidOf()
+			.filter(item -> had(item, player) > 0 && !atTheBank.contains(item))
+			.map(Picture::of)
+			.collect(Collectors.toList()));
 	}
 
 	private static List<SubStep> actsOf(Transport move, PlayerState player)

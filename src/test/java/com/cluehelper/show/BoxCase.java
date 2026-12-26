@@ -132,7 +132,11 @@ public class BoxCase
 			list("19 STASH: worn gear to take off", Guide.Line.TAKE_OFF, "Put in the [STASH unit]:", picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.DIAMOND_RING, null)),
 			new BoxCase("19 STASH items to put back after the casket", new Guide.Shown(new Guide.Entry(subStep("Put in the [STASH unit]:"),
 				List.of(picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.DIAMOND_RING, null)), null),
-				null, List.of(), null, null, null, null, List.of())));
+				null, List.of(), null, null, null, null, List.of())),
+			line("21 A way in: the weight", "Weigh less than 28 kg", "Murphy: [Diving]"),
+			line("21 A way in: a door", "Tomb Door: [Pick-lock]", "Speartrap: [Pass]"),
+			list("21 A way in: what is not let in", Guide.Line.DEPOSIT, "Ship: [Entrana]", picture(ItemID.DRAGON_SCIMITAR, null), picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.DRAGON_BOOTS, null)),
+			inWords("21 Only by the player's own boat", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.SAILING, 81), fact("sailed to the island"))));
 	}
 
 	private static List<BoxCase> worst()

@@ -28,6 +28,8 @@ import net.runelite.client.eventbus.*;
 @Singleton
 public class Routes
 {
+	/** What a way in asks where some things cannot be brought: true for a player who can leave them at a bank first. */
+	private static final String LEFT_AT_A_BANK = "left at a bank";
 	private static final int SEARCHES_AGAIN = 3;
 	private static final int INVENTORY_SLOTS = 28;
 	/** A player further than this from where the last search was asked did not walk there. */
@@ -224,10 +226,10 @@ public class Routes
 	private Answer whatWasFoundForThePlayerNow()
 	{
 		Condition lackedByTheStep = lackedOf(judged.getStepNeeds());
-		boolean leadsToAStepThatCannotBeDone = found.getRoute() != null && lackedByTheStep != null;
+		boolean cannotBeDone = lackedByTheStep != null && (found.getRoute() != null || found.getWhyNone() == NoRoute.NO_WAY_IN_THE_DATA);
 		Condition lackedByTheWay = found.getWhyNone() == NoRoute.NOTHING_REACHES ? lackedOf(whatTheWayAsks(found.getRows())) : found.getLackedByTheWay();
-		return new Answer(leadsToAStepThatCannotBeDone ? null : found.getRoute(),
-			leadsToAStepThatCannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
+		return new Answer(cannotBeDone ? null : found.getRoute(),
+			cannotBeDone ? NoRoute.STEP_CANNOT_BE_DONE : found.getWhyNone(), found.getRows(), lackedByTheWay, lackedByTheStep);
 	}
 
 	/** Null where the player owns or has done all of it. */
@@ -315,7 +317,9 @@ public class Routes
 		}
 		List<Bank> banks = transports.openBanks(player);
 		Map<Remembered.Storage, Remembered.Seen> storages = evaluator.storagesToTakeFrom(player);
-		PlayerState afterTheBank = evaluator.outsideTheWilderness(player.carryingAll(storages.values()));
+		Set<String> seenThen = new HashSet<>(player.getSeenNow());
+		seenThen.add(LEFT_AT_A_BANK);
+		PlayerState afterTheBank = evaluator.outsideTheWilderness(player.carryingAll(storages.values())).toBuilder().seenNow(seenThen).build();
 		CanUse then = canUse(afterTheBank, settings);
 		// A row was judged with what is carried taken as worn, so what it lacks is looked for the same way.
 		PlayerState wearing = player.withCarriedWorn();
@@ -378,7 +382,7 @@ public class Routes
 		return new CanUse(teleportsOnThePlayersBook, transports.toPutOn(player), transports.openRows(player, usable), toAPart);
 	}
 
-	/** For each teleport, ride and crossing only the bank opens: the items to take out for it, each with the need it is for. */
+	/** For each teleport, ride and crossing only the bank opens: the items to take out for it, each with the need it is for. None for one that something has to be left for. */
 	private Map<Transport, Map<Integer, Condition.Has>> toTake(CanUse now, CanUse then, PlayerState wearing, PlayerState wearingAfterTheBank,
 		Collection<Remembered.Seen> storages)
 	{
@@ -387,14 +391,7 @@ public class Routes
 		Stream.concat(
 				then.getTeleports().stream().map(Transports.Usable::getTransport).filter(teleport -> !teleportsNow.contains(teleport)),
 				then.getRows().openButNotIn(now.getRows()).stream())
-			.forEach(row ->
-			{
-				Map<Integer, Condition.Has> items = evaluator.toTake(row.getNeeds(), wearing, wearingAfterTheBank, storages);
-				if (!items.isEmpty())
-				{
-					toTake.put(row, items);
-				}
-			});
+			.forEach(row -> toTake.put(row, evaluator.toTake(row.getNeeds(), wearing, wearingAfterTheBank, storages)));
 		return toTake;
 	}
 
@@ -467,6 +464,15 @@ public class Routes
 		(leadsInside ? question.getRisk() : Risk.NONE)
 			.toMove(route.rowsAfterTheStop(), withdrawals, question.getSupplies().getStorages().values())
 			.forEach((item, amount) -> (amount > 0 ? toTake : toDeposit).put(item, Math.abs(amount)));
+		PlayerState player = question.getSupplies().getPlayer();
+		route.rowsAfterTheStop().stream().flatMap(Transport::notLetIn).forEach(item ->
+		{
+			int held = player.getCarried().getOrDefault(item, 0) + player.getWorn().getOrDefault(item, 0);
+			if (held > 0)
+			{
+				toDeposit.put(item, held);
+			}
+		});
 		return route.getStop().withWithdrawals(question.getSupplies().withdrawalsOf(toTake)).withDeposits(toDeposit);
 	}
 

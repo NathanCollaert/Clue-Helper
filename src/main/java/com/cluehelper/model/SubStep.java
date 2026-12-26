@@ -1,5 +1,7 @@
 package com.cluehelper.model;
 
+import java.util.*;
+import java.util.stream.Stream;
 import lombok.Value;
 
 /** The smallest thing the guide shows and ticks off: one act of a step's program, or one thing to do on a route. */
@@ -13,4 +15,11 @@ public class SubStep
 	Condition doneWhen;
 	/** Where it does not hold, the sub-step is skipped. Null for one that is always asked. */
 	Condition onlyWhen;
+
+	/** Those whose being gone is what the act waits for. */
+	public Stream<Integer> itemsToBeRidOf()
+	{
+		return Stream.ofNullable(doneWhen).map(Condition::getNone).filter(Objects::nonNull).flatMap(List::stream)
+			.map(Condition::getHas).filter(Objects::nonNull).flatMap(gone -> gone.getItems().stream());
+	}
 }

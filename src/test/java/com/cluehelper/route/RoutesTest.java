@@ -4,11 +4,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.ClueHelperConfig.AvoidWilderness;
 import com.cluehelper.ClueHelperConfig.SaveConsumables;
 import com.cluehelper.MadeUpAccount;
+import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
@@ -43,6 +45,7 @@ import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
 /**
@@ -627,6 +630,23 @@ public class RoutesTest
 		assertEquals(new Route.BankStop(0, bank, new WorldPoint(100, 100, 0), List.of(new Route.Withdrawal(A_BANKED_ITEM, 1, Remembered.Storage.BANK)),
 			Map.of(ItemID.ABYSSAL_WHIP, 1)), stop);
 		assertEquals("a tick to open the bank and one for each item", 2 + 2 + 2, stop.halfTicks());
+	}
+
+	@Test
+	public void whatAPlaceLetsNobodyBringIsLeftAtTheBankBeforeTheMoveThere() throws InterruptedException
+	{
+		Transport balloon = new BakedFile(RuneLiteAPI.GSON).load("transports", Transport.class).stream()
+			.filter(ride -> ride.getName().equals("Hot air balloon") && "Entrana".equals(ride.getDestination()))
+			.findFirst()
+			.orElseThrow();
+		PlayerState withAScimitar = MadeUpAccount.named("maxed").playerState().toBuilder().carried(Map.of(ItemID.DRAGON_SCIMITAR, 1, ItemID.LOGS, 1)).worn(NOTHING).build();
+
+		Routes.Question asked = judgingRoutes(UsableTransportsTest.loadedTransports()).questionOf(List.of(balloon.getLanding()), null, withAScimitar);
+		Transport fromTheFirstRoom = new Transport(balloon.getName(), null, null, null, FloodWithRowsTest.tile(108), null, null, null, 0, 0, 1, null, null, 0, balloon.getProgram(), null);
+		Route route = routeFrom(100, List.of(), List.of(), List.of(), List.of(fromTheFirstRoom), List.of(bankAt("Bank", 100)), Map.of(fromTheFirstRoom, Map.of()), withAScimitar.getCarried(), NOTHING);
+
+		assertTrue(asked.getAfterTheBank().getToTake().containsKey(balloon));
+		assertEquals(Map.of(ItemID.DRAGON_SCIMITAR, 1), route.getStop().getDeposits());
 	}
 
 	@Test

@@ -46,9 +46,15 @@ public class Target
 	List<Integer> animations;
 	/**
 	 * What is picked in what the click opens, a submenu's line, a list's line or a map's button: null where the click
-	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing.
+	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing. Answers given one after
+	 * another stand in their order with " | " between them.
 	 */
 	String choice;
+
+	public Stream<String> picks()
+	{
+		return choice == null ? Stream.empty() : Stream.of(choice.split(" \\| "));
+	}
 
 	/** The options that do the act or lead to it, the nearest to it first: the pick itself may stand in the thing's own menu. */
 	public List<String> wordsOnTheThing()

@@ -1,6 +1,7 @@
 package com.cluehelper.model;
 
 import java.util.*;
+import java.util.stream.Stream;
 import lombok.Value;
 
 /** A teleport or a ride: one way of moving that is not walking. */
@@ -42,6 +43,12 @@ public class Transport
 	List<SubStep> program;
 	/** What is clicked for it. Null where that is not known, or is no one thing. */
 	Target target;
+
+	/** The items an act of it waits to be gone, as the place it leads to lets nobody bring them. */
+	public Stream<Integer> notLetIn()
+	{
+		return Stream.ofNullable(program).flatMap(List::stream).flatMap(SubStep::itemsToBeRidOf);
+	}
 
 	/** Whether another row leads from the same place to the same landing: another blade for one web, another fare for one boat. */
 	public boolean isTheSameWayAs(Transport other)

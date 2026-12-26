@@ -68,7 +68,7 @@ public class MoveClicks
 		}
 		Target target = move.getTarget();
 		boolean isOnTheThing = isOnTheThing(target, click.getMenuEntry());
-		boolean isLast = target.getChoice() == null ? isOnTheThing : Target.isTheSame(click.getMenuOption(), target.getChoice());
+		boolean isLast = target.getChoice() == null ? isOnTheThing : target.picks().anyMatch(pick -> Target.isTheSame(click.getMenuOption(), pick));
 		if (isOnTheThing || isLast)
 		{
 			routes.hold(move.getTicksBefore() + move.getTicks() + TICKS_TO_SPARE);

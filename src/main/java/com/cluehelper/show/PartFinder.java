@@ -110,8 +110,8 @@ public class PartFinder
 
 	private static boolean isALine(Widget widget, Target target)
 	{
-		return target != null && Stream.of(target.getChoice(), target.getMinigame(), target.getTrack())
-			.anyMatch(words -> words != null && Target.isTheSame(widget.getText(), words));
+		return target != null && Stream.concat(target.picks(), Stream.of(target.getMinigame(), target.getTrack()).filter(Objects::nonNull))
+			.anyMatch(words -> Target.isTheSame(widget.getText(), words));
 	}
 
 	private Stream<Widget> itemsAt(Guide.Where where, List<Integer> items)
@@ -134,7 +134,7 @@ public class PartFinder
 
 	private Stream<Widget> nextClickOf(Target target)
 	{
-		Optional<Widget> line = Optional.ofNullable(target.getChoice()).flatMap(this::line);
+		Optional<Widget> line = target.picks().map(this::line).flatMap(Optional::stream).findFirst();
 		if (line.isPresent())
 		{
 			return line.stream();
