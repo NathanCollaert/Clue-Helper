@@ -16,6 +16,7 @@ import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
+import com.cluehelper.show.MarksInJson;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -42,7 +43,7 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * Writes what the guide was given and what it held at each tick into the recordings repository, a file a clue step.
+ * Writes what the guide was given, what it held and what was marked at each tick into the recordings repository, a file a clue step.
  * It has to come from the plugin's own injector, whose guide it records.
  */
 @Singleton
@@ -77,6 +78,9 @@ public class Recorder
 
 	@Inject
 	private Guide guide;
+
+	@Inject
+	private MarksInJson marks;
 
 	private BooleanSupplier isACasePicked;
 
@@ -155,7 +159,8 @@ public class Recorder
 	private void recordTick(Step step, PlayerState player, Routes.Answer answer, boolean canAFileBegin)
 	{
 		String key = step == null ? null : step.getKey();
-		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer, Recording.shownInJson(guide.getShown()));
+		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer,
+			Recording.shownInJson(guide.getShown()), marks.now());
 		if (file != null)
 		{
 			write(tick);

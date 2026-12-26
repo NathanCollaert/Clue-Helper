@@ -4,10 +4,10 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.model.Condition;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.route.Routes;
+import com.cluehelper.show.MarksInJson;
 import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -36,6 +36,7 @@ final class Recording
 	private static final String PLAYER = "player";
 	private static final String ANSWER = "answer";
 	private static final String SHOWN = "shown";
+	private static final String MARKED = "marked";
 	private static final String WALK = "walk";
 	private static final String VARPS = "varps";
 	private static final String VARBITS = "varbits";
@@ -61,6 +62,8 @@ final class Recording
 		Routes.Answer answer;
 		/** What the guide held, by shownInJson. Null for no box. */
 		JsonElement shown;
+		/** What was marked then, by MarksInJson. Null for nothing. A replay has no scene to find marks in. */
+		JsonElement marked;
 	}
 
 	/** Writes the lines of one file, from its first on. For the client thread, which a player's varbits are asked on. */
@@ -86,6 +89,10 @@ final class Recording
 			if (tick.getShown() != null)
 			{
 				line.add(SHOWN, tick.getShown());
+			}
+			if (tick.getMarked() != null)
+			{
+				line.add(MARKED, tick.getMarked());
 			}
 			playerBefore = player;
 			answerBefore = tick.getAnswer();
@@ -128,7 +135,7 @@ final class Recording
 			{
 				answer = GSON.fromJson(read.get(ANSWER), Routes.Answer.class);
 			}
-			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, read.get(SHOWN));
+			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, read.get(SHOWN), read.get(MARKED));
 		}
 
 		private static PlayerState playerFrom(JsonObject written)
@@ -166,8 +173,7 @@ final class Recording
 			return null;
 		}
 		JsonObject written = GSON.toJsonTree(shown).getAsJsonObject();
-		JsonArray walk = written.remove(WALK).getAsJsonArray();
-		written.addProperty(WALK, walk.size() == 0 ? "" : walk.size() + " tiles, " + walk.get(0).getAsString() + " to " + walk.get(walk.size() - 1).getAsString());
+		written.addProperty(WALK, MarksInJson.walkInWords(shown.getWalk()));
 		return written;
 	}
 

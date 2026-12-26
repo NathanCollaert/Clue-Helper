@@ -6,6 +6,7 @@ import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import com.cluehelper.guide.Guide;
+import com.cluehelper.guide.MoveClicks;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Step;
@@ -53,7 +54,7 @@ class RouteLines
 	private static final long NANOS_PER_MILLI = 1_000_000;
 	private static final int NEXT_BEST_SHOWN = 3;
 	private static final long NANOS_PER_MICRO = 1_000;
-	private static final List<Class<?>> LOGGING = List.of(Routes.class, Walks.class);
+	private static final List<Class<?>> LOGGING = List.of(Routes.class, Walks.class, MoveClicks.class);
 	// The plugin listens to the tick at 0 (FactWatcher, beside RuneLite's own plugins), -1 (ClueInHand), -2
 	// (PlayerReader) and -3 (Routes); the mock clue at -0.5.
 	private static final float BEFORE_EVERY_LISTENER_AT_NOUGHT = 0.25f;
@@ -88,6 +89,7 @@ class RouteLines
 			hear(event.getFormattedMessage());
 		}
 	};
+	private Consumer<String> gameLog;
 	private final List<EventBus.Subscriber> bracket = new ArrayList<>();
 	private final AtomicInteger asks = new AtomicInteger();
 	private final AtomicInteger floods = new AtomicInteger();
@@ -124,9 +126,13 @@ class RouteLines
 	private long playerReaderBegan;
 	private Routes.Answer shown;
 
-	/** Listens to what the plugin's route classes write to the debug log, and times the plugin's tick listener. */
-	void listen()
+	/**
+	 * Listens to what the plugin's route classes write to the debug log, and times the plugin's tick listener. Why a route
+	 * was asked for and a move the game refused are lines of the game log.
+	 */
+	void listen(Consumer<String> gameLog)
 	{
+		this.gameLog = gameLog;
 		heard.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
 		heard.start();
 		for (Class<?> logging : LOGGING)
@@ -191,6 +197,10 @@ class RouteLines
 	private void hear(String line)
 	{
 		long now = System.nanoTime();
+		if (line.startsWith("Route asked for: ") || line.startsWith("Refused by the game"))
+		{
+			gameLog.accept("ROUTE\t" + line);
+		}
 		if (line.startsWith("Route asked for: "))
 		{
 			lastWhy = line.substring("Route asked for: ".length());

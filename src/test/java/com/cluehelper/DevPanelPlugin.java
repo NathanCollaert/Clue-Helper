@@ -18,6 +18,7 @@ import com.cluehelper.model.Transport;
 import com.cluehelper.route.Route;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.BoxCase;
+import com.cluehelper.show.MarksInJson;
 import com.cluehelper.show.MenuMarks;
 import com.cluehelper.show.PickedBox;
 import com.cluehelper.show.SceneMarks;
@@ -166,6 +167,7 @@ public class DevPanelPlugin extends Plugin
 	@Inject
 	private Client client;
 
+	private String marksLastLogged = "null";
 	private String sceneLastLogged = "";
 
 	@Inject
@@ -277,7 +279,7 @@ public class DevPanelPlugin extends Plugin
 			routeLines.resetCounts();
 			changedTicksByPart.clear();
 		});
-		routeLines.listen();
+		routeLines.listen(this::appendToTheGameLog);
 		// Off the Swing thread and the client thread, as the plugin will read its own baked files.
 		executor.execute(() ->
 		{
@@ -342,6 +344,7 @@ public class DevPanelPlugin extends Plugin
 		showTheGuide(stepsOfTheClueInHand.stream().findFirst().orElse(null), state);
 		panel.show(RECORDING_LINE, recorder().inWords());
 		markTool.show(panel::show);
+		logTheMarksWhenTheyChange();
 		routeLines.follow(mainPlugin().getInjector(), panel::show, this::appendToTheGameLog);
 		panel.show("Death screen", deathScreenOverlay.follow(mainPlugin().getInjector(), this::appendToTheGameLog));
 		state.ifPresent(known ->
@@ -525,6 +528,16 @@ public class DevPanelPlugin extends Plugin
 			panel.show(example.getName(), evaluator.missing(example.getCondition(), state)
 				.map(missing -> "missing: " + conditionInWords.of(missing))
 				.orElse("holds"));
+		}
+	}
+
+	private void logTheMarksWhenTheyChange()
+	{
+		String marks = String.valueOf(mainPlugin().getInjector().getInstance(MarksInJson.class).now());
+		if (!marks.equals(marksLastLogged))
+		{
+			marksLastLogged = marks;
+			appendToTheGameLog("MARKS\t" + marks);
 		}
 	}
 
