@@ -16,6 +16,7 @@ import lombok.*;
 import net.runelite.api.Client;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
@@ -144,10 +145,30 @@ public class Guide
 	/** The acts of a step that has them, with its gear before them but after an enemy that is there now. */
 	private Stream<Entry> atThePlace(Step step, PlayerState player)
 	{
+		if (step.getKind() == Step.Kind.PUT_BACK)
+		{
+			return putBack(step, player);
+		}
 		List<Entry> acts = entriesOf(step.getProgram()).collect(Collectors.toList());
 		long kills = acts.stream().map(act -> act.getSubStep().getOnlyWhen()).takeWhile(asked -> asked != null && asked.getFact() != null).count();
 		acts.addAll((int) kills, Stream.ofNullable(step.getNeeds()).flatMap(needs -> gearFor(needs, step.getArea(), player)).collect(Collectors.toList()));
 		return acts.stream();
+	}
+
+	/** A STASH unit takes the gear out of the inventory, and what is worn only with the game's setting for it. */
+	private Stream<Entry> putBack(Step step, PlayerState player)
+	{
+		List<Picture> gear = Transports.leavesOf(step.getNeeds())
+			.flatMap(piece -> piece.getHas().getItems().stream().filter(item -> had(item, player) > 0).limit(1))
+			.map(Picture::of)
+			.distinct()
+			.collect(Collectors.toList());
+		boolean isTakenAsWorn = player.varbit(VarbitID.OPTION_HIDEY_HOLES_EQUIPPED) == 1;
+		List<Picture> toTakeOff = gear.stream()
+			.filter(piece -> !isTakenAsWorn && !player.getCarried().containsKey(piece.getItem()))
+			.collect(Collectors.toList());
+		return Stream.concat(listed(Line.TAKE_OFF, null, Where.WORN, toTakeOff).stream(),
+			step.getProgram().stream().map(act -> new Entry(act, gear, null)));
 	}
 
 	/** What to take off and to put on, from the last landing on, so that it can be done on the walk. Where several items do, those carried. */

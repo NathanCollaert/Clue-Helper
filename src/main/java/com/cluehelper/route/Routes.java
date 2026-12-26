@@ -134,10 +134,12 @@ public class Routes
 	@Subscribe(priority = AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ)
 	public void onGameTick(GameTick tick)
 	{
-		Optional<Step> stepNotReadYet = clueInHand.stepNotReadYet();
-		isAhead = stepNotReadYet.isPresent();
-		Optional<Step> step = stepNotReadYet.or(() -> clueInHand.steps().stream().findFirst());
 		Optional<PlayerState> player = playerReader.state();
+		Optional<Step> stepInHand = clueInHand.steps().stream().findFirst();
+		boolean isStillToDo = stepInHand.isPresent() && player.isPresent() && !placesStillToDo(stepInHand.get(), player.get()).isEmpty();
+		Optional<Step> stepNotReadYet = isStillToDo ? Optional.empty() : clueInHand.stepNotReadYet();
+		isAhead = stepNotReadYet.isPresent();
+		Optional<Step> step = stepNotReadYet.or(() -> stepInHand);
 		List<Area> places = step.isEmpty() || player.isEmpty() ? List.of() : placesStillToDo(step.get(), player.get());
 		boolean bankOpen = player.map(PlayerState::isBankOpen).orElse(false);
 		boolean bankClosedThisTick = bankWasOpen && !bankOpen;

@@ -7,7 +7,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Function;
 import java.util.stream.*;
 import javax.inject.*;
-import lombok.Getter;
+import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.InventoryID;
@@ -45,6 +45,9 @@ public class ClueInHand
 	volatile Map<String, Step> stepByKey = Map.of();
 	ClueScroll clue;
 	List<Step> steps = List.of();
+	/** What is left to do once the clue in hand is done: its steps then, until another is read. */
+	@Setter
+	List<Step> afterwards = List.of();
 	/** The keys of the scrolls in the inventory whose item alone tells the step, the one that came last at the end. */
 	final Set<String> scrollsCarried = new LinkedHashSet<>();
 
@@ -102,7 +105,8 @@ public class ClueInHand
 		}
 		clue = clueNow;
 		List<ClueScroll> stillToDo = stillToDo(clueNow);
-		steps = stillToDo.stream().flatMap(this::stepOf).collect(Collectors.toList());
+		steps = clueNow == null ? afterwards : stillToDo.stream().flatMap(this::stepOf).collect(Collectors.toList());
+		afterwards = List.of();
 		stepUnknown = steps.isEmpty() && !stillToDo.isEmpty();
 	}
 

@@ -1,10 +1,13 @@
 package com.cluehelper.guide;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.data.BakedFile;
+import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
@@ -26,6 +29,7 @@ import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Quest;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
@@ -54,9 +58,10 @@ public class GuideTest
 
 	private static final Step DIG = new Step("a dig", null, Step.Kind.COORDINATE, DIG_SPOT, null, null, null, List.of(
 		new SubStep("Walk to the dig spot", null, Condition.builder().place(new Condition.Place(Area.of(DIG_SPOT), null, false)).build(), null),
-		new SubStep("Dig", null, null, null)));
+		new SubStep("Dig", null, null, null)), null);
 
 	private final Guide guide = GuideOutsideTheGame.started();
+	private final Evaluator evaluator = new Evaluator();
 
 	@Test
 	public void aCountWantedIsNeverShownAsLessThanItIsNorACountHadAsMore()
@@ -195,6 +200,48 @@ public class GuideTest
 
 		assertStep("a weapon in hand", "Take off: " + whip + " | then: Put on:", onlyTrousers, dressed);
 		assertStep("it is off", "Put on: " + trousers + " | then: Perform [Clap]", onlyTrousers, bare);
+	}
+
+	@Test
+	public void gearInAFilledStashUnitIsTakenThereAndNotAtABankAndPutBackAfterTheClue()
+	{
+		String unit = "stash unit 28987";
+		Step dance = baked(ItemID.TRAIL_CLUE_MEDIUM_EMOTE001);
+		Step.Part atTheUnit = dance.getParts().get(0);
+		Step putBack = dance.getAfterwards();
+		Map<Integer, Integer> gear = Map.of(ItemID.IRON_2H_SWORD, 1, ItemID.GNOME_ROBETOP_GREEN, 1, ItemID.MITHRIL_PLATELEGS, 1);
+		PlayerState notCarried = started(dance, NOTHING, NOTHING);
+		PlayerState inTheUnit = notCarried.toBuilder().remembered(remembering(unit, 1)).build();
+		PlayerState takenOut = started(dance, gear, NOTHING).toBuilder().remembered(remembering(unit, 0)).build();
+		PlayerState worn = started(dance, NOTHING, gear).toBuilder().remembered(remembering(unit, 0)).build();
+		PlayerState putIn = inTheUnit;
+
+		assertEquals("a unit never searched: the gear comes from the bank", gear.keySet(), takenAtABank(dance, notCarried, gear));
+		assertFalse(evaluator.holds(atTheUnit.getOnlyWhen(), notCarried));
+		assertEquals("a filled unit: nothing comes from the bank", Set.of(), takenAtABank(dance, inTheUnit, gear));
+		assertTrue(evaluator.holds(atTheUnit.getOnlyWhen(), inTheUnit));
+		assertStep("a filled unit", "Search the [STASH unit] | then: Perform [Dance]", dance, inTheUnit);
+		assertStep("the gear is out", "Put on: 1309, 638, 1071 | then: Perform [Dance]", dance, takenOut);
+
+		assertTrue("the clue is done", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), worn));
+		assertStep("the gear is still worn", "Take off: 1309, 638, 1071 | then: Put in the [STASH unit]:", putBack, worn);
+		assertStep("the game takes worn gear too", "Put in the [STASH unit]: 1309, 638, 1071", putBack,
+			worn.toBuilder().varbits(varbit -> varbit == VarbitID.OPTION_HIDEY_HOLES_EQUIPPED ? 1 : 0).build());
+		assertStep("it is off", "Put in the [STASH unit]: 1309, 638, 1071", putBack, takenOut);
+		assertFalse("it is in", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), putIn));
+		assertFalse("a unit never searched may not be built", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), started(dance, gear, NOTHING)));
+		assertFalse("walked off with it", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), takenOut.toBuilder().tile(BY_THE_BANK).build()));
+	}
+
+	private Set<Integer> takenAtABank(Step step, PlayerState player, Map<Integer, Integer> banked)
+	{
+		PlayerState afterTakingAll = player.toBuilder().carried(banked).build().withCarriedWorn();
+		return evaluator.toTake(step.getNeeds(), player, afterTakingAll, List.of(new Remembered.Seen(banked, 0))).keySet();
+	}
+
+	private static Map<String, Remembered.Value> remembering(String fact, int value)
+	{
+		return Map.of(fact, new Remembered.Value(value, Remembered.Life.UNTIL_SEEN_AGAIN, 0));
 	}
 
 	@Test

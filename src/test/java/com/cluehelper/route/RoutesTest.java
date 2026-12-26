@@ -427,7 +427,7 @@ public class RoutesTest
 		Area whereTheKeyIs = FloodWithRowsTest.tile(102);
 		Condition theKeyCarried = Condition.builder().has(new Condition.Has(List.of(A_KEY), null, 1, false, false)).build();
 		Step step = new Step("a locked chest", null, Step.Kind.CRYPTIC, null, FloodWithRowsTest.tile(108), null,
-			List.of(new Step.Part(whereTheKeyIs, theKeyCarried, null, null)), null);
+			List.of(new Step.Part(whereTheKeyIs, theKeyCarried, null, null)), null, null);
 		List<Transport> ways = List.of(crossing("To the key", 101, 102, 3, null), crossing("On to the chest", 102, 108, 4, null),
 			crossing("Straight to the chest", 101, 108, 1, null));
 
@@ -452,7 +452,7 @@ public class RoutesTest
 		Area whereTheyStandWithTheKey = FloodWithRowsTest.tile(102);
 		Area whereTheyStandWithout = FloodWithRowsTest.tile(108);
 		Step step = new Step("a person who stands by a state", null, Step.Kind.CRYPTIC, null, null, null, List.of(
-			new Step.Part(whereTheyStandWithTheKey, null, theKeyCarried, null), new Step.Part(whereTheyStandWithout, null, noKeyCarried, null)), null);
+			new Step.Part(whereTheyStandWithTheKey, null, theKeyCarried, null), new Step.Part(whereTheyStandWithout, null, noKeyCarried, null)), null, null);
 
 		assertEquals(List.of(whereTheyStandWithout), routes.placesStillToDo(step, playerCarrying(NOTHING)));
 		assertEquals(List.of(whereTheyStandWithTheKey), routes.placesStillToDo(step, playerCarrying(Map.of(A_KEY, 1))));

@@ -16,6 +16,7 @@ import com.cluehelper.model.Transport;
 import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
 import com.cluehelper.travel.Flood;
 import com.cluehelper.travel.FloodWithRowsTest;
 import com.cluehelper.travel.OpenRows;
@@ -114,6 +115,20 @@ public class WhyNoRouteTest
 
 		player = player(100).toBuilder().carried(Map.of(ItemID.SPADE, 1)).build();
 		assertNull(answerAtATick(routes).getLackedByTheStep());
+		assertNotNull(routes.getAnswer().getRoute());
+	}
+
+	@Test
+	public void aStepWhoseGearLiesInItsStashUnitHasARouteAndLacksNothing()
+	{
+		stepNeeds = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_MEDIUM_EMOTE001))).findFirst().orElseThrow().getNeeds();
+		Routes routes = routesOver(List.of(), new WorldPoint(101, 100, 0));
+
+		assertEquals("a unit never searched", Routes.NoRoute.STEP_CANNOT_BE_DONE, answerAtATick(routes).getWhyNone());
+
+		player = player(100).toBuilder().remembered(Map.of("stash unit 28987", new Remembered.Value(1, Remembered.Life.UNTIL_SEEN_AGAIN, 0))).build();
+		assertNull("a filled unit", answerAtATick(routes).getLackedByTheStep());
 		assertNotNull(routes.getAnswer().getRoute());
 	}
 
@@ -261,7 +276,7 @@ public class WhyNoRouteTest
 
 	private ClueInHand holdingAStepAt(WorldPoint goal)
 	{
-		Step step = new Step("a step", null, Step.Kind.COORDINATE, goal, null, stepNeeds, null, null);
+		Step step = new Step("a step", null, Step.Kind.COORDINATE, goal, null, stepNeeds, null, null, null);
 		return new ClueInHand()
 		{
 			@Override

@@ -13,6 +13,7 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
+import net.runelite.client.util.Text;
 
 /** Watches the game for what only the step in hand asks: a question to answer, a box to solve, an enemy that comes. */
 @Singleton
@@ -27,6 +28,13 @@ public class StepWatcher
 	private static final int PUZZLE_PIECES = 24;
 	private static final String URI = "Uri";
 	private static final String SECOND_EMOTE_DONE = "second emote done";
+	private static final String SEARCH = "Search";
+	private static final String STASH_UNIT = "stash unit ";
+	private static final String PUT_IN = "You deposit your items into the STASH unit.";
+	private static final Set<String> SAID_OF_AN_EMPTY_UNIT = Set.of("You withdraw your items from the STASH unit.",
+		"You need all of the required items in order to store them here.");
+	/** The game's own list of the units, by their object. */
+	private static final int STASH_UNITS = 1368;
 
 	@Inject
 	Client client;
@@ -45,6 +53,9 @@ public class StepWatcher
 
 	/** Those that came for this player and not for another one near. */
 	final Set<NPC> forThePlayer = Collections.newSetFromMap(new WeakHashMap<>());
+
+	/** The object searched last: what a STASH unit says names none. */
+	int searchedLast;
 
 	public void start()
 	{
@@ -119,6 +130,7 @@ public class StepWatcher
 		{
 			forThePlayer.add(npc);
 			remembered.learn(SECOND_EMOTE_DONE, 0, Remembered.Life.FOR_A_STEP);
+			clueInHand.setAfterwards(clueInHand.steps().stream().map(Step::getAfterwards).filter(Objects::nonNull).collect(Collectors.toList()));
 		}
 	}
 
@@ -133,6 +145,31 @@ public class StepWatcher
 		{
 			remembered.learn(SECOND_EMOTE_DONE, 1, Remembered.Life.FOR_A_STEP);
 		}
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		if (event.getMenuOption().equals(SEARCH))
+		{
+			searchedLast = event.getId();
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		String said = Text.removeTags(event.getMessage());
+		boolean isPutIn = said.equals(PUT_IN);
+		if (searchedLast != 0 && (isPutIn || SAID_OF_AN_EMPTY_UNIT.contains(said)))
+		{
+			learnIsFilled(searchedLast, isPutIn ? 1 : 0);
+		}
+	}
+
+	private void learnIsFilled(int unit, int filled)
+	{
+		remembered.learn(STASH_UNIT + unit, filled, Remembered.Life.UNTIL_SEEN_AGAIN);
 	}
 
 	private static int distance(NPC npc, Player player)
@@ -157,6 +194,27 @@ public class StepWatcher
 		if (lights != null && lights.getDynamicChildren().length > 0)
 		{
 			learnIsSolved(Stream.of(lights.getDynamicChildren()).allMatch(light -> light.getItemId() == ItemID.TRAIL_LIGHT_LIT));
+		}
+		Widget listOfUnits = client.getWidget(InterfaceID.HideyHoles.UNIVERSE);
+		if (listOfUnits != null && listOfUnits.getOnVarTransmitListener() != null)
+		{
+			learnFrom(listOfUnits.getOnVarTransmitListener());
+		}
+	}
+
+	/** @param drawnWith the script that draws the list of units, and the three numbers in which the game sent it what is filled */
+	private void learnFrom(Object[] drawnWith)
+	{
+		Map<String, Remembered.Value> known = remembered.values();
+		for (int unit : client.getEnum(STASH_UNITS).getKeys())
+		{
+			client.runScript(ScriptID.WATSON_STASH_UNIT_CHECK, unit, drawnWith[1], drawnWith[2], drawnWith[3]);
+			int filled = client.getIntStack()[1];
+			Remembered.Value before = known.get(STASH_UNIT + unit);
+			if (filled != (before == null ? 0 : before.getValue()))
+			{
+				learnIsFilled(unit, filled);
+			}
 		}
 	}
 

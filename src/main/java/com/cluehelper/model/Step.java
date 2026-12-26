@@ -21,6 +21,8 @@ public class Step
 	List<Part> parts;
 	/** The step's own acts at its place, in order. Null for a step whose acts are not written yet. */
 	List<SubStep> program;
+	/** What is left to do once the step is gone, until another clue is read. Null for nothing. */
+	Step afterwards;
 
 	@Value
 	public static class Part
@@ -36,6 +38,8 @@ public class Step
 
 	public enum Kind
 	{
-		CRYPTIC, ANAGRAM, CIPHER, COORDINATE, EMOTE, MAP, FAIRY_RING, MUSIC, FALO, SKILL_CHALLENGE, HOT_COLD
+		CRYPTIC, ANAGRAM, CIPHER, COORDINATE, EMOTE, MAP, FAIRY_RING, MUSIC, FALO, SKILL_CHALLENGE, HOT_COLD,
+		/** No clue: the gear of the one before goes back into its STASH unit. */
+		PUT_BACK
 	}
 }

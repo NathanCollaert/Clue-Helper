@@ -127,7 +127,12 @@ public class BoxCase
 				picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.RING_OF_WEALTH, null)),
 			line("18 The first of two emotes", "Perform [Jump for Joy]", "Perform [Blow Kiss]"),
 			line("18 An emote: its last act", "Talk to [Uri]", null),
-			line("18 The bullroarer", "Swing the [Bullroarer]", "Talk to [Uri]"));
+			line("18 The bullroarer", "Swing the [Bullroarer]", "Talk to [Uri]"),
+			line("19 A filled STASH unit", "Search the [STASH unit]", "Perform [Salute]"),
+			list("19 STASH: worn gear to take off", Guide.Line.TAKE_OFF, "Put in the [STASH unit]:", picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.DIAMOND_RING, null)),
+			new BoxCase("19 STASH items to put back after the casket", new Guide.Shown(new Guide.Entry(subStep("Put in the [STASH unit]:"),
+				List.of(picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.DIAMOND_RING, null)), null),
+				null, List.of(), null, null, null, null, List.of())));
 	}
 
 	private static List<BoxCase> worst()
