@@ -16,8 +16,8 @@ public class MarkPairsPage
 
 	public static void main(String[] args) throws IOException
 	{
-		String pairs = Stream.of(HighlightMockCase.values())
-			.filter(HighlightMockCase::isARealMark)
+		String pairs = Stream.of(MarkCase.values())
+			.filter(MarkCase::isARealMark)
 			.map(MarkPairsPage::pair)
 			.collect(Collectors.joining());
 		Files.createDirectories(PAGE.getParent());
@@ -26,12 +26,12 @@ public class MarkPairsPage
 		System.out.println(PAGE.toAbsolutePath());
 	}
 
-	private static String pair(HighlightMockCase captured)
+	private static String pair(MarkCase captured)
 	{
 		return "<h2>" + captured + "</h2><section>" + picture(captured, "mock", "The mock") + picture(captured, "real", "The real mark") + "</section>";
 	}
 
-	private static String picture(HighlightMockCase captured, String drawnBy, String caption)
+	private static String picture(MarkCase captured, String drawnBy, String caption)
 	{
 		Path picture = FOLDER.resolve(captured.name() + "-" + drawnBy + ".png");
 		return "<figure>" + (Files.exists(picture) ? "<img src=\"../marks/" + picture.getFileName() + "\" alt=\"\">" : "Not captured yet.")

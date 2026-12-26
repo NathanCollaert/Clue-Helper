@@ -110,6 +110,55 @@ public class GuideTest
 		assertEquals("a tile the route does not have", "front door", crossingShownAt(outside.dx(-1), route).getOption());
 	}
 
+	@Test
+	public void theWalkHeldGoesFromThePlayerToTheNextMoveAndARideIsBehindThemOnceTheyLand()
+	{
+		WorldPoint start = BY_THE_BANK;
+		WorldPoint ring = start.dx(2);
+		WorldPoint otherRing = ring.dx(40);
+		WorldPoint besideTheOtherRing = otherRing.dy(1);
+		Course.Stretch toTheRing = walk(start, start.dx(1), ring);
+		Course.Stretch ride = new Course.Stretch(List.of(ring, otherRing), 8,
+			new Transport("Fairy ring", null, "1", Area.of(ring), Area.of(otherRing), null, null, null, 0, 0, 4, null, null, 0, null, null), List.of());
+		Course.Stretch toTheTeleport = walk(besideTheOtherRing, besideTheOtherRing.dy(1));
+		Course.Stretch toTheSpot = walk(LANDING, DIG_SPOT);
+		Routes.Answer route = route(null, toTheRing, ride, toTheTeleport, TELEPORT, toTheSpot);
+
+		assertWalkAndMove("at the start", toTheRing.getTiles(), ride, start, route);
+		assertWalkAndMove("a tile on", List.of(start.dx(1), ring), ride, start.dx(1), route);
+		assertWalkAndMove("a tile the route does not have", toTheRing.getTiles(), ride, start.dy(1), route);
+		assertWalkAndMove("landed on the ring, the route lags", toTheTeleport.getTiles(), TELEPORT, otherRing, route);
+		assertWalkAndMove("landed beside the ring", toTheTeleport.getTiles(), TELEPORT, besideTheOtherRing, route);
+		assertWalkAndMove("landed by the teleport", toTheSpot.getTiles(), null, LANDING, route);
+		assertWalkAndMove("a teleport comes first", List.of(), TELEPORT, start, route(null, TELEPORT, toTheSpot));
+	}
+
+	@Test
+	public void theWalkHeldEndsAtTheBankAlsoWhereALaterTeleportLandsNearby()
+	{
+		WorldPoint bank = LANDING.dx(3);
+		Course.Stretch toTheBank = walk(LANDED, bank);
+		Routes.Answer route = route(new Route.BankStop(1, new Bank("A bank", null, null, false, BOOTH), bank, List.of(withdrawal(SPADE)), Map.of()),
+			toTheBank, TELEPORT, walk(LANDING, DIG_SPOT));
+
+		Guide.Shown shown = guide.shownFor(DIG, closed(LANDED, THE_NECKLACE), route);
+
+		assertEquals(toTheBank.getTiles(), shown.getWalk());
+		assertEquals(TELEPORT.getMove(), shown.getMove());
+	}
+
+	private void assertWalkAndMove(String tick, List<WorldPoint> walk, Course.Stretch move, WorldPoint tile, Routes.Answer answer)
+	{
+		Guide.Shown shown = guide.shownFor(DIG, closed(tile, BOTH), answer);
+		assertEquals(tick, walk, shown.getWalk());
+		assertEquals(tick, move == null ? null : move.getMove(), shown.getMove());
+	}
+
+	private static Course.Stretch walk(WorldPoint... tiles)
+	{
+		return new Course.Stretch(List.of(tiles), tiles.length, null, List.of());
+	}
+
 	private Target crossingShownAt(WorldPoint tile, Routes.Answer answer)
 	{
 		return guide.shownFor(DIG, closed(tile, BOTH), answer).getCrossing();

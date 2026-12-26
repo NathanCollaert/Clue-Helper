@@ -7,6 +7,7 @@ import com.cluehelper.route.Routes;
 import com.google.gson.ExclusionStrategy;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -35,6 +36,7 @@ final class Recording
 	private static final String PLAYER = "player";
 	private static final String ANSWER = "answer";
 	private static final String SHOWN = "shown";
+	private static final String WALK = "walk";
 	private static final String VARPS = "varps";
 	private static final String VARBITS = "varbits";
 
@@ -57,8 +59,8 @@ final class Recording
 		String step;
 		PlayerState player;
 		Routes.Answer answer;
-		/** Null for no box. */
-		Guide.Shown shown;
+		/** What the guide held, by shownInJson. Null for no box. */
+		JsonElement shown;
 	}
 
 	/** Writes the lines of one file, from its first on. For the client thread, which a player's varbits are asked on. */
@@ -83,7 +85,7 @@ final class Recording
 			}
 			if (tick.getShown() != null)
 			{
-				line.add(SHOWN, GSON.toJsonTree(tick.getShown()));
+				line.add(SHOWN, tick.getShown());
 			}
 			playerBefore = player;
 			answerBefore = tick.getAnswer();
@@ -126,7 +128,7 @@ final class Recording
 			{
 				answer = GSON.fromJson(read.get(ANSWER), Routes.Answer.class);
 			}
-			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, GSON.fromJson(read.get(SHOWN), Guide.Shown.class));
+			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, read.get(SHOWN));
 		}
 
 		private static PlayerState playerFrom(JsonObject written)
@@ -156,9 +158,17 @@ final class Recording
 		}
 	}
 
-	static String inWords(Guide.Shown shown)
+	/** Null for no box. Of the walk only its number of tiles and its two ends, since it is written at every tick. */
+	static JsonElement shownInJson(Guide.Shown shown)
 	{
-		return GSON.toJson(shown);
+		if (shown == null)
+		{
+			return null;
+		}
+		JsonObject written = GSON.toJsonTree(shown).getAsJsonObject();
+		JsonArray walk = written.remove(WALK).getAsJsonArray();
+		written.addProperty(WALK, walk.size() == 0 ? "" : walk.size() + " tiles, " + walk.get(0).getAsString() + " to " + walk.get(walk.size() - 1).getAsString());
+		return written;
 	}
 
 	/** What to change in one object to get another, objects within it the same way. Null for what is gone. */

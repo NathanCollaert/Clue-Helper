@@ -11,7 +11,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
-/** Outlines what is to be clicked in the game's world, and fills its shape where a left click does it. */
+/** Outlines what is to be clicked in the game's world, over the way there, and fills its shape where a left click does it. */
 @Singleton
 public class SceneMarks extends Overlay
 {
@@ -38,6 +38,9 @@ public class SceneMarks extends Overlay
 	@Inject
 	MenuMarks menuMarks;
 
+	@Inject
+	WayMarks wayMarks;
+
 	/** The pixels of the canvas a shape takes, row after row. Kept between frames to make nothing new at each. */
 	final BitSet covered = new BitSet();
 
@@ -56,6 +59,7 @@ public class SceneMarks extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		wayMarks.drawInTheWorld(graphics);
 		targetFinder.getFound().forEach(found -> mark(graphics, found));
 		return null;
 	}

@@ -67,7 +67,6 @@ import javax.swing.border.EmptyBorder;
 import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.MenuEntry;
 import net.runelite.api.ObjectComposition;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
@@ -75,7 +74,6 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.GameStateChanged;
-import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -96,7 +94,6 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.overlay.OverlayManager;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.Text;
 
 @PluginDescriptor(
@@ -184,10 +181,7 @@ public class DevPanelPlugin extends Plugin
 	private PickedBox pickedBox;
 
 	@Inject
-	private HighlightMockSceneOverlay highlightSceneOverlay;
-
-	@Inject
-	private HighlightMockWidgetOverlay highlightWidgetOverlay;
+	private GroundItemMock groundItemMock;
 
 	@Inject
 	private MarkTool markTool;
@@ -235,7 +229,6 @@ public class DevPanelPlugin extends Plugin
 		Remembered.Storage.GROUP_STORAGE, "Group storage", Remembered.Storage.HUNTSMANS_KIT, "Huntsman's kit");
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
-	private volatile HighlightMockCase highlight = HighlightMockCase.NOTHING;
 	private static final Path PANEL_FILE = Path.of("build", "dev-panel.txt");
 	private static final Path CLOSED_ROWS_FILE = Path.of("build", "dev-closed-rows.tsv");
 	private static final Path GAME_LOG = Path.of("build", "dev-game-log.txt");
@@ -263,14 +256,13 @@ public class DevPanelPlugin extends Plugin
 		eventBus.register(pickedBox);
 		recorder().start(pickedBox::isACasePicked);
 		panel.addButton("Record, or stop recording", () -> recorder().turnOnOrOff());
-		panel.addPicker(HIGHLIGHT_PICKER, HighlightMockCase.values(), this::showHighlight);
-		panel.addPicker("Drawn by", MarkTool.DrawnBy.values(), markTool::pick);
-		panel.addButton("Capture every pair", markTool::captureEveryPair);
+		panel.addPicker(HIGHLIGHT_PICKER, MarkCase.values(), markTool::pick);
+		panel.addPicker("Drawn on", MarkTool.DrawnOn.values(), markTool::pick);
+		panel.addButton("Capture every mark", markTool::captureEveryMark);
 		panel.addButton("Time every mark, about 95 seconds", markTool::timeEveryMark);
 		markTool.start(mainPlugin().getInjector().getInstance(TargetFinder.class), mainPlugin().getInjector().getInstance(SceneMarks.class),
 			mainPlugin().getInjector().getInstance(MenuMarks.class));
-		overlayManager.add(highlightSceneOverlay);
-		overlayManager.add(highlightWidgetOverlay);
+		overlayManager.add(groundItemMock);
 		overlayManager.add(clueInHandOverlay);
 		overlayManager.add(walkCostOverlay);
 		overlayManager.add(deathScreenOverlay);
@@ -306,8 +298,7 @@ public class DevPanelPlugin extends Plugin
 		eventBus.unregister(pickedBox);
 		markTool.stop();
 		recorder().stop();
-		overlayManager.remove(highlightSceneOverlay);
-		overlayManager.remove(highlightWidgetOverlay);
+		overlayManager.remove(groundItemMock);
 		overlayManager.remove(clueInHandOverlay);
 		overlayManager.remove(walkCostOverlay);
 		overlayManager.remove(deathScreenOverlay);
@@ -793,25 +784,9 @@ public class DevPanelPlugin extends Plugin
 		panel.show(MOCK_CLUE_LINE, set ? "set" : key.isBlank() ? "not set" : "no step has this key");
 	}
 
-	@Subscribe
-	public void onMenuEntryAdded(MenuEntryAdded event)
-	{
-		MenuEntry entry = event.getMenuEntry();
-		if (highlight == HighlightMockCase.MENU_OPTION && markTool.isTheMockDrawn() && entry.getNpc() != null)
-		{
-			entry.setOption(ColorUtil.prependColorTag(entry.getOption(), HighlightMockSceneOverlay.COLOR));
-		}
-	}
-
 	private static BoxCase[] boxesToPick()
 	{
 		return Stream.concat(Stream.of(WHAT_THE_GUIDE_HOLDS), BoxCase.all().stream()).toArray(BoxCase[]::new);
-	}
-
-	private void showHighlight(HighlightMockCase picked)
-	{
-		highlight = picked;
-		markTool.pick(picked);
 	}
 
 	private void showWhetherMainPluginIsOn()

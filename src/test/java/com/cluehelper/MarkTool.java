@@ -48,8 +48,8 @@ import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 
 /**
- * For looking at the plugin's marks in the game: draws them where a mock would be drawn, puts the two side by side in
- * pictures, times them, and names what the baked rows have clicked here and the scene does not hold.
+ * For looking at the plugin's marks in the game: draws them on whatever is near the player, takes
+ * pictures of them, times them, and names what the baked rows have clicked here and the scene does not hold.
  */
 class MarkTool
 {
@@ -83,33 +83,32 @@ class MarkTool
 	private BakedFile bakedFile;
 
 	@Inject
-	private HighlightMockSceneOverlay mock;
+	private ThingsNearby thingsNearby;
 
 	@Inject
-	private HighlightMockWidgetOverlay mockInAnInterface;
+	private GroundItemMock groundItemMock;
 
 	private final Timings ticks = new Timings();
 	private TargetFinder finder;
 	private TimedOverlay marks;
 	private MenuMarks menuMarks;
-	private volatile HighlightMockCase picked = HighlightMockCase.NOTHING;
-	private volatile DrawnBy drawnBy = DrawnBy.THE_MOCK;
+	private volatile MarkCase picked = MarkCase.NOTHING;
+	private volatile DrawnOn drawnOn = DrawnOn.THE_NEAREST;
 	private volatile List<Transport> rowsWithAThing = List.of();
 	private Marked heldLast = Marked.NOTHING;
 	private final Deque<Runnable> stillToTime = new ArrayDeque<>();
 	private int ticksUntilTheNext;
 
-	/** Who draws the highlight that is picked. */
-	enum DrawnBy
+	/** On what the picked mark is drawn. */
+	enum DrawnOn
 	{
-		THE_MOCK("the mock"),
-		THE_REAL_MARK("the real mark"),
-		THE_REAL_MARK_ON_A_CROWD("the real mark, on the ten nearest"),
-		THE_REAL_MARK_ON_THE_LARGEST("the real mark, on the largest object in view");
+		THE_NEAREST("the nearest"),
+		A_CROWD("the ten nearest"),
+		THE_LARGEST("the largest object in view");
 
 		private final String nameOnPicker;
 
-		DrawnBy(String nameOnPicker)
+		DrawnOn(String nameOnPicker)
 		{
 			this.nameOnPicker = nameOnPicker;
 		}
@@ -144,33 +143,22 @@ class MarkTool
 			.collect(Collectors.toList());
 	}
 
-	void pick(HighlightMockCase picked)
+	void pick(MarkCase picked)
 	{
 		this.picked = picked;
 		showThePick();
 	}
 
-	void pick(DrawnBy drawnBy)
+	void pick(DrawnOn drawnOn)
 	{
-		this.drawnBy = drawnBy;
+		this.drawnOn = drawnOn;
 		showThePick();
 	}
 
 	private void showThePick()
 	{
-		showTheMock(drawnBy == DrawnBy.THE_MOCK ? picked : HighlightMockCase.NOTHING);
+		groundItemMock.show(picked == MarkCase.GROUND_ITEM);
 		clientThread.invoke(this::forgetTheTimes);
-	}
-
-	boolean isTheMockDrawn()
-	{
-		return drawnBy == DrawnBy.THE_MOCK;
-	}
-
-	private void showTheMock(HighlightMockCase shown)
-	{
-		mock.show(shown);
-		mockInAnInterface.show(shown);
 	}
 
 	private void forgetTheTimes()
@@ -185,7 +173,7 @@ class MarkTool
 		marks.takeItsPlaceIn(overlayManager);
 		timeTheNext();
 		ticks.time(() -> finder.onGameTick(tick));
-		if (drawnBy != DrawnBy.THE_MOCK && picked.isARealMark())
+		if (picked.isARealMark())
 		{
 			heldLast = thingsToMark();
 			hold(heldLast);
@@ -194,14 +182,14 @@ class MarkTool
 
 	private Marked thingsToMark()
 	{
-		switch (drawnBy)
+		switch (drawnOn)
 		{
-			case THE_REAL_MARK_ON_THE_LARGEST:
-				return mock.objectsByDistance()
+			case THE_LARGEST:
+				return thingsNearby.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
 					.map(object -> new Marked(List.of(new Found(null, object, List.of(), picked.isFilled())), List.of()))
 					.orElse(Marked.NOTHING);
-			case THE_REAL_MARK_ON_A_CROWD:
+			case A_CROWD:
 				return nearest(picked, THINGS_IN_A_CROWD);
 			default:
 				return nearest(picked, 1);
@@ -219,26 +207,26 @@ class MarkTool
 		clientThread.invoke(() ->
 		{
 			stillToTime.clear();
-			Stream.of(HighlightMockCase.values()).filter(HighlightMockCase::isARealMark).forEach(timed ->
-				Stream.of(DrawnBy.values()).filter(by -> isTimed(timed, by)).forEach(by ->
+			Stream.of(MarkCase.values()).filter(MarkCase::isARealMark).forEach(timed ->
+				Stream.of(DrawnOn.values()).filter(by -> isTimed(timed, by)).forEach(by ->
 				{
 					stillToTime.add(() -> showInstead(timed, by));
 					stillToTime.add(() -> writeTheTimes(timed + ", " + by));
 				}));
-			stillToTime.add(() -> showInstead(HighlightMockCase.NOTHING, DrawnBy.THE_MOCK));
+			stillToTime.add(() -> showInstead(MarkCase.NOTHING, DrawnOn.THE_NEAREST));
 			ticksUntilTheNext = 0;
 		});
 	}
 
-	private static boolean isTimed(HighlightMockCase timed, DrawnBy by)
+	private static boolean isTimed(MarkCase timed, DrawnOn by)
 	{
-		return !timed.isInAnInterface() && timed != HighlightMockCase.MENU_OPTION && by != DrawnBy.THE_MOCK && !(by == DrawnBy.THE_REAL_MARK_ON_THE_LARGEST && timed.isOfAnNpc());
+		return !timed.isInAnInterface() && timed != MarkCase.MENU_OPTION && !(by == DrawnOn.THE_LARGEST && timed.isOfAnNpc());
 	}
 
-	private void showInstead(HighlightMockCase timed, DrawnBy by)
+	private void showInstead(MarkCase timed, DrawnOn by)
 	{
 		picked = timed;
-		drawnBy = by;
+		drawnOn = by;
 		showThePick();
 	}
 
@@ -267,15 +255,15 @@ class MarkTool
 		}
 	}
 
-	private Marked nearest(HighlightMockCase marked, int count)
+	private Marked nearest(MarkCase marked, int count)
 	{
 		if (marked.isInAnInterface())
 		{
-			return new Marked(List.of(), mockInAnInterface.marked(marked).stream()
+			return new Marked(List.of(), thingsNearby.marked(marked).stream()
 				.map(widget -> new Part(widget, widget.getItemId(), null, false, List.of(), false)).collect(Collectors.toList()));
 		}
-		Stream<Found> nearest = marked.isOfAnNpc() ? mock.npcsByDistance().map(npc -> new Found(npc, null, marked == HighlightMockCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
-			: mock.objectsByDistance().map(object -> new Found(null, object, List.of(), marked.isFilled()));
+		Stream<Found> nearest = marked.isOfAnNpc() ? thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, marked == MarkCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
+			: thingsNearby.objectsByDistance().map(object -> new Found(null, object, List.of(), marked.isFilled()));
 		return new Marked(nearest.limit(count).collect(Collectors.toList()), List.of());
 	}
 
@@ -316,9 +304,9 @@ class MarkTool
 			.filter(thing -> !thing.getWords().isEmpty())
 			.map(this::fromWhatTheLeftClickIsKnown)
 			.collect(Collectors.joining(", ")));
-		onThePanel.accept("Pairs captured", Stream.of(HighlightMockCase.values())
+		onThePanel.accept("Marks captured", Stream.of(MarkCase.values())
 			.filter(captured -> pictureOf(captured, REAL).exists())
-			.map(HighlightMockCase::toString)
+			.map(MarkCase::toString)
 			.collect(Collectors.joining(", ")));
 		List<String> notFound = rowsWithAThing.stream()
 			.filter(this::isHere)
@@ -392,45 +380,32 @@ class MarkTool
 		return found.getNpc() == null ? ((GameObject) found.getObject()).getConvexHull() : found.getNpc().getConvexHull();
 	}
 
-	/** The mock and a few frames later the real mark, so the thing under both hardly moved. */
-	void captureEveryPair()
+	/** A picture of each mark the plugin draws. A mock taken earlier stays on the page beside it. */
+	void captureEveryMark()
 	{
-		clientThread.invoke(() -> captureTheNext(Stream.of(HighlightMockCase.values())
-			.filter(captured -> captured.isARealMark() && captured != HighlightMockCase.MENU_OPTION)
+		clientThread.invoke(() -> captureTheNext(Stream.of(MarkCase.values())
+			.filter(captured -> captured.isARealMark() && captured != MarkCase.MENU_OPTION)
 			.collect(Collectors.toCollection(ArrayDeque::new))));
 	}
 
-	private void captureTheNext(Deque<HighlightMockCase> stillToCapture)
+	private void captureTheNext(Deque<MarkCase> stillToCapture)
 	{
-		HighlightMockCase captured = stillToCapture.poll();
+		MarkCase captured = stillToCapture.poll();
 		if (captured == null)
 		{
 			showThePick();
 			return;
 		}
 		Marked nearest = nearest(captured, 1);
-		Optional<Rectangle> place = nearest.place();
-		if (place.isEmpty())
+		if (nearest.place().isEmpty())
 		{
 			captureTheNext(stillToCapture);
 			return;
 		}
-		hold(Marked.NOTHING);
-		showTheMock(captured);
-		afterFrames(FRAMES_UNTIL_IT_SHOWS, withTheMock ->
-		{
-			write(captured, "mock", withTheMock, place.get());
-			clientThread.invokeLater(() -> captureTheRealMark(captured, nearest, stillToCapture));
-		});
-	}
-
-	private void captureTheRealMark(HighlightMockCase captured, Marked nearest, Deque<HighlightMockCase> stillToCapture)
-	{
-		showTheMock(HighlightMockCase.NOTHING);
 		hold(nearest);
-		afterFrames(FRAMES_UNTIL_IT_SHOWS, withTheMark ->
+		afterFrames(FRAMES_UNTIL_IT_SHOWS, frame ->
 		{
-			nearest.place().ifPresent(place -> write(captured, REAL, withTheMark, place));
+			nearest.place().ifPresent(place -> write(captured, REAL, frame, place));
 			clientThread.invokeLater(() -> captureTheNext(stillToCapture));
 		});
 	}
@@ -442,12 +417,12 @@ class MarkTool
 			: ignored -> clientThread.invokeLater(() -> afterFrames(frames - 1, capture)));
 	}
 
-	private static File pictureOf(HighlightMockCase captured, String drawnBy)
+	private static File pictureOf(MarkCase captured, String drawnBy)
 	{
 		return MarkPairsPage.FOLDER.resolve(captured.name() + "-" + drawnBy + ".png").toFile();
 	}
 
-	private void write(HighlightMockCase captured, String drawnBy, Image frame, Rectangle mark)
+	private void write(MarkCase captured, String drawnBy, Image frame, Rectangle mark)
 	{
 		double scale = frame.getWidth(null) / (double) client.getCanvasWidth();
 		int side = (int) (Math.max(mark.width, mark.height) * scale) + 2 * MARGIN;

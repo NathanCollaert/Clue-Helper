@@ -50,6 +50,9 @@ public class ClueHelperPlugin extends Plugin
 	TargetFinder targetFinder;
 
 	@Inject
+	WayMarks wayMarks;
+
+	@Inject
 	MenuMarks menuMarks;
 
 	@Inject
@@ -77,6 +80,7 @@ public class ClueHelperPlugin extends Plugin
 		moveClicks.start();
 		box.start();
 		targetFinder.start();
+		wayMarks.start();
 		menuMarks.start();
 		sceneMarks.start();
 		interfaceMarks.start();
@@ -88,6 +92,7 @@ public class ClueHelperPlugin extends Plugin
 		interfaceMarks.stop();
 		sceneMarks.stop();
 		menuMarks.stop();
+		wayMarks.stop();
 		targetFinder.stop();
 		box.stop();
 		moveClicks.stop();

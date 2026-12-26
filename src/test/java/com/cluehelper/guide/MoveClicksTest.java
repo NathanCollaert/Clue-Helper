@@ -124,7 +124,7 @@ public class MoveClicksTest
 				@Override
 				public Shown getShown()
 				{
-					return new Shown(null, null, List.of(), null, null, null, TELEPORT);
+					return new Shown(null, null, List.of(), null, null, null, TELEPORT, List.of());
 				}
 			});
 			binder.bind(PlayerReader.class).toProvider(() -> new PlayerReader()

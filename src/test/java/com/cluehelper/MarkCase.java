@@ -2,28 +2,24 @@ package com.cluehelper;
 
 import lombok.RequiredArgsConstructor;
 
-/** The highlights that can be looked at in the game, one at a time, each drawn on whatever is near the player. */
+/** The marks that can be looked at in the game, one at a time, each drawn on whatever is near the player. */
 @RequiredArgsConstructor
-enum HighlightMockCase
+enum MarkCase
 {
 	NOTHING("Nothing"),
 	NPC_OUTLINE("NPC: outline alone"),
 	NPC_FILL("NPC: outline and fill"),
 	OBJECT_OUTLINE("Object: outline alone"),
 	OBJECT_FILL("Object: outline and fill"),
-	TILE_WITH_SPADE("Tile with the spade"),
-	AREA("Dashed area"),
-	GROUND_ITEM("Item on the ground"),
-	PATH("Path: ground and minimap"),
+	GROUND_ITEM("Item on the ground, a mock"),
 	INVENTORY_ITEM("Inventory item"),
 	SPELL("Spell"),
 	TAB("Side-panel tab"),
 	MENU_OPTION("Menu option");
 
-
 	private final String nameOnPicker;
 
-	/** The plugin draws one like it, so the two can be compared. */
+	/** Whether the plugin draws it. */
 	boolean isARealMark()
 	{
 		return isOfAnNpc() || this == OBJECT_OUTLINE || this == OBJECT_FILL || isInAnInterface();

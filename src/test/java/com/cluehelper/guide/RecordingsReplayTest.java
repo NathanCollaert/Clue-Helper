@@ -52,8 +52,8 @@ public class RecordingsReplayTest
 		{
 			number++;
 			Recording.Tick tick = recording.next(line);
-			String held = Recording.inWords(tick.getShown());
-			String holds = Recording.inWords(guide.shownFor(stepOf(tick), tick.getPlayer(), tick.getAnswer()));
+			String held = String.valueOf(tick.getShown());
+			String holds = String.valueOf(Recording.shownInJson(guide.shownFor(stepOf(tick), tick.getPlayer(), tick.getAnswer())));
 			if (!holds.equals(held))
 			{
 				return Optional.of(String.format("%n%s, tick %d%n  held when played: %s%n  holds now:        %s", file.getFileName(), number, held, holds));

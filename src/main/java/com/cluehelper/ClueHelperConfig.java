@@ -114,6 +114,17 @@ public interface ClueHelperConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "showThePath",
+		name = "Path",
+		description = "Draws the way to walk as a line on the ground and on the minimap, and dashes round an area to stand in.",
+		section = GUIDANCE
+	)
+	default boolean path()
+	{
+		return true;
+	}
+
 	enum OverlayShown
 	{
 		COMBINED, NONE, SEPARATE, HELPER_ONLY

@@ -86,10 +86,11 @@ tasks.register('boxPictures', JavaExec) {
 	mainClass = 'com.cluehelper.show.BoxPictures'
 }
 
-// Development only: the pairs captured on the development panel, each mock beside the real mark, in build/pages/marks.html.
+// Development only: the marks captured on the development panel, each beside its mock where one was kept, in build/pages/marks.html.
 tasks.register('markPairs', JavaExec) {
 	group = 'verification'
 	description = 'Put the captured marks on a page: gradlew markPairs'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.MarkPairsPage'
 }
+tasks.register('printCp') { doLast { println 'CP=' + sourceSets.test.runtimeClasspath.asPath } }

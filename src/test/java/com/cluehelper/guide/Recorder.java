@@ -155,7 +155,7 @@ public class Recorder
 	private void recordTick(Step step, PlayerState player, Routes.Answer answer, boolean canAFileBegin)
 	{
 		String key = step == null ? null : step.getKey();
-		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer, guide.getShown());
+		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer, Recording.shownInJson(guide.getShown()));
 		if (file != null)
 		{
 			write(tick);

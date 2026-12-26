@@ -2,15 +2,16 @@ package com.cluehelper.show;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.inject.*;
 import lombok.Getter;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.cluescrolls.*;
 import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
-import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.components.*;
 
-/** The box of RuneLite's Clue Scroll plugin, which the plugin may hide. For the client thread. */
+/** The box and the marks in the world of RuneLite's Clue Scroll plugin, which the plugin may hide. For the client thread. */
 @Singleton
 class ClueScrollsBox
 {
@@ -24,18 +25,45 @@ class ClueScrollsBox
 	@Getter
 	ClueScrollOverlay hidden;
 
+	/** Null while they stand where they belong. */
+	ClueScrollWorldOverlay hiddenMarks;
+
 	/** To call at every tick: Clue Scroll puts its box back each time it is turned on. */
 	public void hide()
 	{
+		hidden = takeOut(ClueScrollOverlay.class, hidden);
+	}
+
+	/** To call at every tick, as for the box. */
+	public void hideMarks()
+	{
+		hiddenMarks = takeOut(ClueScrollWorldOverlay.class, hiddenMarks);
+	}
+
+	/** RuneLite adds no overlay twice, and those of a Clue Scroll that is off draw nothing. */
+	public void putBackMarks()
+	{
+		if (hiddenMarks != null)
+		{
+			overlayManager.add(hiddenMarks);
+		}
+		hiddenMarks = null;
+	}
+
+	/** @param before what is given back where there is none to take out: it was taken out already */
+	private <T extends Overlay> T takeOut(Class<T> type, T before)
+	{
+		AtomicReference<T> takenOut = new AtomicReference<>(before);
 		overlayManager.removeIf(overlay ->
 		{
-			boolean isClueScrolls = overlay instanceof ClueScrollOverlay;
-			if (isClueScrolls)
+			boolean isTheOne = type.isInstance(overlay);
+			if (isTheOne)
 			{
-				hidden = (ClueScrollOverlay) overlay;
+				takenOut.set(type.cast(overlay));
 			}
-			return isClueScrolls;
+			return isTheOne;
 		});
+		return takenOut.get();
 	}
 
 	/** A Clue Scroll that is off puts its box back itself once it is turned on. */

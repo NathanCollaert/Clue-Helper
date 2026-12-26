@@ -22,7 +22,7 @@ import net.runelite.client.util.ImageUtil;
 @Singleton
 public class InterfaceMarks extends Overlay
 {
-	private static final Stroke LINE = new BasicStroke(2);
+	static final Stroke LINE = new BasicStroke(2);
 	private static final int HALF_THE_LINE = 1;
 	/** Not that of the key in front: "&lt;col=735a28&gt;4&lt;/col&gt;: Feldip Hills". */
 	private static final Pattern COLOR_OF_THE_WORDS = Pattern.compile("<col=[^>]*>(?!\\w:?</col>)");
@@ -44,6 +44,9 @@ public class InterfaceMarks extends Overlay
 	@Inject
 	MenuMarks menuMarks;
 
+	@Inject
+	WayMarks wayMarks;
+
 	public void start()
 	{
 		setPosition(OverlayPosition.DYNAMIC);
@@ -60,6 +63,7 @@ public class InterfaceMarks extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		wayMarks.drawOnTheMinimap(graphics);
 		targetFinder.getParts().stream()
 			.filter(part -> !part.getWidget().isHidden() && part.getWidget().getItemId() == part.getItem())
 			.forEach(part -> mark(graphics, part));

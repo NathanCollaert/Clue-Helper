@@ -126,9 +126,10 @@ public class Guide
 			.collect(Collectors.toList());
 		int wildernessLevel = routes.wildernessLevelOf(route);
 		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
+		Ahead ahead = aheadOn(route, player);
+		List<WorldPoint> walk = walkUnderWay(ahead, player.getTile());
 		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, List.of(), null,
-			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingAhead(route, player.getTile()),
-			moveAhead(route, player.getTile()));
+			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead), moveIn(ahead), walk);
 	}
 
 	/** Every sub-step of the route the player has not behind them, and then the program's, done or not. */
@@ -153,44 +154,67 @@ public class Guide
 	/** While the bank's screen is open its list comes first, also once all of it is taken and the route has no stop any more. */
 	private List<Entry> onTheRoute(Route route, PlayerState player)
 	{
-		List<Course.Stretch> stretches = route.getStretches();
-		Route.BankStop stop = route.getStop();
-		List<Entry> atTheBank = atTheBank(route, player);
-		boolean isStopAhead = stop != null && !atTheBank.isEmpty();
-		int from = stop == null || isStopAhead ? 0 : stop.getAfterStretches();
-		int to = isStopAhead ? stop.getAfterStretches() : route.stretchesToTheNextPlace();
-		List<Course.Stretch> stillToTake = Route.stillToTake(stretches.subList(from, to), player.getTile());
-		List<Course.Stretch> beyond = stretches.subList(to, stretches.size());
+		Ahead ahead = aheadOn(route, player);
 		Set<Integer> wornByThen = new HashSet<>(player.getWorn().keySet());
-		return Stream.of(isStopAhead ? List.<Entry>of() : atTheBank, moves(stillToTake, route, player, wornByThen),
-				isStopAhead ? atTheBank : List.<Entry>of(), moves(beyond, route, player, wornByThen))
+		return Stream.of(ahead.isStopAhead() ? List.<Entry>of() : ahead.getAtTheBank(), moves(ahead.getToTheNextPlace(), route, player, wornByThen),
+				ahead.isStopAhead() ? ahead.getAtTheBank() : List.<Entry>of(), moves(ahead.getBeyond(), route, player, wornByThen))
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
 	}
 
-	/**
-	 * What to click at the first crossing the player has not behind them on the walk they are on. The route is found
-	 * again from every tile, so a tile it does not have is one just before its first.
-	 */
-	private static Target crossingAhead(Route route, WorldPoint tile)
+	private Ahead aheadOn(Route route, PlayerState player)
 	{
-		List<Course.Stretch> stillToTake = Route.stillToTake(route.getStretches(), tile);
-		if (stillToTake.isEmpty())
+		List<Entry> atTheBank = atTheBank(route, player);
+		List<Course.Stretch> stretches = route.getStretches();
+		Route.BankStop stop = route.getStop();
+		boolean isStopAhead = stop != null && !atTheBank.isEmpty();
+		int from = stop == null || isStopAhead ? 0 : stop.getAfterStretches();
+		int to = isStopAhead ? stop.getAfterStretches() : route.stretchesToTheNextPlace();
+		List<Course.Stretch> stillToTake = Route.stillToTake(stretches.subList(from, to), player.getTile());
+		return new Ahead(atTheBank, isStopAhead, afterTheLastRideTaken(stillToTake, player.getTile()), stretches.subList(to, stretches.size()));
+	}
+
+	/** A ride lands on the tile its row says, or beside it. The route itself is found again a tick after the landing. */
+	private static List<Course.Stretch> afterTheLastRideTaken(List<Course.Stretch> stretches, WorldPoint tile)
+	{
+		int taken = stretches.size();
+		while (taken > 0 && (stretches.get(taken - 1).getMove() == null || stretches.get(taken - 1).getTiles().get(1).distanceTo(tile) > 1))
 		{
-			return null;
+			taken--;
 		}
-		Course.Stretch underWay = stillToTake.get(0);
-		int reached = underWay.getTiles().indexOf(tile);
-		return underWay.getCrossings().stream()
-			.filter(crossing -> underWay.getTiles().indexOf(crossing.getTakenAt()) >= reached)
+		return stretches.subList(taken, stretches.size());
+	}
+
+	/**
+	 * The tiles from the player's on. Empty where a move comes first. The route is found again from every tile, so a tile
+	 * it does not have is one just before its first.
+	 */
+	private static List<WorldPoint> walkUnderWay(Ahead ahead, WorldPoint tile)
+	{
+		if (ahead.getToTheNextPlace().isEmpty() || ahead.getToTheNextPlace().get(0).getMove() != null)
+		{
+			return List.of();
+		}
+		List<WorldPoint> tiles = ahead.getToTheNextPlace().get(0).getTiles();
+		return tiles.subList(Math.max(0, tiles.indexOf(tile)), tiles.size());
+	}
+
+	/** What to click at the first crossing still to come. Null for none. */
+	private static Target crossingOn(List<WorldPoint> walk, Ahead ahead)
+	{
+		return ahead.getToTheNextPlace().stream()
+			.limit(1)
+			.flatMap(underWay -> underWay.getCrossings().stream())
+			.filter(crossing -> walk.contains(crossing.getTakenAt()))
 			.findFirst()
 			.map(crossing -> crossing.getRow().getTarget())
 			.orElse(null);
 	}
 
-	private static Transport moveAhead(Route route, WorldPoint tile)
+	private static Transport moveIn(Ahead ahead)
 	{
-		return Route.stillToTake(route.getStretches(), tile).stream()
+		return Stream.of(ahead.getToTheNextPlace(), ahead.getBeyond())
+			.flatMap(List::stream)
 			.map(Course.Stretch::getMove)
 			.filter(Objects::nonNull)
 			.findFirst()
@@ -344,7 +368,7 @@ public class Guide
 			return null;
 		}
 		return new Shown(hasALine ? entryOf(new SubStep(words.getLine(), null, null, null)) : null, null,
-			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null, null);
+			notes, missing.isEmpty() ? null : Condition.builder().all(missing).build(), null, null, null, List.of());
 	}
 
 	/** What the guide says of its own accord, each with its words in the baked file. */
@@ -367,6 +391,16 @@ public class Guide
 		boolean missingNamed;
 	}
 
+	/** The stretches of a route the player has not behind them, parted at the bank or the first place still to go to. */
+	@Value
+	private static class Ahead
+	{
+		List<Entry> atTheBank;
+		boolean stopAhead;
+		List<Course.Stretch> toTheNextPlace;
+		List<Course.Stretch> beyond;
+	}
+
 	/** What there is to show at a tick. */
 	@Value
 	public static class Shown
@@ -382,6 +416,8 @@ public class Guide
 		Target crossing;
 		/** The next teleport or ride still to take. Null for none. */
 		Transport move;
+		/** The tiles from the player's to the next move, the bank or the place. Empty where there is nowhere to walk. */
+		List<WorldPoint> walk;
 
 		/** On a walk that needs no line there is nothing for the box, and still a door to mark. */
 		public boolean saysNothing()
