@@ -4,6 +4,7 @@ import com.cluehelper.guide.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.*;
+import com.cluehelper.step.StepWatcher;
 import com.cluehelper.travel.*;
 import com.google.inject.Provides;
 import javax.inject.Inject;
@@ -29,6 +30,9 @@ public class ClueHelperPlugin extends Plugin
 
 	@Inject
 	FactWatcher factWatcher;
+
+	@Inject
+	StepWatcher stepWatcher;
 
 	@Inject
 	Transports transports;
@@ -76,6 +80,7 @@ public class ClueHelperPlugin extends Plugin
 	protected void startUp()
 	{
 		factWatcher.start();
+		stepWatcher.start();
 		playerReader.start();
 		transports.load();
 		walks.load();
@@ -107,6 +112,7 @@ public class ClueHelperPlugin extends Plugin
 		routes.stop();
 		clueInHand.stop();
 		playerReader.stop();
+		stepWatcher.stop();
 		factWatcher.stop();
 	}
 }

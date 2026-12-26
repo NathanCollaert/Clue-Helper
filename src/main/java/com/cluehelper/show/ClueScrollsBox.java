@@ -1,8 +1,8 @@
 package com.cluehelper.show;
 
 import java.awt.Color;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.*;
+import java.util.function.*;
 import javax.inject.*;
 import lombok.Getter;
 import net.runelite.client.plugins.PluginManager;
@@ -11,10 +11,14 @@ import net.runelite.client.plugins.cluescrolls.clues.ClueScroll;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.components.*;
 
-/** The box and the marks in the world of RuneLite's Clue Scroll plugin, which the plugin may hide. For the client thread. */
+/** The box and the marks of RuneLite's Clue Scroll plugin, which the plugin may hide. For the client thread. */
 @Singleton
 class ClueScrollsBox
 {
+	static final String IN_THE_WORLD = ClueScrollWorldOverlay.class.getSimpleName();
+	/** RuneLite keeps its class to itself. */
+	static final String IN_THE_MUSIC_TAB = "ClueScrollMusicOverlay";
+
 	@Inject
 	OverlayManager overlayManager;
 
@@ -25,45 +29,42 @@ class ClueScrollsBox
 	@Getter
 	ClueScrollOverlay hidden;
 
-	/** Null while they stand where they belong. */
-	ClueScrollWorldOverlay hiddenMarks;
+	/** By the name of its class. */
+	Map<String, Overlay> hiddenMarks = new HashMap<>();
 
 	/** To call at every tick: Clue Scroll puts its box back each time it is turned on. */
 	public void hide()
 	{
-		hidden = takeOut(ClueScrollOverlay.class, hidden);
+		takeOut(ClueScrollOverlay.class::isInstance, overlay -> hidden = (ClueScrollOverlay) overlay);
 	}
 
-	/** To call at every tick, as for the box. */
-	public void hideMarks()
+	/**
+	 * Hides these and puts back the others. To call at every tick, as for the box. RuneLite adds no overlay twice, and
+	 * those of a Clue Scroll that is off draw nothing.
+	 */
+	public void hideMarks(Set<String> marks)
 	{
-		hiddenMarks = takeOut(ClueScrollWorldOverlay.class, hiddenMarks);
+		hiddenMarks.values().stream().filter(overlay -> !marks.contains(nameOf(overlay))).forEach(overlayManager::add);
+		hiddenMarks.keySet().retainAll(marks);
+		takeOut(overlay -> marks.contains(nameOf(overlay)), overlay -> hiddenMarks.put(nameOf(overlay), overlay));
 	}
 
-	/** RuneLite adds no overlay twice, and those of a Clue Scroll that is off draw nothing. */
-	public void putBackMarks()
+	private void takeOut(Predicate<Overlay> isOne, Consumer<Overlay> keep)
 	{
-		if (hiddenMarks != null)
-		{
-			overlayManager.add(hiddenMarks);
-		}
-		hiddenMarks = null;
-	}
-
-	/** @param before what is given back where there is none to take out: it was taken out already */
-	private <T extends Overlay> T takeOut(Class<T> type, T before)
-	{
-		AtomicReference<T> takenOut = new AtomicReference<>(before);
 		overlayManager.removeIf(overlay ->
 		{
-			boolean isTheOne = type.isInstance(overlay);
-			if (isTheOne)
+			boolean isTakenOut = isOne.test(overlay);
+			if (isTakenOut)
 			{
-				takenOut.set(type.cast(overlay));
+				keep.accept(overlay);
 			}
-			return isTheOne;
+			return isTakenOut;
 		});
-		return takenOut.get();
+	}
+
+	private static String nameOf(Overlay overlay)
+	{
+		return overlay.getClass().getSimpleName();
 	}
 
 	/** A Clue Scroll that is off puts its box back itself once it is turned on. */

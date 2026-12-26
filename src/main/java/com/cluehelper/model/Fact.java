@@ -14,7 +14,7 @@ public class Fact
 	String doOnce;
 	/** The items it belongs to. Empty for a fact of no item. */
 	List<Integer> items;
-	/** An unlock: words of the line of chat or dialogue that tells it. Null for none. */
+	/** Words of the line of chat or dialogue that tells it. Null for none. */
 	String line;
 	/** An unlock: where the trip lands that shows it. Null when any trip with the item shows it. */
 	Area landing;
@@ -53,6 +53,8 @@ public class Fact
 		CHARGE,
 		/** So for good once a line or a trip has shown it. */
 		UNLOCK,
+		/** So once its line was seen, until the clue in hand is another step. */
+		SAID_FOR_THE_STEP,
 		/** Read from a varbit that speaks of it only where the player stands. */
 		PATCH,
 		/** Read from the objects of the player's own house, in the ticks after a way into it. */

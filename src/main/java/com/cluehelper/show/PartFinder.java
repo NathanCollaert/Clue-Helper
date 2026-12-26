@@ -110,7 +110,7 @@ public class PartFinder
 
 	private static boolean isALine(Widget widget, Target target)
 	{
-		return target != null && Stream.of(target.getChoice(), target.getMinigame())
+		return target != null && Stream.of(target.getChoice(), target.getMinigame(), target.getTrack())
 			.anyMatch(words -> words != null && Target.isTheSame(widget.getText(), words));
 	}
 
@@ -146,6 +146,10 @@ public class PartFinder
 		if (target.getMinigame() != null)
 		{
 			return inTheTab(SideTab.CHANNELS, () -> grouping(target.getMinigame()).stream());
+		}
+		if (target.getTrack() != null)
+		{
+			return inTheTab(SideTab.MUSIC, () -> lineIn(InterfaceID.Music.JUKEBOX, target.getTrack()).stream());
 		}
 		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems());
 	}
@@ -289,7 +293,8 @@ public class PartFinder
 		INVENTORY(3, List.of(InterfaceID.Toplevel.STONE3, InterfaceID.ToplevelOsrsStretch.STONE3, InterfaceID.ToplevelPreEoc.STONE3)),
 		WORN(4, List.of(InterfaceID.Toplevel.STONE4, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelPreEoc.STONE4)),
 		MAGIC(6, List.of(InterfaceID.Toplevel.STONE6, InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelPreEoc.STONE6)),
-		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7));
+		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7)),
+		MUSIC(13, List.of(InterfaceID.Toplevel.STONE13, InterfaceID.ToplevelOsrsStretch.STONE13, InterfaceID.ToplevelPreEoc.STONE13));
 
 		final int number;
 		final List<Integer> buttons;

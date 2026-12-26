@@ -391,6 +391,8 @@ public class FactWatcher
 			case PATCH:
 			case HOUSE_PIECE:
 				return Remembered.Life.UNTIL_SEEN_AGAIN;
+			case SAID_FOR_THE_STEP:
+				return Remembered.Life.FOR_A_STEP;
 			default:
 				return Remembered.Life.FOR_GOOD;
 		}

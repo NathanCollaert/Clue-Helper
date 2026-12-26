@@ -80,5 +80,13 @@
 {"name":"house ancient altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29147]},
 {"name":"house lunar altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29148]},
 {"name":"house dark altar","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[29149]},
-{"name":"house exit portal","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[4525,60789]}
+{"name":"house exit portal","kind":"HOUSE_PIECE","doOnce":"Enter your own house by a tablet, the spell, a cape or the portal\u0027s Home or Build mode.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[4525,60789]},
+{"name":"elite question answer this","kind":"SAID_FOR_THE_STEP","items":[],"line":"|Answer this, please.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"elite question for you","kind":"SAID_FOR_THE_STEP","items":[],"line":"|I have a question for you.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"elite question help with this","kind":"SAID_FOR_THE_STEP","items":[],"line":"|Please help me with this!","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"elite question need your help","kind":"SAID_FOR_THE_STEP","items":[],"line":"|I need your help with this!","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"elite question camel noises","kind":"SAID_FOR_THE_STEP","items":[],"line":"|*makes camel noises*","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"challenge scroll completed","kind":"SAID_FOR_THE_STEP","items":[],"line":"You have completed this challenge scroll.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"box solved","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"answer asked","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]}
 ]

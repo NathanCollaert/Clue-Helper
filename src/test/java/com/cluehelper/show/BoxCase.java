@@ -107,7 +107,13 @@ public class BoxCase
 			inWords("13 Lacking, with no name", Routes.NoRoute.NOTHING_REACHES, pastAQuest),
 			inWords("13 Lacking, to do once", Routes.NoRoute.NOTHING_REACHES, fact("spirit tree grown at farming guild")),
 			inWords("13 Lacking a piece of the house", Routes.NoRoute.NOTHING_REACHES, fact("house portal to varrock")),
-			new BoxCase("14 Nothing to show", null));
+			new BoxCase("14 Nothing to show", null),
+			line("15 A challenge: back to the person", "Talk to [Hans] again", "Type the answer: {28}"),
+			line("15 A challenge: the answer", "Type the answer: {28}", null),
+			line("15 An elite challenge: its scroll", "Read the [scroll]", null),
+			line("15 A puzzle box", "Solve the [Puzzle box]", "Talk to [Hans] again"),
+			line("15 A light box", "Solve the [Light box]", "Talk to [Hans] again"),
+			line("15 A track", "Play [Vision]", "Talk to [Cecilia]"));
 	}
 
 	private static List<BoxCase> worst()
@@ -120,6 +126,7 @@ public class BoxCase
 			line("20 The longest line", "Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]", WALK_TO_DIG),
 			line("20 The longest with a key", "Fairy ring: [Myreque hideout under The Hollows] - {D L S}",
 				"Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]"),
+			line("20 The longest name and answer", "Talk to [Donovan the Family Handyman] again", "Type the answer: {13112221}"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
 				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", 3_200, 0)),

@@ -33,6 +33,8 @@ public class Target
 	String spell;
 	/** The minigame to pick in the Grouping list before its teleport button. Null for every other act. */
 	String minigame;
+	/** The track to play in the Music tab, by its name there. Null for every other act. */
+	String track;
 	/**
 	 * What is picked in what the click opens, a submenu's line, a list's line or a map's button: null where the click
 	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing.

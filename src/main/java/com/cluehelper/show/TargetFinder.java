@@ -24,6 +24,10 @@ import net.runelite.client.eventbus.*;
 public class TargetFinder
 {
 	private static final float AFTER_THE_GUIDE = -5;
+	/** By the list whose lines it moves. */
+	private static final Map<Integer, Integer> SCROLLBARS = Map.of(
+		InterfaceID.FairyringsLog.CONTENTS, InterfaceID.FairyringsLog.SCROLLBAR,
+		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLBAR);
 
 	@Inject
 	EventBus eventBus;
@@ -75,15 +79,16 @@ public class TargetFinder
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
 		parts.stream()
-			.filter(part -> part.getWidget().getParentId() == InterfaceID.FairyringsLog.CONTENTS && !before.contains(part))
-			.forEach(code -> scrollTheLogTo(code.getWidget()));
+			.filter(part -> SCROLLBARS.containsKey(part.getWidget().getParentId()) && !before.contains(part))
+			.forEach(line -> scrollTo(line.getWidget()));
 	}
 
-	/** Only when the code comes to be marked, so that the player can scroll on. */
-	private void scrollTheLogTo(Widget code)
+	/** Only when the line comes to be marked, so that the player can scroll on. */
+	private void scrollTo(Widget line)
 	{
-		client.runScript(ScriptID.UPDATE_SCROLLBAR, InterfaceID.FairyringsLog.SCROLLBAR, InterfaceID.FairyringsLog.CONTENTS,
-			code.getRelativeY());
+		int list = line.getParentId();
+		int moved = list == InterfaceID.Music.JUKEBOX ? InterfaceID.Music.SCROLLABLE : list;
+		client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list), moved, line.getRelativeY());
 	}
 
 	private void forget()

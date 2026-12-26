@@ -1,5 +1,6 @@
 package com.cluehelper.player;
 
+import com.cluehelper.step.StepWatcher;
 import java.util.*;
 import java.util.stream.*;
 import javax.inject.*;
@@ -51,6 +52,9 @@ public class PlayerReader
 
 	@Inject
 	FactWatcher factWatcher;
+
+	@Inject
+	StepWatcher stepWatcher;
 
 	PlayerState state;
 	int ticksSinceLogin;
@@ -291,6 +295,7 @@ public class PlayerReader
 	private Set<String> seenNow()
 	{
 		Set<String> seen = new HashSet<>(openInterfaces);
+		seen.addAll(stepWatcher.seenNow());
 		if (client.getFollower() != null)
 		{
 			seen.add(FOLLOWER_OUT);

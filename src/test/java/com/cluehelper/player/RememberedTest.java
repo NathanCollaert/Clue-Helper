@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
@@ -24,6 +25,18 @@ public class RememberedTest
 		{
 			assertTrue("never seen: " + doesNotRead, Remembered.seenFrom(RuneLiteAPI.GSON, doesNotRead).isEmpty());
 		}
+	}
+
+	@Test
+	public void whatWasLearnedForAStepIsGoneAtTheNextOne()
+	{
+		Remembered remembered = new Remembered();
+		remembered.learn("box solved", 1, Remembered.Life.FOR_A_STEP);
+		assertEquals(Set.of("box solved"), remembered.values().keySet());
+
+		remembered.forgetTheStep();
+
+		assertEquals(Set.of(), remembered.values().keySet());
 	}
 
 	@Test

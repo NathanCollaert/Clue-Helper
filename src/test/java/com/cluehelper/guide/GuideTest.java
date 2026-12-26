@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import com.cluehelper.MadeUpAccount;
+import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
 
 /** A dig with a bank on the way, a tick a line: what the box is to show for each player and answer. */
@@ -78,6 +80,22 @@ public class GuideTest
 		assertShown("at the spot", "Dig", DIG, closed(DIG_SPOT, BOTH), ONLY_THE_WALK);
 		assertShown("walked off", "Walk to the dig spot | then: Dig", DIG, closed(LANDED, BOTH), ONLY_THE_WALK);
 		assertShown("the step is gone", "nothing", null, closed(DIG_SPOT, BOTH), NO_CLUE);
+	}
+
+	@Test
+	public void theCursorFollowsAChallengeAndGoesBackToTheTalkWhenItsScrollIsDropped()
+	{
+		Step challenge = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_MEDIUM_ANAGRAM_EXP9))).findFirst().orElseThrow();
+		PlayerState without = closed(DIG_SPOT, NOTHING);
+		PlayerState withTheScroll = closed(DIG_SPOT, Map.of(ItemID.TRAIL_MEDIUM_ANAGRAM_EXP9_CHALLENGE, 1));
+		PlayerState asked = withTheScroll.toBuilder().seenNow(Set.of("answer asked")).build();
+
+		assertShown("nothing said yet", "Talk to [Eohric]", challenge, without, route(null));
+		assertShown("the scroll is given", "Talk to [Eohric] again | then: Type the answer: {36}", challenge, withTheScroll, route(null));
+		assertShown("the answer is asked", "Type the answer: {36}", challenge, asked, route(null));
+		assertShown("the question is closed", "Talk to [Eohric] again | then: Type the answer: {36}", challenge, withTheScroll, route(null));
+		assertShown("the scroll is dropped", "Talk to [Eohric]", challenge, without, route(null));
 	}
 
 	@Test

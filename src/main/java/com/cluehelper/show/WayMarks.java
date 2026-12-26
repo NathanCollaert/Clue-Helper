@@ -89,13 +89,20 @@ public class WayMarks
 		List<Integer> items = area == null ? null : itemsUsedIn(area, shown);
 		dash(items == null && config.path() ? area : null);
 		itemTile = items == null || !config.highlight() ? null : tileToUseItOn(area, shown.getWalk());
-		if (itemTile == null)
+		if (itemTile != null)
 		{
-			clueScrollsBox.putBackMarks();
-			return;
+			item = items.get(0);
 		}
-		item = items.get(0);
-		clueScrollsBox.hideMarks();
+		clueScrollsBox.hideMarks(target == null || !config.highlight() ? Set.of() : marksOfTheSame(target));
+	}
+
+	/** Clue Scroll's marks of what the plugin marks now. */
+	private Set<String> marksOfTheSame(Target target)
+	{
+		boolean isInTheWorld = itemTile != null || target.getNpcs() != null || target.getObjects() != null;
+		return isInTheWorld ? Set.of(ClueScrollsBox.IN_THE_WORLD)
+			: target.getTrack() != null ? Set.of(ClueScrollsBox.IN_THE_MUSIC_TAB)
+			: Set.of();
 	}
 
 	/** On the walk to the area the act is the sub-step after. Null where no item is used there. */
