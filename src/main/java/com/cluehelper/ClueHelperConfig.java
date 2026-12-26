@@ -125,6 +125,18 @@ public interface ClueHelperConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "showTheWithdrawTab",
+		name = "Withdraw tab",
+		description = "At a bank stop, opens a bank tab with only the items to withdraw, and then the tag tab you had open."
+			+ " Needs RuneLite's Bank Tags plugin turned on.",
+		section = GUIDANCE
+	)
+	default boolean withdrawTab()
+	{
+		return true;
+	}
+
 	enum OverlayShown
 	{
 		COMBINED, NONE, SEPARATE, HELPER_ONLY

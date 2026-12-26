@@ -9,6 +9,7 @@ import com.google.inject.Provides;
 import javax.inject.Inject;
 import net.runelite.client.config.*;
 import net.runelite.client.plugins.*;
+import net.runelite.client.plugins.banktags.BankTagsPlugin;
 import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 
 @PluginDescriptor(
@@ -16,6 +17,7 @@ import net.runelite.client.plugins.cluescrolls.ClueScrollPlugin;
 	description = "A click-by-click guide to every clue step, routed from what you own",
 	tags = {"clue", "scroll", "treasure", "trail", "route", "teleport", "guide"}
 )
+@PluginDependency(BankTagsPlugin.class)
 @PluginDependency(ClueScrollPlugin.class)
 public class ClueHelperPlugin extends Plugin
 {
@@ -50,6 +52,9 @@ public class ClueHelperPlugin extends Plugin
 	TargetFinder targetFinder;
 
 	@Inject
+	WithdrawTab withdrawTab;
+
+	@Inject
 	WayMarks wayMarks;
 
 	@Inject
@@ -79,6 +84,7 @@ public class ClueHelperPlugin extends Plugin
 		guide.start();
 		moveClicks.start();
 		box.start();
+		withdrawTab.start();
 		targetFinder.start();
 		wayMarks.start();
 		menuMarks.start();
@@ -94,6 +100,7 @@ public class ClueHelperPlugin extends Plugin
 		menuMarks.stop();
 		wayMarks.stop();
 		targetFinder.stop();
+		withdrawTab.stop();
 		box.stop();
 		moveClicks.stop();
 		guide.stop();

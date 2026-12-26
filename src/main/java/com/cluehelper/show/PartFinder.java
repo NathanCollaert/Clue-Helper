@@ -249,7 +249,7 @@ public class PartFinder
 	}
 
 	/** An interface stays loaded after it closed: then it is hidden. */
-	private Optional<Widget> shown(int component)
+	Optional<Widget> shown(int component)
 	{
 		return Optional.ofNullable(client.getWidget(component)).filter(widget -> !widget.isHidden());
 	}
