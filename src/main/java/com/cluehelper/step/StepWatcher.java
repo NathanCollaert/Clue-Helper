@@ -1,9 +1,9 @@
 package com.cluehelper.step;
 
-import com.cluehelper.player.Remembered;
-import java.util.Set;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
+import com.cluehelper.model.*;
+import com.cluehelper.player.*;
+import java.util.*;
+import java.util.stream.*;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
@@ -14,7 +14,7 @@ import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
 
-/** Watches the game for what only the step in hand asks: a question to answer, a box to solve. */
+/** Watches the game for what only the step in hand asks: a question to answer, a box to solve, an enemy that comes. */
 @Singleton
 public class StepWatcher
 {
@@ -23,6 +23,7 @@ public class StepWatcher
 	/** The chat's input while the game asks a number. */
 	private static final int NUMBER_ASKED = 7;
 	private static final int PUZZLE_PIECES = 24;
+	private static final String URI = "Uri";
 
 	@Inject
 	Client client;
@@ -32,6 +33,12 @@ public class StepWatcher
 
 	@Inject
 	Remembered remembered;
+
+	@Inject
+	ClueInHand clueInHand;
+
+	/** Those that came for this player and not for another one near. */
+	final Set<NPC> forThePlayer = Collections.newSetFromMap(new WeakHashMap<>());
 
 	public void start()
 	{
@@ -43,9 +50,52 @@ public class StepWatcher
 		eventBus.unregister(this);
 	}
 
+	/** Only those the step asks for: with every other one that turns to the player the route would be judged again. */
 	public Set<String> seenNow()
 	{
-		return client.getVarcIntValue(VarClientID.MESLAYERMODE) == NUMBER_ASKED ? Set.of(ANSWER_ASKED) : Set.of();
+		Set<String> asked = clueInHand.steps().stream()
+			.flatMap(step -> Stream.ofNullable(step.getProgram()).flatMap(List::stream))
+			.map(SubStep::getOnlyWhen)
+			.filter(Objects::nonNull)
+			.map(Condition::getFact)
+			.collect(Collectors.toSet());
+		Set<String> seen = client.getTopLevelWorldView().npcs().stream()
+			.filter(npc -> forThePlayer.contains(npc) && !npc.isDead())
+			.map(npc -> String.valueOf(npc.getName()).toLowerCase())
+			.filter(asked::contains)
+			.collect(Collectors.toCollection(HashSet::new));
+		if (client.getVarcIntValue(VarClientID.MESLAYERMODE) == NUMBER_ASKED)
+		{
+			seen.add(ANSWER_ASKED);
+		}
+		return seen;
+	}
+
+	/** An enemy turns at once to the player it came for, and to no other. */
+	@Subscribe
+	public void onInteractingChanged(InteractingChanged event)
+	{
+		if (event.getSource() instanceof NPC && event.getTarget() == client.getLocalPlayer())
+		{
+			forThePlayer.add((NPC) event.getSource());
+		}
+	}
+
+	/** Uri fights nobody, and may not turn to his player: he also came for whoever he appears nearest to. */
+	@Subscribe
+	public void onNpcSpawned(NpcSpawned event)
+	{
+		NPC npc = event.getNpc();
+		if (URI.equals(npc.getName()) && client.getTopLevelWorldView().players().stream()
+			.noneMatch(player -> distance(npc, player) < distance(npc, client.getLocalPlayer())))
+		{
+			forThePlayer.add(npc);
+		}
+	}
+
+	private static int distance(NPC npc, Player player)
+	{
+		return npc.getLocalLocation().distanceTo(player.getLocalLocation());
 	}
 
 	/** The game sends a puzzle box's pieces when it opens and after each move. */

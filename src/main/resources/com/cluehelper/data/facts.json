@@ -88,5 +88,13 @@
 {"name":"elite question camel noises","kind":"SAID_FOR_THE_STEP","items":[],"line":"|*makes camel noises*","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"challenge scroll completed","kind":"SAID_FOR_THE_STEP","items":[],"line":"You have completed this challenge scroll.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"box solved","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
-{"name":"answer asked","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]}
+{"name":"answer asked","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"saradomin wizard","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"zamorak wizard","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"armadylean guard","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"bandosian guard","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"brassican mage","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"ancient wizard","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"double agent","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"uri","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]}
 ]

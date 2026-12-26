@@ -107,22 +107,33 @@ public class TargetFinder
 		}
 	}
 
-	/** Of several alike the one nearest to the player. Empty where none is loaded, and where it does not show now. */
+	/**
+	 * Of several alike the one nearest to the player, and in a fight the one fought. Empty where none is loaded, and
+	 * where it does not show now.
+	 */
 	public Optional<Found> find(Target target)
 	{
-		LocalPoint player = client.getLocalPlayer().getLocalLocation();
+		Player player = client.getLocalPlayer();
 		if (target.getNpcs() != null)
 		{
 			return client.getTopLevelWorldView().npcs().stream()
 				.filter(npc -> target.getNpcs().contains(npc.getId()) && npc.getTransformedComposition() != null)
-				.min(Comparator.comparingInt(npc -> npc.getLocalLocation().distanceTo(player)))
+				.min(inOrderOfTheFight(player))
 				.map(npc -> found(npc, null, target, npc.getTransformedComposition().getActions()));
 		}
 		return target.getObjects() == null ? Optional.empty() : tilesToLookOn(target)
 			.flatMap(TargetFinder::objectsOn)
 			.filter(object -> target.getObjects().contains(object.getId()) && shownNow(object) != null)
-			.min(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player)))
+			.min(Comparator.comparingInt(object -> object.getLocalLocation().distanceTo(player.getLocalLocation())))
 			.map(object -> found(null, object, target, shownNow(object).getActions()));
+	}
+
+	/** First one that is on the player, of several the one the player is on, and then the nearest. */
+	private static Comparator<NPC> inOrderOfTheFight(Player player)
+	{
+		return Comparator.<NPC, Boolean>comparing(npc -> npc.getInteracting() != player)
+			.thenComparing(npc -> player.getInteracting() != npc)
+			.thenComparingInt(npc -> npc.getLocalLocation().distanceTo(player.getLocalLocation()));
 	}
 
 	/** Its own tile, and for a thing with no fixed place every tile of the floor the player is on. */

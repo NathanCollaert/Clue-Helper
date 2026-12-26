@@ -113,7 +113,9 @@ public class BoxCase
 			line("15 An elite challenge: its scroll", "Read the [scroll]", null),
 			line("15 A puzzle box", "Solve the [Puzzle box]", "Talk to [Hans] again"),
 			line("15 A light box", "Solve the [Light box]", "Talk to [Hans] again"),
-			line("15 A track", "Play [Vision]", "Talk to [Cecilia]"));
+			line("15 A track", "Play [Vision]", "Talk to [Cecilia]"),
+			line("16 An enemy", "Kill the [Saradomin wizard]", DIG),
+			line("16 Three enemies, off the spot", "Kill the [Ancient Wizards]", WALK_TO_DIG));
 	}
 
 	private static List<BoxCase> worst()

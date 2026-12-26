@@ -99,6 +99,22 @@ public class GuideTest
 	}
 
 	@Test
+	public void theEnemyADigBringsIsKilledBeforeTheWalkBackAndTheDigAgain()
+	{
+		Step dig = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_HARD_SEXTANT001))).findFirst().orElseThrow();
+		PlayerState atTheSpot = closed(dig.getTile(), BOTH);
+		PlayerState offTheSpot = closed(dig.getTile().dx(20), BOTH);
+		Set<String> theEnemy = Set.of("zamorak wizard");
+
+		assertShown("nobody came", "Dig", dig, atTheSpot, route(null));
+		assertShown("the enemy came", "Kill the [Zamorak wizard] | then: Dig", dig, atTheSpot.toBuilder().seenNow(theEnemy).build(), route(null));
+		assertShown("the fight goes off the spot", "Kill the [Zamorak wizard] | then: Walk to the dig spot", dig,
+			offTheSpot.toBuilder().seenNow(theEnemy).build(), route(null));
+		assertShown("it is dead", "Walk to the dig spot | then: Dig", dig, offTheSpot, route(null));
+	}
+
+	@Test
 	public void theBankIsClickedUntilItIsOpenAndThenWhatIsStillToTake()
 	{
 		Guide.Entry onTheWay = guide.shownFor(DIG, closed(BY_THE_BANK, NOTHING), BY_THE_BANK_FOR_BOTH).getNow();
