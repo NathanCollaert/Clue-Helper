@@ -43,7 +43,7 @@ public class MockClue
 	private volatile boolean takeAwayOnNextTick;
 
 	/** Says whether the Clue Scroll plugin has an entry for the key. An empty key takes the mock away. */
-	boolean set(String key, Set<String> stepKeys)
+	public boolean set(String key, Set<String> stepKeys)
 	{
 		Optional<ClueScroll> entry = everyEntry().stream()
 			.filter(clue -> ClueKeys.keyOf(clue, stepKeys::contains).equals(Optional.of(key)))

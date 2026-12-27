@@ -2,6 +2,7 @@ package com.cluehelper;
 
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Fact;
+import com.cluehelper.model.Tier;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
@@ -116,6 +117,20 @@ public final class TheJudge
 	public boolean hasWithIt(MadeUpAccount account, int item)
 	{
 		return isAvailableWithWhatIsWithIt(judged(account, oneOf(item)));
+	}
+
+	/** The tier the judge's own step for the clue has. */
+	public Tier tierOf(ClueScroll clue)
+	{
+		Object step = call(stepResolver(), "resolve", clue, clueScrollPluginOf(MadeUpAccount.all().get(0)));
+		return Tier.valueOf(call(step, "getTier").toString().toUpperCase());
+	}
+
+	private Object stepResolver()
+	{
+		Object stepIndex = callStatic(STEP + "StepIndex", "read", RuneLiteAPI.GSON);
+		Supplier<Object> theIndex = () -> stepIndex;
+		return make(STEP + "StepResolver", theIndex);
 	}
 
 	/**
@@ -448,16 +463,8 @@ public final class TheJudge
 	{
 		private final Object walkTable = callStatic(ROUTE + "WalkTable", "load", RuneLiteAPI.GSON);
 		private final Object noTeleportAreas = callStatic(ROUTE + "NoTeleportAreas", "load");
-		private final Object stepResolver;
-		private final int noNode;
-
-		private RoutePlanner()
-		{
-			Object stepIndex = callStatic(STEP + "StepIndex", "read", RuneLiteAPI.GSON);
-			Supplier<Object> theIndex = () -> stepIndex;
-			this.stepResolver = make(STEP + "StepResolver", theIndex);
-			this.noNode = (int) staticField(ROUTE + "WalkTable", NO_NODE);
-		}
+		private final Object stepResolver = stepResolver();
+		private final int noNode = (int) staticField(ROUTE + "WalkTable", NO_NODE);
 
 		/** Nothing weighed for what a move uses up, no stop forced before the Wilderness or Entrana. */
 		private Object settingsFor(MadeUpAccount account, boolean allowed)

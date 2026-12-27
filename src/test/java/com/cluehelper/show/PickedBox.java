@@ -1,7 +1,7 @@
 package com.cluehelper.show;
 
+import com.cluehelper.HiddenField;
 import com.cluehelper.guide.Guide;
-import java.lang.reflect.Field;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.eventbus.Subscribe;
 
@@ -27,13 +27,11 @@ public class PickedBox
 	}
 
 	@Subscribe(priority = BETWEEN_THE_GUIDE_AND_THE_BOX)
-	public void onGameTick(GameTick tick) throws ReflectiveOperationException
+	public void onGameTick(GameTick tick)
 	{
 		if (picked != null)
 		{
-			Field shown = Guide.class.getDeclaredField("shown");
-			shown.setAccessible(true);
-			shown.set(guide, picked.getShown());
+			HiddenField.set(guide, "shown", picked.getShown());
 		}
 	}
 }

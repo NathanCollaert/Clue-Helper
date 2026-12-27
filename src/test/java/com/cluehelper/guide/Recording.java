@@ -30,6 +30,8 @@ import net.runelite.http.api.RuneLiteAPI;
 final class Recording
 {
 	static final Path FOLDER = Path.of("..", "Clue-Helper-Recordings", "sessions");
+	/** What is no whole play, beside the recordings and out of the repository. */
+	static final Path BROKEN_OFF = FOLDER.resolveSibling("broken-off");
 	static final String FILE_ENDING = ".jsonl";
 
 	private static final String STEP = "step";

@@ -44,6 +44,8 @@ tasks.named('test') {
 	systemProperty 'listStepsNoWalkReaches', System.getProperty('listStepsNoWalkReaches', 'false')
 	// The judge's routes, written into the recordings repository only when asked for: gradlew test --tests '*RoutesAgainstTheJudgeTest' -DwriteTheJudgesRoutes=true
 	systemProperty 'writeTheJudgesRoutes', System.getProperty('writeTheJudgesRoutes', 'false')
+	// The tiers the data has none for, as the judge has them, written into the tools repository only when asked for: gradlew test --tests '*CampaignTiersTest' -DwriteTheJudgesTiers=true
+	systemProperty 'writeTheJudgesTiers', System.getProperty('writeTheJudgesTiers', 'false')
 	maxHeapSize = '768m'
 }
 
@@ -85,6 +87,14 @@ tasks.register('boxPictures', JavaExec) {
 	description = 'Draw every kind of box: gradlew boxPictures'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.show.BoxPictures'
+}
+
+// Development only: the campaign's panel in each of its states, as pictures in build/campaign-pictures.
+tasks.register('campaignPictures', JavaExec) {
+	group = 'verification'
+	description = 'Draw the campaign panel in each state: gradlew campaignPictures'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.cluehelper.campaign.CampaignPictures'
 }
 
 // Development only: the marks captured on the development panel, each beside its mock where one was kept, in build/pages/marks.html.

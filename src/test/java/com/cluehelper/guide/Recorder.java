@@ -22,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -111,6 +112,49 @@ public class Recorder
 		on = !on;
 	}
 
+	/** Beside the button, for whoever decides by itself when to record. */
+	public void turn(boolean on)
+	{
+		this.on = on;
+	}
+
+	public boolean isACasePicked()
+	{
+		return isACasePicked.getAsBoolean();
+	}
+
+	/** The name of the file that is written now. For the client thread. */
+	public Optional<String> openFile()
+	{
+		return Optional.ofNullable(file).map(OpenFile::name);
+	}
+
+	/** Moves files of no whole play out of the recordings, the open one too, once their last ticks are written. For the client thread. */
+	public void breakOff(Collection<String> names)
+	{
+		if (file != null && names.contains(file.name()))
+		{
+			lastWritten = "broke off " + file.inWords();
+			file = null;
+		}
+		List<String> toMove = List.copyOf(names);
+		executor.execute(() -> toMove.forEach(Recorder::moveOut));
+	}
+
+	/** The name is free again then, so an earlier one of it may be there already. */
+	private static void moveOut(String name)
+	{
+		try
+		{
+			Files.createDirectories(Recording.BROKEN_OFF);
+			Files.move(Recording.FOLDER.resolve(name), Recording.BROKEN_OFF.resolve(System.currentTimeMillis() + "-" + name));
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("The recording " + name + " cannot be moved out", e);
+		}
+	}
+
 	/** For the client thread. */
 	public String inWords()
 	{
@@ -120,7 +164,7 @@ public class Recorder
 		}
 		if (file != null)
 		{
-			return "on, " + file.inWords();
+			return file.inWords();
 		}
 		return (on ? "waits for a clue, with the bank closed; " : "off; ") + lastWritten;
 	}
@@ -299,9 +343,14 @@ public class Recorder
 		private final Recording.Writer writer;
 		private int ticks;
 
+		private String name()
+		{
+			return path.getFileName().toString();
+		}
+
 		private String inWords()
 		{
-			return path.getFileName() + ", " + ticks + " ticks";
+			return name() + ", " + ticks + " ticks";
 		}
 	}
 }

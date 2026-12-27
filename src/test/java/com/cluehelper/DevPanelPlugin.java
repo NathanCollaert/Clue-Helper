@@ -4,6 +4,7 @@ import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
+import com.cluehelper.campaign.CampaignInGame;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.guide.GuideInWords;
@@ -146,6 +147,25 @@ public class DevPanelPlugin extends Plugin
 		"................",
 	};
 
+	private static final String[] CAMPAIGN_ICON_ROWS = {
+		"................",
+		"................",
+		"......#####.....",
+		"....#########...",
+		"...####...####..",
+		"...###.....##...",
+		"..###...........",
+		"..###...........",
+		"..###...........",
+		"..###...........",
+		"...###.....##...",
+		"...####...####..",
+		"....#########...",
+		"......#####.....",
+		"................",
+		"................",
+	};
+
 	private static final Map<Integer, String> VARP_NAMES = Stream.of(VarPlayerID.class.getFields())
 		.filter(field -> field.getType() == int.class)
 		.collect(Collectors.toMap(field -> {
@@ -198,6 +218,9 @@ public class DevPanelPlugin extends Plugin
 	private MockClue mockClue;
 
 	@Inject
+	private CampaignInGame campaign;
+
+	@Inject
 	private ConditionInWords conditionInWords;
 
 	@Inject
@@ -237,6 +260,7 @@ public class DevPanelPlugin extends Plugin
 
 	private DevPanel panel;
 	private NavigationButton navigationButton;
+	private NavigationButton campaignButton;
 
 	@Override
 	protected void startUp()
@@ -244,7 +268,7 @@ public class DevPanelPlugin extends Plugin
 		panel = new DevPanel();
 		navigationButton = NavigationButton.builder()
 			.tooltip("Clue Helper development")
-			.icon(sidebarIcon())
+			.icon(sidebarIcon(SIDEBAR_ICON_ROWS))
 			.priority(LAST_IN_SIDEBAR)
 			.panel(panel)
 			.build();
@@ -254,6 +278,13 @@ public class DevPanelPlugin extends Plugin
 		panel.addPicker(BOX_PICKER, boxesToPick(), picked -> pickedBox.show(picked == WHAT_THE_GUIDE_HOLDS ? null : picked, mainPlugin().getInjector().getInstance(Guide.class)));
 		eventBus.register(pickedBox);
 		recorder().start(pickedBox::isACasePicked);
+		campaignButton = NavigationButton.builder()
+			.tooltip("Clue Helper campaign")
+			.icon(sidebarIcon(CAMPAIGN_ICON_ROWS))
+			.priority(LAST_IN_SIDEBAR)
+			.panel(campaign.start(mainPlugin().getInjector(), () -> clientToolbar.openPanel(campaignButton)))
+			.build();
+		clientToolbar.addNavigation(campaignButton);
 		panel.addButton("Record, or stop recording", () -> recorder().turnOnOrOff());
 		panel.addPicker(HIGHLIGHT_PICKER, MarkCase.values(), markTool::pick);
 		panel.addPicker("Drawn on", MarkTool.DrawnOn.values(), markTool::pick);
@@ -295,6 +326,8 @@ public class DevPanelPlugin extends Plugin
 	{
 		eventBus.unregister(pickedBox);
 		markTool.stop();
+		campaign.stop();
+		clientToolbar.removeNavigation(campaignButton);
 		recorder().stop();
 		overlayManager.remove(clueInHandOverlay);
 		overlayManager.remove(walkCostOverlay);
@@ -845,15 +878,15 @@ public class DevPanelPlugin extends Plugin
 			.orElseThrow(() -> new IllegalStateException("ClueHelperPlugin is not loaded"));
 	}
 
-	private static BufferedImage sidebarIcon()
+	private static BufferedImage sidebarIcon(String[] rows)
 	{
 		BufferedImage icon = new BufferedImage(
-			SIDEBAR_ICON_ROWS[0].length(), SIDEBAR_ICON_ROWS.length, BufferedImage.TYPE_INT_ARGB);
+			rows[0].length(), rows.length, BufferedImage.TYPE_INT_ARGB);
 		for (int y = 0; y < icon.getHeight(); y++)
 		{
 			for (int x = 0; x < icon.getWidth(); x++)
 			{
-				if (SIDEBAR_ICON_ROWS[y].charAt(x) == '#')
+				if (rows[y].charAt(x) == '#')
 				{
 					icon.setRGB(x, y, ColorScheme.BRAND_ORANGE.getRGB());
 				}

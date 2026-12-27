@@ -1,0 +1,210 @@
+package com.cluehelper.campaign;
+
+import com.cluehelper.campaign.CampaignPanel.*;
+import com.cluehelper.model.*;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.lang.reflect.Proxy;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Consumer;
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.text.JTextComponent;
+import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.laf.RuneLiteLAF;
+
+/** Draws the campaign's panel in each of its states outside the game: gradlew campaignPictures. */
+public class CampaignPictures
+{
+	private static final Path FOLDER = Path.of("build", "campaign-pictures");
+	private static final int WIDTH = PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH;
+	private static final int SCALE = 2;
+
+	private static final Row DANCE = new Row("10200",
+		"Dance at the crossroads north of Draynor. Equip an iron chain body, a sapphire ring and a longbow.", "Easy, emote, 10200");
+	private static final Row PANIC_BY_THE_EGG = new Row("Panic by the big egg",
+		"Panic by the big egg where no one dare goes and the ground is burnt. Beware of double agents! Equip a dragon med helm, "
+			+ "a TokTz-Ket-Xil, a brine sabre, rune platebody and an uncharged amulet of glory.", "Master, emote");
+	private static final List<Row> TO_COME = List.of(
+		new Row("23160", "Alone", "Easy, music, 23160"),
+		new Row("23165", "Talk to the Slayer Master in Burthorpe.", "Easy, cryptic, 23165"),
+		new Row("12179", "Al Kharid mine", "Easy, map, 12179"));
+	private static final List<Row> HARD_COORDINATES = List.of(
+		new Row("3526", "2892 3675 0", "Hard, coordinate, 3526"),
+		new Row("2747", "3311 3769 0", "Hard, coordinate, 2747"),
+		new Row("1410 3611 0", "1410 3611 0", "Hard, coordinate"));
+
+	public static void main(String[] args) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			RuneLiteLAF.setup();
+			draw("1-running", running().build());
+			draw("2-just-ended", justEnded(), panel -> type(panel, JTextComponent.class, 0, "The crate beside it was marked"));
+			draw("3-paused", paused());
+			draw("4-real-clues", realClue());
+			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 1, "dig"));
+			draw("6-both-filters", filtered(), panel ->
+			{
+				all(panel, JComboBox.class).get(0).setSelectedItem(Tier.HARD);
+				all(panel, JComboBox.class).get(1).setSelectedItem(Step.Kind.COORDINATE);
+			});
+			draw("7-bank-open", bankOpen());
+			draw("8-special-world", specialWorld());
+			draw("11-kit-to-put-right", kitToPutRight());
+			draw("9-longest-clue-with-flags", running().step(PANIC_BY_THE_EGG)
+				.flags(List.of("The game refused a move: Annakarl Teleport", "Loading... for 9 ticks")).build());
+			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 1, "xyz"));
+		});
+	}
+
+	private static Shown.ShownBuilder running()
+	{
+		return easy(State.RUNNING).now("Play the step").why("Recording: 10200.jsonl, 23 ticks").step(DANCE);
+	}
+
+	private static Shown.ShownBuilder easy(State state)
+	{
+		return Shown.builder().state(state).played(41).playedForReal(2).failed(1).cannotBePlayed(0).putBack(2).left(802).toCome(TO_COME);
+	}
+
+	private static Shown justEnded()
+	{
+		return easy(State.RUNNING).now("Go to the Crafting Guild").why("The next step is set there, with the bank closed.")
+			.step(new Row("3506", "Search for a crate in a building in Hemenster.", "Easy, cryptic: passed, ended by itself")).stepEnded(true).build();
+	}
+
+	private static Shown paused()
+	{
+		return easy(State.PAUSED).now("Paused").why("Your kit is saved: 11 worn, 9 carried.").build();
+	}
+
+	private static Shown realClue()
+	{
+		return easy(State.REAL_CLUES).now("Play the clue you read").why("Recording: 10200-2.jsonl, 8 ticks").step(DANCE).build();
+	}
+
+	private static Shown found()
+	{
+		return running().found(List.of(
+			new Row("19850", "Rotting next to a ditch. Dig next to the fish.", "Hard, cryptic, 19850"),
+			new Row("19848", "Dig where 4 siblings and I all live with our evil overlord.", "Hard, cryptic, 19848: passed"),
+			new Row("25791", "Dig in the lair of red wings, within the temple of the Sun and Moon.", "Hard, cryptic, 25791"),
+			new Row("2790", "My giant guardians below the market streets would be fans of rock and roll, if only they could grab hold of it. Dig near my green bubbles!", "Hard, cryptic, 2790: failed"),
+			new Row("3520", "Yanille anvils, south of the bank. You can dig from inside the building.", "Hard, map, 3520"),
+			new Row("eye", "If you're feeling brave, dig beneath the dragon's eye.", "Master, cryptic"),
+			new Row("a", "", ""), new Row("b", "", ""))).build();
+	}
+
+	private static Shown filtered()
+	{
+		return Shown.builder().state(State.RUNNING).now("Play the step").why("Recording: 12558.jsonl, 4 ticks")
+			.step(new Row("12558", "2699 3251 0", "Hard, coordinate, 12558")).played(3).left(52).toCome(HARD_COORDINATES).build();
+	}
+
+	private static Shown bankOpen()
+	{
+		return easy(State.RUNNING).now("Close the bank").why("The next step is set once the bank is closed.").build();
+	}
+
+	private static Shown kitToPutRight()
+	{
+		return easy(State.RUNNING).now("Put your kit right").why("Withdraw: Law rune, Ring of dueling(8), Shark").build();
+	}
+
+	private static Shown specialWorld()
+	{
+		return easy(State.RUNNING).now("Go to a normal world").why("This is a special world: no clue is set and nothing is recorded.").build();
+	}
+
+	private static Shown noneLeft()
+	{
+		return Shown.builder().state(State.RUNNING).now("No step is left").why("Every step of this tier and type was played.")
+			.played(11).found(List.of()).build();
+	}
+
+	private static void draw(String name, Shown shown)
+	{
+		draw(name, shown, panel ->
+		{
+		});
+	}
+
+	private static void draw(String name, Shown shown, Consumer<CampaignPanel> typed)
+	{
+		CampaignPanel.Controls nobody = (CampaignPanel.Controls) Proxy.newProxyInstance(CampaignPictures.class.getClassLoader(),
+			new Class<?>[]{CampaignPanel.Controls.class}, (proxy, asked, arguments) -> null);
+		CampaignPanel panel = new CampaignPanel(nobody);
+		panel.show(shown);
+		typed.accept(panel);
+		write(pictureOf(panel), name);
+	}
+
+	private static BufferedImage pictureOf(CampaignPanel panel)
+	{
+		Container inTheSidebar = panel.getWrappedPanel();
+		// A text knows its height only once its width is set, so the first pass is too high or too low.
+		for (int pass = 0; pass < 3; pass++)
+		{
+			inTheSidebar.setSize(WIDTH, panel.getPreferredSize().height);
+			layOut(inTheSidebar);
+		}
+		BufferedImage picture = new BufferedImage(WIDTH * SCALE, inTheSidebar.getHeight() * SCALE, BufferedImage.TYPE_INT_RGB);
+		Graphics2D graphics = picture.createGraphics();
+		graphics.scale(SCALE, SCALE);
+		RepaintManager.currentManager(inTheSidebar).setDoubleBufferingEnabled(false);
+		inTheSidebar.paint(graphics);
+		graphics.dispose();
+		return picture;
+	}
+
+	/** Without a window nothing is laid out by itself. */
+	private static void layOut(Component component)
+	{
+		component.doLayout();
+		if (component instanceof Container)
+		{
+			List.of(((Container) component).getComponents()).forEach(CampaignPictures::layOut);
+		}
+	}
+
+	private static <T extends JTextComponent> void type(Container panel, Class<T> field, int index, String typed)
+	{
+		all(panel, field).stream().filter(JTextComponent::isEditable).skip(index).findFirst().orElseThrow().setText(typed);
+	}
+
+	private static <T extends Component> List<T> all(Container container, Class<T> type)
+	{
+		List<T> found = new ArrayList<>();
+		for (Component part : container.getComponents())
+		{
+			if (type.isInstance(part))
+			{
+				found.add(type.cast(part));
+			}
+			else if (part instanceof Container)
+			{
+				found.addAll(all((Container) part, type));
+			}
+		}
+		return found;
+	}
+
+	private static void write(BufferedImage picture, String name)
+	{
+		try
+		{
+			Files.createDirectories(FOLDER);
+			ImageIO.write(picture, "png", FOLDER.resolve(name + ".png").toFile());
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException("The picture " + name + " cannot be written", e);
+		}
+	}
+}

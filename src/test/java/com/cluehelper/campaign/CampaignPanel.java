@@ -1,0 +1,452 @@
+package com.cluehelper.campaign;
+
+import com.cluehelper.model.*;
+import com.formdev.flatlaf.FlatClientProperties;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.event.*;
+import java.util.*;
+import java.util.stream.Stream;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.*;
+import lombok.*;
+import net.runelite.client.ui.*;
+import net.runelite.client.ui.components.*;
+
+/** The campaign's own panel in the sidebar: the step in hand, what is wrong with it, and which step comes next. For the Swing thread. */
+class CampaignPanel extends PluginPanel
+{
+	private static final int EDGE = 8;
+	private static final int GAP = 4;
+	private static final int TEXT_WIDTH = PluginPanel.PANEL_WIDTH - 4 * EDGE;
+	private static final int NOTE_LINES = 3;
+	private static final int FOUND_AT_MOST = 6;
+	private static final String EVERY_TIER = "Every tier";
+	private static final String EVERY_TYPE = "Every type";
+
+	@RequiredArgsConstructor
+	enum State
+	{
+		PAUSED("Paused"), RUNNING("Running"), REAL_CLUES("Real clues");
+
+		private final String words;
+	}
+
+	/** What the panel asks of the campaign. */
+	interface Controls
+	{
+		void change(State state);
+
+		/** Takes what the player has on them as what every step starts with. */
+		void saveKit();
+
+		void finish();
+
+		void failed(String note);
+
+		void cannotBePlayed(String note);
+
+		void find(String typed);
+
+		void pick(String key);
+
+		/** Null for every tier, or for every type. */
+		void filter(Tier tier, Step.Kind type);
+	}
+
+	@Value
+	static class Row
+	{
+		String key;
+		/** What the clue says, or its tile. */
+		String words;
+		/** Its tier and type, and how it stands. */
+		String about;
+	}
+
+	@Value
+	@Builder
+	static class Shown
+	{
+		State state;
+		/** What the player does now, and why nothing is set while that is so. */
+		String now;
+		String why;
+		/** The step in hand or, until the next one begins, the one that ended. Null for none. */
+		Row step;
+		boolean stepEnded;
+		@Builder.Default
+		List<String> flags = List.of();
+		int played;
+		int playedForReal;
+		int failed;
+		int cannotBePlayed;
+		int putBack;
+		int left;
+		/** Null while nothing is typed. */
+		List<Row> found;
+		@Builder.Default
+		List<Row> toCome = List.of();
+	}
+
+	private final Controls controls;
+	private final Map<State, JToggleButton> stateButtons = new EnumMap<>(State.class);
+	private final WrappedText now = new WrappedText(FontManager.getRunescapeBoldFont(), ColorScheme.BRAND_ORANGE);
+	private final WrappedText why = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR);
+	private final JButton saveKit = new JButton("Save what I have on me as my kit");
+	private final Column stepCard = card();
+	private final JLabel stepHeading = small("");
+	private final WrappedText stepWords = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
+	private final JLabel stepAbout = small("");
+	private final WrappedText flags = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.PROGRESS_INPROGRESS_COLOR);
+	private final JButton finish = new JButton("Finish");
+	private final JTextArea note = new JTextArea(NOTE_LINES, 1);
+	private final JButton failed = new JButton("Failed");
+	private final JButton cannotBePlayed = new JButton("Cannot be played");
+	private final IconTextField search = new IconTextField();
+	private final Column found = new Column(0);
+	private final JComboBox<Object> tier = new JComboBox<>(withFirst(EVERY_TIER, Arrays.stream(Tier.values())));
+	private final JComboBox<Object> type = new JComboBox<>(withFirst(EVERY_TYPE,
+		Arrays.stream(Step.Kind.values()).filter(kind -> kind != Step.Kind.PUT_BACK)));
+	private final ThinProgressBar progress = new ThinProgressBar();
+	private final JLabel playedLine = small("");
+	private final JLabel notPlayedLine = small("");
+	private final JLabel leftLine = small("");
+	private final Column toCome = new Column(0);
+
+	private Shown shown;
+
+	CampaignPanel(Controls controls)
+	{
+		this.controls = controls;
+		setLayout(new BorderLayout());
+		setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
+		setBackground(ColorScheme.DARK_GRAY_COLOR);
+		saveKit.addActionListener(event -> controls.saveKit());
+		fillStepCard();
+		Column parts = new Column(EDGE);
+		parts.put(stateButtons());
+		parts.put(inAColumn(now, why, saveKit));
+		parts.put(stepCard);
+		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
+		parts.put(filters());
+		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine));
+		parts.put(inAColumn(small("To come"), toCome));
+		add(parts, BorderLayout.NORTH);
+	}
+
+	void show(Shown toShow)
+	{
+		if (toShow.equals(shown))
+		{
+			return;
+		}
+		shown = toShow;
+		stateButtons.forEach((state, button) -> button.setSelected(state == toShow.getState()));
+		now.setText(toShow.getNow());
+		why.setText(toShow.getWhy());
+		why.setVisible(toShow.getWhy() != null);
+		saveKit.setVisible(toShow.getState() == State.PAUSED);
+		showStep();
+		showRows(found, toShow.getFound(), true);
+		showRows(toCome, toShow.getToCome(), false);
+		showCounts();
+		revalidate();
+		repaint();
+	}
+
+	private void showStep()
+	{
+		Row step = shown.getStep();
+		stepCard.setVisible(step != null);
+		if (step == null)
+		{
+			return;
+		}
+		stepHeading.setText(shown.isStepEnded() ? "Just ended" : "Step in hand");
+		stepWords.setText(step.getWords());
+		stepAbout.setText(step.getAbout());
+		flags.setText(String.join("\n", shown.getFlags()));
+		flags.setVisible(!shown.getFlags().isEmpty());
+		finish.setVisible(!shown.isStepEnded() && shown.getState() == State.RUNNING);
+	}
+
+	private void showRows(Column list, List<Row> rows, boolean canBePicked)
+	{
+		list.removeAll();
+		if (rows == null)
+		{
+			return;
+		}
+		rows.stream().limit(FOUND_AT_MOST).forEach(row -> list.put(line(row, canBePicked)));
+		if (rows.size() > FOUND_AT_MOST)
+		{
+			list.put(small("and " + (rows.size() - FOUND_AT_MOST) + " more: type more of it"));
+		}
+		if (rows.isEmpty())
+		{
+			list.put(small(canBePicked ? "No step has this" : "None left"));
+		}
+	}
+
+	private void showCounts()
+	{
+		int done = shown.getPlayed() + shown.getFailed() + shown.getCannotBePlayed();
+		int all = done + shown.getPutBack() + shown.getLeft();
+		progress.setMaximumValue(Math.max(all, 1));
+		progress.setValue(done);
+		playedLine.setText(shown.getPlayed() + " of " + all + " passed, " + shown.getPlayedForReal() + " for real");
+		notPlayedLine.setText(shown.getFailed() + " failed, " + shown.getCannotBePlayed() + " cannot be played");
+		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left");
+	}
+
+	private JComponent stateButtons()
+	{
+		JPanel buttons = new JPanel(new GridLayout(1, 0, GAP, 0));
+		buttons.setOpaque(false);
+		ButtonGroup one = new ButtonGroup();
+		for (State state : State.values())
+		{
+			JToggleButton button = new JToggleButton(state.words);
+			button.setFont(FontManager.getRunescapeSmallFont());
+			button.setMargin(new Insets(GAP, 0, GAP, 0));
+			button.putClientProperty(FlatClientProperties.STYLE, Map.of("selectedForeground", ColorScheme.BRAND_ORANGE));
+			button.addActionListener(event -> controls.change(state));
+			one.add(button);
+			buttons.add(button);
+			stateButtons.put(state, button);
+		}
+		return buttons;
+	}
+
+	private void fillStepCard()
+	{
+		finish.addActionListener(event -> controls.finish());
+		finish.setForeground(ColorScheme.BRAND_ORANGE);
+		note.setLineWrap(true);
+		note.setWrapStyleWord(true);
+		note.setBorder(new EmptyBorder(GAP, GAP, GAP, GAP));
+		note.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		note.setForeground(Color.WHITE);
+		note.setMinimumSize(note.getPreferredSize());
+		note.getDocument().addDocumentListener(onChange(this::allowAVerdictOnlyWithANote));
+		allowAVerdictOnlyWithANote();
+		note.addKeyListener(new KeyAdapter()
+		{
+			@Override
+			public void keyPressed(KeyEvent event)
+			{
+				if (event.getKeyCode() == KeyEvent.VK_ENTER)
+				{
+					event.consume();
+					failed.doClick();
+				}
+			}
+		});
+		finish.setToolTipText("Ctrl+Shift+F");
+		failed.setToolTipText("Ctrl+Shift+X in the game, then the note and Enter");
+		failed.addActionListener(event -> controls.failed(takeTheNote()));
+		cannotBePlayed.addActionListener(event -> controls.cannotBePlayed(takeTheNote()));
+		JPanel verdict = new JPanel(new BorderLayout(GAP, 0));
+		verdict.setOpaque(false);
+		verdict.add(failed, BorderLayout.WEST);
+		verdict.add(cannotBePlayed, BorderLayout.CENTER);
+		Stream.of(stepHeading, stepWords, stepAbout, flags, finish, small("What is wrong, or what is missing"), note, verdict)
+			.forEach(stepCard::put);
+	}
+
+	/** Enter then marks the step as failed. */
+	void writeANote()
+	{
+		SwingUtilities.invokeLater(note::requestFocusInWindow);
+	}
+
+	private void allowAVerdictOnlyWithANote()
+	{
+		boolean isTyped = !note.getText().isBlank();
+		failed.setEnabled(isTyped);
+		cannotBePlayed.setEnabled(isTyped);
+	}
+
+	private String takeTheNote()
+	{
+		String typed = note.getText().trim();
+		note.setText("");
+		return typed;
+	}
+
+	private JComponent searchField()
+	{
+		search.setIcon(IconTextField.Icon.SEARCH);
+		search.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		search.setHoverBackgroundColor(ColorScheme.DARKER_GRAY_HOVER_COLOR);
+		search.setPreferredSize(new Dimension(TEXT_WIDTH, 30));
+		search.getDocument().addDocumentListener(onChange(() -> controls.find(search.getText())));
+		return search;
+	}
+
+	private JComponent filters()
+	{
+		JPanel pickers = new JPanel(new GridLayout(1, 0, GAP, 0));
+		pickers.setOpaque(false);
+		for (JComboBox<Object> picker : List.of(tier, type))
+		{
+			picker.setRenderer((list, choice, index, isSelected, hasFocus) -> small(inWords(choice)));
+			picker.addActionListener(event -> controls.filter(picked(tier, Tier.class), picked(type, Step.Kind.class)));
+			pickers.add(picker);
+		}
+		return pickers;
+	}
+
+	private static <T> T picked(JComboBox<Object> picker, Class<T> choice)
+	{
+		return choice.isInstance(picker.getSelectedItem()) ? choice.cast(picker.getSelectedItem()) : null;
+	}
+
+	/** "SKILL_CHALLENGE" as "Skill challenge". */
+	static String inWords(Object choice)
+	{
+		String name = String.valueOf(choice).replace('_', ' ');
+		return name.charAt(0) + name.substring(1).toLowerCase();
+	}
+
+	private static Object[] withFirst(String first, Stream<?> choices)
+	{
+		return Stream.concat(Stream.of(first), choices).toArray();
+	}
+
+	private JComponent line(Row row, boolean canBePicked)
+	{
+		JLabel words = new JLabel(row.getWords());
+		words.setFont(FontManager.getRunescapeFont());
+		words.setForeground(Color.WHITE);
+		words.setToolTipText(row.getWords());
+		words.setPreferredSize(new Dimension(TEXT_WIDTH, words.getPreferredSize().height));
+		JPanel line = inAColumn(words, small(row.getAbout()));
+		line.setOpaque(true);
+		line.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		line.setBorder(new EmptyBorder(GAP, EDGE, GAP, EDGE));
+		if (canBePicked)
+		{
+			line.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+			onClick(words, () -> controls.pick(row.getKey()));
+			onClick(line, () -> controls.pick(row.getKey()));
+		}
+		return line;
+	}
+
+	private static void onClick(JComponent clicked, Runnable act)
+	{
+		clicked.addMouseListener(new MouseAdapter()
+		{
+			@Override
+			public void mousePressed(MouseEvent event)
+			{
+				act.run();
+			}
+		});
+	}
+
+	private static DocumentListener onChange(Runnable act)
+	{
+		return new DocumentListener()
+		{
+			@Override
+			public void insertUpdate(DocumentEvent event)
+			{
+				act.run();
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent event)
+			{
+				act.run();
+			}
+
+			@Override
+			public void changedUpdate(DocumentEvent event)
+			{
+				act.run();
+			}
+		};
+	}
+
+	private static Column card()
+	{
+		Column card = new Column(GAP);
+		card.setOpaque(true);
+		card.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		card.setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
+		return card;
+	}
+
+	private static JPanel inAColumn(JComponent... parts)
+	{
+		Column column = new Column(GAP);
+		Stream.of(parts).forEach(column::put);
+		return column;
+	}
+
+	private static JLabel small(String words)
+	{
+		JLabel label = new JLabel(words);
+		label.setFont(FontManager.getRunescapeSmallFont());
+		label.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		return label;
+	}
+
+	/** Parts under each other over the whole width. A part that is hidden leaves no gap. */
+	private static final class Column extends JPanel
+	{
+		private final GridBagConstraints wholeWidth = new GridBagConstraints();
+
+		private Column(int gap)
+		{
+			super(new GridBagLayout());
+			setOpaque(false);
+			wholeWidth.gridwidth = GridBagConstraints.REMAINDER;
+			wholeWidth.weightx = 1;
+			wholeWidth.fill = GridBagConstraints.HORIZONTAL;
+			wholeWidth.insets = new Insets(0, 0, gap, 0);
+		}
+
+		private void put(JComponent part)
+		{
+			add(part, wholeWidth);
+		}
+	}
+
+	/** Text over as many lines as it needs at the panel's width. */
+	private static final class WrappedText extends JTextArea
+	{
+		private WrappedText(Font font, Color color)
+		{
+			setFont(font);
+			setForeground(color);
+			setOpaque(false);
+			setEditable(false);
+			setFocusable(false);
+			setLineWrap(true);
+			setWrapStyleWord(true);
+			setBorder(null);
+		}
+
+		@Override
+		public Dimension getPreferredSize()
+		{
+			if (getWidth() == 0)
+			{
+				setSize(TEXT_WIDTH, Short.MAX_VALUE);
+			}
+			return new Dimension(TEXT_WIDTH, super.getPreferredSize().height);
+		}
+	}
+}
