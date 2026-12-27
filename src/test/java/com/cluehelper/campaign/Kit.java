@@ -10,7 +10,7 @@ import java.util.stream.*;
 import lombok.*;
 import net.runelite.api.ItemComposition;
 
-/** What the player starts every step with, by item. */
+/** What the player starts every step of a tier with, by item. */
 @Value
 class Kit
 {

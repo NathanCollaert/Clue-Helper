@@ -52,11 +52,13 @@ public class CampaignPictures
 			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 2, "dig"));
 			draw("6-both-filters", filtered(), panel ->
 			{
-				all(panel, JComboBox.class).get(0).setSelectedItem(Tier.HARD);
-				all(panel, JComboBox.class).get(1).setSelectedItem(Step.Kind.COORDINATE);
+				all(panel, JComboBox.class).get(1).setSelectedItem(Tier.HARD);
+				all(panel, JComboBox.class).get(2).setSelectedItem(Step.Kind.COORDINATE);
 			});
 			draw("7-bank-open", bankOpen());
 			draw("8-special-world", specialWorld());
+			draw("23-kit-to-save", easy(State.RUNNING).now("Save your medium kit")
+				.why("Put on and carry what every medium step is to start with. Then pause, and press the button.").build());
 			draw("11-kit-to-put-right", kitToPutRight());
 			draw("9-longest-clue-with-flags", running().step(PANIC_BY_THE_EGG)
 				.flags(List.of("The game refused a move: Annakarl Teleport", "Loading... for 9 ticks")).build());
@@ -75,7 +77,7 @@ public class CampaignPictures
 				.step(new Row("2677", "Search the chest in the Duke of Lumbridge's bedroom.", "Easy, cryptic: passed, ended by itself")).stepEnded(true)
 				.ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build(),
 				panel -> type(panel, JTextComponent.class, 1, "The line stopped at the top of the stairs"));
-			draw("22-look-for-while-paused", easy(State.PAUSED).now("Paused").why("Your kit is saved: 11 worn, 9 carried.")
+			draw("22-look-for-while-paused", easy(State.PAUSED).now("Paused").why("Saved kits:\nBeginner: 11 worn, 9 carried\nEasy: 10 worn, 14 carried")
 				.ask(ask("P13-5.0a", "Stand at the Grand Exchange with a marked person and object in view. Click \"Time every mark\" on the development panel.",
 					"The mean of a frame is 0.5 ms or less, the slowest 1 ms or less.", "The frame rate not capped, the GPU plugin on.")).build());
 			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 2, "xyz"));
@@ -142,7 +144,7 @@ public class CampaignPictures
 
 	private static Shown.ShownBuilder easy(State state)
 	{
-		return Shown.builder().state(state).played(41).playedForReal(2).failed(1).cannotBePlayed(0).putBack(2).left(802).toCome(TO_COME);
+		return Shown.builder().state(state).tierToCome(Tier.EASY).played(41).playedForReal(2).failed(1).cannotBePlayed(0).putBack(2).left(802).toCome(TO_COME);
 	}
 
 	private static Shown justEnded()
@@ -153,7 +155,7 @@ public class CampaignPictures
 
 	private static Shown paused()
 	{
-		return easy(State.PAUSED).now("Paused").why("Your kit is saved: 11 worn, 9 carried.").build();
+		return easy(State.PAUSED).now("Paused").why("Saved kits:\nBeginner: 11 worn, 9 carried\nEasy: 10 worn, 14 carried").build();
 	}
 
 	private static Shown realClue()
@@ -186,7 +188,7 @@ public class CampaignPictures
 
 	private static Shown kitToPutRight()
 	{
-		return easy(State.RUNNING).now("Put your kit right").why("Withdraw: Law rune, Ring of dueling(8), Shark").build();
+		return easy(State.RUNNING).now("Put your easy kit right").why("Withdraw: Law rune, Ring of dueling(8), Shark").build();
 	}
 
 	private static Shown specialWorld()

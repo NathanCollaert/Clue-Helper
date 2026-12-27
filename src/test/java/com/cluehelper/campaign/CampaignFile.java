@@ -1,6 +1,7 @@
 package com.cluehelper.campaign;
 
-import com.google.gson.Gson;
+import com.cluehelper.model.Tier;
+import com.google.gson.*;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -18,8 +19,8 @@ class CampaignFile
 	long seed;
 	/** The files of the step in hand: broken off where the client was closed before it ended. */
 	List<String> filesInHand;
-	/** Null until one is saved. */
-	Kit kit;
+	/** Without a tier until one is saved for it. */
+	Map<Tier, Kit> kits;
 	List<Campaign.Entry> order;
 	/** The last one to each ask, the newest last. */
 	List<Asks.Answer> answers;
@@ -29,16 +30,32 @@ class CampaignFile
 	{
 		if (Files.notExists(path))
 		{
-			return new CampaignFile(new Random().nextLong(), List.of(), null, List.of(), List.of());
+			return new CampaignFile(new Random().nextLong(), List.of(), Map.of(), List.of(), List.of());
 		}
 		try
 		{
-			return GSON.fromJson(Files.readString(path), CampaignFile.class);
+			JsonObject saved = GSON.fromJson(Files.readString(path), JsonObject.class);
+			if (!saved.has("kits"))
+			{
+				saved.add("kits", kitsOfAnOlderFile(saved));
+			}
+			return GSON.fromJson(saved, CampaignFile.class);
 		}
 		catch (IOException e)
 		{
 			throw new UncheckedIOException("The campaign at " + path + " cannot be read", e);
 		}
+	}
+
+	/** Such a file has one kit at most, saved while the first tier was played. */
+	private static JsonObject kitsOfAnOlderFile(JsonObject saved)
+	{
+		JsonObject kits = new JsonObject();
+		if (saved.has("kit"))
+		{
+			kits.add(Tier.BEGINNER.name(), saved.get("kit"));
+		}
+		return kits;
 	}
 
 	/** Whole or not at all, also where the client is closed meanwhile. */

@@ -45,8 +45,8 @@ class CampaignPanel extends PluginPanel
 	{
 		void change(State state);
 
-		/** Takes what the player has on them as what every step starts with. */
-		void saveKit();
+		/** Takes what the player has on them as what every step of the tier starts with. */
+		void saveKit(Tier tier);
 
 		void finish();
 
@@ -83,6 +83,8 @@ class CampaignPanel extends PluginPanel
 		/** What the player does now, and why nothing is set while that is so. */
 		String now;
 		String why;
+		/** Of the step that is set next. Null for none. */
+		Tier tierToCome;
 		/** The step in hand or, until the next one begins, the one that ended. Null for none. */
 		Row step;
 		boolean stepEnded;
@@ -111,7 +113,9 @@ class CampaignPanel extends PluginPanel
 	private final Map<State, JToggleButton> stateButtons = new EnumMap<>(State.class);
 	private final WrappedText now = new WrappedText(FontManager.getRunescapeBoldFont(), ColorScheme.BRAND_ORANGE);
 	private final WrappedText why = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR);
-	private final JButton saveKit = new JButton("Save what I have on me as my kit");
+	private final JButton saveKit = new JButton("Save what I have on me");
+	private final JComboBox<Object> kitTier = new JComboBox<>(Tier.values());
+	private final JComponent saveKitFor = inAColumn(small("The kit you start a tier's steps with"), kitTier, saveKit);
 	private final Column stepCard = card();
 	private final JLabel stepHeading = small("");
 	private final WrappedText stepWords = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
@@ -144,11 +148,12 @@ class CampaignPanel extends PluginPanel
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
-		saveKit.addActionListener(event -> controls.saveKit());
+		showInWords(kitTier);
+		saveKit.addActionListener(event -> controls.saveKit(picked(kitTier, Tier.class)));
 		fillStepCard();
 		Column parts = new Column(EDGE);
 		parts.put(stateButtons());
-		parts.put(inAColumn(now, why, saveKit));
+		parts.put(inAColumn(now, why, saveKitFor));
 		parts.put(stepCard);
 		parts.put(ask);
 		parts.put(measured);
@@ -166,12 +171,16 @@ class CampaignPanel extends PluginPanel
 		{
 			return;
 		}
+		if (toShow.getTierToCome() != null && (shown == null || toShow.getTierToCome() != shown.getTierToCome()))
+		{
+			kitTier.setSelectedItem(toShow.getTierToCome());
+		}
 		shown = toShow;
 		stateButtons.forEach((state, button) -> button.setSelected(state == toShow.getState()));
 		now.setText(toShow.getNow());
 		why.setText(toShow.getWhy());
 		why.setVisible(toShow.getWhy() != null);
-		saveKit.setVisible(toShow.getState() == State.PAUSED);
+		saveKitFor.setVisible(toShow.getState() == State.PAUSED);
 		showStep();
 		ask.show(toShow.getAsk());
 		measured.show(toShow.getMeasured(), toShow.isStepEnded());
@@ -313,11 +322,16 @@ class CampaignPanel extends PluginPanel
 		pickers.setOpaque(false);
 		for (JComboBox<Object> picker : List.of(tier, type))
 		{
-			picker.setRenderer((list, choice, index, isSelected, hasFocus) -> small(inWords(choice)));
+			showInWords(picker);
 			picker.addActionListener(event -> controls.filter(picked(tier, Tier.class), picked(type, Step.Kind.class)));
 			pickers.add(picker);
 		}
 		return pickers;
+	}
+
+	private static void showInWords(JComboBox<Object> picker)
+	{
+		picker.setRenderer((list, choice, index, isSelected, hasFocus) -> small(inWords(choice)));
 	}
 
 	private static <T> T picked(JComboBox<Object> picker, Class<T> choice)

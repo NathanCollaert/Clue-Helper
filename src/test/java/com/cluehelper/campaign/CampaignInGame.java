@@ -105,8 +105,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private Map<String, Step> stepByKey;
 	private String commit;
 	private long seed;
-	/** Null until one is saved. */
-	private Kit kit;
+	/** Without a tier until one is saved for it. */
+	private final Map<Tier, Kit> kits = new EnumMap<>(Tier.class);
 	private EventBus.Subscriber kitInTheBox;
 	/** Null until the saved campaign is read. */
 	private Campaign campaign;
@@ -204,7 +204,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			stepByKey = steps;
 			commit = commitNow;
 			seed = saved.getSeed();
-			kit = saved.getKit();
+			kits.putAll(saved.getKits());
 			campaign = read;
 			asks = asksRead;
 			recorder.breakOff(saved.getFilesInHand());
@@ -308,12 +308,17 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	private Optional<Guide.Entry> changeOfKit(PlayerState player)
 	{
-		return Optional.ofNullable(kit).flatMap(saved -> saved.firstChange(player, BANK_CHEST, guide, client::getItemDefinition));
+		return tierToCome().map(kits::get).flatMap(saved -> saved.firstChange(player, BANK_CHEST, guide, client::getItemDefinition));
 	}
 
 	private Optional<Step> next()
 	{
 		return Optional.ofNullable(picked).or(() -> campaign.stillToPlay(filter).stream().map(Entry::getKey).findFirst()).map(campaign::stepOf);
+	}
+
+	private Optional<Tier> tierToCome()
+	{
+		return next().map(step -> campaign.tierOf(step.getKey()));
 	}
 
 	/** The step of the clue in hand, not what is left to do after one. */
@@ -517,7 +522,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	private void save()
 	{
-		CampaignFile toSave = new CampaignFile(seed, play == null ? List.of() : List.copyOf(play.files), kit, campaign.entries(), asks.answers());
+		CampaignFile toSave = new CampaignFile(seed, play == null ? List.of() : List.copyOf(play.files), new EnumMap<>(kits), campaign.entries(), asks.answers());
 		executor.execute(() -> toSave.write(CampaignFile.PATH));
 	}
 
@@ -548,11 +553,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 	}
 
 	@Override
-	public void saveKit()
+	public void saveKit(Tier tier)
 	{
 		onTheClientThread(() -> playerReader.state().ifPresent(player ->
 		{
-			kit = new Kit(player.getCarried(), player.getWorn(), spellbookOf(player));
+			kits.put(tier, new Kit(player.getCarried(), player.getWorn(), spellbookOf(player)));
 			save();
 		}));
 	}
@@ -721,6 +726,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		});
 	}
 
+	/** Only while a step is left to play. */
 	private Optional<Telling> whatKeepsFromSetting(PlayerState player)
 	{
 		if (askShown().isPresent())
@@ -735,19 +741,22 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			return Optional.of(new Telling("Set Box back", "The development panel's Box shows a picked case, and nothing is recorded then."));
 		}
+		Tier tier = tierToCome().orElseThrow();
+		Kit kit = kits.get(tier);
 		if (kit == null)
 		{
-			return Optional.of(new Telling("Save your kit", "Put on and carry what every step is to start with. Then pause, and press the button."));
+			return Optional.of(new Telling("Save your " + inWords(tier) + " kit",
+				"Put on and carry what every " + inWords(tier) + " step is to start with. Then pause, and press the button."));
 		}
 		if (spellbookOf(player) != kit.getSpellbook())
 		{
-			return Optional.of(new Telling("Change your spellbook", "Your kit has the " + inWords(kit.getSpellbook()) + " one."));
+			return Optional.of(new Telling("Change your spellbook", "Your " + inWords(tier) + " kit has the " + inWords(kit.getSpellbook()) + " one."));
 		}
 		if (!isAtTheGuild(player))
 		{
 			return Optional.of(new Telling("Go to the Crafting Guild", "The next step is set there, with the bank closed."));
 		}
-		Optional<Telling> kitToPutRight = changeOfKit(player).map(change -> new Telling("Put your kit right", inWords(change, player)));
+		Optional<Telling> kitToPutRight = changeOfKit(player).map(change -> new Telling("Put your " + inWords(tier) + " kit right", inWords(change, player)));
 		if (kitToPutRight.isPresent())
 		{
 			return kitToPutRight;
@@ -783,7 +792,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	{
 		if (state == State.PAUSED)
 		{
-			return new Telling("Paused", picked == null ? whatIsSavedAsTheKit() : "First once it runs: " + campaign.wordsOf(picked));
+			return new Telling("Paused", (picked == null ? "" : "First once it runs: " + campaign.wordsOf(picked) + "\n") + kitsInWords());
 		}
 		Optional<PlayerState> player = playerReader.state();
 		if (client.getGameState() != GameState.LOGGED_IN || player.isEmpty())
@@ -804,9 +813,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 			: whatKeepsFromSetting(player.get()).orElse(new Telling("Wait a tick", "The next step is being set."));
 	}
 
-	private String whatIsSavedAsTheKit()
+	private String kitsInWords()
 	{
-		return kit == null ? "No kit is saved yet." : "Your kit is saved: " + kit.getWorn().size() + " worn, " + kit.getCarried().size() + " carried.";
+		return kits.isEmpty() ? "No kit is saved yet." : "Saved kits:\n" + kits.entrySet().stream()
+			.map(saved -> CampaignPanel.inWords(saved.getKey()) + ": " + saved.getValue().getWorn().size() + " worn, " + saved.getValue().getCarried().size() + " carried")
+			.collect(Collectors.joining("\n"));
 	}
 
 	private void show()
@@ -818,6 +829,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		Shown shown = Shown.builder()
 			.state(state)
 			.now(telling.getNow())
+			.tierToCome(tierToCome().orElse(null))
 			.why(telling.getWhy())
 			.step(onTheCard == null ? null : rowOf(onTheCard))
 			.stepEnded(ended != null)
