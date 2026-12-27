@@ -2,7 +2,7 @@ package com.cluehelper;
 
 import java.lang.reflect.Field;
 
-/** Reads a field of the plugin that nothing gives out, and puts in one what only the development panels hold. */
+/** Reads a field of the plugin that nothing gives out, and puts in one what only the campaign holds. */
 public final class HiddenField
 {
 	private HiddenField()

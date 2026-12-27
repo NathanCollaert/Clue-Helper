@@ -69,7 +69,7 @@ tasks.register('wholeTestSet', Test) {
 }
 
 // Development only (test sources are never shipped): `gradlew dev` starts a client with the plugin
-// and its development panel loaded as builtins.
+// and its campaign loaded as builtins.
 tasks.register('dev', JavaExec) {
 	group = 'application'
 	description = 'Start a development client with the plugin: gradlew dev'
@@ -105,11 +105,10 @@ tasks.register('campaignPage', JavaExec) {
 	mainClass = 'com.cluehelper.campaign.CampaignPage'
 }
 
-// Development only: the marks captured on the development panel, each beside its mock where one was kept, in build/pages/marks.html.
+// Development only: the marks captured from the campaign tab, each beside its mock where one was kept, in build/pages/marks.html.
 tasks.register('markPairs', JavaExec) {
 	group = 'verification'
 	description = 'Put the captured marks on a page: gradlew markPairs'
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.cluehelper.MarkPairsPage'
 }
-tasks.register('printCp') { doLast { println 'CP=' + sourceSets.test.runtimeClasspath.asPath } }

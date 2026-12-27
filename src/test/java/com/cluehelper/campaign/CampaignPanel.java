@@ -66,6 +66,10 @@ class CampaignPanel extends PluginPanel
 
 		/** Null for every tier, or for every type. */
 		void filter(Tier tier, Step.Kind type);
+
+		void timeEveryMark();
+
+		void captureEveryMark();
 	}
 
 	@Value
@@ -112,6 +116,8 @@ class CampaignPanel extends PluginPanel
 		Ways ways;
 		/** Null for nothing to look at. */
 		Ask ask;
+		/** Null before a mark was timed or captured. */
+		String marksInWords;
 	}
 
 	private final Controls controls;
@@ -144,6 +150,7 @@ class CampaignPanel extends PluginPanel
 	private final JLabel notPlayedLine = small("");
 	private final JLabel leftLine = small("");
 	private final Column toCome = new Column(0);
+	private final WrappedText marks = smallText("");
 
 	private Shown shown;
 
@@ -168,6 +175,8 @@ class CampaignPanel extends PluginPanel
 		parts.put(filters());
 		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine));
 		parts.put(inAColumn(small("To come"), toCome));
+		parts.put(inAColumn(small("The marks on what is near you"), button("Time every mark", controls::timeEveryMark),
+			button("Capture every mark", controls::captureEveryMark), marks));
 		add(parts, BorderLayout.NORTH);
 	}
 
@@ -194,6 +203,8 @@ class CampaignPanel extends PluginPanel
 		showRows(found, toShow.getFound(), true);
 		showRows(toCome, toShow.getToCome(), false);
 		showCounts();
+		marks.setText(toShow.getMarksInWords());
+		marks.setVisible(toShow.getMarksInWords() != null);
 		revalidate();
 		repaint();
 	}
@@ -243,6 +254,13 @@ class CampaignPanel extends PluginPanel
 		playedLine.setText(shown.getPlayed() + " of " + all + " passed, " + shown.getPlayedForReal() + " for real");
 		notPlayedLine.setText(shown.getFailed() + " failed, " + shown.getCannotBePlayed() + " cannot be played");
 		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left");
+	}
+
+	private static JButton button(String words, Runnable act)
+	{
+		JButton button = new JButton(words);
+		button.addActionListener(event -> act.run());
+		return button;
 	}
 
 	private JComponent stateButtons()

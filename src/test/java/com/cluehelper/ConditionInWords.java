@@ -9,13 +9,13 @@ import javax.inject.Inject;
 import net.runelite.api.Quest;
 import net.runelite.client.game.ItemManager;
 
-/** A condition as the development panel writes it. Reads item names, so on the client thread. */
-class ConditionInWords
+/** A condition as the game log writes it. Reads item names, so on the client thread. */
+public class ConditionInWords
 {
 	@Inject
 	private ItemManager itemManager;
 
-	String of(Condition condition)
+	public String of(Condition condition)
 	{
 		if (condition.getAll() != null)
 		{

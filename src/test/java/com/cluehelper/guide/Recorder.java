@@ -1,6 +1,5 @@
 package com.cluehelper.guide;
 
-import com.cluehelper.DevPanelPlugin;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Bank;
@@ -29,7 +28,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -83,8 +81,6 @@ public class Recorder
 	@Inject
 	private MarksInJson marks;
 
-	private BooleanSupplier isACasePicked;
-
 	/** The conditions whose vars are written. Empty until the baked files are read. */
 	private volatile List<Condition> leavesReadingANumber = List.of();
 	private volatile boolean on;
@@ -94,10 +90,8 @@ public class Recorder
 	private OpenFile file;
 	private String lastWritten = "nothing written yet";
 
-	/** @param isACasePicked whether the box shows a picked case in place of what the guide found: nothing is recorded then */
-	public void start(BooleanSupplier isACasePicked)
+	public void start()
 	{
-		this.isACasePicked = isACasePicked;
 		executor.execute(() -> leavesReadingANumber = evaluator.leavesReadingANumber(everyBakedCondition()));
 		eventBus.register(this);
 	}
@@ -107,20 +101,9 @@ public class Recorder
 		eventBus.unregister(this);
 	}
 
-	public void turnOnOrOff()
-	{
-		on = !on;
-	}
-
-	/** Beside the button, for whoever decides by itself when to record. */
 	public void turn(boolean on)
 	{
 		this.on = on;
-	}
-
-	public boolean isACasePicked()
-	{
-		return isACasePicked.getAsBoolean();
 	}
 
 	/** The name of the file that is written now. For the client thread. */
@@ -204,10 +187,6 @@ public class Recorder
 	/** For the client thread. */
 	public String inWords()
 	{
-		if (isACasePicked.getAsBoolean())
-		{
-			return "off while a case is picked in Box; " + lastWritten;
-		}
 		if (file != null)
 		{
 			return file.inWords();
@@ -224,10 +203,6 @@ public class Recorder
 		if (isBankOpen)
 		{
 			lastAnswerAtTheBank = answer;
-		}
-		if (on && isACasePicked.getAsBoolean())
-		{
-			on = false;
 		}
 		boolean isOnASpecialWorld = RuneScapeProfileType.getCurrent(client) != RuneScapeProfileType.STANDARD;
 		if (!on || player.isEmpty() || isOnASpecialWorld)
@@ -354,7 +329,15 @@ public class Recorder
 	private static Stream<Integer> itemsNamedBy(SubStep subStep)
 	{
 		Stream<Integer> clicked = Stream.ofNullable(subStep.getTarget()).map(Target::getItems).filter(Objects::nonNull).flatMap(List::stream);
-		return Stream.concat(clicked, conditionsOf(subStep).flatMap(DevPanelPlugin::itemsNamedIn));
+		return Stream.concat(clicked, conditionsOf(subStep).flatMap(Recorder::itemsNamedIn));
+	}
+
+	private static Stream<Integer> itemsNamedIn(Condition condition)
+	{
+		Stream<Integer> own = Stream.concat(Stream.ofNullable(condition.getHas()).flatMap(has -> has.getItems().stream()),
+			Stream.ofNullable(condition.getWears()).flatMap(wears -> wears.getItems().stream()));
+		Stream<Condition> parts = Stream.of(condition.getAll(), condition.getAny(), condition.getNone()).filter(Objects::nonNull).flatMap(List::stream);
+		return Stream.concat(own, parts.flatMap(Recorder::itemsNamedIn));
 	}
 
 	private static Stream<Condition> conditionsOf(SubStep subStep)

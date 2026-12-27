@@ -2,11 +2,10 @@ package com.cluehelper;
 
 import lombok.RequiredArgsConstructor;
 
-/** The marks that can be looked at in the game, one at a time, each drawn on whatever is near the player. */
+/** The marks that are timed and captured, each drawn on whatever is near the player. */
 @RequiredArgsConstructor
 enum MarkCase
 {
-	NOTHING("Nothing"),
 	NPC_OUTLINE("NPC: outline alone"),
 	NPC_FILL("NPC: outline and fill"),
 	OBJECT_OUTLINE("Object: outline alone"),
@@ -14,24 +13,18 @@ enum MarkCase
 	GROUND_ITEM("Item on the ground"),
 	INVENTORY_ITEM("Inventory item"),
 	SPELL("Spell"),
-	TAB("Side-panel tab"),
-	MENU_OPTION("Menu option");
+	TAB("Side-panel tab");
 
-	private final String nameOnPicker;
-
-	boolean isARealMark()
-	{
-		return this != NOTHING;
-	}
+	private final String words;
 
 	boolean isInAnInterface()
 	{
 		return this == INVENTORY_ITEM || this == SPELL || this == TAB;
 	}
 
-	boolean isOfAnNpc()
+	boolean isOfAnObject()
 	{
-		return this == NPC_OUTLINE || this == NPC_FILL || this == MENU_OPTION;
+		return this == OBJECT_OUTLINE || this == OBJECT_FILL;
 	}
 
 	boolean isFilled()
@@ -42,6 +35,6 @@ enum MarkCase
 	@Override
 	public String toString()
 	{
-		return nameOnPicker;
+		return words;
 	}
 }

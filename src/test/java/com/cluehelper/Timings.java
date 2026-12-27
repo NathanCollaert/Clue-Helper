@@ -28,9 +28,19 @@ class Timings
 		slowestNanos = 0;
 	}
 
+	double meanMillis()
+	{
+		return count == 0 ? 0 : nanos / NANOS_PER_MILLI / count;
+	}
+
+	double slowestMillis()
+	{
+		return slowestNanos / NANOS_PER_MILLI;
+	}
+
 	String inWords(String what)
 	{
 		return count == 0 ? "no " + what + " yet"
-			: String.format(Locale.ROOT, "%.3f ms mean, %.3f ms slowest, %d %s", nanos / NANOS_PER_MILLI / count, slowestNanos / NANOS_PER_MILLI, count, what);
+			: String.format(Locale.ROOT, "%.3f ms mean, %.3f ms slowest, %d %s", meanMillis(), slowestMillis(), count, what);
 	}
 }

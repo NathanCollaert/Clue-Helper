@@ -13,7 +13,6 @@ import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.*;
 import com.cluehelper.show.MenuMarks.Clickable;
-import com.cluehelper.travel.Walks;
 import com.google.inject.Injector;
 import java.awt.Image;
 import java.awt.event.*;
@@ -60,8 +59,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private static final String NO_MOCK = "";
 	/** Not in git: a picture can show names and chat. */
 	private static final Path SCREENSHOTS = CampaignFile.PATH.resolveSibling(Path.of("..", "screenshots"));
-	// The development panel keeps the lines of the last three from the root logger.
-	private static final List<String> LOGGERS = List.of(Logger.ROOT_LOGGER_NAME, Routes.class.getName(), Walks.class.getName(), MoveClicks.class.getName());
+	// The game log keeps the lines of the last two from the root logger.
+	private static final List<String> LOGGERS = List.of(Logger.ROOT_LOGGER_NAME, Routes.class.getName(), MoveClicks.class.getName());
 
 	@Inject
 	private Client client;
@@ -92,6 +91,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	@Inject
 	private FirstVersionsWay firstVersionsWay;
+
+	@Inject
+	private MarkTool markTool;
 
 	private Recorder recorder;
 	private ClueInHand clueInHand;
@@ -164,6 +166,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).addAppender(log));
 		moves.start(mainPlugin);
 		firstVersionsWay.start(mainPlugin);
+		markTool.start(mainPlugin);
 		eventBus.register(this);
 		pretending = eventBus.register(GameTick.class, tick -> addWhatIsPretended(), BETWEEN_THE_PLAYER_AND_THE_ROUTE);
 		kitInTheBox = eventBus.register(GameTick.class, tick -> showTheKitInTheBox(), BETWEEN_THE_GUIDE_AND_THE_BOX);
@@ -184,6 +187,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		keyManager.unregisterKeyListener(pretendKey);
 		keyManager.unregisterKeyListener(failedKey);
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).detachAppender(log));
+		clientThread.invokeLater(markTool::stop);
 		change(State.PAUSED);
 	}
 
@@ -645,6 +649,18 @@ public class CampaignInGame implements CampaignPanel.Controls
 		onTheClientThread(() -> whatCanBePretended().ifPresent(play.pretended::make));
 	}
 
+	@Override
+	public void timeEveryMark()
+	{
+		onTheClientThread(markTool::timeEveryMark);
+	}
+
+	@Override
+	public void captureEveryMark()
+	{
+		onTheClientThread(markTool::captureEveryMark);
+	}
+
 	/** The picture is of the game as it was when the key was pressed, not once the note is written. */
 	private void askForANote()
 	{
@@ -808,10 +824,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			return Optional.of(new Telling("Go to a normal world", "This is a special world: no clue is set and nothing is recorded."));
 		}
-		if (recorder.isACasePicked())
-		{
-			return Optional.of(new Telling("Set Box back", "The development panel's Box shows a picked case, and nothing is recorded then."));
-		}
 		Tier tier = tierToCome().orElseThrow();
 		Kit kit = kits.get(tier);
 		if (kit == null)
@@ -909,6 +921,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.measured(onTheCard == null ? List.of() : moves.getPieces())
 			.ways(onTheCard == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
 			.ask(askShown().orElse(null))
+			.marksInWords(markTool.inWords())
 			.played(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED))
 			.playedForReal(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED && entry.isForReal()))
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))

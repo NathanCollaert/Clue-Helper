@@ -2,7 +2,7 @@ package com.cluehelper;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 
@@ -11,6 +11,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 class TimedOverlay extends Overlay
 {
 	private final Overlay timed;
+	@Getter
 	private final Timings frames = new Timings();
 
 	/** The plugin adds its overlay each time it starts, so this is asked for at every tick. */
@@ -25,14 +26,12 @@ class TimedOverlay extends Overlay
 		}
 	}
 
-	void forget()
+	void giveItsPlaceBack(OverlayManager overlayManager)
 	{
-		frames.forget();
-	}
-
-	String inWords()
-	{
-		return frames.inWords("frames");
+		if (overlayManager.removeIf(overlay -> overlay == this))
+		{
+			overlayManager.add(timed);
+		}
 	}
 
 	@Override

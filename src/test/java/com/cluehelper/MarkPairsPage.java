@@ -17,7 +17,6 @@ public class MarkPairsPage
 	public static void main(String[] args) throws IOException
 	{
 		String pairs = Stream.of(MarkCase.values())
-			.filter(MarkCase::isARealMark)
 			.map(MarkPairsPage::pair)
 			.collect(Collectors.joining());
 		Files.createDirectories(PAGE.getParent());

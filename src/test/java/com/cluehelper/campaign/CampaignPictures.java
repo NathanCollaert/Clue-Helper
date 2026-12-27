@@ -79,8 +79,9 @@ public class CampaignPictures
 				.ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build(),
 				panel -> type(panel, JTextComponent.class, 1, "The line stopped at the top of the stairs"));
 			draw("22-look-for-while-paused", easy(State.PAUSED).now("Paused").why("Saved kits:\nBeginner: 11 worn, 9 carried\nEasy: 10 worn, 14 carried")
-				.ask(ask("P13-5.0a", "Stand at the Grand Exchange with a marked person and object in view. Click \"Time every mark\" on the development panel.",
-					"The mean of a frame is 0.5 ms or less, the slowest 1 ms or less.", "The frame rate not capped, the GPU plugin on.")).build());
+				.ask(ask("P13-5.0a", "Stand at the Grand Exchange with a marked person and object in view. Click \"Time every mark\".",
+					"The mean of a frame is 0.5 ms or less, the slowest 1 ms or less.", "The frame rate not capped, the GPU plugin on."))
+				.marksInWords("Timed 12: a mean of 0.612 ms at the most, and 1.204 ms the slowest frame").build());
 			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 2, "xyz"));
 		});
 	}

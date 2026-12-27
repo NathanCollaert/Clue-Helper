@@ -1,64 +1,38 @@
 package com.cluehelper;
 
-import com.cluehelper.data.BakedFile;
-import com.cluehelper.model.Target;
-import com.cluehelper.model.Transport;
-import com.cluehelper.show.MenuMarks;
-import com.cluehelper.show.MenuMarks.Clickable;
 import com.cluehelper.show.PartFinder.Part;
 import com.cluehelper.show.SceneMarks;
 import com.cluehelper.show.TargetFinder;
 import com.cluehelper.show.TargetFinder.Found;
+import com.google.inject.Injector;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.lang.reflect.Field;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.util.ArrayDeque;
-import java.util.Comparator;
-import java.util.Deque;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.BiConsumer;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.util.stream.*;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
-import lombok.Value;
+import lombok.*;
 import net.runelite.api.Client;
-import net.runelite.api.NPC;
-import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.eventbus.EventBus;
-import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.eventbus.*;
 import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 
-/**
- * For looking at the plugin's marks in the game: draws them on whatever is near the player, takes
- * pictures of them, times them, and names what the baked rows have clicked here and the scene does not hold.
- */
-class MarkTool
+/** Draws the plugin's marks on whatever is near the player, to time them or to take pictures of them. Does nothing until it is asked. */
+public class MarkTool
 {
 	// The plugin has found the guide's targets by then.
 	private static final float AFTER_THE_FINDER = -5.5f;
 	private static final int THINGS_IN_A_CROWD = 10;
-	private static final int TILES_AN_NPC_IS_SEEN_FROM = 12;
 	private static final int MARGIN = 30;
 	private static final int TICKS_TIMED_EACH = 15;
-	private static final String REAL = "real";
 	/** The picture handed over is of the frame before. */
 	private static final int FRAMES_UNTIL_IT_SHOWS = 3;
 	private static final Path TIMES = MarkPairsPage.FOLDER.resolve("times.txt");
@@ -79,115 +53,123 @@ class MarkTool
 	private DrawManager drawManager;
 
 	@Inject
-	private BakedFile bakedFile;
-
-	@Inject
 	private ThingsNearby thingsNearby;
 
 	private final Timings ticks = new Timings();
+	private final Deque<Scene> stillToTime = new ArrayDeque<>();
 	private TargetFinder finder;
 	private TimedOverlay marks;
-	private MenuMarks menuMarks;
-	private volatile MarkCase picked = MarkCase.NOTHING;
-	private volatile DrawnOn drawnOn = DrawnOn.THE_NEAREST;
-	private volatile List<Transport> rowsWithAThing = List.of();
-	private Marked heldLast = Marked.NOTHING;
-	private final Deque<Runnable> stillToTime = new ArrayDeque<>();
-	private int ticksUntilTheNext;
+	/** Null while nothing is timed. */
+	private Scene scene;
+	private List<Found> marked = List.of();
+	private int ticksLeft;
+	private int timed;
+	private double highestMean;
+	private double slowestFrame;
+	private String lastDone;
 
-	/** On what the picked mark is drawn. */
-	enum DrawnOn
+	/** On what a mark is drawn. */
+	@RequiredArgsConstructor
+	private enum DrawnOn
 	{
 		THE_NEAREST("the nearest"),
 		A_CROWD("the ten nearest"),
 		THE_LARGEST("the largest object in view");
 
-		private final String nameOnPicker;
+		private final String words;
+	}
 
-		DrawnOn(String nameOnPicker)
-		{
-			this.nameOnPicker = nameOnPicker;
-		}
+	@Value
+	private static class Scene
+	{
+		MarkCase mark;
+		DrawnOn drawnOn;
+	}
 
-		@Override
-		public String toString()
+	public void start(Injector mainPlugin)
+	{
+		finder = mainPlugin.getInstance(TargetFinder.class);
+		marks = new TimedOverlay(mainPlugin.getInstance(SceneMarks.class));
+	}
+
+	/** For the client thread. */
+	public void stop()
+	{
+		if (scene != null)
 		{
-			return nameOnPicker;
+			scene = null;
+			eventBus.unregister(this);
+			marks.giveItsPlaceBack(overlayManager);
 		}
 	}
 
-	void start(TargetFinder finder, SceneMarks marks, MenuMarks menuMarks)
+	/** What it is doing or did last. Null before it is first asked. For the client thread. */
+	public String inWords()
 	{
-		this.finder = finder;
-		this.menuMarks = menuMarks;
-		this.marks = new TimedOverlay(marks);
+		return scene == null ? lastDone : "Timing the marks: " + (stillToTime.size() + 1) + " still to do";
+	}
+
+	/** Each mark in the scene on one thing, on ten and an object's on the largest, one after the other. The times are written beside the pictures. For the client thread. */
+	public void timeEveryMark()
+	{
+		stop();
+		stillToTime.clear();
+		timed = 0;
+		highestMean = 0;
+		slowestFrame = 0;
+		Stream.of(MarkCase.values()).filter(mark -> !mark.isInAnInterface())
+			.flatMap(mark -> Stream.of(DrawnOn.values()).filter(on -> on != DrawnOn.THE_LARGEST || mark.isOfAnObject()).map(on -> new Scene(mark, on)))
+			.forEach(stillToTime::add);
 		eventBus.register(this);
+		timeTheNext();
 	}
 
-	void stop()
+	private void timeTheNext()
 	{
-		eventBus.unregister(this);
-		overlayManager.remove(marks);
-	}
-
-	void loadTheRows()
-	{
-		rowsWithAThing = Stream.of("transports", "crossings")
-			.flatMap(table -> bakedFile.load(table, Transport.class).stream())
-			.filter(row -> row.getStart() != null && row.getTarget() != null
-				&& (row.getTarget().getNpcs() != null || row.getTarget().getAt() != null))
-			.collect(Collectors.toList());
-	}
-
-	void pick(MarkCase picked)
-	{
-		this.picked = picked;
-		showThePick();
-	}
-
-	void pick(DrawnOn drawnOn)
-	{
-		this.drawnOn = drawnOn;
-		showThePick();
-	}
-
-	private void showThePick()
-	{
-		clientThread.invoke(this::forgetTheTimes);
-	}
-
-	private void forgetTheTimes()
-	{
+		if (stillToTime.isEmpty())
+		{
+			stop();
+			lastDone = String.format(Locale.ROOT, "Timed %d: a mean of %.3f ms at the most, and %.3f ms the slowest frame", timed, highestMean, slowestFrame);
+			return;
+		}
+		scene = stillToTime.poll();
+		ticksLeft = TICKS_TIMED_EACH;
 		ticks.forget();
-		marks.forget();
+		marks.getFrames().forget();
 	}
 
 	@Subscribe(priority = AFTER_THE_FINDER)
 	public void onGameTick(GameTick tick)
 	{
 		marks.takeItsPlaceIn(overlayManager);
-		timeTheNext();
-		ticks.time(() -> finder.onGameTick(tick));
-		if (picked.isARealMark())
+		if (ticksLeft == 0)
 		{
-			heldLast = thingsToMark();
-			hold(heldLast);
+			writeTheTimes();
+			timeTheNext();
+		}
+		if (scene != null)
+		{
+			ticksLeft--;
+			ticks.time(() -> finder.onGameTick(tick));
+			marked = thingsToMark();
+			hold("found", marked);
+			hold("parts", List.of());
 		}
 	}
 
-	private Marked thingsToMark()
+	private List<Found> thingsToMark()
 	{
-		switch (drawnOn)
+		switch (scene.getDrawnOn())
 		{
 			case THE_LARGEST:
 				return thingsNearby.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
-					.map(object -> new Marked(List.of(new Found(null, object, null, List.of(), picked.isFilled())), List.of()))
-					.orElse(Marked.NOTHING);
+					.map(object -> List.of(new Found(null, object, null, List.of(), scene.getMark().isFilled())))
+					.orElse(List.of());
 			case A_CROWD:
-				return nearest(picked, THINGS_IN_A_CROWD);
+				return nearest(scene.getMark()).limit(THINGS_IN_A_CROWD).collect(Collectors.toList());
 			default:
-				return nearest(picked, 1);
+				return nearest(scene.getMark()).limit(1).collect(Collectors.toList());
 		}
 	}
 
@@ -196,49 +178,14 @@ class MarkTool
 		return bounds.width * bounds.height;
 	}
 
-	/** Each real mark in the scene on one thing, on ten and an object's on the largest, one after the other. The times are written beside the pictures. */
-	void timeEveryMark()
+	private void writeTheTimes()
 	{
-		clientThread.invoke(() ->
-		{
-			stillToTime.clear();
-			Stream.of(MarkCase.values()).filter(MarkCase::isARealMark).forEach(timed ->
-				Stream.of(DrawnOn.values()).filter(by -> isTimed(timed, by)).forEach(by ->
-				{
-					stillToTime.add(() -> showInstead(timed, by));
-					stillToTime.add(() -> writeTheTimes(timed + ", " + by));
-				}));
-			stillToTime.add(() -> showInstead(MarkCase.NOTHING, DrawnOn.THE_NEAREST));
-			ticksUntilTheNext = 0;
-		});
-	}
-
-	private static boolean isTimed(MarkCase timed, DrawnOn by)
-	{
-		return !timed.isInAnInterface() && timed != MarkCase.MENU_OPTION && (by != DrawnOn.THE_LARGEST || timed == MarkCase.OBJECT_OUTLINE || timed == MarkCase.OBJECT_FILL);
-	}
-
-	private void showInstead(MarkCase timed, DrawnOn by)
-	{
-		picked = timed;
-		drawnOn = by;
-		showThePick();
-	}
-
-	private void timeTheNext()
-	{
-		if (!stillToTime.isEmpty() && ticksUntilTheNext-- <= 0)
-		{
-			stillToTime.poll().run();
-			// The one that writes is followed at once by the one that shows the next mark.
-			ticksUntilTheNext = stillToTime.size() % 2 == 0 ? TICKS_TIMED_EACH : 0;
-		}
-	}
-
-	private void writeTheTimes(String what)
-	{
-		String line = what + ": " + marks.inWords() + "; " + client.getFPS() + " frames a second; "
-			+ heldLast.getFound().stream().map(this::withItsSize).collect(Collectors.joining(", ")) + "\n";
+		Timings frames = marks.getFrames();
+		timed++;
+		highestMean = Math.max(highestMean, frames.meanMillis());
+		slowestFrame = Math.max(slowestFrame, frames.slowestMillis());
+		String line = scene.getMark() + ", " + scene.getDrawnOn().words + ": " + frames.inWords("frames") + "; finding the targets " + ticks.inWords("ticks") + "; " + client.getFPS() + " frames a second; "
+			+ marked.stream().map(MarkTool::withItsSize).collect(Collectors.joining(", ")) + "\n";
 		try
 		{
 			Files.createDirectories(TIMES.getParent());
@@ -250,131 +197,26 @@ class MarkTool
 		}
 	}
 
-	private Marked nearest(MarkCase marked, int count)
+	private Stream<Found> nearest(MarkCase mark)
 	{
-		if (marked.isInAnInterface())
+		if (mark == MarkCase.GROUND_ITEM)
 		{
-			return new Marked(List.of(), thingsNearby.marked(marked).stream()
-				.map(widget -> new Part(widget, widget.getItemId(), null, false, List.of(), false)).collect(Collectors.toList()));
+			return thingsNearby.itemsOnTheGroundByDistance().map(lying -> new Found(null, lying.getPile(), lying.getItem(), List.of(), false));
 		}
-		if (marked == MarkCase.GROUND_ITEM)
-		{
-			return new Marked(thingsNearby.itemsOnTheGroundByDistance()
-				.map(lying -> new Found(null, lying.getPile(), lying.getItem(), List.of(), false))
-				.limit(count)
-				.collect(Collectors.toList()), List.of());
-		}
-		Stream<Found> nearest = marked.isOfAnNpc() ? thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, null, marked == MarkCase.MENU_OPTION ? firstOptionOf(npc) : List.of(), marked.isFilled()))
-			: thingsNearby.objectsByDistance().map(object -> new Found(null, object, null, List.of(), marked.isFilled()));
-		return new Marked(nearest.limit(count).collect(Collectors.toList()), List.of());
-	}
-
-	/** Its line is blue once the player opens its menu, so there is no picture to capture by itself. */
-	private static List<String> firstOptionOf(NPC npc)
-	{
-		return Stream.of(npc.getTransformedComposition().getActions()).filter(Objects::nonNull).limit(1).collect(Collectors.toList());
-	}
-
-	private void hold(Marked marked)
-	{
-		hold("found", marked.getFound());
-		hold("parts", marked.getParts());
+		return mark.isOfAnObject() ? thingsNearby.objectsByDistance().map(object -> new Found(null, object, null, List.of(), mark.isFilled()))
+			: thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, null, List.of(), mark.isFilled()));
 	}
 
 	private void hold(String field, List<?> things)
 	{
-		try
-		{
-			Field held = TargetFinder.class.getDeclaredField(field);
-			held.setAccessible(true);
-			held.set(finder, things);
-		}
-		catch (ReflectiveOperationException renamed)
-		{
-			throw new IllegalStateException("TargetFinder holds what it found under another name now", renamed);
-		}
+		HiddenField.set(finder, field, things);
 	}
 
-	void show(BiConsumer<String, String> onThePanel)
-	{
-		onThePanel.accept("Finding the targets", ticks.inWords("ticks"));
-		onThePanel.accept("Drawing the marks", marks.inWords());
-		onThePanel.accept("Marked now", finder.getFound().isEmpty() && finder.getParts().isEmpty() ? "nothing"
-			: Stream.concat(finder.getFound().stream().map(this::inWords), finder.getParts().stream().map(MarkTool::inWords))
-				.collect(Collectors.joining(", ")));
-		onThePanel.accept("The left click", Stream.<Clickable>concat(finder.getFound().stream(), finder.getParts().stream())
-			.filter(thing -> !thing.getWords().isEmpty())
-			.map(this::fromWhatTheLeftClickIsKnown)
-			.collect(Collectors.joining(", ")));
-		onThePanel.accept("Marks captured", Stream.of(MarkCase.values())
-			.filter(captured -> pictureOf(captured, REAL).exists())
-			.map(MarkCase::toString)
-			.collect(Collectors.joining(", ")));
-		List<String> notFound = rowsWithAThing.stream()
-			.filter(this::isHere)
-			.filter(row -> finder.find(row.getTarget()).isEmpty())
-			.map(row -> inWords(row.getTarget()))
-			.distinct()
-			.collect(Collectors.toList());
-		onThePanel.accept("Not found here, open doors among them", notFound.size() + ": " + String.join("; ", notFound));
-	}
-
-	/** The scene holds an object as soon as it is loaded, and an NPC only near the player. */
-	private boolean isHere(Transport row)
-	{
-		WorldPoint at = row.getTarget().getAt();
-		if (at != null)
-		{
-			return at.getPlane() == client.getTopLevelWorldView().getPlane() && LocalPoint.fromWorld(client.getTopLevelWorldView(), at) != null;
-		}
-		WorldPoint player = client.getLocalPlayer().getWorldLocation();
-		return row.getStart().getRectangles().stream().anyMatch(start -> start.getPlane() == player.getPlane()
-			&& new WorldPoint(start.getWest(), start.getSouth(), start.getPlane()).distanceTo(player) <= TILES_AN_NPC_IS_SEEN_FROM);
-	}
-
-	private static String inWords(Target target)
-	{
-		WorldPoint at = target.getAt();
-		return target.getOption() + (at == null ? " NPC " + target.getNpcs()
-			: " object " + target.getObjects() + " at " + at.getX() + " " + at.getY() + " " + at.getPlane());
-	}
-
-	private String fromWhatTheLeftClickIsKnown(Clickable thing)
-	{
-		return thing.getId() + " " + (menuMarks.isLeftClick(thing) ? "does " : "does not do ") + thing.getWords() + ", by "
-			+ (seenOnTop().containsKey(List.of(thing.getId(), thing.getWords(), thing.isLeftClick())) ? "the menu seen" : "the game's own order");
-	}
-
-	private Map<?, ?> seenOnTop()
-	{
-		try
-		{
-			Field seen = MenuMarks.class.getDeclaredField("seenOnTop");
-			seen.setAccessible(true);
-			return (Map<?, ?>) seen.get(menuMarks);
-		}
-		catch (ReflectiveOperationException renamed)
-		{
-			throw new IllegalStateException("MenuMarks holds what it saw under another name now", renamed);
-		}
-	}
-
-	private String inWords(Found found)
-	{
-		return (found.getNpc() != null ? "NPC " : found.getItem() != null ? "item on the ground " : "object ") + found.getId()
-			+ (menuMarks.isLeftClick(found) ? ", filled" : ", outline alone");
-	}
-
-	private static String inWords(Part part)
-	{
-		int id = part.getWidget().getId();
-		return part.getItem() > 0 ? "item " + part.getItem() : "part " + (id >>> 16) + "." + (id & 0xffff);
-	}
-
-	private String withItsSize(Found found)
+	private static String withItsSize(Found found)
 	{
 		Shape hull = hullOf(found);
-		return inWords(found) + (hull == null ? ", not in view" : " " + hull.getBounds().width + "x" + hull.getBounds().height);
+		String kind = found.getNpc() != null ? "NPC " : found.getItem() != null ? "item on the ground " : "object ";
+		return kind + found.getId() + (hull == null ? ", not in view" : " " + hull.getBounds().width + "x" + hull.getBounds().height);
 	}
 
 	private static Shape hullOf(Found found)
@@ -382,34 +224,44 @@ class MarkTool
 		return found.getNpc() == null ? found.getObject().getClickbox() : found.getNpc().getConvexHull();
 	}
 
-	/** A picture of each mark the plugin draws. A mock taken earlier stays on the page beside it. */
-	void captureEveryMark()
+	/** A picture of each mark the plugin draws. For the client thread. */
+	public void captureEveryMark()
 	{
-		clientThread.invoke(() -> captureTheNext(Stream.of(MarkCase.values())
-			.filter(captured -> captured.isARealMark() && captured != MarkCase.MENU_OPTION)
-			.collect(Collectors.toCollection(ArrayDeque::new))));
+		stop();
+		captureTheNext(new ArrayDeque<>(List.of(MarkCase.values())), 0);
 	}
 
-	private void captureTheNext(Deque<MarkCase> stillToCapture)
+	private void captureTheNext(Deque<MarkCase> stillToCapture, int captured)
 	{
-		MarkCase captured = stillToCapture.poll();
-		if (captured == null)
+		lastDone = "Captured " + captured + " of " + MarkCase.values().length + " marks" + (stillToCapture.isEmpty() ? ": gradlew markPairs shows them" : "");
+		MarkCase mark = stillToCapture.poll();
+		if (mark == null)
 		{
-			showThePick();
 			return;
 		}
-		Marked nearest = nearest(captured, 1);
-		if (nearest.place().isEmpty())
+		Optional<Rectangle> place = markTheNearest(mark);
+		if (place.isEmpty())
 		{
-			captureTheNext(stillToCapture);
+			captureTheNext(stillToCapture, captured);
 			return;
 		}
-		hold(nearest);
 		afterFrames(FRAMES_UNTIL_IT_SHOWS, frame ->
 		{
-			nearest.place().ifPresent(place -> write(captured, REAL, frame, place));
-			clientThread.invokeLater(() -> captureTheNext(stillToCapture));
+			write(mark, frame, place.get());
+			clientThread.invokeLater(() -> captureTheNext(stillToCapture, captured + 1));
 		});
+	}
+
+	/** Gives where on the screen it is. Empty for nothing near, and for what is out of view. */
+	private Optional<Rectangle> markTheNearest(MarkCase mark)
+	{
+		List<Found> found = mark.isInAnInterface() ? List.of() : nearest(mark).limit(1).collect(Collectors.toList());
+		List<Part> parts = thingsNearby.marked(mark).stream()
+			.map(widget -> new Part(widget, widget.getItemId(), null, false, List.of(), false)).collect(Collectors.toList());
+		hold("found", found);
+		hold("parts", parts);
+		return Stream.concat(found.stream().map(MarkTool::hullOf).filter(Objects::nonNull).map(Shape::getBounds),
+			parts.stream().map(part -> part.getWidget().getBounds())).findFirst();
 	}
 
 	/** Asked for from in a frame's listener, the next frame would be that one again: the client thread is in between. */
@@ -419,20 +271,15 @@ class MarkTool
 			: ignored -> clientThread.invokeLater(() -> afterFrames(frames - 1, capture)));
 	}
 
-	private static File pictureOf(MarkCase captured, String drawnBy)
-	{
-		return MarkPairsPage.FOLDER.resolve(captured.name() + "-" + drawnBy + ".png").toFile();
-	}
-
-	private void write(MarkCase captured, String drawnBy, Image frame, Rectangle mark)
+	private void write(MarkCase mark, Image frame, Rectangle place)
 	{
 		double scale = frame.getWidth(null) / (double) client.getCanvasWidth();
-		int side = (int) (Math.max(mark.width, mark.height) * scale) + 2 * MARGIN;
+		int side = (int) (Math.max(place.width, place.height) * scale) + 2 * MARGIN;
 		BufferedImage square = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
 		Graphics2D graphics = square.createGraphics();
-		graphics.drawImage(frame, side / 2 - (int) (mark.getCenterX() * scale), side / 2 - (int) (mark.getCenterY() * scale), null);
+		graphics.drawImage(frame, side / 2 - (int) (place.getCenterX() * scale), side / 2 - (int) (place.getCenterY() * scale), null);
 		graphics.dispose();
-		File file = pictureOf(captured, drawnBy);
+		File file = MarkPairsPage.FOLDER.resolve(mark.name() + "-real.png").toFile();
 		file.getParentFile().mkdirs();
 		try
 		{
@@ -441,23 +288,6 @@ class MarkTool
 		catch (IOException e)
 		{
 			throw new UncheckedIOException(file + " cannot be written", e);
-		}
-	}
-
-	/** What the plugin is made to mark: things in the scene, or parts of an interface. */
-	@Value
-	private static class Marked
-	{
-		private static final Marked NOTHING = new Marked(List.of(), List.of());
-
-		List<Found> found;
-		List<Part> parts;
-
-		/** Of the first, on the screen. Empty for nothing, and for what is out of view. */
-		private Optional<Rectangle> place()
-		{
-			return Stream.concat(found.stream().map(MarkTool::hullOf).filter(Objects::nonNull).map(Shape::getBounds),
-				parts.stream().map(part -> part.getWidget().getBounds())).findFirst();
 		}
 	}
 }
