@@ -50,6 +50,9 @@ class CampaignPanel extends PluginPanel
 
 		void finish();
 
+		/** Has a mocked step go on as if the game had answered. */
+		void pretend();
+
 		void failed(String note);
 
 		void cannotBePlayed(String note);
@@ -88,6 +91,8 @@ class CampaignPanel extends PluginPanel
 		/** The step in hand or, until the next one begins, the one that ended. Null for none. */
 		Row step;
 		boolean stepEnded;
+		/** The words of the button that has the step go on. Null for nothing to pretend. */
+		String toPretend;
 		@Builder.Default
 		List<String> flags = List.of();
 		int played;
@@ -121,6 +126,7 @@ class CampaignPanel extends PluginPanel
 	private final WrappedText stepWords = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
 	private final JLabel stepAbout = small("");
 	private final WrappedText flags = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.PROGRESS_INPROGRESS_COLOR);
+	private final JButton pretend = new JButton();
 	private final JButton finish = new JButton("Finish");
 	private final JTextArea note = noteField(NOTE_LINES);
 	private final JButton failed = new JButton("Failed");
@@ -205,6 +211,8 @@ class CampaignPanel extends PluginPanel
 		stepAbout.setText(step.getAbout());
 		flags.setText(String.join("\n", shown.getFlags()));
 		flags.setVisible(!shown.getFlags().isEmpty());
+		pretend.setText(shown.getToPretend());
+		pretend.setVisible(shown.getToPretend() != null);
 		finish.setVisible(!shown.isStepEnded() && shown.getState() == State.RUNNING);
 	}
 
@@ -258,6 +266,8 @@ class CampaignPanel extends PluginPanel
 
 	private void fillStepCard()
 	{
+		pretend.addActionListener(event -> controls.pretend());
+		pretend.setToolTipText("Ctrl+Shift+D");
 		finish.addActionListener(event -> controls.finish());
 		finish.setForeground(ColorScheme.BRAND_ORANGE);
 		note.getDocument().addDocumentListener(onChange(this::allowAVerdictOnlyWithANote));
@@ -282,7 +292,7 @@ class CampaignPanel extends PluginPanel
 		verdict.setOpaque(false);
 		verdict.add(failed, BorderLayout.WEST);
 		verdict.add(cannotBePlayed, BorderLayout.CENTER);
-		Stream.of(stepHeading, stepWords, stepAbout, flags, finish, small("What is wrong, or what is missing"), note, verdict)
+		Stream.of(stepHeading, stepWords, stepAbout, flags, pretend, finish, small("What is wrong, or what is missing"), note, verdict)
 			.forEach(stepCard::put);
 	}
 

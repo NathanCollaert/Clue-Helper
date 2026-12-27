@@ -53,6 +53,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private static final Target BANK_CHEST = Target.builder().objects(List.of(ObjectID.DIARY_GUILD_BANKCHEST)).at(new WorldPoint(2936, 3280, 0)).option("Use").build();
 	/** No clue, so that it is never taken for one that was read. */
 	private static final Step BACK_TO_THE_GUILD = new Step("back to the guild", null, Step.Kind.PUT_BACK, CRAFTING_GUILD, null, null, null, null, null);
+	private static final float BETWEEN_THE_PLAYER_AND_THE_ROUTE = -2.5f;
 	private static final float BETWEEN_THE_GUIDE_AND_THE_BOX = -4.5f;
 	private static final int TICKS_WITHOUT_AN_ANSWER = 5;
 	private static final int TO_COME_SHOWN = 3;
@@ -107,6 +108,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private long seed;
 	/** Without a tier until one is saved for it. */
 	private final Map<Tier, Kit> kits = new EnumMap<>(Tier.class);
+	private EventBus.Subscriber pretending;
 	private EventBus.Subscriber kitInTheBox;
 	/** Null until the saved campaign is read. */
 	private Campaign campaign;
@@ -128,6 +130,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	private final Queue<String> flagsFromTheLog = new ConcurrentLinkedQueue<>();
 	private final HotkeyListener finishKey = hotkey(KeyEvent.VK_F, this::finish);
+	private final HotkeyListener pretendKey = hotkey(KeyEvent.VK_D, this::pretend);
 	private final HotkeyListener failedKey = hotkey(KeyEvent.VK_X, this::askForANote);
 	private final AppenderBase<ILoggingEvent> log = new AppenderBase<>()
 	{
@@ -162,8 +165,10 @@ public class CampaignInGame implements CampaignPanel.Controls
 		moves.start(mainPlugin);
 		firstVersionsWay.start(mainPlugin);
 		eventBus.register(this);
+		pretending = eventBus.register(GameTick.class, tick -> addWhatIsPretended(), BETWEEN_THE_PLAYER_AND_THE_ROUTE);
 		kitInTheBox = eventBus.register(GameTick.class, tick -> showTheKitInTheBox(), BETWEEN_THE_GUIDE_AND_THE_BOX);
 		keyManager.registerKeyListener(finishKey);
+		keyManager.registerKeyListener(pretendKey);
 		keyManager.registerKeyListener(failedKey);
 		executor.execute(this::load);
 		return panel;
@@ -173,8 +178,10 @@ public class CampaignInGame implements CampaignPanel.Controls
 	{
 		eventBus.unregister(this);
 		moves.stop();
+		eventBus.unregister(pretending);
 		eventBus.unregister(kitInTheBox);
 		keyManager.unregisterKeyListener(finishKey);
+		keyManager.unregisterKeyListener(pretendKey);
 		keyManager.unregisterKeyListener(failedKey);
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).detachAppender(log));
 		change(State.PAUSED);
@@ -300,6 +307,15 @@ public class CampaignInGame implements CampaignPanel.Controls
 		}
 	}
 
+	/** So the route, the guide and the recorder all go by it. */
+	private void addWhatIsPretended()
+	{
+		if (play != null)
+		{
+			playerReader.state().ifPresent(player -> HiddenField.set(playerReader, "state", play.pretended.addedTo(player)));
+		}
+	}
+
 	private void showTheKitInTheBox()
 	{
 		playerReader.state().filter(player -> state == State.RUNNING && play == null && isAtTheGuild(player)).flatMap(this::changeOfKit)
@@ -361,10 +377,14 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			play.flags.raise("The box has no name for what is missing");
 		}
-		if (!play.isForReal && hasNothingAnsweredTheAct(now, player.getTile()))
+		boolean isADropToTake = now != null && now.getTarget() != null && now.getTarget().getGroundItems() != null;
+		if (isADropToTake)
 		{
-			play.howItEnded = ", ended by itself";
-			end();
+			whatCanBePretended().ifPresent(play.pretended::make);
+		}
+		if (!play.isForReal && hasNothingAnsweredTheAct(now, player.getTile()) && whatCanBePretended().isEmpty() && !isAKill(now))
+		{
+			endByItself();
 		}
 	}
 
@@ -397,6 +417,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 		return guide.getShown() == null || guide.getShown().getNow() == null ? null : guide.getShown().getNow().getSubStep();
 	}
 
+	private Optional<Pretended.Change> whatCanBePretended()
+	{
+		return play == null || play.isForReal ? Optional.empty() : Optional.ofNullable(lineForNow()).filter(this::isAnActOfTheStep).flatMap(play.pretended::next);
+	}
+
 	/** Counted from where the player stands still: a thing far off is walked to first. */
 	private boolean hasNothingAnsweredTheAct(SubStep now, WorldPoint tile)
 	{
@@ -410,6 +435,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 		return play.ticksSinceTheClick >= TICKS_WITHOUT_AN_ANSWER;
 	}
 
+	private boolean isAnActOfTheStep(SubStep now)
+	{
+		return now != null && Campaign.actsOf(play.step).anyMatch(now::equals);
+	}
+
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
@@ -419,12 +449,41 @@ public class CampaignInGame implements CampaignPanel.Controls
 		}
 		ended = null;
 		SubStep now = lineForNow();
-		if (now != null && Campaign.actsOf(play.step).anyMatch(now::equals) && isOnItsThing(now.getTarget(), click.getMenuEntry()))
+		if (isAnActOfTheStep(now) && isOnItsThing(now.getTarget(), click.getMenuEntry()))
 		{
 			play.clickedAct = now;
 			play.ticksSinceTheClick = 0;
 			play.lastTile = null;
 		}
+	}
+
+	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied hit)
+	{
+		if (play != null && hit.getHitsplat().isMine())
+		{
+			play.hitByThePlayer.add(hit.getActor());
+		}
+	}
+
+	/** No key drops for a mock clue, so the step goes on as if one did. Where the kill is all it asks, it ends. */
+	@Subscribe
+	public void onActorDeath(ActorDeath death)
+	{
+		if (play == null || play.isForReal || !play.hitByThePlayer.contains(death.getActor()))
+		{
+			return;
+		}
+		SubStep now = lineForNow();
+		if (isAnActOfTheStep(now) && isAKill(now) && now.getTarget().getNpcs().contains(((NPC) death.getActor()).getId()))
+		{
+			whatCanBePretended().ifPresentOrElse(play.pretended::make, this::endByItself);
+		}
+	}
+
+	private static boolean isAKill(SubStep act)
+	{
+		return act.getTarget() != null && act.getTarget().getNpcs() != null && "Attack".equals(act.getTarget().getOption());
 	}
 
 	/** Not the tab a thing lies in, nor the item before it is used on something. What asks a pick after the click is ended with the button. */
@@ -451,6 +510,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			play.wasLoggedOut = true;
 		}
+	}
+
+	private void endByItself()
+	{
+		play.howItEnded = ", ended by itself";
+		end();
 	}
 
 	/** As a casket would: the clue is gone at the next tick, which the recorder still writes. */
@@ -572,6 +637,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 				end();
 			}
 		});
+	}
+
+	@Override
+	public void pretend()
+	{
+		onTheClientThread(() -> whatCanBePretended().ifPresent(play.pretended::make));
 	}
 
 	/** The picture is of the game as it was when the key was pressed, not once the note is written. */
@@ -833,6 +904,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.why(telling.getWhy())
 			.step(onTheCard == null ? null : rowOf(onTheCard))
 			.stepEnded(ended != null)
+			.toPretend(whatCanBePretended().map(Pretended.Change::getWords).orElse(null))
 			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
 			.measured(onTheCard == null ? List.of() : moves.getPieces())
 			.ways(onTheCard == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
@@ -886,18 +958,19 @@ public class CampaignInGame implements CampaignPanel.Controls
 	}
 
 	/** One step from its begin to its end. */
-	@RequiredArgsConstructor
 	private static final class Play
 	{
 		private final Step step;
 		private final boolean isForReal;
 		private final Entry before;
+		private final Pretended pretended;
 		private final Set<String> files = new LinkedHashSet<>();
 		private final CampaignFlags flags = new CampaignFlags();
 		private Verdict verdict = Verdict.PASSED;
 		private String note;
 		private String howItEnded = "";
 		private boolean wasLoggedOut;
+		private final Set<Actor> hitByThePlayer = new HashSet<>();
 
 		/** The act of the step whose thing was clicked last, until the line is another. Null for none. */
 		private SubStep clickedAct;
@@ -909,5 +982,13 @@ public class CampaignInGame implements CampaignPanel.Controls
 		/** Null for none. */
 		private Ask ask;
 		private final Set<String> asksAnswered = new HashSet<>();
+
+		private Play(Step step, boolean isForReal, Entry before)
+		{
+			this.step = step;
+			this.isForReal = isForReal;
+			this.before = before;
+			pretended = new Pretended(step);
+		}
 	}
 }
