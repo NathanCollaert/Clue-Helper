@@ -49,7 +49,7 @@ public class CampaignPictures
 			draw("2-just-ended", justEnded(), panel -> type(panel, JTextComponent.class, 0, "The crate beside it was marked"));
 			draw("3-paused", paused());
 			draw("4-real-clues", realClue());
-			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 1, "dig"));
+			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 2, "dig"));
 			draw("6-both-filters", filtered(), panel ->
 			{
 				all(panel, JComboBox.class).get(0).setSelectedItem(Tier.HARD);
@@ -70,8 +70,21 @@ public class CampaignPictures
 				.theFirstVersions(Way.none("No route. Not done yet: Crab dance emote: chart the crab monument on Wintumber Island")).signedOff(List.of()).build()).build());
 			draw("19-the-first-version-failed", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins())
 				.theFirstVersions(Way.none("Could not be asked: the log says why.")).build()).build());
-			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 1, "xyz"));
+			draw("20-look-for", running().ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build());
+			draw("21-look-for-still-to-answer", easy(State.RUNNING).now("Answer \"Look for\"").why("The next step is set once it is answered.")
+				.step(new Row("2677", "Search the chest in the Duke of Lumbridge's bedroom.", "Easy, cryptic: passed, ended by itself")).stepEnded(true)
+				.ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build(),
+				panel -> type(panel, JTextComponent.class, 1, "The line stopped at the top of the stairs"));
+			draw("22-look-for-while-paused", easy(State.PAUSED).now("Paused").why("Your kit is saved: 11 worn, 9 carried.")
+				.ask(ask("P13-5.0a", "Stand at the Grand Exchange with a marked person and object in view. Click \"Time every mark\" on the development panel.",
+					"The mean of a frame is 0.5 ms or less, the slowest 1 ms or less.", "The frame rate not capped, the GPU plugin on.")).build());
+			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 2, "xyz"));
 		});
+	}
+
+	private static Ask ask(String id, String clicks, String seen, String needs)
+	{
+		return new Ask(id, clicks, seen, Ask.Ride.ANY, null, null, null, null, needs, null);
 	}
 
 	private static final Measured OPENED = Measured.builder().kind(Measured.Kind.OPENING).what("Combat bracelet: Ranging Guild").halfTicks(6).pricedAt(4).build();

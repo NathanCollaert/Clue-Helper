@@ -34,6 +34,7 @@ final class ClueWords
 			.map(getter -> said(getter, clue))
 			.filter(String.class::isInstance)
 			.map(String.class::cast)
+			.filter(words -> !words.isBlank())
 			.findFirst();
 	}
 

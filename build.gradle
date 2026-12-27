@@ -97,6 +97,14 @@ tasks.register('campaignPictures', JavaExec) {
 	mainClass = 'com.cluehelper.campaign.CampaignPictures'
 }
 
+// Development only: what the campaign played, measured and was answered, from its files alone, in build/pages/campaign.html.
+tasks.register('campaignPage', JavaExec) {
+	group = 'verification'
+	description = 'Put what the campaign knows on a page: gradlew campaignPage'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.cluehelper.campaign.CampaignPage'
+}
+
 // Development only: the marks captured on the development panel, each beside its mock where one was kept, in build/pages/marks.html.
 tasks.register('markPairs', JavaExec) {
 	group = 'verification'

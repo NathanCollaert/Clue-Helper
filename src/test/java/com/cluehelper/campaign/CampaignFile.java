@@ -21,13 +21,15 @@ class CampaignFile
 	/** Null until one is saved. */
 	Kit kit;
 	List<Campaign.Entry> order;
+	/** The last one to each ask, the newest last. */
+	List<Asks.Answer> answers;
 
 	/** A new one where there is none. One that cannot be read is an error, so that it is never written over. */
 	static CampaignFile read(Path path)
 	{
 		if (Files.notExists(path))
 		{
-			return new CampaignFile(new Random().nextLong(), List.of(), null, List.of());
+			return new CampaignFile(new Random().nextLong(), List.of(), null, List.of(), List.of());
 		}
 		try
 		{

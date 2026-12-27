@@ -54,6 +54,9 @@ class CampaignPanel extends PluginPanel
 
 		void cannotBePlayed(String note);
 
+		/** @param note what was seen instead, null where nothing was typed */
+		void answer(String ask, Asks.Said said, String note);
+
 		void find(String typed);
 
 		void pick(String key);
@@ -100,6 +103,8 @@ class CampaignPanel extends PluginPanel
 		List<Measured> measured = List.of();
 		/** Null until the first version is asked. */
 		Ways ways;
+		/** Null for nothing to look at. */
+		Ask ask;
 	}
 
 	private final Controls controls;
@@ -113,9 +118,10 @@ class CampaignPanel extends PluginPanel
 	private final JLabel stepAbout = small("");
 	private final WrappedText flags = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.PROGRESS_INPROGRESS_COLOR);
 	private final JButton finish = new JButton("Finish");
-	private final JTextArea note = new JTextArea(NOTE_LINES, 1);
+	private final JTextArea note = noteField(NOTE_LINES);
 	private final JButton failed = new JButton("Failed");
 	private final JButton cannotBePlayed = new JButton("Cannot be played");
+	private final AskCard ask;
 	private final MeasuredCards measured = new MeasuredCards();
 	private final WayCards ways = new WayCards();
 	private final IconTextField search = new IconTextField();
@@ -134,6 +140,7 @@ class CampaignPanel extends PluginPanel
 	CampaignPanel(Controls controls)
 	{
 		this.controls = controls;
+		ask = new AskCard(controls);
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -143,6 +150,7 @@ class CampaignPanel extends PluginPanel
 		parts.put(stateButtons());
 		parts.put(inAColumn(now, why, saveKit));
 		parts.put(stepCard);
+		parts.put(ask);
 		parts.put(measured);
 		parts.put(ways);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
@@ -165,6 +173,7 @@ class CampaignPanel extends PluginPanel
 		why.setVisible(toShow.getWhy() != null);
 		saveKit.setVisible(toShow.getState() == State.PAUSED);
 		showStep();
+		ask.show(toShow.getAsk());
 		measured.show(toShow.getMeasured(), toShow.isStepEnded());
 		ways.show(toShow.getWays());
 		showRows(found, toShow.getFound(), true);
@@ -242,12 +251,6 @@ class CampaignPanel extends PluginPanel
 	{
 		finish.addActionListener(event -> controls.finish());
 		finish.setForeground(ColorScheme.BRAND_ORANGE);
-		note.setLineWrap(true);
-		note.setWrapStyleWord(true);
-		note.setBorder(new EmptyBorder(GAP, GAP, GAP, GAP));
-		note.setBackground(ColorScheme.DARK_GRAY_COLOR);
-		note.setForeground(Color.WHITE);
-		note.setMinimumSize(note.getPreferredSize());
 		note.getDocument().addDocumentListener(onChange(this::allowAVerdictOnlyWithANote));
 		allowAVerdictOnlyWithANote();
 		note.addKeyListener(new KeyAdapter()
@@ -366,7 +369,7 @@ class CampaignPanel extends PluginPanel
 		});
 	}
 
-	private static DocumentListener onChange(Runnable act)
+	static DocumentListener onChange(Runnable act)
 	{
 		return new DocumentListener()
 		{
@@ -393,10 +396,27 @@ class CampaignPanel extends PluginPanel
 	static Column card()
 	{
 		Column card = new Column(GAP);
-		card.setOpaque(true);
-		card.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-		card.setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
+		asACard(card);
 		return card;
+	}
+
+	static void asACard(Column column)
+	{
+		column.setOpaque(true);
+		column.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		column.setBorder(new EmptyBorder(EDGE, EDGE, EDGE, EDGE));
+	}
+
+	static JTextArea noteField(int lines)
+	{
+		JTextArea field = new JTextArea(lines, 1);
+		field.setLineWrap(true);
+		field.setWrapStyleWord(true);
+		field.setBorder(new EmptyBorder(GAP, GAP, GAP, GAP));
+		field.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		field.setForeground(Color.WHITE);
+		field.setMinimumSize(field.getPreferredSize());
+		return field;
 	}
 
 	private static JPanel inAColumn(JComponent... parts)

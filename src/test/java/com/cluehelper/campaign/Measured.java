@@ -1,8 +1,10 @@
 package com.cluehelper.campaign;
 
+import com.google.gson.JsonObject;
 import java.util.*;
 import java.util.stream.*;
 import lombok.*;
+import net.runelite.http.api.RuneLiteAPI;
 
 /** How long one piece of a played route took, beside what the route counted for it. A line of the file beside the step's recording. */
 @Value
@@ -55,6 +57,14 @@ class Measured
 	Map<Integer, Integer> tickByItem = Map.of();
 	/** Why there is no measure. Null where there is one. */
 	String notMeasured;
+
+	/** A line of the file beside a recording, which leaves out what says nothing. */
+	static Measured read(String line)
+	{
+		JsonObject written = RuneLiteAPI.GSON.fromJson(line, JsonObject.class);
+		Stream.of("stalls", "tickByItem").filter(field -> !written.has(field)).forEach(field -> written.add(field, new JsonObject()));
+		return RuneLiteAPI.GSON.fromJson(written, Measured.class);
+	}
 
 	/** Whether it says something of its price: what holds the player only where they clicked on, and nothing that was tried again. */
 	boolean correctsAPrice()

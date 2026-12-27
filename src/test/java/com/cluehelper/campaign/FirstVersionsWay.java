@@ -11,6 +11,7 @@ import com.google.gson.*;
 import com.google.inject.Injector;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.IntFunction;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
@@ -29,7 +30,8 @@ class FirstVersionsWay
 	private static final String BANK_STOP = "Bank stop";
 	private static final String ITS_OWN_TICKS = "Its ticks are its own, typed in from play: compare the ways, not the ticks.";
 	private static final Gson GSON = RuneLiteAPI.GSON.newBuilder().setPrettyPrinting()
-		.registerTypeAdapter(WorldPoint.class, (JsonSerializer<WorldPoint>) (tile, type, context) -> new JsonPrimitive(MoveTimer.inWords(tile))).create();
+		.registerTypeAdapter(WorldPoint.class, (JsonSerializer<WorldPoint>) (tile, type, context) -> new JsonPrimitive(MoveTimer.inWords(tile)))
+		.registerTypeAdapter(WorldPoint.class, (JsonDeserializer<WorldPoint>) (tile, type, context) -> tileOf(tile.getAsString())).create();
 
 	@Inject
 	private Client client;
@@ -157,6 +159,19 @@ class FirstVersionsWay
 		return null;
 	}
 
+	private static WorldPoint tileOf(String written)
+	{
+		int[] numbers = Stream.of(written.split(" ")).mapToInt(Integer::parseInt).toArray();
+		return new WorldPoint(numbers[0], numbers[1], numbers[2]);
+	}
+
+	/** @param written the file beside a recording */
+	static Way read(String written, IntFunction<String> nameOfItem)
+	{
+		Written read = GSON.fromJson(written, Written.class);
+		return wayOf(read.getRoute(), read.getWhyNone(), nameOfItem);
+	}
+
 	/** Beside the recording. A step that ended before the answer came has none. */
 	void endTheStep()
 	{
@@ -173,7 +188,7 @@ class FirstVersionsWay
 	{
 		return Optional.ofNullable(asked).map(step -> Ways.builder()
 			.thePlugins(step.getThePlugins())
-			.theFirstVersions(step.isAnswered() ? wayOf(step.getAnswer().join().getAnswer())
+			.theFirstVersions(step.isAnswered() ? wayOf(step.getAnswer().join().getAnswer().getRoute(), whyNone(step.getAnswer().join().getAnswer()), this::nameOfItem)
 				: Way.none(step.getAnswer().isDone() ? "Could not be asked: the log says why." : "Being asked..."))
 			.about(step.isAnswered() ? about(step.getStandingOn(), step.getAnswer().join()) : null)
 			.signedOff(step.getSignedOff())
@@ -213,30 +228,34 @@ class FirstVersionsWay
 
 	private String whatIsMoved(Route.BankStop stop)
 	{
-		return Stream.of(inWords("Deposits ", stop.getDeposits().keySet().stream()),
-				inWords("Takes ", stop.getWithdrawals().stream().map(Route.Withdrawal::getItem)))
+		return Stream.of(inWords("Deposits ", stop.getDeposits().keySet().stream(), this::nameOfItem),
+				inWords("Takes ", stop.getWithdrawals().stream().map(Route.Withdrawal::getItem), this::nameOfItem))
 			.flatMap(Optional::stream).collect(Collectors.joining(". "));
 	}
 
-	private Optional<String> inWords(String moved, Stream<Integer> items)
+	private String nameOfItem(int item)
 	{
-		String names = items.distinct().map(item -> client.getItemDefinition(item).getName()).collect(Collectors.joining(", "));
+		return client.getItemDefinition(item).getName();
+	}
+
+	private static Optional<String> inWords(String moved, Stream<Integer> items, IntFunction<String> nameOfItem)
+	{
+		String names = items.distinct().map(nameOfItem::apply).collect(Collectors.joining(", "));
 		return names.isEmpty() ? Optional.empty() : Optional.of(moved + names);
 	}
 
-	private Way wayOf(TheJudge.Answer answer)
+	private static Way wayOf(TheJudge.Route route, String whyNone, IntFunction<String> nameOfItem)
 	{
-		TheJudge.Route route = answer.getRoute();
 		if (route == null)
 		{
-			return Way.none("No route. " + whyNone(answer));
+			return Way.none("No route. " + whyNone);
 		}
 		int notInALeg = route.getHalfTicks() - route.getLegs().stream().mapToInt(TheJudge.Leg::getHalfTicks).sum();
 		List<Leg> legs = route.getLegs().stream()
 			.map(leg -> new Leg(nameOf(leg), leg.getHalfTicks() + (leg.getKind().equals(BANK) ? notInALeg : 0)))
 			.collect(Collectors.toList());
 		return new Way(withTheRest(legs, route.getHalfTicks(), "Not said what for"), route.getHalfTicks(),
-			inWords("Takes ", route.getWithdrawn().stream().map(TheJudge.Withdrawal::getItem)).orElse(null));
+			inWords("Takes ", route.getWithdrawn().stream().map(TheJudge.Withdrawal::getItem), nameOfItem).orElse(null));
 	}
 
 	private static String nameOf(TheJudge.Leg leg)

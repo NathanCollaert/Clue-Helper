@@ -37,7 +37,7 @@ public class CampaignTest
 		before.put(before.entryOf(played).toBuilder().verdict(Verdict.FAILED).files(List.of("a.jsonl")).note("No mark on \"it's\" crate").build());
 
 		Path path = folder.getRoot().toPath().resolve("campaign").resolve("campaign.json");
-		new CampaignFile(SEED, List.of(), null, before.entries()).write(path);
+		new CampaignFile(SEED, List.of(), null, before.entries(), List.of()).write(path);
 		stepByKey.put(addedLater, added);
 		Campaign after = campaignOf(CampaignFile.read(path).getOrder());
 

@@ -20,6 +20,7 @@ import java.awt.event.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Function;
@@ -109,6 +110,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private EventBus.Subscriber kitInTheBox;
 	/** Null until the saved campaign is read. */
 	private Campaign campaign;
+	private Asks asks;
 
 	private State state = State.PAUSED;
 	private Filter filter = new Filter(null, null);
@@ -193,9 +195,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private void load()
 	{
 		Map<String, Step> steps = bakedFile.load("steps", Step.class).stream().collect(Collectors.toMap(Step::getKey, Function.identity()));
-		Map<String, Tier> tiers = bakedFile.load("campaign-tiers", TierOfAStep.class).stream().collect(Collectors.toMap(TierOfAStep::getKey, TierOfAStep::getTier));
 		CampaignFile saved = CampaignFile.read(CampaignFile.PATH);
-		Campaign read = new Campaign(steps, tiers, ClueWords.byKey(steps.keySet()), saved.getSeed(), saved.getOrder());
+		Campaign read = Campaign.read(bakedFile, steps, saved);
+		Asks asksRead = new Asks(bakedFile.load("campaign-asks", Ask.class), saved.getAnswers());
 		String commitNow = commitOfThePlugin();
 		clientThread.invokeLater(() ->
 		{
@@ -204,6 +206,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			seed = saved.getSeed();
 			kit = saved.getKit();
 			campaign = read;
+			asks = asksRead;
 			recorder.breakOff(saved.getFilesInHand());
 			save();
 			show();
@@ -346,6 +349,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		moves.see(player);
 		firstVersionsWay.see(player);
 		play.flags.see(routes.getAnswer());
+		askOnceTheWayIsKnown(player);
 		SubStep now = lineForNow();
 		play.flags.seeWhetherMarked(now == null ? null : now.getLine(), !player.isBankOpen() && boxFaults.isInViewAndNotMarked());
 		if (boxFaults.saysSomethingHasNoName())
@@ -356,6 +360,16 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			play.howItEnded = ", ended by itself";
 			end();
+		}
+	}
+
+	private void askOnceTheWayIsKnown(PlayerState player)
+	{
+		Routes.Answer way = routes.getAnswer();
+		if (play.occasion == null && !CampaignFlags.LOADING.contains(way.getWhyNone()))
+		{
+			play.occasion = new Asks.Occasion(play.step, campaign.tierOf(play.step.getKey()), play.isForReal, way.getRoute(), player.getWorn().keySet());
+			play.ask = asks.next(play.occasion, play.asksAnswered).orElse(null);
 		}
 	}
 
@@ -503,7 +517,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	private void save()
 	{
-		CampaignFile toSave = new CampaignFile(seed, play == null ? List.of() : List.copyOf(play.files), kit, campaign.entries());
+		CampaignFile toSave = new CampaignFile(seed, play == null ? List.of() : List.copyOf(play.files), kit, campaign.entries(), asks.answers());
 		executor.execute(() -> toSave.write(CampaignFile.PATH));
 	}
 
@@ -635,6 +649,37 @@ public class CampaignInGame implements CampaignPanel.Controls
 	}
 
 	@Override
+	public void answer(String ask, Asks.Said said, String note)
+	{
+		onTheClientThread(() ->
+		{
+			if (askShown().filter(shown -> shown.getId().equals(ask)).isEmpty())
+			{
+				return;
+			}
+			Play asked = state == State.PAUSED ? null : playAsked();
+			asks.put(new Asks.Answer(ask, said, note, asked == null ? null : asked.step.getKey(), LocalDate.now().toString(), commit));
+			if (asked != null)
+			{
+				asked.asksAnswered.add(ask);
+				asked.ask = asks.next(asked.occasion, asked.asksAnswered).orElse(null);
+			}
+			save();
+		});
+	}
+
+	private Optional<Ask> askShown()
+	{
+		return state == State.PAUSED ? asks.nextOfASitting() : Optional.ofNullable(playAsked()).map(asked -> asked.ask);
+	}
+
+	/** The step that ended for as long as its ask is open. Null for none. */
+	private Play playAsked()
+	{
+		return ended != null && ended.ask != null ? ended : play;
+	}
+
+	@Override
 	public void find(String typed)
 	{
 		onTheClientThread(() -> this.typed = typed);
@@ -678,6 +723,10 @@ public class CampaignInGame implements CampaignPanel.Controls
 
 	private Optional<Telling> whatKeepsFromSetting(PlayerState player)
 	{
+		if (askShown().isPresent())
+		{
+			return Optional.of(new Telling("Answer \"Look for\"", "The next step is set once it is answered."));
+		}
 		if (isOnASpecialWorld())
 		{
 			return Optional.of(new Telling("Go to a normal world", "This is a special world: no clue is set and nothing is recorded."));
@@ -775,6 +824,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
 			.measured(onTheCard == null ? List.of() : moves.getPieces())
 			.ways(onTheCard == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
+			.ask(askShown().orElse(null))
 			.played(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED))
 			.playedForReal(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED && entry.isForReal()))
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))
@@ -823,13 +873,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 		String why;
 	}
 
-	@Value
-	private static class TierOfAStep
-	{
-		String key;
-		Tier tier;
-	}
-
 	/** One step from its begin to its end. */
 	@RequiredArgsConstructor
 	private static final class Play
@@ -848,5 +891,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 		private SubStep clickedAct;
 		private int ticksSinceTheClick;
 		private WorldPoint lastTile;
+
+		/** Null until the way is known. */
+		private Asks.Occasion occasion;
+		/** Null for none. */
+		private Ask ask;
+		private final Set<String> asksAnswered = new HashSet<>();
 	}
 }

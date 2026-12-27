@@ -1,5 +1,6 @@
 package com.cluehelper.campaign;
 
+import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.*;
 import java.util.*;
 import java.util.function.Predicate;
@@ -44,6 +45,13 @@ final class Campaign
 		Step.Kind type;
 	}
 
+	@Value
+	private static class TierOfAStep
+	{
+		String key;
+		Tier tier;
+	}
+
 	private final Map<String, Step> stepByKey;
 	private final Map<String, Tier> tierOfStepsWithoutOne;
 	private final Map<String, String> wordsByKey;
@@ -66,6 +74,12 @@ final class Campaign
 		{
 			addTheNewOf(tier, random);
 		}
+	}
+
+	static Campaign read(BakedFile bakedFile, Map<String, Step> stepByKey, CampaignFile saved)
+	{
+		Map<String, Tier> tiers = bakedFile.load("campaign-tiers", TierOfAStep.class).stream().collect(Collectors.toMap(TierOfAStep::getKey, TierOfAStep::getTier));
+		return new Campaign(stepByKey, tiers, ClueWords.byKey(stepByKey.keySet()), saved.getSeed(), saved.getOrder());
 	}
 
 	private void addTheNewOf(Tier tier, Random random)
