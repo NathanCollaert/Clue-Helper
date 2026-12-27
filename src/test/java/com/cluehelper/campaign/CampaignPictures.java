@@ -1,6 +1,7 @@
 package com.cluehelper.campaign;
 
 import com.cluehelper.campaign.CampaignPanel.*;
+import com.cluehelper.campaign.Ways.*;
 import com.cluehelper.model.*;
 import java.awt.Component;
 import java.awt.Container;
@@ -63,6 +64,12 @@ public class CampaignPictures
 			draw("13-not-clicked-through", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough())).build());
 			draw("14-not-measured", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough(), LADDER)).build());
 			draw("15-step-ended", wholeStep());
+			draw("16-both-ways", running().ways(bothWays()).build());
+			draw("17-both-ways-being-asked", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins()).theFirstVersions(Way.none("Being asked...")).signedOff(LINES).build()).build());
+			draw("18-neither-has-a-way", running().ways(Ways.builder().thePlugins(Way.none("No route: step cannot be done."))
+				.theFirstVersions(Way.none("No route. Not done yet: Crab dance emote: chart the crab monument on Wintumber Island")).signedOff(List.of()).build()).build());
+			draw("19-the-first-version-failed", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins())
+				.theFirstVersions(Way.none("Could not be asked: the log says why.")).build()).build());
 			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 1, "xyz"));
 		});
 	}
@@ -79,6 +86,24 @@ public class CampaignPictures
 	{
 		return Measured.builder().kind(Measured.Kind.CROSSING).what("Open Gate").halfTicks(4).pricedAt(4).ticksToTheLanding(2)
 			.stalls(Map.of(Measured.Stall.ANIMATION, List.of(1))).build();
+	}
+
+	private static final List<SignedOff.Line> LINES = List.of(
+		new SignedOff.Line("WALK", "Search the STASH unit: take the items", "to 3491,3489,0, goal 3491,3489,0 r3"),
+		new SignedOff.Line("ACT", "Search the STASH unit: take the items", ""),
+		new SignedOff.Line("WALK_TO_CLUE", "Walk to the clue", "goal 3492,3488,0 r0"),
+		new SignedOff.Line("ACT", "Perform Dance, then Bow", "tab EMOTES"),
+		new SignedOff.Line("ACT", "Talk to Uri", "npcs 1774, 1775, 1776, 6584, 7311, 7313, 8638, option Talk-to"));
+
+	private static Ways bothWays()
+	{
+		return Ways.builder()
+			.thePlugins(new Way(List.of(new Leg("Walk", 7), new Leg("Bank stop", 12), new Leg("Max cape: Ancient spellbook, then Kharyrll Teleport", 16), new Leg("Walk", 7)), 42,
+				"Takes Max cape, Blood rune, Iron 2h sword, Green robe top, Mithril platelegs"))
+			.theFirstVersions(new Way(List.of(new Leg("Walk", 8), new Leg("Bank stop", 20), new Leg("Teleport to House", 10), new Leg("Fairy ring BKR: Morytania: Mort Myre", 26), new Leg("Walk", 175)), 239,
+				"Takes Green robe top, Mithril platelegs, Iron 2h sword"))
+			.about("Asked from 3221 3218 0, 4 tiles from you: it can start only there. Its ticks are its own, typed in from play: compare the ways, not the ticks.")
+			.signedOff(LINES).build();
 	}
 
 	private static Shown wholeStep()

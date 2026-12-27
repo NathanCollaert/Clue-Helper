@@ -98,6 +98,8 @@ class CampaignPanel extends PluginPanel
 		/** The pieces of the step on the card, in the order they ended. */
 		@Builder.Default
 		List<Measured> measured = List.of();
+		/** Null until the first version is asked. */
+		Ways ways;
 	}
 
 	private final Controls controls;
@@ -115,6 +117,7 @@ class CampaignPanel extends PluginPanel
 	private final JButton failed = new JButton("Failed");
 	private final JButton cannotBePlayed = new JButton("Cannot be played");
 	private final MeasuredCards measured = new MeasuredCards();
+	private final WayCards ways = new WayCards();
 	private final IconTextField search = new IconTextField();
 	private final Column found = new Column(0);
 	private final JComboBox<Object> tier = new JComboBox<>(withFirst(EVERY_TIER, Arrays.stream(Tier.values())));
@@ -141,6 +144,7 @@ class CampaignPanel extends PluginPanel
 		parts.put(inAColumn(now, why, saveKit));
 		parts.put(stepCard);
 		parts.put(measured);
+		parts.put(ways);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
 		parts.put(filters());
 		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine));
@@ -162,6 +166,7 @@ class CampaignPanel extends PluginPanel
 		saveKit.setVisible(toShow.getState() == State.PAUSED);
 		showStep();
 		measured.show(toShow.getMeasured(), toShow.isStepEnded());
+		ways.show(toShow.getWays());
 		showRows(found, toShow.getFound(), true);
 		showRows(toCome, toShow.getToCome(), false);
 		showCounts();
@@ -409,6 +414,13 @@ class CampaignPanel extends PluginPanel
 		return label;
 	}
 
+	static WrappedText smallText(String words)
+	{
+		WrappedText text = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR);
+		text.setText(words);
+		return text;
+	}
+
 	/** Parts under each other over the whole width. A part that is hidden leaves no gap. */
 	static class Column extends JPanel
 	{
@@ -430,11 +442,20 @@ class CampaignPanel extends PluginPanel
 		}
 	}
 
-	/** Text over as many lines as it needs at the panel's width. */
+	/** Text over as many lines as it needs at its width. */
 	static final class WrappedText extends JTextArea
 	{
+		private final int width;
+
+		/** At the panel's width. */
 		WrappedText(Font font, Color color)
 		{
+			this(font, color, TEXT_WIDTH);
+		}
+
+		WrappedText(Font font, Color color, int width)
+		{
+			this.width = width;
 			setFont(font);
 			setForeground(color);
 			setOpaque(false);
@@ -450,9 +471,9 @@ class CampaignPanel extends PluginPanel
 		{
 			if (getWidth() == 0)
 			{
-				setSize(TEXT_WIDTH, Short.MAX_VALUE);
+				setSize(width, Short.MAX_VALUE);
 			}
-			return new Dimension(TEXT_WIDTH, super.getPreferredSize().height);
+			return new Dimension(width, super.getPreferredSize().height);
 		}
 	}
 }

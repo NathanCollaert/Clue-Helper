@@ -88,6 +88,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 	@Inject
 	private MovesInGame moves;
 
+	@Inject
+	private FirstVersionsWay firstVersionsWay;
+
 	private Recorder recorder;
 	private ClueInHand clueInHand;
 	private PlayerReader playerReader;
@@ -155,6 +158,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		log.start();
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).addAppender(log));
 		moves.start(mainPlugin);
+		firstVersionsWay.start(mainPlugin);
 		eventBus.register(this);
 		kitInTheBox = eventBus.register(GameTick.class, tick -> showTheKitInTheBox(), BETWEEN_THE_GUIDE_AND_THE_BOX);
 		keyManager.registerKeyListener(finishKey);
@@ -320,6 +324,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		play = new Play(step, isForReal, campaign.entryOf(step.getKey()));
 		picked = isForReal ? picked : null;
 		moves.forgetTheLastStep();
+		firstVersionsWay.forgetTheLastStep();
 		recorder.turn(true);
 	}
 
@@ -339,6 +344,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			save();
 		});
 		moves.see(player);
+		firstVersionsWay.see(player);
 		play.flags.see(routes.getAnswer());
 		SubStep now = lineForNow();
 		play.flags.seeWhetherMarked(now == null ? null : now.getLine(), !player.isBankOpen() && boxFaults.isInViewAndNotMarked());
@@ -439,6 +445,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		ended = play;
 		play = null;
 		moves.endTheStep();
+		firstVersionsWay.endTheStep();
 		keep(ended);
 	}
 
@@ -767,6 +774,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.stepEnded(ended != null)
 			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
 			.measured(onTheCard == null ? List.of() : moves.getPieces())
+			.ways(onTheCard == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
 			.played(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED))
 			.playedForReal(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED && entry.isForReal()))
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))

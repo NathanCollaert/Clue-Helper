@@ -35,6 +35,8 @@ final class Recording
 	static final String FILE_ENDING = ".jsonl";
 	/** Of the file beside a recording that says how long each piece of its way took. */
 	static final String MOVES_ENDING = ".moves.jsonl";
+	/** Of the file beside a recording that holds how the plugin's first version would have gone there. */
+	static final String JUDGE_ENDING = ".judge.json";
 
 	private static final String STEP = "step";
 	private static final String PLAYER = "player";

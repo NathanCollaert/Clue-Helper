@@ -129,6 +129,12 @@ public class Recorder
 		return Optional.ofNullable(file).map(OpenFile::name);
 	}
 
+	/** How many ticks the file that is written now holds. For the client thread. */
+	public int ticksInTheOpenFile()
+	{
+		return file == null ? 0 : file.ticks;
+	}
+
 	/** Moves files of no whole play out of the recordings, the open one too, once their last ticks are written. For the client thread. */
 	public void breakOff(Collection<String> names)
 	{
@@ -141,17 +147,28 @@ public class Recorder
 		executor.execute(() -> toMove.forEach(name ->
 		{
 			moveOut(name);
-			if (Files.exists(Recording.FOLDER.resolve(movesOf(name))))
-			{
-				moveOut(movesOf(name));
-			}
+			Stream.of(Recording.MOVES_ENDING, Recording.JUDGE_ENDING)
+				.map(ending -> beside(name, ending))
+				.filter(file -> Files.exists(Recording.FOLDER.resolve(file)))
+				.forEach(Recorder::moveOut);
 		}));
 	}
 
 	/** Writes how long each piece of a recording's way took beside it, a line a piece. */
 	public void writeMoves(String recording, List<String> lines)
 	{
-		Path path = Recording.FOLDER.resolve(movesOf(recording));
+		write(lines, beside(recording, Recording.MOVES_ENDING));
+	}
+
+	/** Writes how the plugin's first version would have gone there beside a recording. */
+	public void writeTheFirstVersionsWay(String recording, String json)
+	{
+		write(List.of(json), beside(recording, Recording.JUDGE_ENDING));
+	}
+
+	private void write(List<String> lines, String name)
+	{
+		Path path = Recording.FOLDER.resolve(name);
 		executor.execute(() ->
 		{
 			try
@@ -160,14 +177,14 @@ public class Recorder
 			}
 			catch (IOException e)
 			{
-				throw new UncheckedIOException("The moves cannot be written to " + path, e);
+				throw new UncheckedIOException("What goes beside a recording cannot be written to " + path, e);
 			}
 		});
 	}
 
-	private static String movesOf(String recording)
+	private static String beside(String recording, String ending)
 	{
-		return recording.replace(Recording.FILE_ENDING, Recording.MOVES_ENDING);
+		return recording.replace(Recording.FILE_ENDING, ending);
 	}
 
 	/** The name is free again then, so an earlier one of it may be there already. */

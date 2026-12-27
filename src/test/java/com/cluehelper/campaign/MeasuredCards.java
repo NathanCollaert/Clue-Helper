@@ -48,8 +48,8 @@ class MeasuredCards extends Column
 		{
 			lastMove.put(text(Measured.inTicks(move.getHalfTicks()) + " ticks" + priceOf(move), colourOf(move)));
 		}
-		opening.ifPresent(before -> lastMove.put(smallText("Opened in " + Measured.inTicks(before.getHalfTicks()) + priceOf(before) + ".")));
-		aboutLines(move).forEach(line -> lastMove.put(smallText(line)));
+		opening.ifPresent(before -> lastMove.put(CampaignPanel.smallText("Opened in " + Measured.inTicks(before.getHalfTicks()) + priceOf(before) + ".")));
+		aboutLines(move).forEach(line -> lastMove.put(CampaignPanel.smallText(line)));
 	}
 
 	private static String priceOf(Measured piece)
@@ -79,7 +79,7 @@ class MeasuredCards extends Column
 		pieces.stream().filter(piece -> !isOnlyStanding(piece)).forEach(piece -> thisStep.put(rowOf(piece)));
 		int still = pieces.stream().filter(piece -> piece.getKind() == Kind.WALK).mapToInt(piece -> piece.ticksOf(Stall.STANDING_STILL)).sum();
 		boolean isOneInBrackets = pieces.stream().anyMatch(MeasuredCards::isInBrackets);
-		thisStep.put(smallText("Standing still: " + still + ", not counted." + (isOneInBrackets ? " In brackets: corrects no price." : "")));
+		thisStep.put(CampaignPanel.smallText("Standing still: " + still + ", not counted." + (isOneInBrackets ? " In brackets: corrects no price." : "")));
 	}
 
 	private static boolean isOnlyStanding(Measured piece)
@@ -137,13 +137,6 @@ class MeasuredCards extends Column
 	private static WrappedText text(String words, Color color)
 	{
 		WrappedText text = new WrappedText(FontManager.getRunescapeFont(), color);
-		text.setText(words);
-		return text;
-	}
-
-	private static WrappedText smallText(String words)
-	{
-		WrappedText text = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR);
 		text.setText(words);
 		return text;
 	}

@@ -621,10 +621,10 @@ class MoveTimer
 		{
 			return moments.get(i).getPlace();
 		}
+	}
 
-		private String inWords(WorldPoint tile)
-		{
-			return tile.getX() + " " + tile.getY() + " " + tile.getPlane();
-		}
+	static String inWords(WorldPoint tile)
+	{
+		return tile.getX() + " " + tile.getY() + " " + tile.getPlane();
 	}
 }

@@ -69,20 +69,25 @@ public class MockClue
 
 	private void callOnClueScrollPlugin(String method, Class<?> argumentType, Object argument)
 	{
-		Object clueScrollPlugin = pluginManager.getPlugins().stream()
-			.filter(ClueScrollPlugin.class::isInstance)
-			.findFirst()
-			.orElseThrow(() -> new IllegalStateException("The Clue Scroll plugin is not loaded"));
 		try
 		{
 			Method hidden = ClueScrollPlugin.class.getDeclaredMethod(method, argumentType);
 			hidden.setAccessible(true);
-			hidden.invoke(clueScrollPlugin, argument);
+			hidden.invoke(clueScrollPlugin(), argument);
 		}
 		catch (ReflectiveOperationException e)
 		{
 			throw new IllegalStateException("The Clue Scroll plugin's " + method + " cannot be called", e);
 		}
+	}
+
+	public ClueScrollPlugin clueScrollPlugin()
+	{
+		return pluginManager.getPlugins().stream()
+			.filter(ClueScrollPlugin.class::isInstance)
+			.map(ClueScrollPlugin.class::cast)
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException("The Clue Scroll plugin is not loaded"));
 	}
 
 	public static List<ClueScroll> everyEntry()

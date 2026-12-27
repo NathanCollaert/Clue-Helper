@@ -3,6 +3,9 @@ package com.cluehelper;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Fact;
 import com.cluehelper.model.Tier;
+import com.cluehelper.player.PlayerState;
+import com.cluehelper.player.Remembered;
+import com.cluehelper.player.Remembered.Storage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
@@ -15,19 +18,26 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import net.runelite.api.Client;
 import net.runelite.api.NPCComposition;
@@ -61,6 +71,18 @@ public final class TheJudge
 	private static final String NEXUS_SLOT = "POH_NEXUS_TELE_";
 	/** The judge asks for Grand Exchange, Seers' Village and Yanille by numbers no slot holds: they come with the first place. */
 	private static final Map<Integer, Integer> SECOND_LINE_IN_THE_NEXUS = Map.of(1, 151, 4, 154, 6, 156);
+	private static final String QUEST_CAPE_EARNED = "quest cape earned";
+	private static final String MUSIC_CAPE_EARNED = "music cape earned";
+	private static final String STASH_UNIT = "stash unit ";
+	private static final String A_BONUS = "+";
+	/** What the plugin remembers of an account, by the judge's own word for it. */
+	private static final Map<String, String> UNLOCKS = Map.of("xerics honour", "XERICS_HONOUR", "canoe axe", "CANOE_AXE");
+	private static final Map<String, String> PLANTED_TREES = Map.of(
+		"spirit tree grown at brimhaven", "Brimhaven",
+		"spirit tree grown at etceteria", "Etceteria",
+		"spirit tree grown at farming guild", "Farming Guild",
+		"spirit tree grown at hosidius", "Hosidius",
+		"spirit tree grown at port sarim", "Port Sarim");
 	private static final List<Fact> FACTS = new BakedFile(RuneLiteAPI.GSON).load("facts", Fact.class);
 
 	private final ClassLoader classes;
@@ -157,11 +179,7 @@ public final class TheJudge
 	 */
 	public Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 	{
-		if (routePlanner == null)
-		{
-			routePlanner = new RoutePlanner();
-		}
-		return routePlanner.route(account, clue, start);
+		return routePlanner().route(account, clue, start);
 	}
 
 	/**
@@ -170,11 +188,7 @@ public final class TheJudge
 	 */
 	public Answer routeWithTheBank(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 	{
-		if (routePlanner == null)
-		{
-			routePlanner = new RoutePlanner();
-		}
-		return routePlanner.routeWithTheBank(account, clue, start);
+		return routePlanner().routeWithTheBank(account, clue, start);
 	}
 
 	/**
@@ -183,11 +197,33 @@ public final class TheJudge
 	 */
 	public WorldPoint nearestStart(WorldPoint tile)
 	{
+		return routePlanner().nearestStart(tile);
+	}
+
+	/** Loads what a route is searched in, which takes a moment. Else the first question does. */
+	public void getReadyForRoutes()
+	{
+		routePlanner();
+	}
+
+	private RoutePlanner routePlanner()
+	{
 		if (routePlanner == null)
 		{
 			routePlanner = new RoutePlanner();
 		}
-		return routePlanner.nearestStart(tile);
+		return routePlanner;
+	}
+
+	/**
+	 * Asks how the judge would go from where the player stands to the clue in hand, with all the player has. For the
+	 * client thread, on which everything the answer needs is read.
+	 *
+	 * @param isToDepositFirst whether something is to be put in a bank before the Wilderness or Entrana
+	 */
+	public Question questionOf(PlayerState player, ClueScrollPlugin clueScrollPlugin, Client client, ClueHelperConfig config, boolean isToDepositFirst)
+	{
+		return routePlanner().questionOf(player, clueScrollPlugin, client, config, isToDepositFirst);
 	}
 
 	/**
@@ -256,52 +292,101 @@ public final class TheJudge
 	/** The account standing on a tile, as a builder of the judge's player. */
 	private Object playerAt(MadeUpAccount account, WorldPoint tile)
 	{
+		return playerOf(account.playerStateAt(tile), account.getVarbits(), account.getVarps());
+	}
+
+	/** A player as a builder of the judge's own. Its vars are given apart, as the judge tells a var that was not read from one that is 0. */
+	private Object playerOf(PlayerState player, Map<Integer, Integer> varbits, Map<Integer, Integer> varps)
+	{
 		Map<Quest, QuestState> quests = new EnumMap<>(Quest.class);
 		for (Quest quest : Quest.values())
 		{
-			quests.put(quest, account.getFinishedQuests().contains(quest.getId()) ? QuestState.FINISHED
-				: account.getStartedQuests().contains(quest.getId()) ? QuestState.IN_PROGRESS : QuestState.NOT_STARTED);
+			quests.put(quest, player.getFinishedQuests().contains(quest.getId()) ? QuestState.FINISHED
+				: player.getStartedQuests().contains(quest.getId()) ? QuestState.IN_PROGRESS : QuestState.NOT_STARTED);
 		}
-		int kindOfAccount = account.getVarbits().getOrDefault(VarbitID.IRONMAN, 0);
-		Object player = callStatic(PLAYER + "PlayerSnapshot", "builder");
-		call(player, "position", make(PLAYER + "Position", tile, constant(PLAYER + "Position$Kind", "WORLD")));
-		call(player, "membersWorld", account.isMembersWorld());
-		call(player, "accountType", callStatic(PLAYER + "AccountType", "of", kindOfAccount));
-		call(player, "inventory", account.getCarried());
-		call(player, "worn", account.getWorn());
-		call(player, "pouch", account.getPouch());
-		call(player, "bank", account.getBanked());
-		call(player, "groupStorage", account.getGroupStorage());
-		call(player, "realLevels", account.getLevels());
-		call(player, "boostedLevels", account.getLevels());
-		call(player, "totalLevel", account.totalLevel());
-		call(player, "combatLevel", account.combatLevel());
-		call(player, "spellbook", spellbookOf(account));
-		call(player, "questsRead", true);
-		call(player, "quests", quests);
-		call(player, "varbits", account.getVarbits());
-		call(player, "varps", account.getVarps());
-		call(player, "freeInventorySlots", account.playerState().getFreeInventorySlots());
-		call(player, "house", houseOf(account));
-		return player;
+		boolean isPouchCarried = !Collections.disjoint(player.getCarried().keySet(), PlayerState.RUNE_POUCHES);
+		Object judged = callStatic(PLAYER + "PlayerSnapshot", "builder");
+		call(judged, "position", make(PLAYER + "Position", player.getTile(), constant(PLAYER + "Position$Kind", "WORLD")));
+		call(judged, "membersWorld", player.isMembersWorld());
+		call(judged, "accountType", callStatic(PLAYER + "AccountType", "of", player.varbit(VarbitID.IRONMAN)));
+		call(judged, "inventory", isPouchCarried ? withoutThePouchsRunes(player) : player.getCarried());
+		call(judged, "worn", player.getWorn());
+		call(judged, "pouch", isPouchCarried ? player.getPouchRunes() : Map.of());
+		call(judged, "bank", storedIn(player, Storage.BANK));
+		call(judged, "groupStorage", storedIn(player, Storage.GROUP_STORAGE));
+		call(judged, "realLevels", levelsOf(player::level));
+		call(judged, "boostedLevels", levelsOf(player::boostedLevel));
+		call(judged, "totalLevel", player.getTotalLevel());
+		call(judged, "combatLevel", player.getCombatLevel());
+		call(judged, "spellbook", spellbookOf(player));
+		call(judged, "questsRead", true);
+		call(judged, "quests", quests);
+		call(judged, "varbits", varbits);
+		call(judged, "varps", varps);
+		call(judged, "freeInventorySlots", player.getFreeInventorySlots());
+		call(judged, "house", houseOf(player));
+		call(judged, "charges", chargesOf(player));
+		call(judged, "unlocks", knownOf(player, UNLOCKS));
+		call(judged, "plantedTrees", knownOf(player, PLANTED_TREES));
+		return judged;
+	}
+
+	private static Map<Integer, Integer> withoutThePouchsRunes(PlayerState player)
+	{
+		Map<Integer, Integer> inTheInventory = new HashMap<>(player.getCarried());
+		player.getPouchRunes().forEach((rune, amount) -> inTheInventory.computeIfPresent(rune, (id, carried) -> carried > amount ? carried - amount : null));
+		return inTheInventory;
+	}
+
+	private static Map<Integer, Integer> storedIn(PlayerState player, Storage storage)
+	{
+		return Optional.ofNullable(player.getStored().get(storage)).map(Remembered.Seen::getItems).orElse(Map.of());
+	}
+
+	private static Map<Skill, Integer> levelsOf(Function<Skill, Integer> levelOf)
+	{
+		return Stream.of(Skill.values()).collect(Collectors.toMap(Function.identity(), levelOf));
+	}
+
+	private static Optional<Integer> remembered(PlayerState player, String fact)
+	{
+		return Optional.ofNullable(player.getRemembered().get(fact)).map(Remembered.Value::getValue);
+	}
+
+	private static boolean isKnown(PlayerState player, String fact)
+	{
+		return remembered(player, fact).orElse(0) > 0;
+	}
+
+	private static Set<String> knownOf(PlayerState player, Map<String, String> judgesWordByFact)
+	{
+		return judgesWordByFact.entrySet().stream().filter(word -> isKnown(player, word.getKey())).map(Map.Entry::getValue).collect(Collectors.toSet());
+	}
+
+	private Map<Integer, Object> chargesOf(PlayerState player)
+	{
+		Map<Integer, Object> chargeByItem = new HashMap<>();
+		FACTS.stream().filter(fact -> fact.getKind() == Fact.Kind.CHARGE).forEach(fact -> remembered(player, fact.getName())
+			.ifPresent(uses -> fact.getItems().forEach(item -> chargeByItem.put(item, make(PLAYER + "Charge", uses)))));
+		return chargeByItem;
 	}
 
 	/**
-	 * The account's house as the judge reads it from a look around: the objects of every piece the account has learned,
-	 * the destinations its nexus's slots hold, and v2's walk to each piece: the account's own, else the default. An object
+	 * The player's house as the judge reads it from a look around: the objects of every piece the player has learned,
+	 * the destinations its nexus's slots hold, and v2's walk to each piece: the player's own, else the default. An object
 	 * of two pieces, as the spiritual fairy tree, takes the shorter walk.
 	 */
-	private Object houseOf(MadeUpAccount account)
+	private Object houseOf(PlayerState player)
 	{
 		Map<Integer, Integer> walkTicks = FACTS.stream()
-			.filter(fact -> account.getFacts().getOrDefault(fact.getName(), 0) > 0)
+			.filter(fact -> isKnown(player, fact.getName()))
 			.flatMap(piece -> piece.getObjects().stream().map(object -> Map.entry(object,
-				account.getFacts().getOrDefault(Fact.walkTo(piece.getName()), WALK_INSIDE_THE_HOUSE))))
+				remembered(player, Fact.walkTo(piece.getName())).orElse(WALK_INSIDE_THE_HOUSE))))
 			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, Math::min));
 		Set<Integer> furniture = walkTicks.keySet();
 		Set<Integer> nexusKeys = Stream.of(VarbitID.class.getFields())
 			.filter(field -> field.getName().startsWith(NEXUS_SLOT))
-			.map(field -> account.getVarbits().getOrDefault(valueOf(field), 0))
+			.map(field -> player.varbit(valueOf(field)))
 			.flatMap(key -> Stream.of(key, SECOND_LINE_IN_THE_NEXUS.getOrDefault(key, key)))
 			.filter(key -> key > 0)
 			.collect(Collectors.toSet());
@@ -326,14 +411,13 @@ public final class TheJudge
 		}
 	}
 
-	/** The account's spellbook, the cape changes it has left today, and the spellbooks it may change to. */
-	private Object spellbookOf(MadeUpAccount account)
+	/** The player's spellbook, the cape changes left today, and the spellbooks the player may change to. */
+	private Object spellbookOf(PlayerState player)
 	{
-		Map<Integer, Integer> varbits = account.getVarbits();
-		Object spellbook = callStatic(PLAYER + "Book", "of", varbits.getOrDefault(VarbitID.SPELLBOOK, 0));
-		int capeChangesLeft = CAPE_CHANGES_A_DAY - varbits.getOrDefault(VarbitID.SB_SWAP_CHECK, 0);
-		boolean arceuusUnlocked = varbits.getOrDefault(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED, 0) == 1;
-		Set<Integer> finished = account.getFinishedQuests();
+		Object spellbook = callStatic(PLAYER + "Book", "of", player.varbit(VarbitID.SPELLBOOK));
+		int capeChangesLeft = CAPE_CHANGES_A_DAY - player.varbit(VarbitID.SB_SWAP_CHECK);
+		boolean arceuusUnlocked = player.varbit(VarbitID.ARCEUUS_SPELLBOOK_UNLOCKED) == 1;
+		Set<Integer> finished = player.getFinishedQuests();
 		return make(PLAYER + "SpellbookState", spellbook, false, capeChangesLeft, arceuusUnlocked,
 			finished.contains(Quest.DESERT_TREASURE_I.getId()), finished.contains(Quest.LUNAR_DIPLOMACY.getId()));
 	}
@@ -492,43 +576,116 @@ public final class TheJudge
 				.orElseThrow();
 		}
 
+		private Question questionOf(PlayerState player, ClueScrollPlugin clueScrollPlugin, Client client, ClueHelperConfig config, boolean isToDepositFirst)
+		{
+			Object step = call(stepResolver, "resolve", clueScrollPlugin.getClue(), clueScrollPlugin);
+			Object judged = playerOf(player, read("getWatchedVarbits", player::varbit), read("getWatchedVarps", player::varp));
+			call(judged, "missingQuestPoints", player.getSeenNow().contains(QUEST_CAPE_EARNED) ? 0 : ONE);
+			call(judged, "lockedMusicTracks", player.getSeenNow().contains(MUSIC_CAPE_EARNED) ? 0 : ONE);
+			Object withTheBank = call(judged, "build");
+			Object input = inputFor(step, judged, settingsFor(config, isToDepositFirst));
+			call(input, "banked", withTheBank);
+			call(input, "required", requiredBy(step, player, withTheBank, client));
+			call(input, "nowMinutes", player.getMinuteNow());
+			return new Question((String) call(step, "getKey"), () ->
+			{
+				WorldPoint start = nearestStart(player.getTile());
+				call(input, "start", startAt(start));
+				return new LiveAnswer(start, planned(input, TheJudge::inTheJudgesWords));
+			});
+		}
+
+		/** Of every var the judge's data names. */
+		private Map<Integer, Integer> read(String watched, Function<Integer, Integer> valueOf)
+		{
+			return Stream.of(catalog, walkTable)
+				.flatMap(asking -> ((Collection<?>) call(asking, watched)).stream())
+				.map(Integer.class::cast)
+				.distinct()
+				.collect(Collectors.toMap(Function.identity(), valueOf));
+		}
+
+		/** The same settings the plugin has. What a move uses up is not weighed. */
+		private Object settingsFor(ClueHelperConfig config, boolean isToDepositFirst)
+		{
+			ClueHelperConfig.SpellbookChanges changes = config.allowedSpellbookChanges();
+			ClueHelperConfig.AvoidWilderness avoided = config.avoidWilderness();
+			Object settings = callStatic(ROUTE + "PlannerSettings", "builder");
+			call(settings, "spellbookChanges", constant("com.cluehelper.SpellbookChanges",
+				changes == ClueHelperConfig.SpellbookChanges.SPELLBOOK_SWAP ? "SWAP_ONLY" : changes.name()));
+			call(settings, "saveConsumables", constant("com.cluehelper.SaveConsumables", "OFF"));
+			call(settings, "bankEdge", config.useTheBank());
+			call(settings, "avoidWilderness", avoided != ClueHelperConfig.AvoidWilderness.NEVER);
+			call(settings, "stopWildernessClues", avoided == ClueHelperConfig.AvoidWilderness.ALWAYS);
+			call(settings, "bankBeforeWilderness", isToDepositFirst);
+			call(settings, "bankBeforeEntrana", isToDepositFirst);
+			return call(settings, "build");
+		}
+
+		/** The items the step asks for. A bonus it asks is left out: the judge has a route only once it is given the gear for one. */
+		private Object requiredBy(Object step, PlayerState player, Object withTheBank, Client client)
+		{
+			IntFunction<Object> stashUnit = object -> constant("com.cluehelper.memory.StashMemory$State",
+				remembered(player, STASH_UNIT + object).map(filled -> filled > 0 ? "FILLED" : "EMPTY").orElse("NONE"));
+			BiFunction<Object, Object, Object> noGear = (bonus, items) -> Map.of();
+			Supplier<Object> owned = () -> callStatic(ROUTE + "StepNeeds", "ownedItemIds", withTheBank, withTheBank);
+			Predicate<Quest> isFinished = quest -> player.getFinishedQuests().contains(quest.getId());
+			Supplier<WorldPoint> tile = player::getTile;
+			Object required = call(make(ROUTE + "StepNeeds", client, stashUnit, noGear, owned, isFinished, tile), "of", step);
+			List<?> items = ((List<?>) call(required, "getNeeds")).stream()
+				.filter(need -> !((String) call(need, "getName")).startsWith(A_BONUS))
+				.collect(Collectors.toList());
+			return call(call(call(required, "toBuilder"), "needs", items), "build");
+		}
+
 		private Answer route(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 		{
-			return planned(inputFor(account, clue, start, settingsFor(account, false)));
+			return planned(inputFor(account, clue, start, settingsFor(account, false)), TheJudge::nameOf);
 		}
 
 		private Answer routeWithTheBank(MadeUpAccount account, ClueScroll clue, WorldPoint start)
 		{
 			Object input = inputFor(account, clue, start, settingsFor(account, true));
 			call(input, "banked", call(playerAt(account, start), "build"));
-			return planned(input);
+			return planned(input, TheJudge::nameOf);
+		}
+
+		private Object inputFor(MadeUpAccount account, ClueScroll clue, WorldPoint start, Object settings)
+		{
+			Object step = call(stepResolver, "resolve", clue, clueScrollPluginOf(account));
+			Object input = inputFor(step, playerAt(account, start), settings);
+			call(input, "required", staticField(ROUTE + "RequiredItems", "NONE"));
+			call(input, "nowMinutes", NOW);
+			call(input, "start", startAt(start));
+			return input;
 		}
 
 		/** The judge's question, as a builder: its player has nothing banked, so that only a stop gives what is. */
-		private Object inputFor(MadeUpAccount account, ClueScroll clue, WorldPoint start, Object settings)
+		private Object inputFor(Object step, Object player, Object settings)
 		{
-			Object player = playerAt(account, start);
 			call(player, "bank", Map.of());
 			call(player, "groupStorage", Map.of());
 			Object input = callStatic(ROUTE + "PlanInput", "builder");
-			call(input, "step", call(stepResolver, "resolve", clue, clueScrollPluginOf(account)));
+			call(input, "step", step);
 			call(input, "player", call(player, "build"));
-			call(input, "required", staticField(ROUTE + "RequiredItems", "NONE"));
 			call(input, "engine", engine);
-			call(input, "nowMinutes", NOW);
 			call(input, "catalog", catalog);
 			call(input, "table", walkTable);
 			call(input, "noTeleport", noTeleportAreas);
-			call(input, "start", callStatic(ROUTE + "PlanStart", "atNode", walkTable, nodeOf(start)));
 			call(input, "settings", settings);
 			return input;
 		}
 
-		private Answer planned(Object input)
+		private Object startAt(WorldPoint tile)
+		{
+			return callStatic(ROUTE + "PlanStart", "atNode", walkTable, nodeOf(tile));
+		}
+
+		private Answer planned(Object input, Function<Object, String> nameOfALeg)
 		{
 			Object plan = callStatic(ROUTE + "Planner", "plan", call(input, "build"));
 			Object best = call(plan, "getBest");
-			return best != null ? new Answer(routeOf(best), null) : new Answer(null, whyNoRoute(plan));
+			return best != null ? new Answer(routeOf(best, nameOfALeg), null) : new Answer(null, whyNoRoute(plan));
 		}
 	}
 
@@ -542,21 +699,32 @@ public final class TheJudge
 			.collect(Collectors.joining("; "));
 	}
 
-	private static Route routeOf(Object route)
+	private static Route routeOf(Object route, Function<Object, String> nameOfALeg)
 	{
-		List<Leg> legs = ((List<?>) call(route, "getLegs")).stream().map(TheJudge::legOf).collect(Collectors.toList());
+		List<Leg> legs = ((List<?>) call(route, "getLegs")).stream().map(leg -> legOf(leg, nameOfALeg.apply(leg))).collect(Collectors.toList());
 		List<Withdrawal> withdrawn = ((List<?>) call(route, "getWithdraw")).stream()
 			.map(use -> new Withdrawal(call(use, "getContainer").toString(), (int) call(use, "getItemId"), (int) call(use, "getQuantity")))
 			.collect(Collectors.toList());
 		return new Route((int) call(route, "getHalfTicks"), legs, withdrawn);
 	}
 
-	private static Leg legOf(Object leg)
+	private static String nameOf(Object leg)
 	{
 		Object row = call(leg, "getRow");
+		return row == null ? null : (String) call(row, "getName");
+	}
+
+	/** A fairy ring's place too, which its name leaves out. */
+	private static String inTheJudgesWords(Object leg)
+	{
+		return call(leg, "getRow") == null ? null : (String) call(leg, "describe");
+	}
+
+	private static Leg legOf(Object leg, String name)
+	{
 		return new Leg(
 			call(leg, "getKind").toString(),
-			row == null ? null : (String) call(row, "getName"),
+			name,
 			(WorldPoint) call(leg, "getFrom"),
 			(WorldPoint) call(leg, "getTo"),
 			(int) call(leg, "getHalfTicks"));
@@ -572,6 +740,30 @@ public final class TheJudge
 		{
 			throw new IllegalStateException("The judge's " + type + " has no " + name, e);
 		}
+	}
+
+	/** How to go to the clue in hand, asked for the player in the client. */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+	public static final class Question
+	{
+		/** What the judge's own lists know the step by. */
+		@Getter
+		private final String key;
+		private final Supplier<LiveAnswer> search;
+
+		/** Takes up to two seconds, on any thread. */
+		public LiveAnswer answer()
+		{
+			return search.get();
+		}
+	}
+
+	@Value
+	public static class LiveAnswer
+	{
+		/** The player's tile, or the one nearest to it that the judge can start from. */
+		WorldPoint askedFrom;
+		Answer answer;
 	}
 
 	/** The judge's route, or what it says where it has none. */

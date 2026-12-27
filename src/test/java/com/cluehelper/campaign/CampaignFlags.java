@@ -15,7 +15,7 @@ final class CampaignFlags
 	private static final String REFUSED = "Refused by the game: ";
 	/** Left out: no chat is kept beside the recordings. */
 	private static final String WHAT_THE_CHAT_SAID = ", which said ";
-	private static final List<Routes.NoRoute> LOADING = Arrays.asList(Routes.NoRoute.SEARCHING, Routes.NoRoute.MAP_NOT_READ);
+	static final List<Routes.NoRoute> LOADING = Arrays.asList(Routes.NoRoute.SEARCHING, Routes.NoRoute.MAP_NOT_READ);
 
 	private final Set<String> raised = new LinkedHashSet<>();
 	private int ticksLoading;
