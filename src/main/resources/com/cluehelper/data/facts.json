@@ -104,5 +104,11 @@
 {"name":"ferocious barbarian spirit","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"light enough to dive","kind":"NOT_LEARNED","doOnce":"Weigh less than 28 kg.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"left at a bank","kind":"NOT_LEARNED","doOnce":"Leave your combat gear at a bank.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
-{"name":"sailed to the island","kind":"NOT_LEARNED","doOnce":"Sail there with your own boat.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]}
+{"name":"sailed to the island","kind":"NOT_LEARNED","doOnce":"Sail there with your own boat.","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20770","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20720","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20722","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20771","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20721","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"no tunnel 20772","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]}
 ]

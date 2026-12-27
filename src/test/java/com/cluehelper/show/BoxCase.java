@@ -136,7 +136,9 @@ public class BoxCase
 			line("21 A way in: the weight", "Weigh less than 28 kg", "Murphy: [Diving]"),
 			line("21 A way in: a door", "Tomb Door: [Pick-lock]", "Speartrap: [Pass]"),
 			list("21 A way in: what is not let in", Guide.Line.DEPOSIT, "Ship: [Entrana]", picture(ItemID.DRAGON_SCIMITAR, null), picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.DRAGON_BOOTS, null)),
-			inWords("21 Only by the player's own boat", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.SAILING, 81), fact("sailed to the island"))));
+			inWords("21 Only by the player's own boat", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.SAILING, 81), fact("sailed to the island"))),
+			warned("23 A warning: the crypt", "Search the [Sarcophagus]", "Put on:", "BARROWS_BROTHER"),
+			warned("23 A warning: the tunnels", "Use [Strange old lockpick] on the [Door]", "Perform [Jig]", "BARROWS_PRAYER"));
 	}
 
 	private static List<BoxCase> worst()
@@ -184,6 +186,12 @@ public class BoxCase
 		return new BoxCase(name, new Guide.Shown(entry(line), null, List.of(), null, after == null ? null : subStep(after), null, null, List.of()));
 	}
 
+	/** With a warning at one step under the line, by the key of its words. */
+	private static BoxCase warned(String name, String line, String after, String warning)
+	{
+		return new BoxCase(name, new Guide.Shown(entry(line), null, wordsOf(warning).getNotes(), null, subStep(after), null, null, List.of()));
+	}
+
 	private static BoxCase list(String name, Guide.Line line, String after, Guide.Picture... pictures)
 	{
 		return new BoxCase(name, new Guide.Shown(new Guide.Entry(subStep(lineOf(line)), List.of(pictures), null), null, List.of(), null, subStep(after), null, null, List.of()));
@@ -199,7 +207,12 @@ public class BoxCase
 
 	private static Guide.Words wordsOf(Enum<?> why)
 	{
-		return BAKED.load("box-words", Guide.Words.class).stream().filter(words -> words.getKey().equals(why.name())).findFirst().orElseThrow();
+		return wordsOf(why.name());
+	}
+
+	private static Guide.Words wordsOf(String key)
+	{
+		return BAKED.load("box-words", Guide.Words.class).stream().filter(words -> words.getKey().equals(key)).findFirst().orElseThrow();
 	}
 
 	static String lineOf(Guide.Line line, Object... numbers)

@@ -129,8 +129,17 @@ public class Guide
 		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
 		Ahead ahead = aheadOn(route, player);
 		List<WorldPoint> walk = walkUnderWay(ahead, player.getTile());
-		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, List.of(), null,
+		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, warningsAt(step, player), null,
 			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead), moveIn(ahead), walk);
+	}
+
+	/** @param step null where no step is known */
+	private List<String> warningsAt(Step step, PlayerState player)
+	{
+		return wordsByKey.values().stream()
+			.filter(words -> step != null && step.getKey().equals(words.getStep()) && evaluator.holds(words.getOnlyWhen(), player))
+			.flatMap(words -> words.getNotes().stream())
+			.collect(Collectors.toList());
 	}
 
 	/** Every sub-step of the route the player has not behind them, those of the step's parts among them, and then the program's. */
@@ -474,6 +483,9 @@ public class Guide
 		List<String> notes;
 		/** Whether what the player lacks goes under the line, in place of the notes. The line is left out where nothing is lacking. */
 		boolean missingNamed;
+		/** The step the notes are a warning at, by its key, and when they are. Null for every other. */
+		String step;
+		Condition onlyWhen;
 	}
 
 	/** The stretches of a route the player has not behind them, parted at the bank or the first place still to go to. */

@@ -37,6 +37,10 @@ public class StepWatcher
 		"You need all of the required items in order to store them here.");
 	/** The game's own list of the units, by their object. */
 	private static final int STASH_UNITS = 1368;
+	/** The start of the fact that a crypt of the Barrows has no tunnel. The object of its sarcophagus follows. */
+	private static final String NO_TUNNEL = "no tunnel ";
+	private static final String SAID_AT_THE_TUNNEL = "You've found a hidden tunnel";
+	private static final String SAID_AT_NOTHING = "You don't find anything.";
 
 	@Inject
 	Client client;
@@ -49,6 +53,9 @@ public class StepWatcher
 
 	@Inject
 	ClueInHand clueInHand;
+
+	@Inject
+	FactWatcher factWatcher;
 
 	@Inject
 	SceneFinder sceneFinder;
@@ -169,13 +176,46 @@ public class StepWatcher
 		boolean isPutIn = said.equals(PUT_IN);
 		if (searchedLast != 0 && (isPutIn || SAID_OF_AN_EMPTY_UNIT.contains(said)))
 		{
-			learnIsFilled(searchedLast, isPutIn ? 1 : 0);
+			learn(STASH_UNIT + searchedLast, isPutIn);
+		}
+		String searched = NO_TUNNEL + searchedLast;
+		boolean isTheTunnel = said.startsWith(SAID_AT_THE_TUNNEL);
+		if ((isTheTunnel || said.equals(SAID_AT_NOTHING)) && crypts().anyMatch(searched::equals))
+		{
+			learnWhereTheTunnelIs(searched, isTheTunnel);
 		}
 	}
 
-	private void learnIsFilled(int unit, int filled)
+	/** Where the last crypt left has none either, the chest was looted while the plugin did not see it: only this one is ruled out then. */
+	private void learnWhereTheTunnelIs(String searched, boolean isHere)
 	{
-		remembered.learn(STASH_UNIT + unit, filled, Remembered.Life.UNTIL_SEEN_AGAIN);
+		Map<String, Remembered.Value> known = remembered.values();
+		boolean isNoneLeft = crypts().allMatch(crypt -> crypt.equals(searched) || known.containsKey(crypt) && known.get(crypt).getValue() == 1);
+		if (isHere || isNoneLeft)
+		{
+			crypts().forEach(crypt -> learn(crypt, isHere));
+		}
+		learn(searched, !isHere);
+	}
+
+	/** Once the chest is looted the tunnel is in another crypt. */
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		if (event.getGroupId() == InterfaceID.BARROWS_REWARD)
+		{
+			crypts().forEach(crypt -> learn(crypt, false));
+		}
+	}
+
+	private Stream<String> crypts()
+	{
+		return factWatcher.getFacts().stream().map(Fact::getName).filter(name -> name.startsWith(NO_TUNNEL));
+	}
+
+	private void learn(String name, boolean isSo)
+	{
+		remembered.learn(name, isSo ? 1 : 0, Remembered.Life.UNTIL_SEEN_AGAIN);
 	}
 
 	private static int distance(NPC npc, Player player)
@@ -219,7 +259,7 @@ public class StepWatcher
 			Remembered.Value before = known.get(STASH_UNIT + unit);
 			if (filled != (before == null ? 0 : before.getValue()))
 			{
-				learnIsFilled(unit, filled);
+				learn(STASH_UNIT + unit, filled > 0);
 			}
 		}
 	}
