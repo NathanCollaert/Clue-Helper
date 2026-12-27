@@ -14,12 +14,13 @@ import net.runelite.api.*;
 import net.runelite.api.coords.*;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
 
 /**
- * Finds in the scene and the interfaces what the guide has the player click. Once a tick: the frames until the next one
- * use what it found.
+ * Finds in the scene and the interfaces what the guide has the player click. Once a tick, and in the interfaces also
+ * where the player may have opened another one since: the frames until the next time use what it found.
  */
 @Singleton
 public class TargetFinder
@@ -59,6 +60,8 @@ public class TargetFinder
 	@Getter
 	List<Part> parts = List.of();
 
+	boolean mayAnotherBeOpen;
+
 	public void start()
 	{
 		eventBus.register(this);
@@ -85,11 +88,41 @@ public class TargetFinder
 			.map(this::find)
 			.flatMap(Optional::stream)
 			.collect(Collectors.toList());
+		findParts(now);
+	}
+
+	private void findParts(Guide.Entry now)
+	{
+		mayAnotherBeOpen = false;
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
 		parts.stream()
 			.filter(part -> SCROLLBARS.containsKey(part.getWidget().getParentId()) && !before.contains(part))
 			.forEach(line -> scrollTo(line.getWidget()));
+	}
+
+	/** A tab opened by its key as well, which is no click. */
+	@Subscribe
+	public void onVarClientIntChanged(VarClientIntChanged change)
+	{
+		mayAnotherBeOpen |= change.getIndex() == VarClientID.TOPLEVEL_PANEL;
+	}
+
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked click)
+	{
+		mayAnotherBeOpen = true;
+	}
+
+	/** Not at the click itself: the game shows what it opens only after it. */
+	@Subscribe
+	public void onBeforeRender(BeforeRender frame)
+	{
+		if (mayAnotherBeOpen)
+		{
+			Guide.Shown shown = guide.getShown();
+			findParts(shown == null || !config.highlight() ? null : shown.getNow());
+		}
 	}
 
 	/** Only when the line comes to be marked, so that the player can scroll on. */
