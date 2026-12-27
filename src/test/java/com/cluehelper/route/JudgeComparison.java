@@ -155,11 +155,13 @@ final class JudgeComparison
 	private Compared compared(Case aCase, String which, Routes.Question asked, RouteSearch.Start start, Route ofV2, boolean slowerThanWithoutAStop)
 	{
 		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
-		OptionalInt onV2sTimes = ofTheJudge == null || ofV2 == null ? OptionalInt.empty() : onV2sTimes(ofTheJudge, asked, start);
+		boolean passesByAPart = ofTheJudge != null && ofV2 != null && !goesToThePartsBeforeTheLast(ofTheJudge, asked.getPlaces());
+		OptionalInt onV2sTimes = ofTheJudge == null || ofV2 == null || passesByAPart ? OptionalInt.empty() : onV2sTimes(ofTheJudge, asked, start);
 		int slowerBy = onV2sTimes.isEmpty() ? 0 : halfTicksLessWhatTheCourseAsksFromTheBank(ofV2, asked) - onV2sTimes.getAsInt();
 		String verdict = ofTheJudge == null && ofV2 == null ? NEITHER
 			: ofV2 == null ? ONLY_THE_JUDGE
 			: ofTheJudge == null ? aCase.answer.getWhyNoRoute().isEmpty() ? ONLY_V2 : "only v2: the judge says the step cannot be done"
+			: passesByAPart ? ANOTHER_PLACE
 			: onV2sTimes.isEmpty() ? stopOf(ofTheJudge).isPresent() ? NOT_A_ROUTE_OF_V2 : NOT_A_MOVE_OF_V2
 			: !endsBeside(asked.getPlaces().get(asked.getPlaces().size() - 1), lastTileOf(ofTheJudge, aCase.start)) ? ANOTHER_PLACE
 			: (slowerBy > 0 ? SLOWER : slowerBy < 0 ? "quicker" : "as quick") + ", " + whatDiffers(ofTheJudge, ofV2);
@@ -304,6 +306,13 @@ final class JudgeComparison
 			.filter(leg -> endsBeside(place, legs.get(leg).getTo()))
 			.max()
 			.orElseThrow();
+	}
+
+	private static boolean goesToThePartsBeforeTheLast(TheJudge.Route ofTheJudge, List<Area> places)
+	{
+		List<TheJudge.Leg> legs = ofTheJudge.getLegs();
+		return places.stream().limit(places.size() - 1)
+			.allMatch(place -> legs.stream().limit(legs.size() - 1).anyMatch(leg -> endsBeside(place, leg.getTo())));
 	}
 
 	private static boolean endsBeside(Area place, WorldPoint tile)

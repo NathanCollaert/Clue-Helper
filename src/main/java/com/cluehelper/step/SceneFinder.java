@@ -31,7 +31,13 @@ public class SceneFinder
 		return target.getObjects() == null ? Optional.empty() : tilesToLookOn(target)
 			.flatMap(SceneFinder::objectsOn)
 			.filter(object -> target.getObjects().contains(object.getId()) && shownNow(object) != null)
-			.min(Comparator.comparingInt(this::distanceTo));
+			.min(Comparator.comparing((TileObject object) -> !offers(object, target.getOption())).thenComparingInt(this::distanceTo));
+	}
+
+	/** Of a row of lamps or patches with one id each has its own state. */
+	private boolean offers(TileObject object, String option)
+	{
+		return Arrays.asList(shownNow(object).getActions()).contains(option);
 	}
 
 	/** Another player's item may lie in view, and the game lets nobody else take it. */

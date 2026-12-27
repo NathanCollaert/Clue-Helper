@@ -25,7 +25,8 @@ public class PartFinder
 		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.FairyringsLog.CONTENTS);
 	/** The same, where the pick is a button and its name at most a label beside it. */
 	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE,
-		InterfaceID.Bookofscrolls.CONTENTS);
+		InterfaceID.Bookofscrolls.CONTENTS, InterfaceID.Skillmulti.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
+		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE);
 	/** The balloon map's buttons all say "Travel". */
 	private static final Map<String, Integer> BALLOON_STOPS = Map.of(
 		"Castle Wars", InterfaceID.ZepBalloonMap.BTN_CAST,
@@ -141,7 +142,12 @@ public class PartFinder
 		}
 		if (target.getSpell() != null)
 		{
-			return inTheTab(SideTab.MAGIC, () -> buttonIn(InterfaceID.MagicSpellbook.SPELLLAYER, target.getSpell()).stream());
+			return target.getItems() != null && client.isWidgetSelected() ? carried(target.getItems())
+				: inTheTab(SideTab.MAGIC, () -> spell(target).stream());
+		}
+		if (target.getPrayer() != null)
+		{
+			return inTheTab(SideTab.PRAYER, () -> prayer(target.getPrayer()).stream());
 		}
 		if (target.getMinigame() != null)
 		{
@@ -192,6 +198,21 @@ public class PartFinder
 	private boolean isOpen(SideTab tab)
 	{
 		return client.getVarcIntValue(VarClientID.TOPLEVEL_PANEL) == tab.number;
+	}
+
+	/** The pick stands in the spellbook itself once a click on the spell unfolded it. */
+	private Optional<Widget> spell(Target target)
+	{
+		return Stream.concat(target.picks(), Stream.of(target.getSpell()))
+			.map(name -> buttonIn(InterfaceID.MagicSpellbook.SPELLLAYER, name))
+			.flatMap(Optional::stream)
+			.findFirst();
+	}
+
+	/** One the player's filters hide is found again by the button that sets them. */
+	private Optional<Widget> prayer(String name)
+	{
+		return buttonIn(InterfaceID.Prayerbook.CONTAINER, name).or(() -> shown(InterfaceID.Prayerbook.FILTERBUTTON));
 	}
 
 	private Optional<Widget> grouping(String minigame)
@@ -296,6 +317,7 @@ public class PartFinder
 	{
 		INVENTORY(3, List.of(InterfaceID.Toplevel.STONE3, InterfaceID.ToplevelOsrsStretch.STONE3, InterfaceID.ToplevelPreEoc.STONE3)),
 		WORN(4, List.of(InterfaceID.Toplevel.STONE4, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelPreEoc.STONE4)),
+		PRAYER(5, List.of(InterfaceID.Toplevel.STONE5, InterfaceID.ToplevelOsrsStretch.STONE5, InterfaceID.ToplevelPreEoc.STONE5)),
 		MAGIC(6, List.of(InterfaceID.Toplevel.STONE6, InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelPreEoc.STONE6)),
 		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7)),
 		EMOTES(12, List.of(InterfaceID.Toplevel.STONE12, InterfaceID.ToplevelOsrsStretch.STONE12, InterfaceID.ToplevelPreEoc.STONE12)),

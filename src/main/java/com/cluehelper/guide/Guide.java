@@ -145,9 +145,8 @@ public class Guide
 	/** Every sub-step of the route the player has not behind them, those of the step's parts among them, and then the program's. */
 	List<Entry> listOf(Step step, PlayerState player, Route route)
 	{
-		List<Step.Part> parts = step == null ? List.of() : routes.partsStillToDo(step, player);
 		Stream<Entry> ofTheStep = step == null || step.getProgram() == null ? Stream.empty() : atThePlace(step, player);
-		return Stream.concat(onTheRoute(route, parts, player).stream(), ofTheStep)
+		return Stream.concat(onTheRoute(route, step, player).stream(), ofTheStep)
 			.collect(Collectors.toList());
 	}
 
@@ -160,7 +159,7 @@ public class Guide
 		}
 		List<Entry> acts = entriesOf(step.getProgram()).collect(Collectors.toList());
 		long kills = acts.stream().map(act -> act.getSubStep().getOnlyWhen()).takeWhile(asked -> asked != null && asked.getFact() != null).count();
-		acts.addAll((int) kills, Stream.ofNullable(step.getNeeds()).flatMap(needs -> gearFor(needs, step.getArea(), player)).collect(Collectors.toList()));
+		acts.addAll((int) kills, gearFor(step, step.getArea(), player).collect(Collectors.toList()));
 		return acts.stream();
 	}
 
@@ -181,8 +180,13 @@ public class Guide
 	}
 
 	/** What to take off and to put on, from the last landing on, so that it can be done on the walk. Where several items do, those carried. */
-	private Stream<Entry> gearFor(Condition needs, Area area, PlayerState player)
+	private Stream<Entry> gearFor(Step step, Area area, PlayerState player)
 	{
+		Condition needs = step.getNeeds();
+		if (needs == null)
+		{
+			return Stream.empty();
+		}
 		// Out of the inventory it is chosen as out of a bank: of several whole outfits one, and never a mix.
 		List<Remembered.Seen> inventory = List.of(new Remembered.Seen(player.getCarried(), 0));
 		Set<Integer> toPutOn = evaluator.toTake(needs, player, player.carryingAll(inventory).withCarriedWorn(), inventory).keySet();
@@ -214,19 +218,20 @@ public class Guide
 	}
 
 	/** While the bank's screen is open its list comes first, also once all of it is taken and the route has no stop any more. */
-	private List<Entry> onTheRoute(Route route, List<Step.Part> parts, PlayerState player)
+	private List<Entry> onTheRoute(Route route, Step step, PlayerState player)
 	{
 		Ahead ahead = aheadOn(route, player);
 		Set<Integer> wornByThen = new HashSet<>(player.getWorn().keySet());
 		return Stream.of(ahead.isStopAhead() ? List.<Entry>of() : ahead.getAtTheBank(), moves(ahead.getToTheNextPlace(), route, player, wornByThen),
-				ahead.isStopAhead() ? ahead.getAtTheBank() : List.<Entry>of(), throughTheParts(ahead.getBeyond(), parts, route, player, wornByThen))
+				ahead.isStopAhead() ? ahead.getAtTheBank() : List.<Entry>of(), throughTheParts(ahead.getBeyond(), step, route, player, wornByThen))
 			.flatMap(List::stream)
 			.collect(Collectors.toList());
 	}
 
 	/** The moves, with the acts of each part where the route reaches its place. A part the route lags behind on comes at once. */
-	private List<Entry> throughTheParts(List<Course.Stretch> beyond, List<Step.Part> parts, Route route, PlayerState player, Set<Integer> wornByThen)
+	private List<Entry> throughTheParts(List<Course.Stretch> beyond, Step step, Route route, PlayerState player, Set<Integer> wornByThen)
 	{
+		List<Step.Part> parts = step == null ? List.of() : routes.partsStillToDo(step, player);
 		int behind = route.getStretches().size() - beyond.size();
 		List<Integer> reachedAfter = route.getPartsAfterStretches();
 		List<Entry> entries = new ArrayList<>();
@@ -235,6 +240,10 @@ public class Guide
 		{
 			int to = part < reachedAfter.size() ? reachedAfter.get(part) - behind : from;
 			entries.addAll(moves(beyond.subList(from, to), route, player, wornByThen));
+			if (step.getKind() == Step.Kind.SKILL_CHALLENGE)
+			{
+				gearFor(step, parts.get(part).getPlace(), player).forEach(entries::add);
+			}
 			entriesOf(parts.get(part).getProgram()).forEach(entries::add);
 			from = to;
 		}

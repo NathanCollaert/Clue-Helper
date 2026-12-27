@@ -253,7 +253,7 @@ public class RoutesAgainstTheJudgeTest
 	{
 		Map<String, Step> stepByKey = stepByKey();
 		List<String> withATile = steps.stream().filter(key -> stepByKey.get(key).getTile() != null).collect(Collectors.toList());
-		Predicate<Step> asksAKeyOrAKill = step -> step.getParts() != null || step.getTile() == null;
+		Predicate<Step> asksAKeyOrAKill = step -> step.getTile() == null || step.getParts() != null && step.getKind() != Step.Kind.SKILL_CHALLENGE;
 		return Stream.concat(
 			IntStream.range(0, STEPS_OF_THE_SPREAD).mapToObj(step -> withATile.get(step * withATile.size() / STEPS_OF_THE_SPREAD)),
 			steps.stream().filter(key -> asksAKeyOrAKill.test(stepByKey.get(key)))).collect(Collectors.toCollection(LinkedHashSet::new));

@@ -25,8 +25,10 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Quest;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
@@ -185,6 +187,26 @@ public class GuideTest
 		PlayerState carried = started(viggora, Map.of(ring, 1, amulet, 1), NOTHING).toBuilder().tile(DIG_SPOT).varbits(varbit -> 1).build();
 
 		assertStep("both are carried", "Put on: " + ring + ", " + amulet + " | then: Talk to [Viggora]", viggora, carried);
+	}
+
+	@Test
+	public void aTaskIsDoneInItsGearAndOnlyTheTalkIsLeftOnceTheGameSaysItIsCompleted()
+	{
+		Step mining = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+			.filter(step -> step.getKey().equals("Mine a piece of Runite ore")).findFirst().orElseThrow();
+		int helmet = ItemID.MOTHERLODE_REWARD_HAT;
+		int top = ItemID.MOTHERLODE_REWARD_TOP;
+		int legs = ItemID.MOTHERLODE_REWARD_LEGS;
+		int boots = ItemID.MOTHERLODE_REWARD_BOOTS;
+		int[] everyLevel = IntStream.generate(() -> 99).limit(Skill.values().length).toArray();
+		PlayerState inPart = started(mining, Map.of(ItemID.RUNE_PICKAXE, 1, helmet, 1), Map.of(top, 1, legs, 1, boots, 1)).toBuilder().boostedLevels(everyLevel).build();
+		PlayerState dressed = inPart.toBuilder().carried(Map.of(ItemID.RUNE_PICKAXE, 1)).worn(Map.of(helmet, 1, top, 1, legs, 1, boots, 1)).build();
+		PlayerState done = dressed.toBuilder()
+			.remembered(Map.of("skill challenge completed", new Remembered.Value(1, Remembered.Life.FOR_A_STEP, 0))).build();
+
+		assertStep("the helmet is carried", "Put on: " + helmet + " | then: Mine the [Runite rocks]", mining, inPart);
+		assertStep("all is on", "Mine the [Runite rocks] | then: Talk to [Sherlock]", mining, dressed);
+		assertStep("the game says it is completed", "Talk to [Sherlock]", mining, done);
 	}
 
 	@Test

@@ -104,7 +104,7 @@ public class StepWatcher
 			seen.add(ITEM_ON_THE_GROUND);
 		}
 		// What was opened or built is another object than before: the one the last line has.
-		if (targets.stream().reduce((earlier, later) -> later).flatMap(sceneFinder::objectOf).isPresent())
+		if (targets.stream().filter(target -> target.getObjects() != null).reduce((earlier, later) -> later).flatMap(sceneFinder::objectOf).isPresent())
 		{
 			seen.add(LAST_THING_THERE);
 		}

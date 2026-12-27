@@ -36,6 +36,8 @@ public class Target
 	String wornOption;
 	/** The spell to click, by its name in the spellbook. Null where no spell is cast. */
 	String spell;
+	/** The prayer to activate, by its name in the Prayer tab. Null for every other act. */
+	String prayer;
 	/** The minigame to pick in the Grouping list before its teleport button. Null for every other act. */
 	String minigame;
 	/** The track to play in the Music tab, by its name there. Null for every other act. */

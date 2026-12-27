@@ -87,6 +87,7 @@
 {"name":"elite question need your help","kind":"SAID_FOR_THE_STEP","items":[],"line":"|I need your help with this!","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"elite question camel noises","kind":"SAID_FOR_THE_STEP","items":[],"line":"|*makes camel noises*","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"challenge scroll completed","kind":"SAID_FOR_THE_STEP","items":[],"line":"You have completed this challenge scroll.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
+{"name":"skill challenge completed","kind":"SAID_FOR_THE_STEP","items":[],"line":"Skill challenge completed.","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"item given","kind":"SAID_FOR_THE_STEP","items":[],"line":"|Thank you so much","shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"box solved","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},
 {"name":"second emote done","kind":"NOT_LEARNED","items":[],"shownBy":[],"notWhileHeld":[],"countedBy":[],"objects":[]},

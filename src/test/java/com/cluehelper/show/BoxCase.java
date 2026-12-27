@@ -138,7 +138,11 @@ public class BoxCase
 			list("21 A way in: what is not let in", Guide.Line.DEPOSIT, "Ship: [Entrana]", picture(ItemID.DRAGON_SCIMITAR, null), picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.DRAGON_BOOTS, null)),
 			inWords("21 Only by the player's own boat", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.SAILING, 81), fact("sailed to the island"))),
 			warned("23 A warning: the crypt", "Search the [Sarcophagus]", "Put on:", "BARROWS_BROTHER"),
-			warned("23 A warning: the tunnels", "Use [Strange old lockpick] on the [Door]", "Perform [Jig]", "BARROWS_PRAYER"));
+			warned("23 A warning: the tunnels", "Use [Strange old lockpick] on the [Door]", "Perform [Jig]", "BARROWS_PRAYER"),
+			line("24 A task: a spell on an item", "Cast [Lvl-5 Enchant] on the [dragonstone jewellery]", "Talk to [Sherlock]"),
+			warned("24 A task: no patch is free", "Rake the [Allotment]", "Talk to [Sherlock]", "ALLOTMENTS_IN_USE"),
+			warned("24 A task: every rock mined out", "Mine the [Runite rocks]", "Talk to [Sherlock]", "RUNITE_MINED_OUT"),
+			warned("24 A task: a prayer the filters hide", "Activate [Chivalry]", "Talk to [Sherlock]", "PRAYER_HIDDEN"));
 	}
 
 	private static List<BoxCase> worst()
