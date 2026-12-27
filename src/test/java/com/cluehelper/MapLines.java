@@ -6,7 +6,6 @@ import com.cluehelper.travel.Walks;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -42,7 +41,7 @@ final class MapLines
 			throw new UncheckedIOException("The collision map cannot be read", e);
 		}
 		long millis = (System.nanoTime() - before) / NANOS_PER_MILLI;
-		long[][] wordsOfRegion = (long[][]) fieldOf(map, "wordsOfRegion");
+		long[][] wordsOfRegion = (long[][]) HiddenField.get(map, "wordsOfRegion");
 		long regions = Stream.of(wordsOfRegion).filter(Objects::nonNull).count();
 		long bytes = BYTES_OF_AN_ARRAYS_HEAD + (long) wordsOfRegion.length * BYTES_OF_A_REFERENCE
 			+ Stream.of(wordsOfRegion).filter(Objects::nonNull)
@@ -53,7 +52,7 @@ final class MapLines
 
 	static String tileLine(Walks walks, WorldPoint tile)
 	{
-		CollisionMap map = (CollisionMap) fieldOf(walks, "map");
+		CollisionMap map = (CollisionMap) HiddenField.get(walks, "map");
 		if (map == null)
 		{
 			return "the plugin has no map yet";
@@ -76,19 +75,5 @@ final class MapLines
 		}
 		return (map.canStandOn(tile.getX(), tile.getY(), tile.getPlane()) ? "can be stood on" : "cannot be stood on")
 			+ "; steps " + String.join(" ", stepNames) + "; " + String.join(", ", edges);
-	}
-
-	static Object fieldOf(Object holder, String name)
-	{
-		try
-		{
-			Field field = holder.getClass().getDeclaredField(name);
-			field.setAccessible(true);
-			return field.get(holder);
-		}
-		catch (ReflectiveOperationException e)
-		{
-			throw new IllegalStateException(holder.getClass().getSimpleName() + " has no field " + name, e);
-		}
 	}
 }

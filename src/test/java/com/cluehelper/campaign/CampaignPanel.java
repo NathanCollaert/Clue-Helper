@@ -24,9 +24,9 @@ import net.runelite.client.ui.components.*;
 /** The campaign's own panel in the sidebar: the step in hand, what is wrong with it, and which step comes next. For the Swing thread. */
 class CampaignPanel extends PluginPanel
 {
-	private static final int EDGE = 8;
-	private static final int GAP = 4;
-	private static final int TEXT_WIDTH = PluginPanel.PANEL_WIDTH - 4 * EDGE;
+	static final int EDGE = 8;
+	static final int GAP = 4;
+	static final int TEXT_WIDTH = PluginPanel.PANEL_WIDTH - 4 * EDGE;
 	private static final int NOTE_LINES = 3;
 	private static final int FOUND_AT_MOST = 6;
 	private static final String EVERY_TIER = "Every tier";
@@ -95,6 +95,9 @@ class CampaignPanel extends PluginPanel
 		List<Row> found;
 		@Builder.Default
 		List<Row> toCome = List.of();
+		/** The pieces of the step on the card, in the order they ended. */
+		@Builder.Default
+		List<Measured> measured = List.of();
 	}
 
 	private final Controls controls;
@@ -111,6 +114,7 @@ class CampaignPanel extends PluginPanel
 	private final JTextArea note = new JTextArea(NOTE_LINES, 1);
 	private final JButton failed = new JButton("Failed");
 	private final JButton cannotBePlayed = new JButton("Cannot be played");
+	private final MeasuredCards measured = new MeasuredCards();
 	private final IconTextField search = new IconTextField();
 	private final Column found = new Column(0);
 	private final JComboBox<Object> tier = new JComboBox<>(withFirst(EVERY_TIER, Arrays.stream(Tier.values())));
@@ -136,6 +140,7 @@ class CampaignPanel extends PluginPanel
 		parts.put(stateButtons());
 		parts.put(inAColumn(now, why, saveKit));
 		parts.put(stepCard);
+		parts.put(measured);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
 		parts.put(filters());
 		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine));
@@ -156,6 +161,7 @@ class CampaignPanel extends PluginPanel
 		why.setVisible(toShow.getWhy() != null);
 		saveKit.setVisible(toShow.getState() == State.PAUSED);
 		showStep();
+		measured.show(toShow.getMeasured(), toShow.isStepEnded());
 		showRows(found, toShow.getFound(), true);
 		showRows(toCome, toShow.getToCome(), false);
 		showCounts();
@@ -379,7 +385,7 @@ class CampaignPanel extends PluginPanel
 		};
 	}
 
-	private static Column card()
+	static Column card()
 	{
 		Column card = new Column(GAP);
 		card.setOpaque(true);
@@ -395,7 +401,7 @@ class CampaignPanel extends PluginPanel
 		return column;
 	}
 
-	private static JLabel small(String words)
+	static JLabel small(String words)
 	{
 		JLabel label = new JLabel(words);
 		label.setFont(FontManager.getRunescapeSmallFont());
@@ -404,11 +410,11 @@ class CampaignPanel extends PluginPanel
 	}
 
 	/** Parts under each other over the whole width. A part that is hidden leaves no gap. */
-	private static final class Column extends JPanel
+	static class Column extends JPanel
 	{
 		private final GridBagConstraints wholeWidth = new GridBagConstraints();
 
-		private Column(int gap)
+		Column(int gap)
 		{
 			super(new GridBagLayout());
 			setOpaque(false);
@@ -418,16 +424,16 @@ class CampaignPanel extends PluginPanel
 			wholeWidth.insets = new Insets(0, 0, gap, 0);
 		}
 
-		private void put(JComponent part)
+		void put(JComponent part)
 		{
 			add(part, wholeWidth);
 		}
 	}
 
 	/** Text over as many lines as it needs at the panel's width. */
-	private static final class WrappedText extends JTextArea
+	static final class WrappedText extends JTextArea
 	{
-		private WrappedText(Font font, Color color)
+		WrappedText(Font font, Color color)
 		{
 			setFont(font);
 			setForeground(color);

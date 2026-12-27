@@ -33,6 +33,8 @@ final class Recording
 	/** What is no whole play, beside the recordings and out of the repository. */
 	static final Path BROKEN_OFF = FOLDER.resolveSibling("broken-off");
 	static final String FILE_ENDING = ".jsonl";
+	/** Of the file beside a recording that says how long each piece of its way took. */
+	static final String MOVES_ENDING = ".moves.jsonl";
 
 	private static final String STEP = "step";
 	private static final String PLAYER = "player";

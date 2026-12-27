@@ -138,7 +138,36 @@ public class Recorder
 			file = null;
 		}
 		List<String> toMove = List.copyOf(names);
-		executor.execute(() -> toMove.forEach(Recorder::moveOut));
+		executor.execute(() -> toMove.forEach(name ->
+		{
+			moveOut(name);
+			if (Files.exists(Recording.FOLDER.resolve(movesOf(name))))
+			{
+				moveOut(movesOf(name));
+			}
+		}));
+	}
+
+	/** Writes how long each piece of a recording's way took beside it, a line a piece. */
+	public void writeMoves(String recording, List<String> lines)
+	{
+		Path path = Recording.FOLDER.resolve(movesOf(recording));
+		executor.execute(() ->
+		{
+			try
+			{
+				Files.write(path, lines);
+			}
+			catch (IOException e)
+			{
+				throw new UncheckedIOException("The moves cannot be written to " + path, e);
+			}
+		});
+	}
+
+	private static String movesOf(String recording)
+	{
+		return recording.replace(Recording.FILE_ENDING, Recording.MOVES_ENDING);
 	}
 
 	/** The name is free again then, so an earlier one of it may be there already. */

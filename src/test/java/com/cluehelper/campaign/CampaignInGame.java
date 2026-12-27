@@ -85,6 +85,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 	@Inject
 	private MockClue mockClue;
 
+	@Inject
+	private MovesInGame moves;
+
 	private Recorder recorder;
 	private ClueInHand clueInHand;
 	private PlayerReader playerReader;
@@ -151,6 +154,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		log.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
 		log.start();
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).addAppender(log));
+		moves.start(mainPlugin);
 		eventBus.register(this);
 		kitInTheBox = eventBus.register(GameTick.class, tick -> showTheKitInTheBox(), BETWEEN_THE_GUIDE_AND_THE_BOX);
 		keyManager.registerKeyListener(finishKey);
@@ -162,6 +166,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	public void stop()
 	{
 		eventBus.unregister(this);
+		moves.stop();
 		eventBus.unregister(kitInTheBox);
 		keyManager.unregisterKeyListener(finishKey);
 		keyManager.unregisterKeyListener(failedKey);
@@ -314,6 +319,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	{
 		play = new Play(step, isForReal, campaign.entryOf(step.getKey()));
 		picked = isForReal ? picked : null;
+		moves.forgetTheLastStep();
 		recorder.turn(true);
 	}
 
@@ -327,7 +333,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 			return;
 		}
 		play.wasLoggedOut = false;
-		recorder.openFile().filter(play.files::add).ifPresent(another -> save());
+		recorder.openFile().filter(play.files::add).ifPresent(another ->
+		{
+			moves.beginARecording(another, play.step, player);
+			save();
+		});
+		moves.see(player);
 		play.flags.see(routes.getAnswer());
 		SubStep now = lineForNow();
 		play.flags.seeWhetherMarked(now == null ? null : now.getLine(), !player.isBankOpen() && boxFaults.isInViewAndNotMarked());
@@ -427,6 +438,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		}
 		ended = play;
 		play = null;
+		moves.endTheStep();
 		keep(ended);
 	}
 
@@ -754,6 +766,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.step(onTheCard == null ? null : rowOf(onTheCard))
 			.stepEnded(ended != null)
 			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
+			.measured(onTheCard == null ? List.of() : moves.getPieces())
 			.played(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED))
 			.playedForReal(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED && entry.isForReal()))
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))

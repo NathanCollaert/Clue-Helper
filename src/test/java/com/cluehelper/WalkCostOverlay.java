@@ -91,8 +91,8 @@ class WalkCostOverlay extends Overlay
 		OpenRows rows = transports.openRows(player, transports.usable(player, allowed));
 		long micros = (System.nanoTime() - beforeJudging) / NANOS_PER_MICRO;
 		slowestJudgingMicros = Math.max(slowestJudgingMicros, micros);
-		int open = ((BitSet) MapLines.fieldOf(rows, "open")).cardinality();
-		int all = ((List<?>) MapLines.fieldOf(rows, "rows")).size();
+		int open = ((BitSet) HiddenField.get(rows, "open")).cardinality();
+		int all = ((List<?>) HiddenField.get(rows, "rows")).size();
 		rowsLine = open + " open, " + (all - open) + " closed; judged in " + micros + " µs this tick, " + slowestJudgingMicros
 			+ " µs at the slowest";
 		if (steps.equals(floodedFor) && rows.equals(floodedWith))
@@ -139,8 +139,8 @@ class WalkCostOverlay extends Overlay
 		{
 			return List.of();
 		}
-		List<?> rows = (List<?>) MapLines.fieldOf(floodedWith, "rows");
-		BitSet open = (BitSet) MapLines.fieldOf(floodedWith, "open");
+		List<?> rows = (List<?>) HiddenField.get(floodedWith, "rows");
+		BitSet open = (BitSet) HiddenField.get(floodedWith, "open");
 		List<Transport> closed = new ArrayList<>();
 		for (int place = open.nextClearBit(0); place < rows.size(); place = open.nextClearBit(place + 1))
 		{
@@ -162,7 +162,7 @@ class WalkCostOverlay extends Overlay
 
 	private static long bytesOf(WalkCosts costs)
 	{
-		short[][] costsOfRegionAndPlane = (short[][]) MapLines.fieldOf(costs, "costsOfRegionAndPlane");
+		short[][] costsOfRegionAndPlane = (short[][]) HiddenField.get(costs, "costsOfRegionAndPlane");
 		return BYTES_OF_AN_ARRAYS_HEAD + (long) costsOfRegionAndPlane.length * BYTES_OF_A_REFERENCE
 			+ Stream.of(costsOfRegionAndPlane).filter(Objects::nonNull)
 				.mapToLong(block -> BYTES_OF_AN_ARRAYS_HEAD + (long) block.length * Short.BYTES)

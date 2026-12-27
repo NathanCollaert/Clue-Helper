@@ -2,11 +2,25 @@ package com.cluehelper;
 
 import java.lang.reflect.Field;
 
-/** Puts what only the development panels hold in a field of the plugin, which has no hook for it. */
+/** Reads a field of the plugin that nothing gives out, and puts in one what only the development panels hold. */
 public final class HiddenField
 {
 	private HiddenField()
 	{
+	}
+
+	public static Object get(Object holder, String name)
+	{
+		try
+		{
+			Field field = holder.getClass().getDeclaredField(name);
+			field.setAccessible(true);
+			return field.get(holder);
+		}
+		catch (ReflectiveOperationException e)
+		{
+			throw new IllegalStateException(holder.getClass().getSimpleName() + " has no field " + name, e);
+		}
 	}
 
 	public static void set(Object holder, String name, Object value)

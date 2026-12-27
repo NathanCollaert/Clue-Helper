@@ -39,7 +39,7 @@ public class RecordingsReplayTest
 	{
 		try (Stream<Path> files = Files.list(Recording.FOLDER))
 		{
-			return files.filter(file -> file.toString().endsWith(Recording.FILE_ENDING)).sorted().collect(Collectors.toList());
+			return files.filter(file -> file.toString().endsWith(Recording.FILE_ENDING) && !file.toString().endsWith(Recording.MOVES_ENDING)).sorted().collect(Collectors.toList());
 		}
 	}
 

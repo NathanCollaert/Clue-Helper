@@ -59,8 +59,42 @@ public class CampaignPictures
 			draw("11-kit-to-put-right", kitToPutRight());
 			draw("9-longest-clue-with-flags", running().step(PANIC_BY_THE_EGG)
 				.flags(List.of("The game refused a move: Annakarl Teleport", "Loading... for 9 ticks")).build());
+			draw("12-clicked-through", running().measured(List.of(OPENED, BRACELET)).build());
+			draw("13-not-clicked-through", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough())).build());
+			draw("14-not-measured", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough(), LADDER)).build());
+			draw("15-step-ended", wholeStep());
 			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 1, "xyz"));
 		});
+	}
+
+	private static final Measured OPENED = Measured.builder().kind(Measured.Kind.OPENING).what("Combat bracelet: Ranging Guild").halfTicks(6).pricedAt(4).build();
+	private static final Measured BRACELET = Measured.builder().kind(Measured.Kind.MOVE).what("Combat bracelet: Ranging Guild").halfTicks(12).pricedAt(8)
+		.ticksToTheLanding(4).clickedThrough(true).stalls(Map.of(Measured.Stall.ANIMATION, List.of(1, 2, 3, 4, 5), Measured.Stall.LOADING, List.of(4))).build();
+	private static final Measured WALK = Measured.builder().kind(Measured.Kind.WALK).halfTicks(28).pricedAt(27)
+		.stalls(Map.of(Measured.Stall.STANDING_STILL, List.of(1, 2, 3))).build();
+	private static final Measured LADDER = Measured.builder().kind(Measured.Kind.CROSSING).what("Climb-up Ladder").pricedAt(4)
+		.notMeasured("you went another way").build();
+
+	private static Measured notClickedThrough()
+	{
+		return Measured.builder().kind(Measured.Kind.CROSSING).what("Open Gate").halfTicks(4).pricedAt(4).ticksToTheLanding(2)
+			.stalls(Map.of(Measured.Stall.ANIMATION, List.of(1))).build();
+	}
+
+	private static Shown wholeStep()
+	{
+		return easy(State.RUNNING).now("Go to the Crafting Guild").why("The next step is set there, with the bank closed.")
+			.step(new Row("3506", "Search for a crate in a building in Hemenster.", "Easy, cryptic: passed, ended by itself")).stepEnded(true)
+			.measured(List.of(
+				Measured.builder().kind(Measured.Kind.WALK).halfTicks(6).pricedAt(6).build(),
+				Measured.builder().kind(Measured.Kind.BANK_STOP).halfTicks(18).pricedAt(8).build(),
+				Measured.builder().kind(Measured.Kind.PUT_ON).what("Combat bracelet(4)").halfTicks(2).pricedAt(2).build(),
+				OPENED, BRACELET, WALK, notClickedThrough(),
+				Measured.builder().kind(Measured.Kind.WALK).halfTicks(15).pricedAt(14).stalls(Map.of(Measured.Stall.STANDING_STILL, List.of(4, 5))).build(),
+				LADDER,
+				Measured.builder().kind(Measured.Kind.DOORWAY).halfTicks(3).pricedAt(3).build(),
+				Measured.builder().kind(Measured.Kind.WALK).halfTicks(5).pricedAt(5).build(),
+				Measured.builder().kind(Measured.Kind.WHOLE_ROUTE).halfTicks(104).pricedAt(86).build())).build();
 	}
 
 	private static Shown.ShownBuilder running()
