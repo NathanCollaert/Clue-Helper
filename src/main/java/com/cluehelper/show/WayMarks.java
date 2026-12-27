@@ -3,6 +3,9 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.*;
+import com.cluehelper.step.SceneFinder;
+import com.cluehelper.travel.*;
+import com.google.common.collect.Lists;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -28,6 +31,10 @@ import net.runelite.client.game.ItemManager;
 public class WayMarks
 {
 	private static final float AFTER_THE_GUIDE = -5;
+	/** How far from the way a person still has it lead to them. */
+	private static final int TILES_FROM_THE_WAY = 15;
+	private static final int TILES_A_PERSON_IS_BEHIND = 3;
+	private static final OpenRows ON_FOOT = OpenRows.of(List.of(), List.of(), row -> false, row -> 0);
 	private static final Stroke DASHES = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{6, 6}, 0);
 
 	@Inject
@@ -51,7 +58,15 @@ public class WayMarks
 	@Inject
 	ClueScrollsBox clueScrollsBox;
 
+	@Inject
+	SceneFinder sceneFinder;
+
+	@Inject
+	Walks walks;
+
 	List<WorldPoint> way = List.of();
+	/** Who the way leads to while they are in the scene. Null for nobody. */
+	NPC person;
 
 	/** The area whose edges are held. Null for none. */
 	Area dashed;
@@ -85,7 +100,7 @@ public class WayMarks
 	{
 		Target target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		Area area = target == null ? null : target.getArea();
-		way = shown != null && config.path() ? shown.getWalk() : List.of();
+		way = shown != null && config.path() ? wayTo(target, shown.getWalk()) : List.of();
 		List<Integer> items = area == null ? null : itemsUsedIn(area, shown);
 		dash(items == null && config.path() ? area : null);
 		itemTile = items == null || !config.highlight() ? null : tileToUseItOn(area, shown.getWalk());
@@ -94,6 +109,36 @@ public class WayMarks
 			item = items.get(0);
 		}
 		clueScrollsBox.hideMarks(target == null || !config.highlight() ? Set.of() : marksOfTheSame(target));
+	}
+
+	/** A person walks about, so the walk to their place is led on to where they stand while they are in the scene. */
+	private List<WorldPoint> wayTo(Target target, List<WorldPoint> walk)
+	{
+		WorldPoint player = client.getLocalPlayer().getWorldLocation();
+		List<WorldPoint> way = walk.isEmpty() ? walk : ledFrom(player, walk, walks);
+		person = target == null ? null : sceneFinder.npcOf(target).orElse(null);
+		return person == null ? way : ledTo(person.getWorldLocation(), way.isEmpty() ? List.of(player) : way, walks);
+	}
+
+	/** A teleport lands beside the tile its walk begins at, and the walk from where the player stands comes a tick later. */
+	static List<WorldPoint> ledFrom(WorldPoint player, List<WorldPoint> walk, Walks walks)
+	{
+		return player.equals(walk.get(0)) ? walk : Lists.reverse(ledTo(player, Lists.reverse(walk), walks));
+	}
+
+	/** Leaves the walk where the whole way to the person is the shortest. The walk as it is where none of it is near enough on foot. */
+	static List<WorldPoint> ledTo(WorldPoint person, List<WorldPoint> walk, Walks walks)
+	{
+		WalkCosts toThem = walks.costsOnceTo(Area.of(person), ON_FOOT);
+		toThem.settleTo(TILES_FROM_THE_WAY);
+		return IntStream.range(0, walk.size()).boxed()
+			.filter(place -> toThem.halfTicksFrom(walk.get(place)) != WalkCosts.NOT_REACHED)
+			.min(Comparator.comparingInt(place -> place + toThem.halfTicksFrom(walk.get(place))))
+			.map(place -> Stream.concat(walk.subList(0, place + 1).stream(),
+					toThem.courseFrom(walk.get(place)).stream().flatMap(course -> course.getStretches().stream()).flatMap(stretch -> stretch.getTiles().stream()))
+				.distinct()
+				.collect(Collectors.toList()))
+			.orElse(walk);
 	}
 
 	/** Clue Scroll's marks of what the plugin marks now. */
@@ -151,30 +196,54 @@ public class WayMarks
 	{
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(InterfaceMarks.LINE);
-		drawLine(graphics, way, this::onTheGround);
+		drawLine(graphics, wayNow(), this::onTheGround);
 		if (itemTile != null)
 		{
 			drawTheItem(graphics, inTheScene(itemTile));
 		}
 		graphics.setStroke(DASHES);
-		edges.forEach(edge -> drawLine(graphics, edge, this::onItsCorner));
+		edges.forEach(edge -> drawLine(graphics, inTheScene(edge), this::onItsCorner));
 	}
 
 	void drawOnTheMinimap(Graphics2D graphics)
 	{
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(InterfaceMarks.LINE);
-		drawLine(graphics, way, tile -> Perspective.localToMinimap(client, tile));
+		drawLine(graphics, wayNow(), tile -> Perspective.localToMinimap(client, tile));
+	}
+
+	/** Up to the person as they are drawn: they glide to the tile the way was worked out to, and it ends before a tile they are not at yet. */
+	private List<LocalPoint> wayNow()
+	{
+		List<LocalPoint> tiles = inTheScene(way);
+		if (tiles.isEmpty() || person == null || !way.get(way.size() - 1).equals(person.getWorldLocation()))
+		{
+			return tiles;
+		}
+		return cutShortAt(person.getLocalLocation(), tiles);
+	}
+
+	/** Of the last tiles alone: one further back can lie as near on the other side of a wall. */
+	static List<LocalPoint> cutShortAt(LocalPoint drawn, List<LocalPoint> tiles)
+	{
+		int nearest = IntStream.range(Math.max(0, tiles.size() - TILES_A_PERSON_IS_BEHIND), tiles.size()).boxed()
+			.min(Comparator.comparingInt(place -> tiles.get(place) == null ? Integer.MAX_VALUE : drawn.distanceTo(tiles.get(place))))
+			.orElseThrow();
+		return Stream.concat(tiles.stream().limit(nearest), Stream.of(drawn)).collect(Collectors.toList());
+	}
+
+	private List<LocalPoint> inTheScene(List<WorldPoint> tiles)
+	{
+		return tiles.stream().map(this::inTheScene).collect(Collectors.toList());
 	}
 
 	/** From tile to tile, but for where one is on another floor, out of the scene, behind the camera or off the minimap. */
-	private void drawLine(Graphics2D graphics, List<WorldPoint> tiles, Function<LocalPoint, Point> onTheScreen)
+	private void drawLine(Graphics2D graphics, List<LocalPoint> tiles, Function<LocalPoint, Point> onTheScreen)
 	{
 		Point before = null;
-		for (WorldPoint tile : tiles)
+		for (LocalPoint tile : tiles)
 		{
-			LocalPoint inTheScene = inTheScene(tile);
-			Point now = inTheScene == null ? null : onTheScreen.apply(inTheScene);
+			Point now = tile == null ? null : onTheScreen.apply(tile);
 			if (before != null && now != null)
 			{
 				graphics.drawLine(before.getX(), before.getY(), now.getX(), now.getY());
