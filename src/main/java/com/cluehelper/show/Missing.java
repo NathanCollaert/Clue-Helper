@@ -4,7 +4,6 @@ import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Condition;
 import java.math.RoundingMode;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.*;
 import lombok.*;
 import net.runelite.api.Quest;
@@ -15,18 +14,25 @@ import net.runelite.api.Quest;
 class Missing
 {
 	@Getter(AccessLevel.NONE)
-	final Function<Condition, String> sentenceOfTheUnnamed;
+	final Map<Condition, Guide.NeedInWords> needsInWords;
+	@Getter(AccessLevel.NONE)
+	final String notNamed;
 	/** By need the ways to meet it, and by way the items it takes. */
 	final Set<List<List<Guide.Picture>>> items = new LinkedHashSet<>();
-	final Set<String> levels = new LinkedHashSet<>();
-	final Set<String> quests = new LinkedHashSet<>();
-	/** What has neither a picture nor a name, a sentence each. */
+	/** By what they are: the levels, the quests, the emotes and so on. */
+	final SortedMap<String, Set<String>> lists = new TreeMap<>();
+	/** What is in no list, a sentence each. */
 	final Set<String> others = new LinkedHashSet<>();
 
-	/** Of the ways to meet a need those of nothing but items show, all of them. Where there is none, the first way does. */
+	/** A need with words of its own shows by them. Of the ways to meet one those of nothing but items show, all of them. Where there is none, the first way does. */
 	public void add(Condition need)
 	{
-		if (need.getAll() != null)
+		Guide.NeedInWords inWords = needsInWords.get(need);
+		if (inWords != null)
+		{
+			(inWords.getList() == null ? others : listOf(inWords.getList())).add(inWords.getWords());
+		}
+		else if (need.getAll() != null)
 		{
 			need.getAll().forEach(this::add);
 		}
@@ -48,16 +54,21 @@ class Missing
 		}
 		else if (need.getLevel() != null)
 		{
-			levels.add("[" + need.getLevel().getSkill().getName() + "] " + need.getLevel().getAtLeast());
+			listOf("Level").add(need.getLevel().getSkill().getName() + " <" + need.getLevel().getAtLeast() + ">");
 		}
 		else if (need.getQuest() != null)
 		{
-			Stream.of(Quest.values()).filter(quest -> quest.getId() == need.getQuest().getQuest()).map(Quest::getName).forEach(quests::add);
+			Stream.of(Quest.values()).filter(quest -> quest.getId() == need.getQuest().getQuest()).map(Quest::getName).forEach(listOf("Quest")::add);
 		}
 		else
 		{
-			others.add(sentenceOfTheUnnamed.apply(need));
+			others.add(notNamed);
 		}
+	}
+
+	private Set<String> listOf(String kind)
+	{
+		return lists.computeIfAbsent(kind, first -> new LinkedHashSet<>());
 	}
 
 	/** A group is one picture however many ways ask some of its items, as the webs that each blade cuts at its own pace. */

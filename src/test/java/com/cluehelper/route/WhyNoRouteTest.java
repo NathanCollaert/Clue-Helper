@@ -46,6 +46,7 @@ public class WhyNoRouteTest
 {
 	private static final Condition A_QUEST = Condition.builder().quest(new Condition.QuestAt(1, false)).build();
 	private static final Condition ANOTHER_QUEST = Condition.builder().quest(new Condition.QuestAt(2, false)).build();
+	private static final Condition A_HOUSE_PIECE = Condition.builder().fact("house fairy ring").build();
 	private static final Condition A_SPADE = item(ItemID.SPADE);
 	private static final Transport QUEST_DOOR = crossing("Quest door", 101, 102, 1, A_QUEST);
 	private static final WorldPoint IN_THE_SECOND_ROOM = new WorldPoint(103, 100, 0);
@@ -72,6 +73,15 @@ public class WhyNoRouteTest
 		player = player(101);
 		assertEquals("a tile on", answer, answerAtATick(routes));
 		assertEquals("a tile on nothing is flooded for it again", 1, floodsThatAreNotKept);
+	}
+
+	@Test
+	public void aWayNoStepNeedsIsNeverNamedHoweverMuchQuickerItWouldBe()
+	{
+		Transport slowQuestDoor = crossing("Slow quest door", 101, 102, 50, A_QUEST);
+		Transport fromTheHouse = crossing("From the house", 101, 103, 1, A_HOUSE_PIECE);
+
+		assertEquals(A_QUEST, answerAtATick(routesOver(List.of(slowQuestDoor, fromTheHouse), IN_THE_SECOND_ROOM)).getLackedByTheWay());
 	}
 
 	@Test
@@ -257,7 +267,9 @@ public class WhyNoRouteTest
 			@Override
 			public <T> List<T> load(String name, Class<T> rowType)
 			{
-				return name.equals("crossings") ? crossings.stream().map(rowType::cast).collect(Collectors.toList()) : List.of();
+				List<?> rows = name.equals("crossings") ? crossings
+					: name.equals("ways-in") ? crossings.stream().filter(row -> !A_HOUSE_PIECE.equals(row.getNeeds())).collect(Collectors.toList()) : List.of();
+				return rows.stream().map(rowType::cast).collect(Collectors.toList());
 			}
 		};
 	}

@@ -3,8 +3,7 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.guide.Guide;
-import com.cluehelper.model.Fact;
-import com.cluehelper.player.FactWatcher;
+import com.cluehelper.model.Condition;
 import com.google.inject.Guice;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -21,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
@@ -60,7 +60,6 @@ public class BoxPictures
 			binder.bind(ClientThread.class).toProvider(RunAtOnce::new);
 			binder.bind(ClueHelperConfig.class).toProvider(CombinedOrNot::new);
 			binder.bind(Guide.class).toProvider(HoldingTheCase::new);
-			binder.bind(FactWatcher.class).toProvider(OfTheBakedFacts::new);
 			binder.bind(ClueScrollsBox.class).toProvider(AnExampleOfItsLines::new);
 			binder.bind(ItemManager.class).toProvider(() -> itemManager);
 		}).getInstance(Box.class);
@@ -185,14 +184,12 @@ public class BoxPictures
 		{
 			return BoxCase.lineOf(line, numbers);
 		}
-	}
 
-	private static class OfTheBakedFacts extends FactWatcher
-	{
 		@Override
-		public List<Fact> getFacts()
+		public Map<Condition, NeedInWords> getNeedsInWords()
 		{
-			return new BakedFile(RuneLiteAPI.GSON).load("facts", Fact.class);
+			return new BakedFile(RuneLiteAPI.GSON).load("needs-in-words", NeedInWords.class).stream()
+				.collect(Collectors.toMap(NeedInWords::getNeed, Function.identity()));
 		}
 	}
 

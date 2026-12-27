@@ -661,14 +661,20 @@ public class DevPanelPlugin extends Plugin
 	/** What the player can do once so that the plugin knows a thing it does not know yet, for the items the player has. */
 	private void showWhatToShowOnce(PlayerState state)
 	{
+		Map<Condition, Guide.NeedInWords> needsInWords = mainPlugin().getInjector().getInstance(Guide.class).getNeedsInWords();
 		List<String> toShow = facts.stream()
-			.filter(fact -> fact.getDoOnce() != null && !state.getSeenNow().contains(fact.getName())
+			.filter(fact -> needsInWords.containsKey(neededAs(fact)) && !state.getSeenNow().contains(fact.getName())
 				&& !state.getRemembered().containsKey(fact.getName()))
 			.filter(fact -> fact.getItems().isEmpty() || fact.getItems().stream()
 				.anyMatch(item -> state.getCarried().containsKey(item) || state.getWorn().containsKey(item)))
-			.map(fact -> fact.getName() + ": " + fact.getDoOnce())
+			.map(fact -> fact.getName() + ": " + needsInWords.get(neededAs(fact)).getWords())
 			.collect(Collectors.toList());
 		panel.show("To show once, or missing", toShow.size() + ": " + String.join(" ", toShow));
+	}
+
+	private static Condition neededAs(Fact fact)
+	{
+		return Condition.builder().fact(fact.getName()).build();
 	}
 
 	private static boolean isAfterAChange(Transport transport)

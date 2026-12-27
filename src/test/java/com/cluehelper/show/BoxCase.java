@@ -17,6 +17,7 @@ import lombok.Value;
 import net.runelite.api.Quest;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.http.api.RuneLiteAPI;
 
 /** One kind of box, or one of its worst cases, as the guide would hold it: to look at in the game or outside it. */
@@ -105,8 +106,15 @@ public class BoxCase
 			inWords("12 Data not loaded", Guide.Line.DATA_NOT_LOADED, null),
 			inWords("12 Only a level and a quest", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.AGILITY, 59), quest(Quest.LOST_CITY))),
 			inWords("13 Lacking, with no name", Routes.NoRoute.NOTHING_REACHES, pastAQuest),
-			inWords("13 Lacking, to do once", Routes.NoRoute.NOTHING_REACHES, fact("spirit tree grown at farming guild")),
-			inWords("13 Lacking a piece of the house", Routes.NoRoute.NOTHING_REACHES, fact("house portal to varrock")),
+			inWords("13 Lacking, a tree not remembered", Routes.NoRoute.NOTHING_REACHES, fact("spirit tree grown at farming guild")),
+			inWords("13 Lacking, part of a quest", Routes.NoRoute.NOTHING_REACHES, varbitAbove(VarbitID.MYREQUE_2_QUEST, 39)),
+			inWords("13 Lacking, a miniquest", Routes.NoRoute.STEP_CANNOT_BE_DONE, varbitIsOne(VarbitID.BRUT_HERB_POTION)),
+			inWords("13 Lacking, an emote", Routes.NoRoute.STEP_CANNOT_BE_DONE, varbitIsOne(VarbitID.EMOTE_CRAB)),
+			inWords("13 Lacking, a music track", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("23155")),
+			inWords("13 Lacking, one of each", Routes.NoRoute.NOTHING_REACHES, all(level(Skill.AGILITY, 59), quest(Quest.LOST_CITY),
+				varbitAbove(VarbitID.MYREQUE_2_QUEST, 39), varbitIsOne(VarbitID.BRUT_HERB_POTION), varbitIsOne(VarbitID.EMOTE_CRAB))),
+			inWords("13 Lacking, only a boat", Routes.NoRoute.NOTHING_REACHES, fact("sailed to the island")),
+			inWords("13 Lacking, the spade is stored", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("2783")),
 			new BoxCase("14 Nothing to show", null),
 			line("15 A challenge: back to the person", "Talk to [Hans] again", "Type the answer: {28}"),
 			line("15 A challenge: the answer", "Type the answer: {28}", null),
@@ -267,6 +275,16 @@ public class BoxCase
 	private static Condition quest(Quest quest)
 	{
 		return Condition.builder().quest(new Condition.QuestAt(quest.getId(), false)).build();
+	}
+
+	private static Condition varbitIsOne(int varbit)
+	{
+		return Condition.builder().var(new Condition.Var(false, varbit, Condition.Var.Test.IS, 1)).build();
+	}
+
+	private static Condition varbitAbove(int varbit, int value)
+	{
+		return Condition.builder().var(new Condition.Var(false, varbit, Condition.Var.Test.ABOVE, value)).build();
 	}
 
 	private static Condition fact(String name)

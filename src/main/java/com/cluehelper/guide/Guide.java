@@ -29,6 +29,7 @@ import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 public class Guide
 {
 	private static final String WORDS_FILE = "box-words";
+	private static final String NEEDS_IN_WORDS_FILE = "needs-in-words";
 	private static final float AFTER_THE_ROUTE_IS_KNOWN = -4;
 
 	@Inject
@@ -62,6 +63,10 @@ public class Guide
 	/** By the name of a reason for no route or of a line of the guide's own. Empty until read. */
 	volatile Map<String, Words> wordsByKey = Map.of();
 
+	/** The words for a need that says nothing by itself, as one of a var. Empty until read. */
+	@Getter
+	volatile Map<Condition, NeedInWords> needsInWords = Map.of();
+
 	/**
 	 * How many of each item to withdraw the player is to end with. Kept from the bank's opening until it is closed and
 	 * the route was worked out again: until then the route still asks for what was taken.
@@ -76,8 +81,13 @@ public class Guide
 
 	public void start()
 	{
-		executor.execute(() -> wordsByKey = bakedFile.load(WORDS_FILE, Words.class).stream()
-			.collect(Collectors.toMap(Words::getKey, Function.identity())));
+		executor.execute(() ->
+		{
+			needsInWords = bakedFile.load(NEEDS_IN_WORDS_FILE, NeedInWords.class).stream()
+				.collect(Collectors.toMap(NeedInWords::getNeed, Function.identity()));
+			wordsByKey = bakedFile.load(WORDS_FILE, Words.class).stream()
+				.collect(Collectors.toMap(Words::getKey, Function.identity()));
+		});
 		eventBus.register(this);
 	}
 
@@ -478,7 +488,7 @@ public class Guide
 	public enum Line
 	{
 		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WILDERNESS_LEVEL, DATA_NOT_LOADED,
-		/** For what the player lacks that is no item, level or quest, and that nothing they do once would show. */
+		/** For what the player lacks that is no item, level or quest, and that no source has words for. */
 		NOT_NAMED
 	}
 
@@ -495,6 +505,15 @@ public class Guide
 		/** The step the notes are a warning at, by its key, and when they are. Null for every other. */
 		String step;
 		Condition onlyWhen;
+	}
+
+	@Value
+	public static class NeedInWords
+	{
+		Condition need;
+		/** What the words are listed under, as a name under "Quest". Null for a sentence that stands by itself. */
+		String list;
+		String words;
 	}
 
 	/** The stretches of a route the player has not behind them, parted at the bank or the first place still to go to. */

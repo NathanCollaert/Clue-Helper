@@ -698,8 +698,8 @@ public class Routes
 	}
 
 	/**
-	 * The closed rows on the way a player who lacks nothing would take, by as few of those as can be, from where the
-	 * player gets by the teleports they own. Where that player has no way either, the baked data has none.
+	 * The closed rows on the way that asks the least of the player, from where they get by the teleports they own.
+	 * Where there is no way with those open either, the baked data has none.
 	 */
 	private Answer findWhatShutsTheWay(Question asked)
 	{
@@ -709,7 +709,7 @@ public class Routes
 		for (int place = 0; place < asked.getPlaces().size(); place++)
 		{
 			CanUse canUse = asked.toThePlace(place, owned);
-			OpenRows everyRow = canUse.getRows().withEveryRowOpen(transports::isASpellAfterAChange);
+			OpenRows everyRow = canUse.getRows().withClosedRowsOpen(transports::ticksToOpen);
 			Optional<Route> way = RouteSearch.quickest(startOf(tile, canUse.getTeleports(), Map.of(), everyRow),
 				walks.costsOnceTo(asked.getPlaces().get(place), everyRow), row -> 0, null);
 			if (way.isEmpty())

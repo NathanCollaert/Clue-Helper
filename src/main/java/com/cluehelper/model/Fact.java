@@ -10,8 +10,6 @@ public class Fact
 	/** The name a condition's fact leaf asks for. */
 	String name;
 	Kind kind;
-	/** What the player does once so that the plugin knows it. */
-	String doOnce;
 	/** The items it belongs to. Empty for a fact of no item. */
 	List<Integer> items;
 	/** Words of the line of chat or dialogue that tells it. Null for none. */

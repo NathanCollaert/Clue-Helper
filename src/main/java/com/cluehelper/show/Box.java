@@ -3,8 +3,6 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.ClueHelperConfig.OverlayShown;
 import com.cluehelper.guide.Guide;
-import com.cluehelper.model.*;
-import com.cluehelper.player.FactWatcher;
 import com.cluehelper.route.Routes;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -51,9 +49,6 @@ public class Box extends OverlayPanel
 
 	@Inject
 	Guide guide;
-
-	@Inject
-	FactWatcher factWatcher;
 
 	@Inject
 	ClueScrollsBox clueScrollsBox;
@@ -138,12 +133,12 @@ public class Box extends OverlayPanel
 
 	private void addPartsOf(Guide.Shown shown)
 	{
-		Missing missing = new Missing(this::sentenceOf);
+		Missing missing = new Missing(guide.getNeedsInWords(), guide.lineOf(Guide.Line.NOT_NAMED));
 		if (shown.getMissing() != null)
 		{
 			missing.add(shown.getMissing());
 		}
-		if (shown.getNow() != null && (shown.getMissing() == null || needsItsHeading(missing)))
+		if (shown.getNow() != null && (shown.getMissing() == null || !missing.getItems().isEmpty()))
 		{
 			add(new MarkedLine(shown.getNow().getSubStep().getLine(), Color.WHITE));
 			if (!shown.getNow().getPictures().isEmpty())
@@ -172,20 +167,13 @@ public class Box extends OverlayPanel
 		}
 	}
 
-	/** A level, a quest and what to do once say for themselves that they are lacking; a picture and the stand-in line do not. */
-	private boolean needsItsHeading(Missing missing)
-	{
-		return !missing.getItems().isEmpty() || missing.getOthers().contains(guide.lineOf(Guide.Line.NOT_NAMED));
-	}
-
 	private void addMissing(Missing missing)
 	{
 		if (!missing.getItems().isEmpty())
 		{
 			addPictures(missing.getItems());
 		}
-		addReasons("Level", missing.getLevels());
-		addReasons("Quest", missing.getQuests());
+		missing.getLists().forEach(this::addList);
 		missing.getOthers().forEach(sentence ->
 		{
 			addGap();
@@ -193,24 +181,11 @@ public class Box extends OverlayPanel
 		});
 	}
 
-	/** Where there is no route for the lack of a piece of the house the house was seen, so going there again shows nothing. */
-	private String sentenceOf(Condition unnamed)
+	private void addList(String kind, Collection<String> names)
 	{
-		return factWatcher.getFacts().stream()
-			.filter(fact -> fact.getName().equals(unnamed.getFact()) && fact.getKind() != Fact.Kind.HOUSE_PIECE && fact.getDoOnce() != null)
-			.map(Fact::getDoOnce)
-			.findFirst()
-			.orElseGet(() -> guide.lineOf(Guide.Line.NOT_NAMED));
-	}
-
-	private void addReasons(String group, Collection<String> reasons)
-	{
-		if (!reasons.isEmpty())
-		{
-			addGap();
-			addText(group, Color.WHITE);
-			reasons.forEach(reason -> add(new MarkedLine("[-] " + reason, NOTE)));
-		}
+		addGap();
+		addText("Missing " + kind.toLowerCase() + ":", Color.WHITE);
+		names.forEach(name -> add(new MarkedLine("[-] " + name, NOTE)));
 	}
 
 	/**

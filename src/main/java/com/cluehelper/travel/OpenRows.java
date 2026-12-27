@@ -21,8 +21,6 @@ public final class OpenRows
 	private static final int SPREADS_TILES = 0x9E3779B1;
 	private static final int BITS_OF_A_PLACE = 20;
 	private static final int HALF_TICKS_A_TICK = 2;
-	/** With every row open: what one the player cannot use adds, so that it is taken only where no way of 500 ticks more goes round it. */
-	private static final int HALF_TICKS_FOR_A_CLOSED_ROW = 1000;
 	private static final Predicate<WorldPoint> NOWHERE = tile -> false;
 
 	/** The rides first, then the crossings. */
@@ -50,10 +48,10 @@ public final class OpenRows
 	@PackagePrivate
 	final Predicate<WorldPoint> closedTiles;
 
-	/** The rows open only by {@link #withEveryRowOpen}. */
+	/** The rows open only by {@link #withClosedRowsOpen}, by their place among the rows, each with the ticks it adds. */
 	@EqualsAndHashCode.Include
 	@With(AccessLevel.PRIVATE)
-	final BitSet opened;
+	final Map<Integer, Integer> opened;
 
 	/** Asks about every row once, in the order given, and for each open row its walk inside the house. */
 	public static OpenRows of(List<Transport> rides, List<Transport> crossings, Predicate<Transport> isOpen,
@@ -67,7 +65,7 @@ public final class OpenRows
 			open.set(place, isOpen.test(rows.get(place)));
 			walks[place] = open.get(place) ? walkOf.applyAsInt(rows.get(place)) : 0;
 		}
-		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK, NOWHERE, new BitSet());
+		return new OpenRows(rows, rides.size(), open, walks, HALF_TICKS_A_TICK, NOWHERE, Map.of());
 	}
 
 	/** These answers with one row closed. The same answers for a row that is not among them. */
@@ -82,14 +80,15 @@ public final class OpenRows
 		return withOpen(stillOpen);
 	}
 
-	/** These answers for a player who lacks nothing, each row closed here at a cost of its own. A row to leave out stays as it is. */
-	public OpenRows withEveryRowOpen(Predicate<Transport> isLeftOut)
+	/** These answers with the closed rows open too, each at the ticks given for it. A row without ticks stays closed. */
+	public OpenRows withClosedRowsOpen(Function<Transport, OptionalInt> ticksToOpen)
 	{
-		BitSet everyRow = (BitSet) open.clone();
-		IntStream.range(0, rows.size()).filter(place -> !isLeftOut.test(rows.get(place))).forEach(everyRow::set);
-		BitSet closed = (BitSet) everyRow.clone();
-		closed.andNot(open);
-		return withOpen(everyRow).withOpened(closed);
+		Map<Integer, Integer> closed = new HashMap<>();
+		IntStream.range(0, rows.size()).filter(place -> !open.get(place))
+			.forEach(place -> ticksToOpen.apply(rows.get(place)).ifPresent(ticks -> closed.put(place, ticks)));
+		BitSet withThose = (BitSet) open.clone();
+		closed.keySet().forEach(withThose::set);
+		return withOpen(withThose).withOpened(closed);
 	}
 
 	/** The rows open here that the other answers close. Both are answers about the same rows. */
@@ -165,8 +164,8 @@ public final class OpenRows
 	private Link link(int landedOn, int boardedAt, boolean isCrossing)
 	{
 		Transport row = rows.get(landedOn);
-		int forAClosedRow = opened.get(landedOn) || opened.get(boardedAt) ? HALF_TICKS_FOR_A_CLOSED_ROW : 0;
-		int halfTicks = halfTicksATick * (walks[boardedAt] + row.getTicksBefore() + row.getTicks()) + forAClosedRow;
+		int toOpen = Math.max(opened.getOrDefault(landedOn, 0), opened.getOrDefault(boardedAt, 0));
+		int halfTicks = halfTicksATick * (walks[boardedAt] + row.getTicksBefore() + row.getTicks() + toOpen);
 		return new Link(row, tilesOf(rows.get(boardedAt).getStart()), tilesOf(row.getLanding()), null, halfTicks, isCrossing);
 	}
 

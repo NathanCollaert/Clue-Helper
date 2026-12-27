@@ -20,6 +20,8 @@ public class Transports
 	private static final String CROSSINGS_FILE = "crossings";
 	private static final String BANKS_FILE = "banks";
 	private static final String CHANGES_FILE = "spellbook-changes";
+	private static final String WAYS_IN_FILE = "ways-in";
+	private static final int TICKS_TO_OPEN_A_REFUSED_ROW = 500;
 
 	@Inject
 	BakedFile bakedFile;
@@ -49,6 +51,9 @@ public class Transports
 
 	volatile List<SpellbookChange> changes = List.of();
 
+	/** The start and the landing of each way that asks something and that some step is not reached without. Its ticks say how much it asks. */
+	volatile List<Transport> waysIn = List.of();
+
 	/**
 	 * For each spell cast from anywhere, the move that makes a change to its spellbook and then casts it, by the change:
 	 * a teleport, or a ride from where a change at a place is made.
@@ -70,6 +75,7 @@ public class Transports
 				.collect(Collectors.toList());
 			banks = bakedFile.load(BANKS_FILE, Bank.class);
 			changes = bakedFile.load(CHANGES_FILE, SpellbookChange.class);
+			waysIn = bakedFile.load(WAYS_IN_FILE, Transport.class);
 			afterAChange = all.stream()
 				.filter(spell -> spell.getSpellbook() != null && spell.getStart() == null)
 				.collect(Collectors.toMap(spell -> spell, spell -> changes.stream()
@@ -247,10 +253,11 @@ public class Transports
 				.flatMap(Transports::leavesOf);
 	}
 
-	/** Whether a row is a spell after a spellbook change: a teleport, though one after a change at a place stands among the rides. */
-	public boolean isASpellAfterAChange(Transport row)
+	/** How much a closed ride or crossing asks, in ticks. None for one every step is reached without: that is never what shuts the way. */
+	public OptionalInt ticksToOpen(Transport row)
 	{
-		return afterAChange.values().stream().anyMatch(byChange -> byChange.containsValue(row));
+		return row.getNeeds() == null ? OptionalInt.of(TICKS_TO_OPEN_A_REFUSED_ROW)
+			: waysIn.stream().filter(row::isTheSameWayAs).mapToInt(Transport::getTicks).findFirst();
 	}
 
 	/** The deepest level a transport's needs allow. Every teleport from anywhere asks one; 0 for a ride, which is taken where it starts. */
