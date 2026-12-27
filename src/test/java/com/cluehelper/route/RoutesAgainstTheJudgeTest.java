@@ -40,7 +40,6 @@ public class RoutesAgainstTheJudgeTest
 	private static final int STEPS_OF_THE_SPREAD = 40;
 	// Each thread keeps floods and tables of its own: about 75 MB.
 	private static final int THREADS = 4;
-	private static final int THREADS_FOR_THE_WHOLE_SET = 8;
 	private static final int STEPS_BETWEEN_TWO_LINES_OF_PROGRESS = 50;
 	private static final String BETWEEN_STEPS = ";";
 	private static final String HEADING = "account\tstep\tstart\thalf ticks\twhy no route\tlegs";
@@ -64,7 +63,7 @@ public class RoutesAgainstTheJudgeTest
 			"# cell is what is taken there, each as where from, the item and how many.",
 			writtenBy, aStart, HEADING + "\twithdrawn"));
 		Map<String, ClueScroll> clueByStep = stepsWithTheirClues();
-		List<JudgeComparison.Case[]> answered = inParallel(clueByStep.keySet(), THREADS, () ->
+		List<JudgeComparison.Case[]> answered = inParallel(clueByStep.keySet(), () ->
 		{
 			TheJudge judge = TheJudge.onThisPc().orElseThrow();
 			List<WorldPoint> starts = STARTS.stream().map(judge::nearestStart).collect(Collectors.toList());
@@ -105,7 +104,7 @@ public class RoutesAgainstTheJudgeTest
 	public void differsFromTheJudgeOnlyWhereThatHasBeenRead() throws Exception
 	{
 		assumeTheJudgesRoutesAreHere();
-		failOnWhatIsNotRead(compared(aSpreadOf(stepsWithTheirClues().keySet()), THREADS, "Routes against the judge", "routes-against-the-judge", false));
+		failOnWhatIsNotRead(compared(aSpreadOf(stepsWithTheirClues().keySet()), "Routes against the judge", "routes-against-the-judge", false));
 	}
 
 	/** Every step with a place, or only those named with -Dsteps=, parted by semicolons. */
@@ -117,7 +116,7 @@ public class RoutesAgainstTheJudgeTest
 		Set<String> every = stepsWithTheirClues().keySet();
 		Set<String> named = Stream.of(System.getProperty("steps", "").split(BETWEEN_STEPS)).filter(step -> !step.isEmpty()).collect(Collectors.toSet());
 		assertEquals("Steps named that are none with a place", Set.of(), named.stream().filter(step -> !every.contains(step)).collect(Collectors.toSet()));
-		failOnWhatIsNotRead(compared(named.isEmpty() ? every : named, THREADS_FOR_THE_WHOLE_SET, "The whole test set", "the-whole-test-set", named.isEmpty()));
+		failOnWhatIsNotRead(compared(named.isEmpty() ? every : named, "The whole test set", "the-whole-test-set", named.isEmpty()));
 	}
 
 	private static void assumeTheJudgesRoutesAreHere()
@@ -126,13 +125,13 @@ public class RoutesAgainstTheJudgeTest
 	}
 
 	/** Compares the steps, and writes the page and a file with a line for each case. */
-	private static List<JudgeComparison.Compared> compared(Set<String> steps, int threads, String title, String file, boolean isEveryStep) throws Exception
+	private static List<JudgeComparison.Compared> compared(Set<String> steps, String title, String file, boolean isEveryStep) throws Exception
 	{
 		long before = System.nanoTime();
 		Map<String, List<JudgeComparison.Case>> casesByStep = casesOf(steps, CASES).stream().collect(Collectors.groupingBy(JudgeComparison.Case::getStep));
 		Map<String, JudgeComparison.Case> withTheBankByCase = casesOf(steps, CASES_WITH_THE_BANK).stream()
 			.collect(Collectors.toMap(JudgeComparison.Case::key, aCase -> aCase));
-		List<JudgeComparison.Compared> compared = inParallel(steps, threads, () ->
+		List<JudgeComparison.Compared> compared = inParallel(steps, () ->
 		{
 			JudgeComparison comparison = new JudgeComparison();
 			return step -> casesByStep.getOrDefault(step, List.of()).stream()
@@ -140,7 +139,7 @@ public class RoutesAgainstTheJudgeTest
 				.collect(Collectors.toList());
 		});
 		String howItWasAsked = String.format("%,d accounts, %,d steps and %,d starts: %,d cases, asked in %.1f minutes with %d threads.", MadeUpAccount.all().size(), steps.size(),
-			STARTS.size(), compared.size() / 2, (System.nanoTime() - before) / 1e9 / 60, threads);
+			STARTS.size(), compared.size() / 2, (System.nanoTime() - before) / 1e9 / 60, THREADS);
 		System.out.println(howItWasAsked);
 		System.out.println("Not compared, as the judge's routes hold none for them: " + steps.stream().filter(step -> !casesByStep.containsKey(step)).collect(Collectors.toList()));
 		List<ReadDifference> read = ReadDifference.all();
@@ -188,14 +187,22 @@ public class RoutesAgainstTheJudgeTest
 		List<T> work(String step);
 	}
 
-	private static <T> List<T> inParallel(Set<String> steps, int threads, Callable<Worker<T>> aWorker) throws Exception
+	/** One that leaves the computer to whoever works on it meanwhile. */
+	private static Thread lowThread(Runnable work)
+	{
+		Thread thread = new Thread(work);
+		thread.setPriority(Thread.MIN_PRIORITY);
+		return thread;
+	}
+
+	private static <T> List<T> inParallel(Set<String> steps, Callable<Worker<T>> aWorker) throws Exception
 	{
 		Queue<String> toDo = new ConcurrentLinkedQueue<>(steps);
 		AtomicInteger done = new AtomicInteger();
-		ExecutorService executor = Executors.newFixedThreadPool(threads);
+		ExecutorService executor = Executors.newFixedThreadPool(THREADS, RoutesAgainstTheJudgeTest::lowThread);
 		try
 		{
-			List<Future<List<T>>> parts = executor.invokeAll(Collections.nCopies(threads, () ->
+			List<Future<List<T>>> parts = executor.invokeAll(Collections.nCopies(THREADS, () ->
 			{
 				Worker<T> worker = aWorker.call();
 				List<T> all = new ArrayList<>();

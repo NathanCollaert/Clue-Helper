@@ -127,8 +127,8 @@ final class JudgeComparison
 			routes.startOf(aCase.start, now.getTeleports(), now.getToPutOn(), now.getRows()));
 		Routes.Question withoutTheBank = askedFrom(aCase.start, places, judgedWithoutTheBank);
 		Routes.Question withTheBank = askedFrom(aCase.start, places, judged);
-		Route ofV2 = routes.answerTo(withoutTheBank, null).getRoute();
-		Route ofV2WithTheBank = routes.answerTo(withTheBank, null).getRoute();
+		Route ofV2 = routes.searchFor(withoutTheBank, null).getRoute();
+		Route ofV2WithTheBank = routes.searchFor(withTheBank, null).getRoute();
 		boolean slowerWithTheBank = ofV2 != null && (ofV2WithTheBank == null || ofV2WithTheBank.halfTicks() > ofV2.halfTicks());
 		return List.of(
 			compared(aCase, "", withoutTheBank, start, ofV2, false),

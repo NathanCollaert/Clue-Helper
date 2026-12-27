@@ -741,10 +741,11 @@ public class Routes
 	 * row closed before the stop is taken after one where the bank holds what it lacks. That can miss a route that would
 	 * have paid another row with the same coins; it never gives one that cannot be followed. Of a cooldown that both
 	 * sides of the stop would start, each side is searched without, and the quicker of the two is the answer.
+	 * Visible in the package for the comparison with the judge, which has no use for what shuts the way.
 	 *
 	 * @param followed what the player follows of the route they hold; null where none is held
 	 */
-	private Answer searchFor(Question asked, RouteSearch.Followed followed)
+	Answer searchFor(Question asked, RouteSearch.Followed followed)
 	{
 		ToIntFunction<Transport> feeOf = row -> asked.getSupplies().feeOf(row, asked.getSaving());
 		ToIntFunction<Transport> feeAfterTheStop = row -> asked.getSupplies().afterTheStop().feeOf(row, asked.getSaving());
