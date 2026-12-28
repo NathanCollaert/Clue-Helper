@@ -6,6 +6,7 @@ import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.*;
 import com.cluehelper.travel.*;
+import com.google.common.base.Strings;
 import java.math.*;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
@@ -370,9 +371,21 @@ public class Guide
 			.collect(Collectors.toList()));
 	}
 
-	private static String keyOf(Transport move, PlayerState player)
+	static String keyOf(Transport move, PlayerState player)
 	{
-		return move.getName().equals(PortalNexus.NAME) ? PortalNexus.keyOf(move, player) : move.getKey();
+		if (move.getName().equals(PortalNexus.NAME))
+		{
+			return PortalNexus.keyOf(move, player);
+		}
+		return isClickedWorn(move.getTarget(), player) ? Strings.emptyToNull(move.getTarget().getWornKey()) : move.getKey();
+	}
+
+	/** A carried item is marked before a worn one. */
+	private static boolean isClickedWorn(Target target, PlayerState player)
+	{
+		return target != null && target.getWornKey() != null
+			&& target.getItems().stream().noneMatch(player.getCarried()::containsKey)
+			&& target.getItems().stream().anyMatch(player.getWorn()::containsKey);
 	}
 
 	private Entry walkOutFor(Transport teleport)

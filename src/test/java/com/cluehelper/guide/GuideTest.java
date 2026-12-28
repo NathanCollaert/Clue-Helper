@@ -379,6 +379,20 @@ public class GuideTest
 		assertShown("before a spell with acts of its own", "Tyss (Spellbook): [Standard spellbook] | then: Cast: Teleport to Boat: [Entrana]", DIG, onLunar, toEntrana);
 	}
 
+	@Test
+	public void aMoveFromAWornItemIsKeyedByTheListThatItOpens()
+	{
+		List<Transport> rows = new BakedFile(RuneLiteAPI.GSON).load("transports", Transport.class);
+		Transport taverley = rows.stream().filter(row -> row.getName().equals("Max cape") && row.getDestination().equals("Taverley")).findFirst().orElseThrow();
+		Transport glory = rows.stream().filter(row -> row.getName().equals("Amulet of glory")).findFirst().orElseThrow();
+		PlayerState carried = closed(BY_THE_BANK, Map.of(ItemID.SKILLCAPE_MAX, 1));
+		PlayerState worn = closed(BY_THE_BANK, NOTHING).toBuilder().worn(Map.of(ItemID.SKILLCAPE_MAX_WORN, 1, glory.getTarget().getItems().get(0), 1)).build();
+
+		assertEquals("C", Guide.keyOf(taverley, carried));
+		assertEquals("3", Guide.keyOf(taverley, worn));
+		assertNull("a worn amulet teleports from its menu", Guide.keyOf(glory, worn));
+	}
+
 	/** @param destination null for a spell with one place */
 	private static Routes.Answer afterAChange(String change, String spell, String destination)
 	{

@@ -34,6 +34,8 @@ public class Target
 	String option;
 	/** The word for the same act where the thing is another: an item that is worn, or another object that does it. */
 	String wornOption;
+	/** What the worn item's list takes where that is not the carried one's key, empty where the worn item opens none. */
+	String wornKey;
 	/** The spell to click, by its name in the spellbook. Null where no spell is cast. */
 	String spell;
 	/** The prayer to activate, by its name in the Prayer tab. Null for every other act. */
