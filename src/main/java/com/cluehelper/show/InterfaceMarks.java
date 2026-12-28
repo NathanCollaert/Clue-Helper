@@ -1,33 +1,40 @@
 package com.cluehelper.show;
 
 import com.cluehelper.show.PartFinder.Part;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Stroke;
+import java.awt.image.BufferedImage;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.*;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.util.ImageUtil;
 
 /**
  * Marks what is to be clicked in the game's interfaces: an item by its outline, a line in a list by its text in the
- * colour of the marks, anything else by a box just inside it. An item and a box are filled where a left click does it.
+ * colour of the marks, a tab of the side panel by the shape of its stone, anything else by a box with rounded corners
+ * just inside it. All but a line are filled where a left click does it.
  */
 @Singleton
 public class InterfaceMarks extends Overlay
 {
-	static final Stroke LINE = new BasicStroke(2);
-	private static final int HALF_THE_LINE = 1;
+	private static final int LINE_WIDTH = 2;
+	static final Stroke LINE = new BasicStroke(LINE_WIDTH);
+	private static final int CORNER = 8;
 	/** Not that of the key in front: "&lt;col=735a28&gt;4&lt;/col&gt;: Feldip Hills". */
 	private static final Pattern COLOR_OF_THE_WORDS = Pattern.compile("<col=[^>]*>(?!\\w:?</col>)");
 	private static final int NO_SHADOW = -1;
 	private static final int OPAQUE = 256;
+	/** The game's own list of the picture that each stone of the side panel gets while its tab is open. */
+	private static final int PICTURES_OF_THE_STONES = 1133;
 
 	@Inject
 	OverlayManager overlayManager;
@@ -37,6 +44,9 @@ public class InterfaceMarks extends Overlay
 
 	@Inject
 	ItemManager itemManager;
+
+	@Inject
+	SpriteManager spriteManager;
 
 	@Inject
 	TargetFinder targetFinder;
@@ -87,7 +97,7 @@ public class InterfaceMarks extends Overlay
 		}
 		else
 		{
-			box(graphics, part, inView);
+			stoneOf(part.getWidget()).ifPresentOrElse(stone -> stone(graphics, stone, inView), () -> box(graphics, part, inView));
 		}
 	}
 
@@ -131,12 +141,30 @@ public class InterfaceMarks extends Overlay
 		if (menuMarks.isLeftClick(part))
 		{
 			graphics.setColor(SceneMarks.FILL);
-			graphics.fill(inView);
+			graphics.fillRoundRect(inView.x, inView.y, inView.width, inView.height, CORNER, CORNER);
 		}
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(LINE);
-		inView.grow(-HALF_THE_LINE, -HALF_THE_LINE);
-		graphics.draw(inView);
+		graphics.drawRoundRect(inView.x + LINE_WIDTH / 2, inView.y + LINE_WIDTH / 2, inView.width - LINE_WIDTH, inView.height - LINE_WIDTH, CORNER, CORNER);
+	}
+
+	/** Empty for what is no tab, and while the game has not loaded the picture. */
+	private Optional<BufferedImage> stoneOf(Widget widget)
+	{
+		int picture = client.getEnum(PICTURES_OF_THE_STONES).getIntValue(widget.getId());
+		return picture < 0 ? Optional.empty() : Optional.ofNullable(spriteManager.getSprite(picture, 0));
+	}
+
+	/** Its line is what a smaller stone cut out of it leaves. */
+	private static void stone(Graphics2D graphics, BufferedImage stone, Rectangle inView)
+	{
+		BufferedImage line = ImageUtil.fillImage(stone, SceneMarks.OUTLINE);
+		Graphics2D inside = line.createGraphics();
+		inside.setComposite(AlphaComposite.DstOut);
+		inside.drawImage(stone, LINE_WIDTH, LINE_WIDTH, stone.getWidth() - 2 * LINE_WIDTH, stone.getHeight() - 2 * LINE_WIDTH, null);
+		inside.dispose();
+		graphics.drawImage(ImageUtil.fillImage(stone, SceneMarks.FILL), inView.x, inView.y, null);
+		graphics.drawImage(line, inView.x, inView.y, null);
 	}
 
 	/** What is left of it by the lists it scrolls in. */
