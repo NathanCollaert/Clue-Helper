@@ -36,7 +36,7 @@ import net.runelite.client.game.*;
 @Singleton
 public class WayMarks
 {
-	private static final float AFTER_THE_GUIDE = -5;
+	private static final float AFTER_THE_TARGETS = -5.25f;
 	/** How far from the way a person still has it lead to them. */
 	private static final int TILES_FROM_THE_WAY = 15;
 	private static final int TILES_A_PERSON_IS_BEHIND = 3;
@@ -112,13 +112,13 @@ public class WayMarks
 		clientThread.invoke(() -> hold(null));
 	}
 
-	@Subscribe(priority = AFTER_THE_GUIDE)
+	@Subscribe(priority = AFTER_THE_TARGETS)
 	public void onWayAnswered(Routes.WayAnswered answered)
 	{
 		onGameTick(null);
 	}
 
-	@Subscribe(priority = AFTER_THE_GUIDE)
+	@Subscribe(priority = AFTER_THE_TARGETS)
 	public void onGameTick(GameTick tick)
 	{
 		hold(guide.getShown());
@@ -129,7 +129,9 @@ public class WayMarks
 	{
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		Area area = target == null ? null : target.getArea();
-		way = shown != null && config.path() ? wayTo(target, walkOf(shown)) : List.of();
+		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(target, walkOf(shown));
+		targetFinder.findTheDoorsOn(wayThere);
+		way = config.path() ? wayThere : List.of();
 		dash(area != null && config.path() && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
 		boolean isDoneOnATile = area != null && target.getNpcs() == null && target.getObjects() == null;
 		actTile = isDoneOnATile && config.highlight() ? tileToActOn(area, shown.getWalk()) : null;

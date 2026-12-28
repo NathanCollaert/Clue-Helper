@@ -58,21 +58,66 @@ public class SceneFinderTest
 	public void besideItTheWalkIsThePlayersOwnTileAndNothingLeadsOutOfAShutRoom()
 	{
 		assertEquals(List.of(at(21, 11)), walkFrom(21, 11));
+		shutTheGap();
+		assertEquals(List.of(), walkFrom(18, 11));
+	}
+
+	@Test
+	public void aDoorOnTheWayIsFoundWhileItIsShut()
+	{
+		WallObject door = standIn(WallObject.class, Map.of("getId", 1535, "hashCode", 1535, "equals", true));
+		Tile[][][] tiles = new Tile[1][SIZE][SIZE];
+		tiles[0][20][GAP] = standIn(Tile.class, Map.of("getGameObjects", new GameObject[0], "getWallObject", door));
+		SceneFinder sceneFinder = finderFrom(18, GAP, tiles);
+		List<WorldPoint> way = List.of(at(18, GAP), at(19, GAP), at(20, GAP), at(21, GAP), at(SIZE, GAP), at(SIZE + 1, GAP));
+		List<WorldPoint> besideIt = List.of(at(20, GAP), at(20, GAP + 1));
+
+		assertEquals(List.of(), sceneFinder.shutDoorsOn(way).collect(Collectors.toList()));
+		shutTheGap();
+		assertEquals(1, sceneFinder.shutDoorsOn(way).filter(found -> found == door).count());
+		assertEquals(0, sceneFinder.shutDoorsOn(besideIt).count());
+	}
+
+	@Test
+	public void aWayMayRunAlongTheEdgeOfTheSceneAndOverIt()
+	{
+		for (int[] column : flags)
+		{
+			Arrays.fill(column, 0);
+		}
+		SceneFinder sceneFinder = finderFrom(18, 11, new Tile[1][SIZE][SIZE]);
+		for (int x = -2; x <= SIZE + 1; x++)
+		{
+			for (int y = -2; y <= SIZE + 1; y++)
+			{
+				List<WorldPoint> thereAndBackEveryWay = List.of(at(x, y), at(x + 1, y), at(x, y + 1), at(x, y), at(x + 1, y + 1), at(x, y + 1), at(x, y), at(x, y + 1), at(x + 1, y), at(x, y));
+				assertEquals(0, sceneFinder.shutDoorsOn(thereAndBackEveryWay).count());
+			}
+		}
+		assertEquals(SIZE * SIZE, sceneFinder.stepsFrom(List.of(at(18, 11))).size());
+	}
+
+	private void shutTheGap()
+	{
 		flags[LAST_WEST_OF_THE_WALL][GAP] |= BLOCK_MOVEMENT_EAST;
 		flags[LAST_WEST_OF_THE_WALL + 1][GAP] |= BLOCK_MOVEMENT_WEST;
-		assertEquals(List.of(), walkFrom(18, 11));
 	}
 
 	private List<WorldPoint> walkFrom(int x, int y)
 	{
+		return finderFrom(x, y, new Tile[1][SIZE][SIZE]).walkTo(standIn(GameObject.class, Map.of("getSceneMinLocation", new Point(20, 10),
+			"getSceneMaxLocation", new Point(20, 11), "getLocalLocation", new LocalPoint(20 << 7, 10 << 7, -1), "getPlane", 0)));
+	}
+
+	private SceneFinder finderFrom(int x, int y, Tile[][][] tiles)
+	{
 		CollisionData collision = standIn(CollisionData.class, Map.of("getFlags", flags));
 		WorldView house = standIn(WorldView.class, Map.of("getCollisionMaps", new CollisionData[]{collision}, "getBaseX", BASE.getX(), "getBaseY", BASE.getY(),
-			"getSizeX", SIZE, "getSizeY", SIZE, "getPlane", 0, "getId", -1));
+			"getSizeX", SIZE, "getSizeY", SIZE, "getPlane", 0, "getId", -1, "getScene", standIn(Scene.class, Map.of("getTiles", tiles))));
 		Player player = standIn(Player.class, Map.of("getWorldLocation", at(x, y)));
-		Client client = standIn(Client.class, Map.of("getTopLevelWorldView", house, "getLocalPlayer", player));
-		SceneFinder sceneFinder = Guice.createInjector(binder -> binder.bind(Client.class).toInstance(client)).getInstance(SceneFinder.class);
-		return sceneFinder.walkTo(standIn(GameObject.class, Map.of("getSceneMinLocation", new Point(20, 10), "getSceneMaxLocation", new Point(20, 11),
-			"getLocalLocation", LocalPoint.fromScene(20, 10, house), "getPlane", 0)));
+		Client client = standIn(Client.class, Map.of("getTopLevelWorldView", house, "getLocalPlayer", player,
+			"getObjectDefinition", standIn(ObjectComposition.class, Map.of("getActions", new String[]{"Open", null}))));
+		return Guice.createInjector(binder -> binder.bind(Client.class).toInstance(client)).getInstance(SceneFinder.class);
 	}
 
 	private static WorldPoint at(int x, int y)

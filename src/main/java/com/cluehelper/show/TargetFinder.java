@@ -105,6 +105,22 @@ public class TargetFinder
 		findParts(now);
 	}
 
+	/** Not one that is found already: some doors are crossings of the route. */
+	void findTheDoorsOn(List<WorldPoint> way)
+	{
+		if (config.highlight())
+		{
+			Set<TileObject> marked = found.stream().map(Found::getObject).collect(Collectors.toSet());
+			found = Stream.concat(found.stream(), sceneFinder.shutDoorsOn(way).filter(door -> !marked.contains(door)).map(this::foundDoor))
+				.collect(Collectors.toList());
+		}
+	}
+
+	private Found foundDoor(TileObject door)
+	{
+		return found(null, door, null, Target.builder().option(SceneFinder.OPEN).build(), leftClicks.isOnTop(door, List.of(SceneFinder.OPEN)));
+	}
+
 	private Guide.Entry leftToClick(Guide.Shown shown)
 	{
 		return moveClicks.isUnderWay(shown.getMove()) ? null : shown.getNow();

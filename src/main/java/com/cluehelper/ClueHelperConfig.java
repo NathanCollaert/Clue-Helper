@@ -106,7 +106,7 @@ public interface ClueHelperConfig extends Config
 		keyName = "highlightTheTarget",
 		name = "Highlight",
 		description = "Outlines what to click for the line for now: an object, an NPC or an item. A tab, a spell or a button gets a"
-			+ " box, and a line in a list the same colour. The next door or stairs on the way is outlined too. A shape is filled where a left click does it.",
+			+ " box, and a line in a list the same colour. Shut doors and the next stairs on the way are outlined too. A shape is filled where a left click does it.",
 		section = GUIDANCE
 	)
 	default boolean highlight()

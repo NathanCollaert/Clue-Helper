@@ -18,6 +18,8 @@ public class SceneFinder
 	/** North, east, south and west first, so that a walk turns no more than it has to. */
 	private static final int[][] DIRECTIONS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
 
+	public static final String OPEN = "Open";
+
 	@Inject
 	Client client;
 
@@ -41,6 +43,36 @@ public class SceneFinder
 	private boolean offers(TileObject object, String option)
 	{
 		return Arrays.asList(shownNow(object).getActions()).contains(option);
+	}
+
+	/** The map has every door open; the scene has the step through a shut one blocked. */
+	public Stream<TileObject> shutDoorsOn(List<WorldPoint> way)
+	{
+		return IntStream.range(1, way.size())
+			.filter(next -> isBlocked(way.get(next - 1), way.get(next)))
+			.boxed()
+			.flatMap(next -> objectsBetween(way.get(next - 1), way.get(next)))
+			.filter(object -> shownNow(object) != null && offers(object, OPEN))
+			.distinct();
+	}
+
+	/** Not for tiles out of the scene, and not between the two ends of stairs. */
+	private boolean isBlocked(WorldPoint from, WorldPoint to)
+	{
+		return from.distanceTo(to) == 1 && isInTheScene(from) && isInTheScene(to) && oneStepFrom(from).noneMatch(to::equals);
+	}
+
+	private boolean isInTheScene(WorldPoint tile)
+	{
+		return WorldPoint.isInScene(client.getTopLevelWorldView(), tile.getX(), tile.getY());
+	}
+
+	/** On both tiles, and for a slantwise step on the two beside it as well. */
+	private Stream<TileObject> objectsBetween(WorldPoint from, WorldPoint to)
+	{
+		return Stream.of(from, to, new WorldPoint(from.getX(), to.getY(), from.getPlane()), new WorldPoint(to.getX(), from.getY(), from.getPlane()))
+			.flatMap(tile -> tilesToLookOn(Target.builder().at(tile).build()))
+			.flatMap(SceneFinder::objectsOn);
 	}
 
 	/** Another player's item may lie in view, and the game lets nobody else take it. */
@@ -111,7 +143,9 @@ public class SceneFinder
 	private Stream<WorldPoint> oneStepFrom(WorldPoint tile)
 	{
 		return Stream.of(DIRECTIONS)
-			.filter(way -> new WorldArea(tile, 1, 1).canTravelInDirection(client.getTopLevelWorldView(), way[0], way[1]))
+			// From a tile at the edge, asking for a step out of the scene throws.
+			.filter(way -> isInTheScene(tile.dx(way[0]).dy(way[1]))
+				&& new WorldArea(tile, 1, 1).canTravelInDirection(client.getTopLevelWorldView(), way[0], way[1]))
 			.map(way -> tile.dx(way[0]).dy(way[1]));
 	}
 
