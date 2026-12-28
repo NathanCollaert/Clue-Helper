@@ -396,11 +396,14 @@ public class CampaignInGame implements CampaignPanel.Controls
 			play.flags.raise("The box has no name for what is missing");
 		}
 		boolean isADropToTake = now != null && now.getTarget() != null && now.getTarget().getGroundItems() != null;
-		if (isADropToTake)
+		boolean isUnanswered = !play.isForReal && hasNothingAnsweredTheAct(now, player.getTile());
+		Optional<Pretended.Change> change = whatCanBePretended();
+		boolean isAnEmotePerformed = isUnanswered && change.filter(Pretended.Change::isBroughtByAnEmote).isPresent();
+		if (isADropToTake || isAnEmotePerformed)
 		{
-			whatCanBePretended().ifPresent(play.pretended::make);
+			change.ifPresent(play.pretended::make);
 		}
-		if (!play.isForReal && hasNothingAnsweredTheAct(now, player.getTile()) && whatCanBePretended().isEmpty() && !isAKill(now))
+		else if (isUnanswered && change.isEmpty() && !isAKill(now) || play.pretended.isOnlyTheTalkToUriLeft(now))
 		{
 			endByItself();
 		}
@@ -848,6 +851,10 @@ public class CampaignInGame implements CampaignPanel.Controls
 		if (spellbookOf(player) != kit.getSpellbook())
 		{
 			return Optional.of(new Telling("Change your spellbook", "Your " + inWords(tier) + " kit has the " + inWords(kit.getSpellbook()) + " one."));
+		}
+		if (putBackAfterTheMock(player).isPresent())
+		{
+			return Optional.of(new Telling("Put the gear back", "The box shows its STASH unit. To skip it, go to the Crafting Guild."));
 		}
 		if (!isAtTheGuild(player))
 		{

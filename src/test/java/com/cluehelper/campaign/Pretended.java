@@ -13,6 +13,9 @@ import lombok.*;
 @RequiredArgsConstructor
 class Pretended
 {
+	private static final String URI = "uri";
+	private static final Set<String> BROUGHT_BY_EMOTES = Set.of(URI, "second emote done");
+
 	private final Step step;
 	private final Set<Condition> now = new LinkedHashSet<>();
 	/** With what is gone again, so that nothing comes twice. */
@@ -26,13 +29,17 @@ class Pretended
 		List<Condition> toCome;
 		/** Null for nothing that goes. */
 		Condition toGo;
+
+		boolean isBroughtByAnEmote()
+		{
+			return toCome.stream().map(Condition::getFact).filter(Objects::nonNull).anyMatch(BROUGHT_BY_EMOTES::contains);
+		}
 	}
 
 	/** What comes after an act the game did not answer. Nothing at the last one, and where the player does it as with a real clue, such as a walk. */
 	Optional<Change> next(SubStep act)
 	{
-		boolean isTheLast = step.getProgram().indexOf(act) == step.getProgram().size() - 1;
-		if (!isTheLast && isWhileItIsThere(act) && now.contains(act.getOnlyWhen()))
+		if (!isTheLast(act) && isWhileItIsThere(act) && now.contains(act.getOnlyWhen()))
 		{
 			return Optional.of(new Change("Pretend it is done", List.of(), act.getOnlyWhen()));
 		}
@@ -44,6 +51,17 @@ class Pretended
 			return Optional.of(new Change("Pretend an enemy comes", enemies.subList(0, 1), null));
 		}
 		return whatEndsIt.isEmpty() ? Optional.empty() : Optional.of(new Change("Pretend it is done", whatEndsIt, null));
+	}
+
+	/** He never comes for a mock clue, so there is no talk to play. */
+	boolean isOnlyTheTalkToUriLeft(SubStep act)
+	{
+		return isTheLast(act) && ever.stream().anyMatch(brought -> URI.equals(brought.getFact()));
+	}
+
+	private boolean isTheLast(SubStep act)
+	{
+		return step.getProgram().indexOf(act) == step.getProgram().size() - 1;
 	}
 
 	void make(Change change)
