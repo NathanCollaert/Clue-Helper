@@ -2,9 +2,11 @@ package com.cluehelper.model;
 
 import lombok.Value;
 
+/** One booth, chest or banker of a bank with the tiles it is used from: a bank with several has a row for each. */
 @Value
 public class Bank
 {
+	/** The bank's name, which its rows share. */
 	String name;
 	/** Each a tile to stand on while the bank is open. */
 	Area tiles;
