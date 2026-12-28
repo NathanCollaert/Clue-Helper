@@ -111,7 +111,7 @@ public class WayMarks
 	{
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		Area area = target == null ? null : target.getArea();
-		way = shown != null && config.path() ? wayTo(target, shown.getWalk()) : List.of();
+		way = shown != null && config.path() ? wayTo(target, walkOf(shown)) : List.of();
 		List<Integer> items = area == null ? null : itemsUsedIn(area, shown);
 		dash(items == null && config.path() ? area : null);
 		itemTile = items == null || !config.highlight() ? null : tileToUseItOn(area, shown.getWalk());
@@ -120,6 +120,13 @@ public class WayMarks
 			item = items.get(0);
 		}
 		clueScrollsBox.hideMarks(target == null || !config.highlight() ? Set.of() : marksOfTheSame(target));
+	}
+
+	/** The map has no instance, such as the player's house, so there the walk to an object is found in the scene. */
+	private List<WorldPoint> walkOf(Guide.Shown shown)
+	{
+		boolean isOffTheMap = shown.getWalk().isEmpty() && target != null && client.getTopLevelWorldView().isInstance();
+		return isOffTheMap ? sceneFinder.objectOf(target).map(sceneFinder::walkTo).orElse(List.of()) : shown.getWalk();
 	}
 
 	/** A person walks about, so the walk to their place is led on to where they stand while they are in the scene. */

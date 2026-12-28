@@ -2,6 +2,7 @@ package com.cluehelper.player;
 
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Fact;
+import com.cluehelper.step.SceneFinder;
 import java.util.*;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.stream.*;
@@ -72,6 +73,9 @@ public class FactWatcher
 
 	@Inject
 	ConfigManager configManager;
+
+	@Inject
+	SceneFinder sceneFinder;
 
 	@Getter
 	volatile List<Fact> facts = List.of();
@@ -228,7 +232,7 @@ public class FactWatcher
 			.ifPresent(exit ->
 			{
 				whatTheHouseHas(facts, objects.keySet()).forEach(this::learn);
-				walksFrom(stepsFrom(exit), facts, objects)
+				walksFrom(sceneFinder.stepsFrom(exit), facts, objects)
 					.forEach((piece, ticks) -> learn(Fact.walkTo(piece.getName()), ticks, Remembered.Life.UNTIL_SEEN_AGAIN));
 			});
 	}
@@ -245,35 +249,6 @@ public class FactWatcher
 				.filter(Objects::nonNull)
 				.map(object -> Map.entry(object.getId(), tile.getWorldLocation())))
 			.collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
-	}
-
-	/**
-	 * The steps from the exit portal to every tile of its floor a player can walk to, one step at a time where the
-	 * scene's collision lets them: walls count, and a closed door blocks.
-	 */
-	private Map<WorldPoint, Integer> stepsFrom(List<WorldPoint> exit)
-	{
-		WorldView scene = client.getTopLevelWorldView();
-		Map<WorldPoint, Integer> steps = new HashMap<>();
-		Queue<WorldPoint> toStepFrom = new ArrayDeque<>(exit);
-		toStepFrom.forEach(tile -> steps.put(tile, 0));
-		while (!toStepFrom.isEmpty())
-		{
-			WorldPoint tile = toStepFrom.poll();
-			for (int dx = -1; dx <= 1; dx++)
-			{
-				for (int dy = -1; dy <= 1; dy++)
-				{
-					WorldPoint next = tile.dx(dx).dy(dy);
-					if (!steps.containsKey(next) && new WorldArea(tile, 1, 1).canTravelInDirection(scene, dx, dy))
-					{
-						steps.put(next, steps.get(tile) + 1);
-						toStepFrom.add(next);
-					}
-				}
-			}
-		}
-		return steps;
 	}
 
 	/**

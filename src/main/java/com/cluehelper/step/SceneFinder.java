@@ -15,6 +15,9 @@ import net.runelite.api.coords.*;
 @Singleton
 public class SceneFinder
 {
+	/** North, east, south and west first, so that a walk turns no more than it has to. */
+	private static final int[][] DIRECTIONS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
+
 	@Inject
 	Client client;
 
@@ -82,6 +85,63 @@ public class SceneFinder
 		return Stream.concat(Stream.of(tile.getGameObjects()),
 				Stream.of(tile.getWallObject(), tile.getDecorativeObject(), tile.getGroundObject()))
 			.filter(Objects::nonNull);
+	}
+
+	/**
+	 * The steps from these tiles to every tile of their floor a player can walk to, one step at a time where the scene's
+	 * collision lets them: walls count, and a closed door blocks.
+	 */
+	public Map<WorldPoint, Integer> stepsFrom(List<WorldPoint> tiles)
+	{
+		Map<WorldPoint, Integer> steps = new HashMap<>();
+		Queue<WorldPoint> toStepFrom = new ArrayDeque<>(tiles);
+		toStepFrom.forEach(tile -> steps.put(tile, 0));
+		while (!toStepFrom.isEmpty())
+		{
+			WorldPoint tile = toStepFrom.poll();
+			oneStepFrom(tile).filter(next -> !steps.containsKey(next)).forEach(next ->
+			{
+				steps.put(next, steps.get(tile) + 1);
+				toStepFrom.add(next);
+			});
+		}
+		return steps;
+	}
+
+	private Stream<WorldPoint> oneStepFrom(WorldPoint tile)
+	{
+		return Stream.of(DIRECTIONS)
+			.filter(way -> new WorldArea(tile, 1, 1).canTravelInDirection(client.getTopLevelWorldView(), way[0], way[1]))
+			.map(way -> tile.dx(way[0]).dy(way[1]));
+	}
+
+	/** The tiles from the player's to one beside the object, by the scene alone. Empty where no walk leads there. */
+	public List<WorldPoint> walkTo(TileObject object)
+	{
+		Map<WorldPoint, Integer> stepsToIt = stepsFrom(tilesUnder(object));
+		WorldPoint player = client.getLocalPlayer().getWorldLocation();
+		return stepsToIt.containsKey(player)
+			? Stream.iterate(player, Objects::nonNull, tile -> stepCloser(tile, stepsToIt)).collect(Collectors.toList())
+			: List.of();
+	}
+
+	/** Null for a tile beside what the steps lead to. */
+	private WorldPoint stepCloser(WorldPoint tile, Map<WorldPoint, Integer> stepsToIt)
+	{
+		int oneLess = stepsToIt.get(tile) - 1;
+		return oneLess <= 0 ? null : oneStepFrom(tile).filter(next -> Objects.equals(stepsToIt.get(next), oneLess)).findFirst().orElse(null);
+	}
+
+	private List<WorldPoint> tilesUnder(TileObject object)
+	{
+		LocalPoint middle = object.getLocalLocation();
+		Point tile = new Point(middle.getSceneX(), middle.getSceneY());
+		Point first = object instanceof GameObject ? ((GameObject) object).getSceneMinLocation() : tile;
+		Point last = object instanceof GameObject ? ((GameObject) object).getSceneMaxLocation() : tile;
+		return IntStream.rangeClosed(first.getX(), last.getX()).boxed()
+			.flatMap(x -> IntStream.rangeClosed(first.getY(), last.getY())
+				.mapToObj(y -> WorldPoint.fromScene(client.getTopLevelWorldView(), x, y, object.getPlane())))
+			.collect(Collectors.toList());
 	}
 
 	/** The form a var gives an object now. Null where it is not there at all. */
