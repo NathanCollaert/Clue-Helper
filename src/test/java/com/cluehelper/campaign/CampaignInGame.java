@@ -285,7 +285,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			stepRead().ifPresent(step -> begin(step, true));
 		}
-		else if (state == State.RUNNING && whatKeepsFromSetting(player).isPresent())
+		else if (state == State.RUNNING && (next().isEmpty() || whatKeepsFromSetting(player).isPresent()))
 		{
 			leadBack(player);
 		}
@@ -310,7 +310,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			HiddenField.set(clueInHand, "steps", List.of(putBack.get()));
 		}
-		else if (clueInHand.steps().stream().allMatch(step -> routes.placesStillToDo(step, player).isEmpty()))
+		else if (next().isPresent() && clueInHand.steps().stream().allMatch(step -> routes.placesStillToDo(step, player).isEmpty()))
 		{
 			HiddenField.set(clueInHand, "steps", List.of(BACK_TO_THE_GUILD));
 		}

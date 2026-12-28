@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,6 +22,8 @@ import org.junit.Test;
 public class RecordingsReplayTest
 {
 	private final Map<String, Step> stepByKey = new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
+		.flatMap(step -> Stream.of(step, step.getAfterwards()))
+		.filter(Objects::nonNull)
 		.collect(Collectors.toMap(Step::getKey, Function.identity()));
 
 	@Test

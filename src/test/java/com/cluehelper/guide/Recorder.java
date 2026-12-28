@@ -37,6 +37,7 @@ import javax.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -92,7 +93,7 @@ public class Recorder
 
 	public void start()
 	{
-		executor.execute(() -> leavesReadingANumber = evaluator.leavesReadingANumber(everyBakedCondition()));
+		executor.execute(() -> leavesReadingANumber = evaluator.leavesReadingANumber(Stream.concat(everyBakedCondition(), Stream.of(stashUnitsTakeWhatIsWorn()))));
 		eventBus.register(this);
 	}
 
@@ -343,6 +344,12 @@ public class Recorder
 	private static Stream<Condition> conditionsOf(SubStep subStep)
 	{
 		return Stream.of(subStep.getDoneWhen(), subStep.getOnlyWhen()).filter(Objects::nonNull);
+	}
+
+	/** The guide reads it for what is left to do after a step, and no baked condition does. */
+	private static Condition stashUnitsTakeWhatIsWorn()
+	{
+		return Condition.builder().var(new Condition.Var(false, VarbitID.OPTION_HIDEY_HOLES_EQUIPPED, Condition.Var.Test.IS, 1)).build();
 	}
 
 	private Stream<Condition> everyBakedCondition()
