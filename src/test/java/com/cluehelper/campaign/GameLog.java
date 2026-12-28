@@ -12,6 +12,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -59,6 +60,7 @@ class GameLog
 	private MarksInJson marks;
 	private String boxLastTick;
 	private String marksLastTick;
+	private long tickedAt;
 
 	void start(Injector mainPlugin)
 	{
@@ -108,11 +110,19 @@ class GameLog
 	@Subscribe(priority = AFTER_THE_BOX)
 	public void onWayAnswered(Routes.WayAnswered answered)
 	{
-		onGameTick(null);
+		// The client counts a tick on as soon as it is over, so without this the line reads as one of the next tick.
+		write("ANSWERED", "between two ticks, " + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - tickedAt) + " ms after the last");
+		writeWhatIsShown();
 	}
 
 	@Subscribe(priority = AFTER_THE_BOX)
 	public void onGameTick(GameTick tick)
+	{
+		tickedAt = System.nanoTime();
+		writeWhatIsShown();
+	}
+
+	private void writeWhatIsShown()
 	{
 		String box = GuideInWords.of(guide.getShown(), item -> itemManager.getItemComposition(item).getName(), conditionInWords::of);
 		if (!box.equals(boxLastTick))
