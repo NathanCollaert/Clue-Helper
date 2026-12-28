@@ -43,6 +43,9 @@ public class PartFinder
 	@Inject
 	Client client;
 
+	@Inject
+	LeftClicks leftClicks;
+
 	/** Empty for what is clicked in the world, and for what does not show now. */
 	public List<Part> find(Guide.Entry entry)
 	{
@@ -56,17 +59,7 @@ public class PartFinder
 	{
 		List<String> words = wordsOn(widget, entry);
 		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getSubStep().getTarget()),
-			words, Clickable.isFirst(words, widget.getActions()) && !isPickedBesideALine(widget, words));
-	}
-
-	/** Of a carried item: whether one of its options has the place in the menu that opens beside it. */
-	private boolean isPickedBesideALine(Widget widget, List<String> words)
-	{
-		String[][] linesBeside = widget.getId() == InterfaceID.Inventory.ITEMS ? client.getItemDefinition(widget.getItemId()).getSubops() : null;
-		return linesBeside != null && Stream.of(linesBeside)
-			.filter(Objects::nonNull)
-			.flatMap(Stream::of)
-			.anyMatch(line -> Target.isAnyOf(line, words));
+			words, leftClicks.isOnTop(widget, words));
 	}
 
 	/** None for a tab, a button and a line in a list: any click on them does it. */
@@ -102,7 +95,7 @@ public class PartFinder
 		{
 			amounts.add(left == 1 ? 1 : 0, "All");
 		}
-		else if (left <= LEFT_CLICKED_ONE_BY_ONE && Clickable.isFirst(List.of(verb + 1), item.getActions())
+		else if (left <= LEFT_CLICKED_ONE_BY_ONE && leftClicks.isOnTop(item, List.of(verb + 1))
 			&& !Arrays.asList(item.getActions()).contains(verb + left))
 		{
 			amounts.add(1, 1);

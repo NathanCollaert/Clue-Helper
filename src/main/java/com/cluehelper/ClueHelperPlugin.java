@@ -62,6 +62,9 @@ public class ClueHelperPlugin extends Plugin
 	WayMarks wayMarks;
 
 	@Inject
+	LeftClicks leftClicks;
+
+	@Inject
 	MenuMarks menuMarks;
 
 	@Inject
@@ -92,6 +95,7 @@ public class ClueHelperPlugin extends Plugin
 		withdrawTab.start();
 		targetFinder.start();
 		wayMarks.start();
+		leftClicks.start();
 		menuMarks.start();
 		sceneMarks.start();
 		interfaceMarks.start();

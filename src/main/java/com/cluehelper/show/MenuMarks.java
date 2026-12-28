@@ -7,13 +7,17 @@ import java.util.stream.Stream;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.events.*;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.*;
-import net.runelite.client.util.ColorUtil;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.client.util.*;
 
 /** Colours the line of a right-click menu that is to be picked, and learns from the menus what a left click does. */
 @Singleton
 public class MenuMarks
 {
+	private static final String CONFIG_GROUP = "cluehelper";
+	private static final String CONFIG_KEY = "leftClicksSeenOtherwise";
 	private static final float AFTER_EVERY_OTHER_PLUGIN = -100;
 	private static final float BEFORE_EVERY_OTHER_PLUGIN = 100;
 
@@ -26,30 +30,41 @@ public class MenuMarks
 	@Inject
 	TargetFinder targetFinder;
 
-	/** For what was hovered: whether its line on top was one to pick. */
-	final Map<List<Object>, Boolean> seenOnTop = new HashMap<>();
+	@Inject
+	ConfigManager configManager;
+
+	/** The things a hover showed to be otherwise than reckoned: another plugin may change what is on top. */
+	volatile Set<String> seenOtherwise = Set.of();
 
 	public void start()
 	{
 		eventBus.register(this);
+		onProfileChanged(null);
 	}
 
 	public void stop()
 	{
 		eventBus.unregister(this);
-		seenOnTop.clear();
 	}
 
-	/** By the game's own order until the thing was hovered: a plugin or a setting may change what is on top. */
+	/** The swaps are the profile's too. */
+	@Subscribe
+	public void onProfileChanged(ProfileChanged change)
+	{
+		String kept = configManager.getConfiguration(CONFIG_GROUP, CONFIG_KEY);
+		seenOtherwise = new HashSet<>(Text.fromCSV(Objects.requireNonNullElse(kept, "")));
+	}
+
+	/** As reckoned until the thing was hovered. */
 	public boolean isLeftClick(Clickable thing)
 	{
-		return seenOnTop.getOrDefault(keyOf(thing), thing.isLeftClick());
+		return thing.isLeftClick() != seenOtherwise.contains(keyOf(thing));
 	}
 
-	/** With the game's own order in it: a bank's items get another one with another amount picked, and are then not seen yet. */
-	private static List<Object> keyOf(Clickable thing)
+	/** With what was reckoned in it: a setting changed since, or another amount picked in the bank, makes it a thing not seen yet. */
+	private static String keyOf(Clickable thing)
 	{
-		return List.of(thing.getId(), thing.getWords(), thing.isLeftClick());
+		return thing.getId() + " " + String.join("/", thing.getWords()).replace(",", "") + " " + thing.isLeftClick();
 	}
 
 	@Subscribe(priority = AFTER_EVERY_OTHER_PLUGIN)
@@ -62,11 +77,20 @@ public class MenuMarks
 		List<MenuEntry> fromTheTop = Lists.reverse(List.of(client.getMenu().getMenuEntries()));
 		thingsWithWords()
 			.filter(thing -> fromTheTop.stream().anyMatch(thing::isOn))
-			.forEach(thing -> seenOnTop.put(keyOf(thing), fromTheTop.stream()
+			.forEach(thing -> learn(thing, fromTheTop.stream()
 				.filter(entry -> thing.isOn(entry) || entry.getType() == MenuAction.WALK)
 				.findFirst()
 				.filter(top -> Target.isAnyOf(top.getOption(), thing.getWords()) && linesToPickBeside(top, thing).findAny().isEmpty())
 				.isPresent()));
+	}
+
+	private void learn(Clickable thing, boolean isLeftClick)
+	{
+		boolean isNew = isLeftClick == thing.isLeftClick() ? seenOtherwise.remove(keyOf(thing)) : seenOtherwise.add(keyOf(thing));
+		if (isNew)
+		{
+			configManager.setConfiguration(CONFIG_GROUP, CONFIG_KEY, Text.toCSV(seenOtherwise));
+		}
 	}
 
 	@Subscribe(priority = AFTER_EVERY_OTHER_PLUGIN)
@@ -124,18 +148,7 @@ public class MenuMarks
 		/** The options that do what is asked, the first the one to pick. None where any click does it. */
 		List<String> getWords();
 
-		/** By the game's own order. */
+		/** As reckoned before its menu was seen. */
 		boolean isLeftClick();
-
-		/** Of a part of an interface only the first five can be a left click. A thing in the world has no more. */
-		static boolean isFirst(List<String> words, String[] options)
-		{
-			return words.isEmpty() || options != null && Stream.of(options)
-				.limit(5)
-				.filter(option -> option != null && !option.isEmpty())
-				.findFirst()
-				.filter(first -> Target.isAnyOf(first, words))
-				.isPresent();
-		}
 	}
 }

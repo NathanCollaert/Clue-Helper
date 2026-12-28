@@ -12,6 +12,7 @@ import com.google.inject.Guice;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 import net.runelite.api.Client;
 import net.runelite.api.events.BeforeRender;
@@ -20,6 +21,7 @@ import net.runelite.api.events.VarClientIntChanged;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.config.ConfigManager;
 import org.junit.Test;
 
 /** A spell to cast while the inventory is open. */
@@ -34,6 +36,8 @@ public class TargetFinderTest
 	{
 		binder.bind(Client.class).toProvider(this::client);
 		binder.bind(ClueHelperConfig.class).toProvider(() -> new ClueHelperConfig() { });
+		binder.bind(ConfigManager.class).toProvider(HeldSettings::empty);
+		binder.bind(ScheduledExecutorService.class).toInstance(new ScheduledThreadPoolExecutor(0));
 		binder.bind(Guide.class).toProvider(SayingToCast::new);
 		binder.bind(MoveClicks.class).toProvider(MoveClicks::new);
 	}).getInstance(TargetFinder.class);

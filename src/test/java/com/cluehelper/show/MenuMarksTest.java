@@ -3,7 +3,7 @@ package com.cluehelper.show;
 import static org.junit.Assert.*;
 
 import com.cluehelper.show.PartFinder.Part;
-import com.google.inject.Guice;
+import com.google.inject.*;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +13,7 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.events.PostMenuSort;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.config.ConfigManager;
 import org.junit.Test;
 
 /** What a left click on a teleport item is taken to do once its menu was seen. */
@@ -23,8 +24,9 @@ public class MenuMarksTest
 		List.of("Varrock", "Teleport"), false);
 
 	private final MenuEntry[] menu = {line("Drop"), null};
-	private final MenuMarks menuMarks = Guice.createInjector(binder ->
+	private final Injector injector = Guice.createInjector(binder ->
 	{
+		binder.bind(ConfigManager.class).toInstance(HeldSettings.empty());
 		binder.bind(Client.class).toInstance(answering(Client.class, Map.of("isMenuOpen", false, "isWidgetSelected", false, "isKeyPressed", false,
 			"getMenu", answering(Menu.class, Map.of("getMenuEntries", menu)))));
 		binder.bind(TargetFinder.class).toProvider(() -> new TargetFinder()
@@ -35,7 +37,8 @@ public class MenuMarksTest
 				return List.of(ITEM);
 			}
 		});
-	}).getInstance(MenuMarks.class);
+	});
+	private final MenuMarks menuMarks = startedAnew();
 
 	@Test
 	public void anOptionThatOpensAListIsNoLeftClickWhereTheMenuBesideItHasThePlace()
@@ -44,6 +47,24 @@ public class MenuMarksTest
 		assertTrue("the option is the place", isLeftClickWithOnTop(line("Varrock")));
 		assertTrue("a list is all there is", isLeftClickWithOnTop(line("Teleport")));
 		assertFalse("the option does something else", isLeftClickWithOnTop(line("Wear")));
+	}
+
+	@Test
+	public void whatAHoverShowedIsKnownAfterARestart()
+	{
+		assertTrue(isLeftClickWithOnTop(line("Varrock")));
+		assertTrue("reckoned to be none, seen to be one", startedAnew().isLeftClick(ITEM));
+
+		assertFalse(isLeftClickWithOnTop(line("Wear")));
+		assertFalse("seen to be as reckoned again", startedAnew().isLeftClick(ITEM));
+	}
+
+	private MenuMarks startedAnew()
+	{
+		MenuMarks started = new MenuMarks();
+		injector.injectMembers(started);
+		started.start();
+		return started;
 	}
 
 	private boolean isLeftClickWithOnTop(MenuEntry top)

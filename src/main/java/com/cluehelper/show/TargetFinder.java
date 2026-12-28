@@ -54,6 +54,9 @@ public class TargetFinder
 	PartFinder partFinder;
 
 	@Inject
+	LeftClicks leftClicks;
+
+	@Inject
 	MoveClicks moveClicks;
 
 	@Inject
@@ -167,16 +170,15 @@ public class TargetFinder
 	/** Empty where none is loaded, and where it does not show now. */
 	public Optional<Found> find(Target target)
 	{
-		return sceneFinder.npcOf(target).map(npc -> found(npc, null, null, target, npc.getTransformedComposition().getActions()))
-			.or(() -> sceneFinder.objectOf(target).map(object -> found(null, object, null, target, sceneFinder.shownNow(object).getActions())))
-			.or(() -> sceneFinder.itemOf(target).map(lying -> found(null, lying.getPile(), lying.getItem(), target, null)));
+		return sceneFinder.npcOf(target).map(npc -> found(npc, null, null, target, leftClicks.isOnTop(npc, target.wordsOnTheThing())))
+			.or(() -> sceneFinder.objectOf(target).map(object -> found(null, object, null, target, leftClicks.isOnTop(object, target.wordsOnTheThing()))))
+			.or(() -> sceneFinder.itemOf(target).map(lying -> found(null, lying.getPile(), lying.getItem(), target, false)));
 	}
 
 	/** A thing an item is used on is never a left click: the item is clicked first. */
-	private static Found found(NPC npc, TileObject object, TileItem item, Target target, String[] options)
+	private static Found found(NPC npc, TileObject object, TileItem item, Target target, boolean isOnTop)
 	{
-		List<String> words = target.wordsOnTheThing();
-		return new Found(npc, object, item, target, words, target.getItems() == null && Clickable.isFirst(words, options));
+		return new Found(npc, object, item, target, target.wordsOnTheThing(), target.getItems() == null && isOnTop);
 	}
 
 	/** An NPC, an object, or an item on the ground with the pile it lies in as the object. What it is not is null. */
