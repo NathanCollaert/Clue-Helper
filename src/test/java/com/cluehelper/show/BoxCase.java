@@ -135,6 +135,7 @@ public class BoxCase
 				picture(ItemID.TZHAAR_CAPE_FIRE, null), picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.ABYSSAL_WHIP, null),
 				picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.RUNE_PLATELEGS, null), picture(ItemID.HUNDRED_GAUNTLETS_LEVEL_10, null),
 				picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.RING_OF_WEALTH, null)),
+			line("18 The walk to an emote", "Walk to the emote spot", "Put on:"),
 			line("18 The first of two emotes", "Perform [Jump for Joy]", "Perform [Blow Kiss]"),
 			line("18 An emote: its last act", "Talk to [Uri]", null),
 			line("18 The bullroarer", "Swing the [Bullroarer]", "Talk to [Uri]"),

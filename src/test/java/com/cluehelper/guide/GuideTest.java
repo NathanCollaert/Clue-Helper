@@ -166,6 +166,26 @@ public class GuideTest
 	}
 
 	@Test
+	public void theGearAndTheEmoteWaitUntilThePlayerIsInTheArea()
+	{
+		int scarf = ItemID.TRAIL_SARADOMIN_SCARF;
+		int shield = ItemID.RUNE_HERALDIC_KITESHIELD1;
+		Step beckon = baked(ItemID.TRAIL_HARD_EMOTE_EXP2);
+		WorldPoint besideTheArea = new WorldPoint(beckon.getArea().getRectangles().get(0).getWest() - 1, beckon.getTile().getY(), 0);
+		PlayerState outside = started(beckon, Map.of(scarf, 1, shield, 1), NOTHING).toBuilder().tile(besideTheArea).build();
+		PlayerState wornOnTheWay = started(beckon, NOTHING, Map.of(scarf, 1, shield, 1)).toBuilder().tile(besideTheArea).build();
+
+		assertStep("the gear is carried", "Walk to the emote spot | then: Put on:", beckon, outside);
+		assertStep("it was put on early", "Walk to the emote spot | then: Perform [Beckon]", beckon, wornOnTheWay);
+		assertStep("the fight went outside", "Kill the [Double agent] | then: Walk to the emote spot", beckon,
+			outside.toBuilder().seenNow(Set.of("double agent")).build());
+		Step spin = baked("Spin at Flynn's Mace Shop.");
+		assertStep("no gear is asked", "Walk to the emote spot | then: Perform [Spin]", spin,
+			started(spin, NOTHING, NOTHING).toBuilder().tile(new WorldPoint(2964, 3376, 0)).build());
+		assertStep("Uri is there", "Talk to [Uri]", beckon, wornOnTheWay.toBuilder().seenNow(Set.of("uri")).build());
+	}
+
+	@Test
 	public void theSecondOfTwoEmotesWaitsForUriAndHeForIt()
 	{
 		Step beckonAndClap = baked(ItemID.TRAIL_CLUE_MEDIUM_EMOTE004);
@@ -396,8 +416,13 @@ public class GuideTest
 
 	private static Step baked(int clue)
 	{
+		return baked(String.valueOf(clue));
+	}
+
+	private static Step baked(String key)
+	{
 		return new BakedFile(RuneLiteAPI.GSON).load("steps", Step.class).stream()
-			.filter(step -> step.getKey().equals(String.valueOf(clue))).findFirst().orElseThrow();
+			.filter(step -> step.getKey().equals(key)).findFirst().orElseThrow();
 	}
 
 	/** At the step's place, with its quest done and every slot empty but for what is worn. */

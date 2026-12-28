@@ -160,7 +160,7 @@ public class Guide
 			.collect(Collectors.toList());
 	}
 
-	/** The acts of a step that has them, with its gear before them but after an enemy that is there now. */
+	/** The acts of a step that has them, with its gear before them but after an enemy that is there now and the walk into the step's area. */
 	private Stream<Entry> atThePlace(Step step, PlayerState player)
 	{
 		if (step.getKind() == Step.Kind.PUT_BACK)
@@ -168,9 +168,19 @@ public class Guide
 			return putBack(step, player);
 		}
 		List<Entry> acts = entriesOf(step.getProgram()).collect(Collectors.toList());
-		long kills = acts.stream().map(act -> act.getSubStep().getOnlyWhen()).takeWhile(asked -> asked != null && asked.getFact() != null).count();
-		acts.addAll((int) kills, gearFor(step, step.getArea(), player).collect(Collectors.toList()));
+		long beforeTheGear = acts.stream().map(Entry::getSubStep).takeWhile(act -> isAKill(act) || isAWalkInto(act)).count();
+		acts.addAll((int) beforeTheGear, gearFor(step, step.getArea(), player).collect(Collectors.toList()));
 		return acts.stream();
+	}
+
+	private static boolean isAKill(SubStep act)
+	{
+		return act.getOnlyWhen() != null && act.getOnlyWhen().getFact() != null;
+	}
+
+	private static boolean isAWalkInto(SubStep act)
+	{
+		return act.getDoneWhen() != null && act.getDoneWhen().getPlace() != null;
 	}
 
 	/** A STASH unit takes the gear out of the inventory, and what is worn only with the game's setting for it. */
@@ -189,7 +199,7 @@ public class Guide
 			step.getProgram().stream().map(act -> new Entry(act, gear, null)));
 	}
 
-	/** What to take off and to put on, from the last landing on, so that it can be done on the walk. Where several items do, those carried. */
+	/** What to take off and to put on. Where several items do, those carried. */
 	private Stream<Entry> gearFor(Step step, Area area, PlayerState player)
 	{
 		Condition needs = step.getNeeds();
