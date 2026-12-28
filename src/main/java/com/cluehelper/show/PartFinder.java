@@ -114,8 +114,8 @@ public class PartFinder
 	{
 		return entry.getWhere() != Guide.Where.BANK ? null : entry.getPictures().stream()
 			.filter(picture -> picture.getItem() == widget.getItemId())
-			.map(Guide.Picture::getCount)
 			.findFirst()
+			.map(Guide.Picture::getCount)
 			.orElse(null);
 	}
 
