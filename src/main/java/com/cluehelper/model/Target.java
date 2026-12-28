@@ -32,7 +32,7 @@ public class Target
 	WorldPoint at;
 	/** The menu's word for the act, as the game has it; for a worn item, `wornOption` where it is not null. */
 	String option;
-	/** The word for the same act on an item that is worn, where it is another one. */
+	/** The word for the same act where the thing is another: an item that is worn, or another object that does it. */
 	String wornOption;
 	/** The spell to click, by its name in the spellbook. Null where no spell is cast. */
 	String spell;
