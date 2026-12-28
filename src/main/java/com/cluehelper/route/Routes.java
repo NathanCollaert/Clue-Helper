@@ -95,7 +95,10 @@ public class Routes
 
 	boolean bankWasOpen;
 
-	/** The places still to go to when the bank's screen last closed: a stop held for them counts as made. Null until one closes. */
+	/**
+	 * The places still to go to when the bank's screen last closed: a stop held for them counts as made. Null until one
+	 * closes, and again once nothing can be asked: a step held anew begins with no bank left.
+	 */
 	List<Area> placesWhenABankWasLeft;
 
 	/** The one test of a closed tile: the floods kept are told apart by it. */
@@ -253,6 +256,7 @@ public class Routes
 	private void askNothing(NoRoute why)
 	{
 		asked = null;
+		placesWhenABankWasLeft = null;
 		if (answer.getWhyNone() != why)
 		{
 			found = new Answer(null, why);

@@ -10,6 +10,7 @@ import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Area;
+import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.Transport;
@@ -53,6 +54,10 @@ public class WhyNoRouteTest
 
 	private PlayerState player = player(100);
 	private Condition stepNeeds;
+	private boolean holdsAClue = true;
+	private boolean useTheBank;
+	private List<Transport> teleports = List.of();
+	private List<Bank> banks = List.of();
 	private int floodsThatAreNotKept;
 	private int tick;
 
@@ -182,6 +187,29 @@ public class WhyNoRouteTest
 		assertNull("a refused row ends the hold and is in no later question", answerAtATick(routes).getRoute());
 	}
 
+	@Test
+	public void aStepHeldAgainAfterABankWasLeftAtItKeepsItsStopOnTheWayToTheBank()
+	{
+		useTheBank = true;
+		banks = List.of(new Bank("Bank", FloodWithRowsTest.tile(101), null, false, null));
+		teleports = List.of(new Transport("Banked teleport", null, null, null, FloodWithRowsTest.tile(102), null, A_SPADE, null, 0, 0, 1, null, null, 0, null, null));
+		Routes routes = routesOver(List.of(crossing("Long way", 100, 102, 5, null)), new WorldPoint(103, 100, 0));
+		PlayerState withTheSpadeBanked = player(100).toBuilder()
+			.stored(Map.of(Remembered.Storage.BANK, new Remembered.Seen(Map.of(ItemID.SPADE, 1), 0))).build();
+
+		player = withTheSpadeBanked.toBuilder().seenNow(Set.of(PlayerReader.BANK_OPEN)).build();
+		answerAtATick(routes);
+		player = withTheSpadeBanked;
+		answerAtATick(routes);
+		holdsAClue = false;
+		assertEquals(Routes.NoRoute.NO_CLUE, answerAtATick(routes).getWhyNone());
+
+		holdsAClue = true;
+		assertNotNull("the stop is three half ticks quicker than the long way", answerAtATick(routes).getRoute().getStop());
+		player = withTheSpadeBanked.toBuilder().tile(new WorldPoint(101, 100, 0)).build();
+		assertNotNull("a tile on it is followed, as the bank was left before the step was held again", answerAtATick(routes).getRoute().getStop());
+	}
+
 	private static Routes.Answer answerAtATick(Routes routes)
 	{
 		routes.onGameTick(new GameTick());
@@ -212,9 +240,9 @@ public class WhyNoRouteTest
 			binder.bind(Client.class).toProvider(() -> standingFor(Client.class, "getTickCount", asked -> tick));
 			binder.bind(ScheduledExecutorService.class).toProvider(() -> standingFor(ScheduledExecutorService.class, "execute", WhyNoRouteTest::run));
 			binder.bind(ClientThread.class).toProvider(RunAtOnce::new);
-			binder.bind(ClueHelperConfig.class).toProvider(WithoutTheBank::new);
+			binder.bind(ClueHelperConfig.class).toProvider(this::settings);
 			binder.bind(DeathCosts.class).toProvider(RoutesTest::costingNothing);
-			binder.bind(BakedFile.class).toProvider(() -> onlyCrossings(crossings));
+			binder.bind(BakedFile.class).toProvider(() -> bakedWith(crossings));
 			binder.bind(Walks.class).toProvider(this::overTheHandDrawnMap);
 			binder.bind(PlayerReader.class).toProvider(this::readingThePlayer);
 			binder.bind(ClueInHand.class).toProvider(() -> holdingAStepAt(goal));
@@ -251,23 +279,26 @@ public class WhyNoRouteTest
 		}
 	}
 
-	private static class WithoutTheBank implements ClueHelperConfig
+	private ClueHelperConfig settings()
 	{
-		@Override
-		public boolean useTheBank()
+		return new ClueHelperConfig()
 		{
-			return false;
-		}
+			@Override
+			public boolean useTheBank()
+			{
+				return useTheBank;
+			}
+		};
 	}
 
-	private static BakedFile onlyCrossings(List<Transport> crossings)
+	private BakedFile bakedWith(List<Transport> crossings)
 	{
 		return new BakedFile(RuneLiteAPI.GSON)
 		{
 			@Override
 			public <T> List<T> load(String name, Class<T> rowType)
 			{
-				List<?> rows = name.equals("crossings") ? crossings
+				List<?> rows = name.equals("crossings") ? crossings : name.equals("transports") ? teleports : name.equals("banks") ? banks
 					: name.equals("ways-in") ? crossings.stream().filter(row -> !A_HOUSE_PIECE.equals(row.getNeeds())).collect(Collectors.toList()) : List.of();
 				return rows.stream().map(rowType::cast).collect(Collectors.toList());
 			}
@@ -294,7 +325,7 @@ public class WhyNoRouteTest
 			@Override
 			public List<Step> steps()
 			{
-				return List.of(step);
+				return holdsAClue ? List.of(step) : List.of();
 			}
 		};
 	}
@@ -307,6 +338,12 @@ public class WhyNoRouteTest
 			public Optional<WalkCosts> costsTo(Area area, OpenRows rows)
 			{
 				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(area));
+			}
+
+			@Override
+			public Optional<WalkCosts> costsTo(Map<WorldPoint, Integer> costsToBeginAt, OpenRows rows)
+			{
+				return Optional.of(new Flood(FloodWithRowsTest.MAP, rows).to(costsToBeginAt));
 			}
 
 			@Override
