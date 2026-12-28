@@ -2,6 +2,7 @@ package com.cluehelper.show;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
+import com.cluehelper.guide.MoveClicks;
 import com.cluehelper.model.Target;
 import com.cluehelper.show.MenuMarks.Clickable;
 import com.cluehelper.show.PartFinder.Part;
@@ -52,6 +53,9 @@ public class TargetFinder
 	PartFinder partFinder;
 
 	@Inject
+	MoveClicks moveClicks;
+
+	@Inject
 	SceneFinder sceneFinder;
 
 	@Getter
@@ -82,13 +86,18 @@ public class TargetFinder
 			forget();
 			return;
 		}
-		Guide.Entry now = shown.getNow();
+		Guide.Entry now = leftToClick(shown);
 		found = Stream.of(now == null ? null : now.getSubStep().getTarget(), shown.getCrossing())
 			.filter(Objects::nonNull)
 			.map(this::find)
 			.flatMap(Optional::stream)
 			.collect(Collectors.toList());
 		findParts(now);
+	}
+
+	private Guide.Entry leftToClick(Guide.Shown shown)
+	{
+		return moveClicks.isUnderWay(shown.getMove()) ? null : shown.getNow();
 	}
 
 	private void findParts(Guide.Entry now)
@@ -121,7 +130,7 @@ public class TargetFinder
 		if (mayAnotherBeOpen)
 		{
 			Guide.Shown shown = guide.getShown();
-			findParts(shown == null || !config.highlight() ? null : shown.getNow());
+			findParts(shown == null || !config.highlight() ? null : leftToClick(shown));
 		}
 	}
 

@@ -1,6 +1,6 @@
 package com.cluehelper.guide;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.*;
 
 import com.cluehelper.MadeUpAccount;
 import com.cluehelper.model.Area;
@@ -86,6 +86,22 @@ public class MoveClicksTest
 		click("Walk here", -1);
 		passTicks(10);
 		assertEquals(List.of(), refused);
+	}
+
+	@Test
+	public void aTeleportIsUnderWayOverAClickElsewhereUntilItTakesThePlayerOrItsTimeIsOver()
+	{
+		pickInTheList();
+		click("Inventory", -1);
+		passTicks(6);
+		assertTrue(moveClicks.isUnderWay(TELEPORT));
+		passTicks(1);
+		assertFalse("its time is over", moveClicks.isUnderWay(TELEPORT));
+
+		pickInTheList();
+		tile = LANDING;
+		passTicks(1);
+		assertFalse("it took the player", moveClicks.isUnderWay(TELEPORT));
 	}
 
 	private void pickInTheList()

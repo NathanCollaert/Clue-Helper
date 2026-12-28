@@ -45,6 +45,8 @@ public class MoveClicks
 	WorldPoint clickedFrom;
 	/** What the game said right after. Null for nothing. */
 	String message;
+	/** A teleport that went nowhere counts as refused only where nothing was clicked after it. */
+	boolean isFollowedByAClick;
 
 	public void start()
 	{
@@ -60,7 +62,7 @@ public class MoveClicks
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
-		clicked = null;
+		isFollowedByAClick = true;
 		Transport move = guide.getShown() == null ? null : guide.getShown().getMove();
 		if (move == null || move.getTarget() == null)
 		{
@@ -79,7 +81,14 @@ public class MoveClicks
 			clickedAt = client.getTickCount();
 			clickedFrom = tile();
 			message = null;
+			isFollowedByAClick = false;
 		}
+	}
+
+	/** Whether the teleport's last click was made and it has neither taken the player nor run out of its time. */
+	public boolean isUnderWay(Transport move)
+	{
+		return clicked != null && clicked.equals(move);
 	}
 
 	private static boolean isOnTheThing(Target target, MenuEntry entry)
@@ -117,7 +126,7 @@ public class MoveClicks
 		}
 		else if (client.getTickCount() - clickedAt > clicked.getTicks() + TICKS_TO_SPARE)
 		{
-			if (message != null)
+			if (message != null && !isFollowedByAClick)
 			{
 				log.debug("Refused by the game: {} {}, which said \"{}\"", clicked.getName(), clicked.getDestination(), message);
 				routes.refuse(clicked);

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
+import com.cluehelper.guide.MoveClicks;
 import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Target;
 import com.cluehelper.show.PartFinder.Part;
@@ -34,6 +35,7 @@ public class TargetFinderTest
 		binder.bind(Client.class).toProvider(this::client);
 		binder.bind(ClueHelperConfig.class).toProvider(() -> new ClueHelperConfig() { });
 		binder.bind(Guide.class).toProvider(SayingToCast::new);
+		binder.bind(MoveClicks.class).toProvider(MoveClicks::new);
 	}).getInstance(TargetFinder.class);
 	private int openTab = INVENTORY;
 	private boolean isTheSpellbookHidden = true;
