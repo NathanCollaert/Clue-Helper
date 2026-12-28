@@ -98,7 +98,7 @@ public class Guide
 	}
 
 	@Subscribe(priority = AFTER_THE_ROUTE_IS_KNOWN)
-	public void onStepAnswered(Routes.StepAnswered answered)
+	public void onWayAnswered(Routes.WayAnswered answered)
 	{
 		onGameTick(null);
 	}

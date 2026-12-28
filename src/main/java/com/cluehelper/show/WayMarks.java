@@ -3,6 +3,7 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.*;
+import com.cluehelper.route.Routes;
 import com.cluehelper.show.TargetFinder.Found;
 import com.cluehelper.step.SceneFinder;
 import com.cluehelper.travel.*;
@@ -98,6 +99,12 @@ public class WayMarks
 		eventBus.unregister(this);
 		// After a tick that is still running, which would hide Clue Scroll's marks again.
 		clientThread.invoke(() -> hold(null));
+	}
+
+	@Subscribe(priority = AFTER_THE_GUIDE)
+	public void onWayAnswered(Routes.WayAnswered answered)
+	{
+		onGameTick(null);
 	}
 
 	@Subscribe(priority = AFTER_THE_GUIDE)

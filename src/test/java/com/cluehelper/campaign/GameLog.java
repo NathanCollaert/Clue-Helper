@@ -106,6 +106,12 @@ class GameLog
 	}
 
 	@Subscribe(priority = AFTER_THE_BOX)
+	public void onWayAnswered(Routes.WayAnswered answered)
+	{
+		onGameTick(null);
+	}
+
+	@Subscribe(priority = AFTER_THE_BOX)
 	public void onGameTick(GameTick tick)
 	{
 		String box = GuideInWords.of(guide.getShown(), item -> itemManager.getItemComposition(item).getName(), conditionInWords::of);

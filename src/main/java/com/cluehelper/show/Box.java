@@ -100,7 +100,7 @@ public class Box extends OverlayPanel
 	}
 
 	@Subscribe(priority = AFTER_THE_GUIDE)
-	public void onStepAnswered(Routes.StepAnswered answered)
+	public void onWayAnswered(Routes.WayAnswered answered)
 	{
 		onGameTick(null);
 	}

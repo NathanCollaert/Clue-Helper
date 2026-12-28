@@ -84,6 +84,9 @@ public class Routes
 
 	boolean searching;
 
+	/** The newest question is of a new step, or of a player a move took away: its answer is not left for the next tick. */
+	boolean isAnswerAwaited;
+
 	/** The tick until which the player carries out a move of the held route. */
 	int heldUntil;
 
@@ -176,6 +179,7 @@ public class Routes
 			return;
 		}
 		log.debug("Route asked for: {}", why);
+		isAnswerAwaited |= !isTheSameStep || !isWalkedToFromTheLastAsk(now.getTile());
 		asked = now;
 		heldUntil = 0;
 		if (!searching)
@@ -187,7 +191,12 @@ public class Routes
 	/** Let go once the move took the player away. */
 	private boolean isHeldAt(WorldPoint tile)
 	{
-		return client.getTickCount() < heldUntil && tile.distanceTo(asked.getTile()) <= WALKED_AT_MOST;
+		return client.getTickCount() < heldUntil && isWalkedToFromTheLastAsk(tile);
+	}
+
+	private boolean isWalkedToFromTheLastAsk(WorldPoint tile)
+	{
+		return tile.distanceTo(asked.getTile()) <= WALKED_AT_MOST;
 	}
 
 	/** Keeps the route as it is while the player carries out its next move, at most for so many ticks. */
@@ -542,12 +551,12 @@ public class Routes
 		searching = false;
 		if (asked != null && asked.getPlaces().equals(question.getPlaces()))
 		{
-			boolean isFirstOfItsStep = found.getWhyNone() == NoRoute.SEARCHING;
 			found = justFound;
 			tell();
-			if (isFirstOfItsStep)
+			if (isAnswerAwaited)
 			{
-				eventBus.post(new StepAnswered());
+				isAnswerAwaited = asked != question;
+				eventBus.post(new WayAnswered());
 			}
 			log.debug("Route answered: {}", found.getRoute() == null ? found.getWhyNone() : "a route");
 		}
@@ -883,10 +892,10 @@ public class Routes
 	}
 
 	/**
-	 * Posted on the client thread when a new step has its first answer. That is between two ticks: what waited for it is
-	 * shown at once, from what the last tick read of the player.
+	 * Posted on the client thread when a new step has its first answer, and when a move took the player away and the way
+	 * on is found. That is between two ticks: what waited for it is shown at once, from what the last tick read of the player.
 	 */
-	public static final class StepAnswered
+	public static final class WayAnswered
 	{
 	}
 
