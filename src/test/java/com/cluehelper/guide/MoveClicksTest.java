@@ -23,6 +23,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.widgets.Widget;
 import org.junit.Test;
 
 /** A necklace whose list is opened by "Rub" and whose pick takes three ticks: which ways of using it close it. */
@@ -102,6 +103,16 @@ public class MoveClicksTest
 		tile = LANDING;
 		passTicks(1);
 		assertFalse("it took the player", moveClicks.isUnderWay(TELEPORT));
+	}
+
+	@Test
+	public void aLineOfTheListClickedWhereTheMenuOnlySaysContinueIsThePick()
+	{
+		click("Rub", NECKLACE);
+		Widget line = answering(Widget.class, Map.of("getText", "<col=735a28>1</col>: Burthorpe"));
+		moveClicks.onMenuOptionClicked(new MenuOptionClicked(answering(MenuEntry.class,
+			Map.of("getOption", "Continue", "getItemId", -1, "getIdentifier", 0, "getParam1", 0, "getWidget", line))));
+		assertTrue(moveClicks.isUnderWay(TELEPORT));
 	}
 
 	private void pickInTheList()

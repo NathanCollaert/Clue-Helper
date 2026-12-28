@@ -49,7 +49,8 @@ public class Target
 	/**
 	 * What is picked in what the click opens, a submenu's line, a list's line or a map's button: null where the click
 	 * does it. A worn item whose option is the pick itself, as a necklace's, opens nothing. Answers given one after
-	 * another stand in their order with " | " between them.
+	 * another stand in their order with " | " between them, and so do the words of one pick that its menu and its list
+	 * write differently.
 	 */
 	String choice;
 
@@ -61,7 +62,7 @@ public class Target
 	/** The options that do the act or lead to it, the nearest to it first: the pick itself may stand in the thing's own menu. */
 	public List<String> wordsOnTheThing()
 	{
-		return Stream.of(choice, wornOption, option).filter(Objects::nonNull).collect(Collectors.toList());
+		return Stream.concat(picks(), Stream.of(wornOption, option).filter(Objects::nonNull)).collect(Collectors.toList());
 	}
 
 	public static boolean isAnyOf(String text, List<String> words)

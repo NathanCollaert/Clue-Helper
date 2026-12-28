@@ -9,6 +9,7 @@ import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
 
 /**
@@ -70,7 +71,7 @@ public class MoveClicks
 		}
 		Target target = move.getTarget();
 		boolean isOnTheThing = isOnTheThing(target, click.getMenuEntry());
-		boolean isLast = target.getChoice() == null ? isOnTheThing : target.picks().anyMatch(pick -> Target.isTheSame(click.getMenuOption(), pick));
+		boolean isLast = target.getChoice() == null ? isOnTheThing : target.picks().anyMatch(pick -> isClicked(pick, click));
 		if (isOnTheThing || isLast)
 		{
 			routes.hold(move.getTicksBefore() + move.getTicks() + TICKS_TO_SPARE);
@@ -89,6 +90,13 @@ public class MoveClicks
 	public boolean isUnderWay(Transport move)
 	{
 		return clicked != null && clicked.equals(move);
+	}
+
+	/** The click on a line of a list may say the line, or nothing but "Continue" with the line's words on what it hits. */
+	private static boolean isClicked(String pick, MenuOptionClicked click)
+	{
+		Widget hit = click.getWidget();
+		return Target.isTheSame(click.getMenuOption(), pick) || hit != null && Target.isTheSame(hit.getText(), pick);
 	}
 
 	private static boolean isOnTheThing(Target target, MenuEntry entry)
