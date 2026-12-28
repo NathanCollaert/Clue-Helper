@@ -44,6 +44,6 @@ public class SpellbookChange
 		List<SubStep> acts = Stream.concat(Stream.of(act), spell.acts(spell.getKey()).stream()).collect(Collectors.toList());
 		return new Transport(name + ", then " + spell.getName(), spell.getDestination(), spell.getKey(), start, spell.getLanding(), null,
 			Condition.builder().all(List.of(needs, spell.getNeeds())).build(), null, walkInsideTheHouse, ticks + spell.getTicksBefore(),
-			spell.getTicks(), spent.isEmpty() ? null : spent, charge, fee + spell.getFee(), acts, null);
+			spell.getTicks(), spent.isEmpty() ? null : spent, charge, fee + spell.getFee(), acts, spell.getTarget());
 	}
 }
