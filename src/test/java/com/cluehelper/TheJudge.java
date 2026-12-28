@@ -626,7 +626,8 @@ public final class TheJudge
 		private Object requiredBy(Object step, PlayerState player, Object withTheBank, Client client)
 		{
 			IntFunction<Object> stashUnit = object -> constant("com.cluehelper.memory.StashMemory$State",
-				remembered(player, STASH_UNIT + object).map(filled -> filled > 0 ? "FILLED" : "EMPTY").orElse("NONE"));
+				player.varbit(client.getObjectDefinition(object).getVarbitId()) == 0 ? "NONE"
+					: remembered(player, STASH_UNIT + object).orElse(1) > 0 ? "FILLED" : "EMPTY");
 			BiFunction<Object, Object, Object> noGear = (bonus, items) -> Map.of();
 			Supplier<Object> owned = () -> callStatic(ROUTE + "StepNeeds", "ownedItemIds", withTheBank, withTheBank);
 			Predicate<Quest> isFinished = quest -> player.getFinishedQuests().contains(quest.getId());

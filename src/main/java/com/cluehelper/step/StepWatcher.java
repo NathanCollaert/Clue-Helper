@@ -257,7 +257,7 @@ public class StepWatcher
 			client.runScript(ScriptID.WATSON_STASH_UNIT_CHECK, unit, drawnWith[1], drawnWith[2], drawnWith[3]);
 			int filled = client.getIntStack()[1];
 			Remembered.Value before = known.get(STASH_UNIT + unit);
-			if (filled != (before == null ? 0 : before.getValue()))
+			if (filled != (before == null ? 1 : before.getValue()))
 			{
 				learn(STASH_UNIT + unit, filled > 0);
 			}

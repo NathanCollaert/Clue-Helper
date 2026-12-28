@@ -305,10 +305,24 @@ public class CampaignInGame implements CampaignPanel.Controls
 	/** By the plugin's own guide, as to a clue, once nothing is left to do of the step before. */
 	private void leadBack(PlayerState player)
 	{
-		if (clueInHand.steps().stream().allMatch(step -> routes.placesStillToDo(step, player).isEmpty()))
+		Optional<Step> putBack = putBackAfterTheMock(player);
+		if (putBack.isPresent())
+		{
+			HiddenField.set(clueInHand, "steps", List.of(putBack.get()));
+		}
+		else if (clueInHand.steps().stream().allMatch(step -> routes.placesStillToDo(step, player).isEmpty()))
 		{
 			HiddenField.set(clueInHand, "steps", List.of(BACK_TO_THE_GUILD));
 		}
+	}
+
+	/** The plugin asks for it once Uri comes, and he comes for no mock clue. Empty once the gear is in, or the player is far off. */
+	private Optional<Step> putBackAfterTheMock(PlayerState player)
+	{
+		return Optional.ofNullable(ended)
+			.filter(last -> !last.isForReal)
+			.map(last -> last.step.getAfterwards())
+			.filter(putBack -> !routes.placesStillToDo(putBack, player).isEmpty());
 	}
 
 	/** So the route, the guide and the recorder all go by it. */

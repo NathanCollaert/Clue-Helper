@@ -255,13 +255,17 @@ public class GuideTest
 		Step putBack = dance.getAfterwards();
 		Map<Integer, Integer> gear = Map.of(ItemID.IRON_2H_SWORD, 1, ItemID.GNOME_ROBETOP_GREEN, 1, ItemID.MITHRIL_PLATELEGS, 1);
 		PlayerState notCarried = started(dance, NOTHING, NOTHING);
-		PlayerState inTheUnit = notCarried.toBuilder().remembered(remembering(unit, 1)).build();
-		PlayerState takenOut = started(dance, gear, NOTHING).toBuilder().remembered(remembering(unit, 0)).build();
-		PlayerState worn = started(dance, NOTHING, gear).toBuilder().remembered(remembering(unit, 0)).build();
+		PlayerState built = withTheUnitBuilt(notCarried);
+		PlayerState inTheUnit = built.toBuilder().remembered(remembering(unit, 1)).build();
+		PlayerState takenOut = withTheUnitBuilt(started(dance, gear, NOTHING)).toBuilder().remembered(remembering(unit, 0)).build();
+		PlayerState worn = withTheUnitBuilt(started(dance, NOTHING, gear)).toBuilder().remembered(remembering(unit, 0)).build();
+		PlayerState emptyAndTheGearElsewhere = built.toBuilder().remembered(remembering(unit, 0)).build();
 		PlayerState putIn = inTheUnit;
 
-		assertEquals("a unit never searched: the gear comes from the bank", gear.keySet(), takenAtABank(dance, notCarried, gear));
+		assertEquals("no unit built: the gear comes from the bank", gear.keySet(), takenAtABank(dance, notCarried, gear));
 		assertFalse(evaluator.holds(atTheUnit.getOnlyWhen(), notCarried));
+		assertStep("a built unit never searched counts as filled", "Search the [STASH unit] | then: Perform [Dance]", dance, built);
+		assertEquals("known to be empty: the gear comes from the bank", gear.keySet(), takenAtABank(dance, emptyAndTheGearElsewhere, gear));
 		assertEquals("a filled unit: nothing comes from the bank", Set.of(), takenAtABank(dance, inTheUnit, gear));
 		assertTrue(evaluator.holds(atTheUnit.getOnlyWhen(), inTheUnit));
 		assertStep("a filled unit", "Search the [STASH unit] | then: Perform [Dance]", dance, inTheUnit);
@@ -270,11 +274,17 @@ public class GuideTest
 		assertTrue("the clue is done", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), worn));
 		assertStep("the gear is still worn", "Take off: 1309, 638, 1071 | then: Put in the [STASH unit]:", putBack, worn);
 		assertStep("the game takes worn gear too", "Put in the [STASH unit]: 1309, 638, 1071", putBack,
-			worn.toBuilder().varbits(varbit -> varbit == VarbitID.OPTION_HIDEY_HOLES_EQUIPPED ? 1 : 0).build());
+			worn.toBuilder().varbits(varbit -> varbit == VarbitID.OPTION_HIDEY_HOLES_EQUIPPED || varbit == VarbitID.HH_CONSTRUCTED_MEDIUM001 ? 1 : 0).build());
 		assertStep("it is off", "Put in the [STASH unit]: 1309, 638, 1071", putBack, takenOut);
 		assertFalse("it is in", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), putIn));
-		assertFalse("a unit never searched may not be built", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), started(dance, gear, NOTHING)));
+		assertFalse("the list of units has one that is not built as empty", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(),
+			started(dance, gear, NOTHING).toBuilder().remembered(remembering(unit, 0)).build()));
 		assertFalse("walked off with it", evaluator.holds(putBack.getParts().get(0).getOnlyWhen(), takenOut.toBuilder().tile(BY_THE_BANK).build()));
+	}
+
+	private static PlayerState withTheUnitBuilt(PlayerState player)
+	{
+		return player.toBuilder().varbits(varbit -> varbit == VarbitID.HH_CONSTRUCTED_MEDIUM001 ? 1 : 0).build();
 	}
 
 	private Set<Integer> takenAtABank(Step step, PlayerState player, Map<Integer, Integer> banked)

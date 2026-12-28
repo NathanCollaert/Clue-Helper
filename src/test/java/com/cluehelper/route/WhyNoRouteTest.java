@@ -38,6 +38,7 @@ import net.runelite.api.Client;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.http.api.RuneLiteAPI;
 import org.junit.Test;
@@ -140,10 +141,10 @@ public class WhyNoRouteTest
 			.filter(step -> step.getKey().equals(String.valueOf(ItemID.TRAIL_CLUE_MEDIUM_EMOTE001))).findFirst().orElseThrow().getNeeds();
 		Routes routes = routesOver(List.of(), new WorldPoint(101, 100, 0));
 
-		assertEquals("a unit never searched", Routes.NoRoute.STEP_CANNOT_BE_DONE, answerAtATick(routes).getWhyNone());
+		assertEquals("no unit built", Routes.NoRoute.STEP_CANNOT_BE_DONE, answerAtATick(routes).getWhyNone());
 
-		player = player(100).toBuilder().remembered(Map.of("stash unit 28987", new Remembered.Value(1, Remembered.Life.UNTIL_SEEN_AGAIN, 0))).build();
-		assertNull("a filled unit", answerAtATick(routes).getLackedByTheStep());
+		player = player(100).toBuilder().varbits(varbit -> varbit == VarbitID.HH_CONSTRUCTED_MEDIUM001 ? 1 : 0).build();
+		assertNull("a built unit never searched", answerAtATick(routes).getLackedByTheStep());
 		assertNotNull(routes.getAnswer().getRoute());
 	}
 
