@@ -103,7 +103,7 @@ public class PartFinder
 	private static String countOn(Widget widget, Guide.Entry entry)
 	{
 		return entry.getWhere() != Guide.Where.BANK ? null : entry.getPictures().stream()
-			.filter(picture -> picture.getItem() == widget.getItemId() && picture.getWanted() > 1)
+			.filter(picture -> picture.getItem() == widget.getItemId())
 			.map(Guide.Picture::getCount)
 			.findFirst()
 			.orElse(null);
@@ -245,10 +245,10 @@ public class PartFinder
 			"ILKJ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_2)), "PSRQ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_3)));
 	}
 
-	/** One of each item that is there. A bank's placeholder counts as none. */
+	/** One of each item that is there. A placeholder counts as none: the game's has no amount, that of a layout is only faded. */
 	private Stream<Widget> itemsIn(int component, List<Integer> items)
 	{
-		List<Widget> held = partsOf(component).filter(part -> part.getItemQuantity() > 0).collect(Collectors.toList());
+		List<Widget> held = partsOf(component).filter(part -> part.getItemQuantity() > 0 && part.getOpacity() == 0).collect(Collectors.toList());
 		return items.stream().flatMap(item -> held.stream().filter(part -> part.getItemId() == item).limit(1));
 	}
 
@@ -290,7 +290,7 @@ public class PartFinder
 		Widget widget;
 		/** Below 1 for a part that shows no item. */
 		int item;
-		/** Of a bank item more than one of which is wanted, "0/3". Else null. */
+		/** Of a bank item, "0/3". Else null. */
 		String count;
 		/** A line of text to pick in a list. */
 		boolean line;

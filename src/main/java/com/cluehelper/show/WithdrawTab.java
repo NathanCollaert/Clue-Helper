@@ -2,11 +2,13 @@ package com.cluehelper.show;
 
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
+import com.google.common.primitives.Ints;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.function.Consumer;
+import java.util.stream.*;
 import javax.inject.*;
 import net.runelite.api.Client;
-import net.runelite.api.events.GameTick;
+import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.gameval.VarbitID;
@@ -16,10 +18,11 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.*;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.banktags.*;
+import net.runelite.client.plugins.banktags.tabs.Layout;
 
 /**
- * Opens a tab of RuneLite's Bank Tags with only what the guide has the player withdraw, once for each list, and then the
- * tag tab that was open before. Bank Tags saves the name of the tag tab that is open, so the plugin's never stays open.
+ * Opens a tab of RuneLite's Bank Tags with only what the guide has the player withdraw, once for each list, and then what
+ * was open before. Bank Tags saves the name of the tag tab that is open, so the plugin's never stays open.
  */
 @Singleton
 public class WithdrawTab
@@ -60,12 +63,13 @@ public class WithdrawTab
 	/** Only read: Bank Tags writes it itself. */
 	BankTagsConfig savedByBankTags;
 
-	/** Also those taken already, so that nothing moves under the mouse. */
-	Set<Integer> items = Set.of();
-	/** The player's own tag tab, to open again. Null for none. */
-	String before;
+	/** Also those taken already or asked no more, so that nothing moves under the mouse. */
+	List<Integer> items = List.of();
+	/** Opens the tag tab again that was open before, as it was. Null for none: the game itself keeps the tab of its own. */
+	Consumer<BankTagsPlugin> before;
 	/** Once for a list: a player who picks another tab keeps it. */
 	boolean opened;
+	boolean isTheBankOpening;
 
 	@Inject
 	void init(ConfigManager configManager)
@@ -85,7 +89,7 @@ public class WithdrawTab
 		// After a tick that is still running, which would open the tab again.
 		clientThread.invoke(() ->
 		{
-			show(Set.of());
+			show(List.of());
 			tagManager.unregisterTag(NAME);
 		});
 	}
@@ -93,14 +97,38 @@ public class WithdrawTab
 	@Subscribe(priority = BETWEEN_THE_GUIDE_AND_THE_MARKS)
 	public void onGameTick(GameTick tick)
 	{
+		showWhatIsToWithdraw();
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded loaded)
+	{
+		isTheBankOpening |= loaded.getGroupId() == InterfaceID.BANKMAIN;
+	}
+
+	/** Before the bank is drawn for the first time: the tick comes after that. */
+	@Subscribe
+	public void onBeforeRender(BeforeRender frame)
+	{
+		if (isTheBankOpening)
+		{
+			isTheBankOpening = false;
+			showWhatIsToWithdraw();
+		}
+	}
+
+	/** Known by its line: that its items are clicked in the bank is said only from the bank's first tick on. */
+	private void showWhatIsToWithdraw()
+	{
 		Guide.Shown shown = guide.getShown();
 		Guide.Entry now = shown == null || !config.withdrawTab() ? null : shown.getNow();
-		boolean isStillToWithdraw = now != null && now.getWhere() == Guide.Where.BANK && !now.itemsToClick().isEmpty();
-		show(isStillToWithdraw ? now.getPictures().stream().map(Guide.Picture::getItem).collect(Collectors.toSet()) : Set.of());
+		boolean isStillToWithdraw = now != null && !now.itemsToClick().isEmpty()
+			&& now.getSubStep().getLine().equals(guide.lineOf(Guide.Line.WITHDRAW));
+		show(isStillToWithdraw ? now.getPictures().stream().map(Guide.Picture::getItem).collect(Collectors.toList()) : List.of());
 	}
 
 	/** @param toWithdraw empty to close the tab */
-	private void show(Set<Integer> toWithdraw)
+	private void show(List<Integer> toWithdraw)
 	{
 		boolean isOurs = NAME.equals(savedByBankTags.tab());
 		if (partFinder.shown(InterfaceID.Bankmain.UNIVERSE).isEmpty())
@@ -110,37 +138,48 @@ public class WithdrawTab
 		}
 		else if (toWithdraw.isEmpty())
 		{
-			String toOpenAgain = isOurs || !opened ? before : null;
+			Consumer<BankTagsPlugin> toOpenAgain = isOurs || !opened ? before : null;
 			before = null;
 			close(isOurs);
-			open(toOpenAgain, BankTagsService.OPTION_ALLOW_MODIFICATIONS);
+			if (toOpenAgain != null)
+			{
+				bankTagsIfOn().ifPresent(toOpenAgain);
+			}
 		}
 		else if (!isInUse() && (!opened || isOurs && !items.containsAll(toWithdraw)))
 		{
-			before = isOurs || bankTags.getActiveTag() == null ? before : bankTags.getActiveTag();
-			items = toWithdraw;
+			before = isOurs || bankTags.getActiveTag() == null ? before : bankTagsIfOn().map(WithdrawTab::openingAgain).orElse(null);
+			items = Stream.concat(items.stream(), toWithdraw.stream()).distinct().collect(Collectors.toList());
 			opened = true;
-			open(NAME, BankTagsService.OPTION_NO_LAYOUT);
+			// A layout has each item at its place, and a placeholder there once the bank has none left. This one is not saved.
+			bankTagsIfOn().ifPresent(on -> on.openTag(NAME, new Layout(NAME, Ints.toArray(items)), 0));
 		}
+	}
+
+	private static Consumer<BankTagsPlugin> openingAgain(BankTagsPlugin asItIs)
+	{
+		String tag = asItIs.getActiveTag();
+		Layout layout = asItIs.getActiveLayout();
+		int options = asItIs.getOptions();
+		return on -> on.openTag(tag, layout, options);
 	}
 
 	private void close(boolean isOurs)
 	{
 		opened = false;
-		items = Set.of();
+		items = List.of();
 		if (isOurs)
 		{
 			bankTags.closeBankTag();
 		}
 	}
 
-	/** @param tag null for none */
-	private void open(String tag, int options)
+	private Optional<BankTagsPlugin> bankTagsIfOn()
 	{
-		if (tag != null && pluginManager.getPlugins().stream().anyMatch(plugin -> plugin instanceof BankTagsPlugin && pluginManager.isPluginActive(plugin)))
-		{
-			bankTags.openBankTag(tag, options);
-		}
+		return pluginManager.getPlugins().stream()
+			.filter(plugin -> plugin instanceof BankTagsPlugin && pluginManager.isPluginActive(plugin))
+			.map(BankTagsPlugin.class::cast)
+			.findFirst();
 	}
 
 	/** Opening a tag tab ends a search or an amount being typed, and leaves the potion storage open behind it. */
