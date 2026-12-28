@@ -79,7 +79,7 @@ public class BoxCase
 				quest(Quest.LOST_CITY))),
 			new BoxCase("9 Warning: a risk", new Guide.Shown(entry(WALK_TO_DIG), lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, subStep(DIG), null, null, List.of())),
 			inWords("9 Bank not seen yet", Routes.NoRoute.BANK_NOT_SEEN, null),
-			line("10 Combined", "Lumbridge Teleport", "Talk to [Hans]"));
+			line("10 Combined", "Cast: [Lumbridge Teleport]", "Talk to [Hans]"));
 	}
 
 	private static List<BoxCase> sinceTheMockups()
@@ -87,13 +87,16 @@ public class BoxCase
 		Condition pastAQuest = Condition.builder().var(new Condition.Var(false, 1, Condition.Var.Test.IS, 1)).build();
 		return List.of(
 			line("11 An item with one place", "Skull sceptre: [Barbarian Village]", WALK_TO_DIG),
-			line("11 A spellbook change", "Max cape: [Ancient spellbook]", "Senntisten Teleport"),
-			line("11 The spell after it", "Senntisten Teleport", WALK_TO_DIG),
+			line("11 A spellbook change", "Max cape: [Ancient spellbook]", "Cast: [Senntisten Teleport]"),
+			line("11 The spell after it", "Cast: [Senntisten Teleport]", WALK_TO_DIG),
+			line("11 A spell to a picked place", "Cast: Varrock Teleport: [Grand Exchange]", WALK_TO_DIG),
+			line("11 A tablet", "Break: [Varrock tablet]", WALK_TO_DIG),
+			line("11 A scroll", "Teleport: [Nardah teleport]", WALK_TO_DIG),
 			line("11 A fairy ring", "Fairy ring: [Mudskipper Point] - {A I Q}", WALK_TO_DIG),
 			line("11 A code with no name", "Fairy ring: {D J Q}", WALK_TO_DIG),
 			list("11 Take off", Guide.Line.TAKE_OFF, "Deposit:", picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.TZHAAR_CAPE_FIRE, null)),
 			line("11 To where a teleport works", lineOf(Guide.Line.WALK_TO_WILDERNESS_LEVEL, 20), NECKLACE_TO_BURTHORPE),
-			line("11 Out of the Wilderness", lineOf(Guide.Line.WALK_OUT_OF_THE_WILDERNESS), "Lumbridge Teleport"),
+			line("11 Out of the Wilderness", lineOf(Guide.Line.WALK_OUT_OF_THE_WILDERNESS), "Cast: [Lumbridge Teleport]"),
 			new BoxCase("11 At the place, in danger", new Guide.Shown(null, lineOf(Guide.Line.WILDERNESS_LEVEL, 34), List.of(), null, null, null, null, List.of())),
 			inWords("12 House not seen", Routes.NoRoute.HOUSE_NOT_SEEN, null),
 			inWords("12 Off the map", Routes.NoRoute.OFF_THE_MAP, null),
@@ -166,7 +169,8 @@ public class BoxCase
 			line("20 The longest line", "Master scroll book: [Revenant cave teleport (level 40 entrance)]", WALK_TO_DIG),
 			line("20 The longest with a key", "Fairy ring: [Myreque hideout under The Hollows] - {D L S}",
 				"Master scroll book: [Revenant cave teleport (level 40 entrance)]"),
-			line("20 The longest spellbook change", "Ancient Pyramid altar (Pray-at): [Standard spellbook]", "Teleport to Boat: [Void Knights' Outpost]"),
+			line("20 The longest spellbook change", "Ancient Pyramid altar (Pray-at): [Standard spellbook]", "Cast: Teleport to Boat: [Void Knights' Outpost]"),
+			line("20 The longest tablet", "Break: Teleport to Boat tablet: [Void Knights' Outpost]", WALK_TO_DIG),
 			line("20 The longest name and answer", "Talk to [Donovan the Family Handyman] again", "Type the answer: {13112221}"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),

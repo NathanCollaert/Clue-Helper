@@ -240,7 +240,7 @@ class MoveTimer
 			Transport row = clicked.getRow();
 			giveUpTheClicksOnAnythingBut(row, landing);
 			List<Made> clicks = clicksOnRows(landing).filter(made -> made.getClick().getRow() == row).distinct().collect(Collectors.toList());
-			if (row.getProgram() != null)
+			if (MovesInGame.isSeveralActs(row))
 			{
 				return severalActs(row, clicks, landing);
 			}

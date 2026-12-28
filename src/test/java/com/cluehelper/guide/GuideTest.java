@@ -374,9 +374,9 @@ public class GuideTest
 		Routes.Answer toSenntisten = afterAChange("Max cape: Ancient spellbook", "Senntisten Teleport", null);
 		Routes.Answer toEntrana = afterAChange("Tyss (Spellbook): Standard spellbook", "Teleport to Boat", "Entrana");
 
-		assertShown("on another spellbook", "Max cape: [Ancient spellbook] | then: Senntisten Teleport", DIG, onStandard, toSenntisten);
-		assertShown("changed, the route lags", "Senntisten Teleport | then: Walk to the dig spot", DIG, onAncient, toSenntisten);
-		assertShown("before a spell with acts of its own", "Tyss (Spellbook): [Standard spellbook] | then: Teleport to Boat: [Entrana]", DIG, onLunar, toEntrana);
+		assertShown("on another spellbook", "Max cape: [Ancient spellbook] | then: Cast: [Senntisten Teleport]", DIG, onStandard, toSenntisten);
+		assertShown("changed, the route lags", "Cast: [Senntisten Teleport] | then: Walk to the dig spot", DIG, onAncient, toSenntisten);
+		assertShown("before a spell with acts of its own", "Tyss (Spellbook): [Standard spellbook] | then: Cast: Teleport to Boat: [Entrana]", DIG, onLunar, toEntrana);
 	}
 
 	/** @param destination null for a spell with one place */

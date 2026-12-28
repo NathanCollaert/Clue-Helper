@@ -211,7 +211,7 @@ class MovesInGame
 		{
 			return Optional.empty();
 		}
-		if (move.getProgram() != null)
+		if (isSeveralActs(move))
 		{
 			return move.getProgram().stream().anyMatch(act -> isOn(act.getTarget(), click)) ? Optional.of(Click.on(On.WHOLE_THING, move)) : Optional.empty();
 		}
@@ -225,6 +225,11 @@ class MovesInGame
 		boolean isOpen = opened == move || target.getMinigame() != null;
 		boolean isMarkedInIt = isOpen && targetFinder.getParts().stream().anyMatch(part -> part.getWords().isEmpty() && part.isOn(click.getMenuEntry()));
 		return isThePick || isMarkedInIt ? Optional.of(Click.on(On.PICK, move)) : Optional.empty();
+	}
+
+	static boolean isSeveralActs(Transport move)
+	{
+		return move.getProgram() != null && move.getProgram().size() > 1;
 	}
 
 	private Optional<Click> clickOnTheWay(MenuOptionClicked click, Route route)

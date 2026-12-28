@@ -39,7 +39,7 @@ public class Transport
 	Charge charge;
 	/** The half ticks a route ranks behind for using it, where consumables are saved. 0 for what uses up nothing but a fare. */
 	int fee;
-	/** What the guide shows in place of the move's one line, one for each act. Null for a move that is one act. */
+	/** What the guide shows in place of its name, place and key, one for each act. Null where those are its one line. */
 	List<SubStep> program;
 	/** What is clicked for it. Null where that is not known, or is no one thing. */
 	Target target;
