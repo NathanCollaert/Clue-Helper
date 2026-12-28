@@ -3,6 +3,7 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.*;
+import com.cluehelper.player.ClueInHand;
 import com.cluehelper.route.Routes;
 import com.cluehelper.show.TargetFinder.Found;
 import com.cluehelper.step.SceneFinder;
@@ -22,13 +23,14 @@ import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.*;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.*;
-import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.*;
 
 /**
- * Draws the way to walk, and where the act counts: the nearest tile with the item to use there, or the edge of the area
- * for an act without an item. What is drawn is worked out once a tick; the tiles are looked up at each frame, since a
+ * Draws the way to walk, and where the act counts: the nearest tile, with a picture of what to do there, or the edge of the
+ * area a person wanders far in. What is drawn is worked out once a tick; the tiles are looked up at each frame, since a
  * scene that loads moves them.
  */
 @Singleton
@@ -41,6 +43,8 @@ public class WayMarks
 	/** From the way's end to the middle of the object it leads to. */
 	private static final int TILES_TO_AN_OBJECT = 5;
 	private static final int STEPS_UP_TO_AN_OBJECT = 200;
+	/** In a larger area a person can be too far off to be in the scene. */
+	private static final int TILES_A_PERSON_IS_SEEN_OVER = 500;
 	private static final OpenRows ON_FOOT = OpenRows.of(List.of(), List.of(), row -> false, row -> 0);
 	private static final Stroke DASHES = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{6, 6}, 0);
 
@@ -60,7 +64,13 @@ public class WayMarks
 	Guide guide;
 
 	@Inject
+	ClueInHand clueInHand;
+
+	@Inject
 	ItemManager itemManager;
+
+	@Inject
+	SpriteManager spriteManager;
 
 	@Inject
 	ClueScrollsBox clueScrollsBox;
@@ -85,9 +95,10 @@ public class WayMarks
 	/** Each as the two tiles whose southwest corners it runs between. */
 	List<List<WorldPoint>> edges = List.of();
 
-	/** Where the item is used. Null for nowhere. */
-	WorldPoint itemTile;
-	int item;
+	/** Where to do the act. Null for nowhere. */
+	WorldPoint actTile;
+	/** The item to use there, or the tab of the emote or the track. Null for none. */
+	BufferedImage picture;
 
 	public void start()
 	{
@@ -119,13 +130,10 @@ public class WayMarks
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		Area area = target == null ? null : target.getArea();
 		way = shown != null && config.path() ? wayTo(target, walkOf(shown)) : List.of();
-		List<Integer> items = area == null ? null : itemsUsedIn(area, shown);
-		dash(items == null && config.path() ? area : null);
-		itemTile = items == null || !config.highlight() ? null : tileToUseItOn(area, shown.getWalk());
-		if (itemTile != null)
-		{
-			item = items.get(0);
-		}
+		dash(area != null && config.path() && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
+		boolean isDoneOnATile = area != null && target.getNpcs() == null && target.getObjects() == null;
+		actTile = isDoneOnATile && config.highlight() ? tileToActOn(area, shown.getWalk()) : null;
+		picture = actTile == null ? null : pictureOfTheActIn(area);
 		clueScrollsBox.hideMarks(target == null || !config.highlight() ? Set.of() : marksOfTheSame(target));
 	}
 
@@ -169,26 +177,37 @@ public class WayMarks
 	/** Clue Scroll's marks of what the plugin marks now. */
 	private Set<String> marksOfTheSame(Target target)
 	{
-		boolean isInTheWorld = itemTile != null || target.getNpcs() != null || target.getObjects() != null;
-		return isInTheWorld ? Set.of(ClueScrollsBox.IN_THE_WORLD)
-			: target.getTrack() != null ? Set.of(ClueScrollsBox.IN_THE_MUSIC_TAB)
-			: target.getEmote() != null ? Set.of(ClueScrollsBox.IN_THE_EMOTES_TAB)
-			: Set.of();
+		boolean isInTheWorld = actTile != null || target.getNpcs() != null || target.getObjects() != null;
+		return Stream.of(isInTheWorld ? ClueScrollsBox.IN_THE_WORLD : null,
+				target.getTrack() != null ? ClueScrollsBox.IN_THE_MUSIC_TAB : null,
+				target.getEmote() != null ? ClueScrollsBox.IN_THE_EMOTES_TAB : null)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet());
 	}
 
-	/** On the walk to the area the act is the sub-step after. Null where no item is used there. */
-	private static List<Integer> itemsUsedIn(Area area, Guide.Shown shown)
+	/** Of the step's own acts, since a walk or gear to put on can come before the one that has a picture. */
+	private BufferedImage pictureOfTheActIn(Area area)
 	{
-		return Stream.of(shown.getNow().getSubStep(), shown.getAfter())
-			.map(subStep -> subStep == null ? null : subStep.getTarget())
-			.filter(target -> target != null && target.getItems() != null && area.equals(target.getArea()))
-			.map(Target::getItems)
+		return clueInHand.steps().stream()
+			.flatMap(step -> Stream.ofNullable(step.getProgram()).flatMap(List::stream))
+			.map(SubStep::getTarget)
+			.filter(target -> target != null && area.equals(target.getArea()))
+			.map(this::pictureOf)
+			.filter(Objects::nonNull)
 			.findFirst()
 			.orElse(null);
 	}
 
+	private BufferedImage pictureOf(Target target)
+	{
+		return target.getItems() != null ? itemManager.getImage(target.getItems().get(0))
+			: target.getEmote() != null ? spriteManager.getSprite(SpriteID.SideIcons.EMOTES, 0)
+			: target.getTrack() != null ? spriteManager.getSprite(SpriteID.SideIcons.MUSIC, 0)
+			: null;
+	}
+
 	/** Where the walk ends, and once the player is there the tile they stand on. Null while the walk ends elsewhere. */
-	private WorldPoint tileToUseItOn(Area area, List<WorldPoint> walk)
+	private WorldPoint tileToActOn(Area area, List<WorldPoint> walk)
 	{
 		WorldPoint reached = walk.isEmpty() ? client.getLocalPlayer().getWorldLocation() : walk.get(walk.size() - 1);
 		return area.contains(reached) ? reached : null;
@@ -222,9 +241,9 @@ public class WayMarks
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(InterfaceMarks.LINE);
 		drawLine(graphics, wayNow(), this::onTheGround);
-		if (itemTile != null)
+		if (actTile != null)
 		{
-			drawTheItem(graphics, inTheScene(itemTile));
+			drawTheTile(graphics, inTheScene(actTile));
 		}
 		graphics.setStroke(DASHES);
 		edges.forEach(edge -> drawLine(graphics, inTheScene(edge), this::onItsCorner));
@@ -319,7 +338,7 @@ public class WayMarks
 		}
 	}
 
-	private void drawTheItem(Graphics2D graphics, LocalPoint tile)
+	private void drawTheTile(Graphics2D graphics, LocalPoint tile)
 	{
 		Polygon outline = tile == null ? null : Perspective.getCanvasTilePoly(client, tile);
 		if (outline == null)
@@ -327,8 +346,7 @@ public class WayMarks
 			return;
 		}
 		graphics.draw(outline);
-		BufferedImage picture = itemManager.getImage(item);
-		Point at = Perspective.getCanvasImageLocation(client, tile, picture, 0);
+		Point at = picture == null ? null : Perspective.getCanvasImageLocation(client, tile, picture, 0);
 		if (at != null)
 		{
 			graphics.drawImage(picture, at.getX(), at.getY(), null);

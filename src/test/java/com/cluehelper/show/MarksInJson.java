@@ -39,10 +39,10 @@ public class MarksInJson
 		{
 			marks.addProperty("way", walkInWords(way));
 		}
-		WorldPoint itemTile = heldByWayMarks("itemTile");
-		if (itemTile != null)
+		WorldPoint actTile = heldByWayMarks("actTile");
+		if (actTile != null)
 		{
-			marks.addProperty("tile", inWords(itemTile) + " with item " + heldByWayMarks("item"));
+			marks.addProperty("tile", inWords(actTile) + (heldByWayMarks("picture") == null ? "" : " with a picture"));
 		}
 		List<?> edges = heldByWayMarks("edges");
 		if (!edges.isEmpty())

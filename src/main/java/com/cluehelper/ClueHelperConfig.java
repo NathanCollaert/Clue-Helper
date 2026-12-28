@@ -117,7 +117,7 @@ public interface ClueHelperConfig extends Config
 	@ConfigItem(
 		keyName = "showThePath",
 		name = "Path",
-		description = "Draws the way to walk as a line on the ground and on the minimap, and dashes round an area to stand in.",
+		description = "Draws the way to walk as a line on the ground and on the minimap, and dashes round a wide area a person walks about in.",
 		section = GUIDANCE
 	)
 	default boolean path()

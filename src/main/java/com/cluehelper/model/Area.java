@@ -35,6 +35,12 @@ public class Area
 			.collect(Collectors.toList());
 	}
 
+	/** How many tiles it has. One that is in two of the rectangles counts twice. */
+	public int size()
+	{
+		return rectangles.stream().mapToInt(rectangle -> (int) rectangle.tiles().count()).sum();
+	}
+
 	private boolean hasNeighbourOutside(WorldPoint tile)
 	{
 		return Stream.of(tile.dx(-1), tile.dx(1), tile.dy(-1), tile.dy(1)).anyMatch(neighbour -> !contains(neighbour));
