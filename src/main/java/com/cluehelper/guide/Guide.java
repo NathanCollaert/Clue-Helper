@@ -336,7 +336,7 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
 			{
-				actsOf(move, player).forEach(act -> entries.addAll(entriesOf(act, route, player)));
+				move.acts(keyOf(move, player)).forEach(act -> entries.addAll(entriesOf(act, route, player)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
 			{
@@ -360,16 +360,9 @@ public class Guide
 			.collect(Collectors.toList()));
 	}
 
-	private static List<SubStep> actsOf(Transport move, PlayerState player)
+	private static String keyOf(Transport move, PlayerState player)
 	{
-		return move.getProgram() != null ? move.getProgram() : List.of(new SubStep(lineOf(move, player), move.getTarget(), null, null));
-	}
-
-	private static String lineOf(Transport move, PlayerState player)
-	{
-		String key = move.getName().equals(PortalNexus.NAME) ? PortalNexus.keyOf(move, player) : move.getKey();
-		return move.getName() + (move.getDestination() == null ? "" : ": [" + move.getDestination() + "]")
-			+ (key == null ? "" : " - {" + key + "}");
+		return move.getName().equals(PortalNexus.NAME) ? PortalNexus.keyOf(move, player) : move.getKey();
 	}
 
 	private Entry walkOutFor(Transport teleport)

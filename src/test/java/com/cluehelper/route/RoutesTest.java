@@ -17,6 +17,7 @@ import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.SpellbookChange;
 import com.cluehelper.model.Step;
+import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
@@ -63,6 +64,7 @@ public class RoutesTest
 	private static final Map<Integer, Condition.Has> A_BANKED_ITEM_FOR_IT = Map.of(A_BANKED_ITEM,
 		new Condition.Has(List.of(A_BANKED_ITEM), null, 1, true, false));
 	private static final Map<Integer, Integer> NOTHING = Map.of();
+	private static final SubStep A_CHANGE = new SubStep("A change", null, null, null);
 	private static final List<Transport> CROSSINGS = List.of(
 		crossing("First toll gate", 101, 102, 1, TEN_COINS),
 		crossing("Round the first gate", 101, 102, 20, null),
@@ -375,7 +377,7 @@ public class RoutesTest
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, null, FloodWithRowsTest.tile(107), null, Condition.builder().has(aLawRune).build(),
 			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null, null);
-		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 0, 3, null, null, 0, false)
+		Transport capeThenSpell = new SpellbookChange("Cape", A_CHANGE, Transport.Spellbook.ANCIENT, null, Condition.builder().has(aCape).build(), 0, 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> capeAndRune = Map.of(ItemID.SKILLCAPE_MAGIC, 1, ItemID.LAWRUNE, 1);
 		Bank bank = bankAt("Bank", 101);
@@ -405,7 +407,7 @@ public class RoutesTest
 		Condition.Has aLawRune = new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false);
 		Transport spell = new Transport("Spell", null, null, null, FloodWithRowsTest.tile(108), null, Condition.builder().has(aLawRune).build(),
 			Transport.Spellbook.ANCIENT, 0, 0, 1, List.of(aLawRune), null, 0, null, null);
-		Transport altarThenSpell = new SpellbookChange("Altar", Transport.Spellbook.ANCIENT, FloodWithRowsTest.tile(101),
+		Transport altarThenSpell = new SpellbookChange("Altar", A_CHANGE, Transport.Spellbook.ANCIENT, FloodWithRowsTest.tile(101),
 			Condition.builder().level(new Condition.Level(Skill.MAGIC, 1, false)).build(), 0, 3, null, null, 0, false)
 			.before(spell);
 		Map<Integer, Integer> aRune = Map.of(ItemID.LAWRUNE, 1);

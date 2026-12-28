@@ -7,6 +7,7 @@ import com.cluehelper.MadeUpAccount;
 import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.SpellbookChange;
+import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Transport;
 import com.cluehelper.player.PlayerState;
 import com.cluehelper.player.Remembered;
@@ -25,6 +26,7 @@ import org.junit.Test;
 public class SuppliesTest
 {
 	private static final int FEE_OF_JEWELLERY = 3;
+	private static final SubStep A_CHANGE = new SubStep("A change", null, null, null);
 	private static final Transport.Charge OF_A_GLORY = new Transport.Charge(
 		Map.of(ItemID.AMULET_OF_GLORY_1, 1, ItemID.AMULET_OF_GLORY_4, 4), null, null);
 	private static final Transport GLORY_TO_EDGEVILLE = teleport("Amulet of glory: Edgeville", null, OF_A_GLORY);
@@ -121,10 +123,10 @@ public class SuppliesTest
 		Condition aLawRuneCarried = Condition.builder().has(aLawRune).build();
 		Transport spell = new Transport("Spell", null, null, null, FloodWithRowsTest.tile(100), null, aLawRuneCarried, Transport.Spellbook.STANDARD,
 			0, 0, 1, List.of(aLawRune), null, FEE_OF_JEWELLERY, null, null);
-		Transport swapThenSpell = new SpellbookChange("Swap", Transport.Spellbook.STANDARD, null, aLawRuneCarried, 0, 4, List.of(aLawRune), null, 0, true)
+		Transport swapThenSpell = new SpellbookChange("Swap", A_CHANGE, Transport.Spellbook.STANDARD, null, aLawRuneCarried, 0, 4, List.of(aLawRune), null, 0, true)
 			.before(spell);
 		Condition.Var fewerThanFiveChanges = new Condition.Var(false, VarbitID.SB_SWAP_CHECK, Condition.Var.Test.BELOW, 5);
-		Transport capeThenSpell = new SpellbookChange("Cape", Transport.Spellbook.STANDARD, null, Condition.builder().var(fewerThanFiveChanges).build(),
+		Transport capeThenSpell = new SpellbookChange("Cape", A_CHANGE, Transport.Spellbook.STANDARD, null, Condition.builder().var(fewerThanFiveChanges).build(),
 			0, 3, null, new Transport.Charge(null, null, fewerThanFiveChanges), 0, false).before(spell);
 		Supplies withFourChangesUsed = new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
 			.carried(Map.of(ItemID.LAWRUNE, 2))

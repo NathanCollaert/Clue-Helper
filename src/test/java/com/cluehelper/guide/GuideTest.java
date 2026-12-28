@@ -11,6 +11,7 @@ import com.cluehelper.judge.Evaluator;
 import com.cluehelper.model.Area;
 import com.cluehelper.model.Bank;
 import com.cluehelper.model.Condition;
+import com.cluehelper.model.SpellbookChange;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
 import com.cluehelper.model.Target;
@@ -24,6 +25,7 @@ import com.cluehelper.travel.Course;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.IntStream;
 import net.runelite.api.EquipmentInventorySlot;
@@ -331,6 +333,31 @@ public class GuideTest
 
 		assertEquals(toTheBank.getTiles(), shown.getWalk());
 		assertEquals(TELEPORT.getMove(), shown.getMove());
+	}
+
+	@Test
+	public void aSpellbookChangeIsALineOfItsOwnBeforeItsSpellUntilThePlayerIsOnTheSpellbook()
+	{
+		PlayerState onStandard = closed(BY_THE_BANK, BOTH);
+		PlayerState onAncient = onStandard.toBuilder().varbits(id -> id == VarbitID.SPELLBOOK ? Transport.Spellbook.ANCIENT.ordinal() : 0).build();
+		PlayerState onLunar = onStandard.toBuilder().varbits(id -> id == VarbitID.SPELLBOOK ? Transport.Spellbook.LUNAR.ordinal() : 0).build();
+		Routes.Answer toSenntisten = afterAChange("Max cape: Ancient spellbook", "Senntisten Teleport", null);
+		Routes.Answer toEntrana = afterAChange("Tyss (Spellbook): Standard spellbook", "Teleport to Boat", "Entrana");
+
+		assertShown("on another spellbook", "Max cape: [Ancient spellbook] | then: Senntisten Teleport", DIG, onStandard, toSenntisten);
+		assertShown("changed, the route lags", "Senntisten Teleport | then: Walk to the dig spot", DIG, onAncient, toSenntisten);
+		assertShown("before a spell with acts of its own", "Tyss (Spellbook): [Standard spellbook] | then: Teleport to Boat: [Entrana]", DIG, onLunar, toEntrana);
+	}
+
+	/** @param destination null for a spell with one place */
+	private static Routes.Answer afterAChange(String change, String spell, String destination)
+	{
+		BakedFile bakedFile = new BakedFile(RuneLiteAPI.GSON);
+		Transport cast = bakedFile.load("transports", Transport.class).stream()
+			.filter(row -> row.getName().equals(spell) && Objects.equals(row.getDestination(), destination)).findFirst().orElseThrow();
+		Transport move = bakedFile.load("spellbook-changes", SpellbookChange.class).stream()
+			.filter(row -> row.getName().equals(change)).findFirst().orElseThrow().before(cast);
+		return route(null, new Course.Stretch(List.of(BY_THE_BANK, LANDING), 1, move, List.of()), WALK);
 	}
 
 	private void assertWalkAndMove(String tick, List<WorldPoint> walk, Course.Stretch move, WorldPoint tile, Routes.Answer answer)

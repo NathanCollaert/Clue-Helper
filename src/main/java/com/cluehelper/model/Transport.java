@@ -44,6 +44,17 @@ public class Transport
 	/** What is clicked for it. Null where that is not known, or is no one thing. */
 	Target target;
 
+	/**
+	 * What the guide shows for it, one after another: its program, or the one line of its name and its place.
+	 *
+	 * @param keyOfThePlace what is pressed for the place, null for none
+	 */
+	public List<SubStep> acts(String keyOfThePlace)
+	{
+		String line = name + (destination == null ? "" : ": [" + destination + "]") + (keyOfThePlace == null ? "" : " - {" + keyOfThePlace + "}");
+		return program != null ? program : List.of(new SubStep(line, target, null, null));
+	}
+
 	/** The items an act of it waits to be gone, as the place it leads to lets nobody bring them. */
 	public Stream<Integer> notLetIn()
 	{

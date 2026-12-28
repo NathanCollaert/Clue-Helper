@@ -87,6 +87,8 @@ public class BoxCase
 		Condition pastAQuest = Condition.builder().var(new Condition.Var(false, 1, Condition.Var.Test.IS, 1)).build();
 		return List.of(
 			line("11 An item with one place", "Skull sceptre: [Barbarian Village]", WALK_TO_DIG),
+			line("11 A spellbook change", "Max cape: [Ancient spellbook]", "Senntisten Teleport"),
+			line("11 The spell after it", "Senntisten Teleport", WALK_TO_DIG),
 			line("11 A fairy ring", "Fairy ring: [Mudskipper Point] - {A I Q}", WALK_TO_DIG),
 			line("11 A code with no name", "Fairy ring: {D J Q}", WALK_TO_DIG),
 			list("11 Take off", Guide.Line.TAKE_OFF, "Deposit:", picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.TZHAAR_CAPE_FIRE, null)),
@@ -160,9 +162,10 @@ public class BoxCase
 		Guide.Picture[] everything = IntStream.of(carriedAndWorn).mapToObj(item -> picture(item, null)).toArray(Guide.Picture[]::new);
 		everything[everything.length - 1] = picture(ItemID.COINS, "2.1B");
 		return List.of(
-			line("20 The longest line", "Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]", WALK_TO_DIG),
+			line("20 The longest line", "Master scroll book: [Revenant cave teleport (level 40 entrance)]", WALK_TO_DIG),
 			line("20 The longest with a key", "Fairy ring: [Myreque hideout under The Hollows] - {D L S}",
-				"Ancient Pyramid altar (Pray-at): Standard spellbook, then Teleport to Boat: [Void Knights' Outpost]"),
+				"Master scroll book: [Revenant cave teleport (level 40 entrance)]"),
+			line("20 The longest spellbook change", "Ancient Pyramid altar (Pray-at): [Standard spellbook]", "Teleport to Boat: [Void Knights' Outpost]"),
 			line("20 The longest name and answer", "Talk to [Donovan the Family Handyman] again", "Type the answer: {13112221}"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
