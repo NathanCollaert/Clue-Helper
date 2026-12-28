@@ -160,7 +160,7 @@ public class TargetFinder
 	private static Found found(NPC npc, TileObject object, TileItem item, Target target, String[] options)
 	{
 		List<String> words = target.wordsOnTheThing();
-		return new Found(npc, object, item, words, target.getItems() == null && Clickable.isFirst(words, options));
+		return new Found(npc, object, item, target, words, target.getItems() == null && Clickable.isFirst(words, options));
 	}
 
 	/** An NPC, an object, or an item on the ground with the pile it lies in as the object. What it is not is null. */
@@ -170,6 +170,7 @@ public class TargetFinder
 		NPC npc;
 		TileObject object;
 		TileItem item;
+		Target target;
 		List<String> words;
 		boolean leftClick;
 

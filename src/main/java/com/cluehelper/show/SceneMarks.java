@@ -71,7 +71,9 @@ public class SceneMarks extends Overlay
 		{
 			return;
 		}
-		if (menuMarks.isLeftClick(found))
+		boolean isLedTo = wayMarks.isLedTo(found);
+		boolean isLeftClick = menuMarks.isLeftClick(found);
+		if (isLedTo || isLeftClick)
 		{
 			covered.clear();
 			if (found.getNpc() == null)
@@ -82,6 +84,13 @@ public class SceneMarks extends Overlay
 			{
 				cover(found.getNpc());
 			}
+		}
+		if (isLedTo)
+		{
+			wayMarks.drawUpTo(graphics, found.getObject(), this::isCovered);
+		}
+		if (isLeftClick)
+		{
 			fillWhatIsCovered(graphics);
 		}
 		if (found.getNpc() != null)
@@ -191,6 +200,12 @@ public class SceneMarks extends Overlay
 				covered.set(row * width + left, row * width + right + 1);
 			}
 		}
+	}
+
+	private boolean isCovered(Point point)
+	{
+		int width = client.getCanvasWidth();
+		return point.getX() >= 0 && point.getX() < width && point.getY() >= 0 && covered.get(point.getY() * width + point.getX());
 	}
 
 	private void fillWhatIsCovered(Graphics2D graphics)

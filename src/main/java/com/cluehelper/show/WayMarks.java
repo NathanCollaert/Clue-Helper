@@ -3,16 +3,19 @@ package com.cluehelper.show;
 import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.guide.Guide;
 import com.cluehelper.model.*;
+import com.cluehelper.show.TargetFinder.Found;
 import com.cluehelper.step.SceneFinder;
 import com.cluehelper.travel.*;
 import com.google.common.collect.Lists;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
+import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.image.BufferedImage;
 import java.util.*;
-import java.util.function.Function;
+import java.util.function.*;
 import java.util.stream.*;
 import javax.inject.*;
 import net.runelite.api.*;
@@ -34,6 +37,9 @@ public class WayMarks
 	/** How far from the way a person still has it lead to them. */
 	private static final int TILES_FROM_THE_WAY = 15;
 	private static final int TILES_A_PERSON_IS_BEHIND = 3;
+	/** From the way's end to the middle of the object it leads to. */
+	private static final int TILES_TO_AN_OBJECT = 5;
+	private static final int STEPS_UP_TO_AN_OBJECT = 200;
 	private static final OpenRows ON_FOOT = OpenRows.of(List.of(), List.of(), row -> false, row -> 0);
 	private static final Stroke DASHES = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{6, 6}, 0);
 
@@ -64,7 +70,12 @@ public class WayMarks
 	@Inject
 	Walks walks;
 
+	@Inject
+	TargetFinder targetFinder;
+
 	List<WorldPoint> way = List.of();
+	/** What is to be clicked now. Null for nothing. */
+	Target target;
 	/** Who the way leads to while they are in the scene. Null for nobody. */
 	NPC person;
 
@@ -98,7 +109,7 @@ public class WayMarks
 	/** @param shown null for nothing */
 	private void hold(Guide.Shown shown)
 	{
-		Target target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
+		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		Area area = target == null ? null : target.getArea();
 		way = shown != null && config.path() ? wayTo(target, shown.getWalk()) : List.of();
 		List<Integer> items = area == null ? null : itemsUsedIn(area, shown);
@@ -209,7 +220,49 @@ public class WayMarks
 	{
 		graphics.setColor(SceneMarks.OUTLINE);
 		graphics.setStroke(InterfaceMarks.LINE);
-		drawLine(graphics, wayNow(), tile -> Perspective.localToMinimap(client, tile));
+		Function<LocalPoint, Point> onTheMinimap = tile -> Perspective.localToMinimap(client, tile);
+		drawLine(graphics, wayNow(), onTheMinimap);
+		targetFinder.getFound().stream()
+			.filter(this::isLedTo)
+			.forEach(found -> drawLine(graphics, List.of(endOfTheWay(), found.getObject().getLocalLocation()), onTheMinimap));
+	}
+
+	/** Not to a door on the way, which is found as well. */
+	boolean isLedTo(Found found)
+	{
+		LocalPoint end = endOfTheWay();
+		return end != null && found.getNpc() == null && found.getTarget() == target
+			&& end.distanceTo(found.getObject().getLocalLocation()) <= TILES_TO_AN_OBJECT * Perspective.LOCAL_TILE_SIZE;
+	}
+
+	/** Null for no way, and where it ends out of the scene. */
+	private LocalPoint endOfTheWay()
+	{
+		return way.isEmpty() ? null : inTheScene(way.get(way.size() - 1));
+	}
+
+	/** The last piece of the way, over ground nobody walks on: towards the middle of the object as drawn, until it meets what the object covers. */
+	void drawUpTo(Graphics2D graphics, TileObject object, Predicate<Point> isCovered)
+	{
+		Point end = onTheGround(endOfTheWay());
+		Shape shape = object.getClickbox();
+		if (end != null && shape != null)
+		{
+			graphics.setColor(SceneMarks.OUTLINE);
+			graphics.setStroke(InterfaceMarks.LINE);
+			pointsBetween(end, shape.getBounds())
+				.filter(isCovered)
+				.findFirst()
+				.ifPresent(edge -> graphics.drawLine(end.getX(), end.getY(), edge.getX(), edge.getY()));
+		}
+	}
+
+	private static Stream<Point> pointsBetween(Point from, Rectangle box)
+	{
+		double toTheRight = (box.getCenterX() - from.getX()) / STEPS_UP_TO_AN_OBJECT;
+		double down = (box.getCenterY() - from.getY()) / STEPS_UP_TO_AN_OBJECT;
+		return IntStream.rangeClosed(0, STEPS_UP_TO_AN_OBJECT)
+			.mapToObj(step -> new Point((int) (from.getX() + toTheRight * step), (int) (from.getY() + down * step)));
 	}
 
 	/** Up to the person as they are drawn: they glide to the tile the way was worked out to, and it ends before a tile they are not at yet. */
