@@ -56,7 +56,17 @@ public class PartFinder
 	{
 		List<String> words = wordsOn(widget, entry);
 		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getSubStep().getTarget()),
-			words, Clickable.isFirst(words, widget.getActions()));
+			words, Clickable.isFirst(words, widget.getActions()) && !isPickedBesideALine(widget, words));
+	}
+
+	/** Of a carried item: whether one of its options has the place in the menu that opens beside it. */
+	private boolean isPickedBesideALine(Widget widget, List<String> words)
+	{
+		String[][] linesBeside = widget.getId() == InterfaceID.Inventory.ITEMS ? client.getItemDefinition(widget.getItemId()).getSubops() : null;
+		return linesBeside != null && Stream.of(linesBeside)
+			.filter(Objects::nonNull)
+			.flatMap(Stream::of)
+			.anyMatch(line -> Target.isAnyOf(line, words));
 	}
 
 	/** None for a tab, a button and a line in a list: any click on them does it. */

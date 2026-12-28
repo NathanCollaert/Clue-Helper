@@ -65,7 +65,7 @@ public class MenuMarks
 			.forEach(thing -> seenOnTop.put(keyOf(thing), fromTheTop.stream()
 				.filter(entry -> thing.isOn(entry) || entry.getType() == MenuAction.WALK)
 				.findFirst()
-				.filter(top -> Target.isAnyOf(top.getOption(), thing.getWords()))
+				.filter(top -> Target.isAnyOf(top.getOption(), thing.getWords()) && linesToPickBeside(top, thing).findAny().isEmpty())
 				.isPresent()));
 	}
 
@@ -90,13 +90,15 @@ public class MenuMarks
 			.ifPresent(line ->
 			{
 				color(line);
-				if (line.getSubMenu() != null)
-				{
-					Stream.of(line.getSubMenu().getMenuEntries())
-						.filter(beside -> Target.isAnyOf(beside.getOption(), thing.getWords()))
-						.forEach(MenuMarks::color);
-				}
+				linesToPickBeside(line, thing).forEach(MenuMarks::color);
 			});
+	}
+
+	/** Of the menu that opens beside a line. A click on the line itself opens a list, which takes longer. */
+	private static Stream<MenuEntry> linesToPickBeside(MenuEntry line, Clickable thing)
+	{
+		return line.getSubMenu() == null ? Stream.empty() : Stream.of(line.getSubMenu().getMenuEntries())
+			.filter(beside -> Target.isAnyOf(beside.getOption(), thing.getWords()));
 	}
 
 	private static void color(MenuEntry line)
