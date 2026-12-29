@@ -105,7 +105,7 @@ public class FactWatcher
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		String clicked = Text.removeTags(event.getMenuTarget());
+		String clicked = Text.removeTags(targetOf(event.getMenuEntry()));
 		String optionAndTarget = (event.getMenuOption() + " " + clicked).toLowerCase(Locale.ROOT);
 		// Inside a house its exit portal is "Enter" too.
 		boolean leavingAHouse = client.getTopLevelWorldView().isInstance() && optionAndTarget.contains(ENTER_PORTAL);
@@ -128,6 +128,20 @@ public class FactWatcher
 			factsOfTheClickedItem = ofTheItem;
 			ticksSinceTheClick = 0;
 		}
+	}
+
+	/** A line of the menu that opens beside another has no target of its own: it is that other line's. */
+	private String targetOf(MenuEntry clicked)
+	{
+		if (!clicked.getTarget().isEmpty())
+		{
+			return clicked.getTarget();
+		}
+		return Stream.of(client.getMenu().getMenuEntries())
+			.filter(line -> line.getSubMenu() != null && List.of(line.getSubMenu().getMenuEntries()).contains(clicked))
+			.map(MenuEntry::getTarget)
+			.findFirst()
+			.orElse("");
 	}
 
 	/**
