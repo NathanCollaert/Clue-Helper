@@ -70,6 +70,9 @@ public class TargetFinder
 
 	boolean mayAnotherBeOpen;
 
+	/** The next click is a pick by name. Another plugin may draw what has it after the tick: it is looked for each frame. */
+	boolean isAPickAwaited;
+
 	public void start()
 	{
 		eventBus.register(this);
@@ -129,6 +132,7 @@ public class TargetFinder
 	private void findParts(Guide.Entry now)
 	{
 		mayAnotherBeOpen = false;
+		isAPickAwaited = now != null && now.getSubStep().getTarget() != null && now.getSubStep().getTarget().getChoice() != null;
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
 		parts.stream()
@@ -153,7 +157,7 @@ public class TargetFinder
 	@Subscribe
 	public void onBeforeRender(BeforeRender frame)
 	{
-		if (mayAnotherBeOpen)
+		if (mayAnotherBeOpen || isAPickAwaited)
 		{
 			Guide.Shown shown = guide.getShown();
 			findParts(shown == null || !config.highlight() ? null : leftToClick(shown));
@@ -171,6 +175,7 @@ public class TargetFinder
 	{
 		found = List.of();
 		parts = List.of();
+		isAPickAwaited = false;
 	}
 
 	/** What was found belongs to the scene that goes. */

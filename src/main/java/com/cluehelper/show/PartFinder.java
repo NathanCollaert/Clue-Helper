@@ -5,6 +5,7 @@ import com.cluehelper.model.Target;
 import com.cluehelper.show.MenuMarks.Clickable;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
@@ -14,6 +15,7 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.client.util.Text;
 
 /** Finds in the open interfaces what the guide has the player click next: for a thing in another tab, the tab. */
 @Singleton
@@ -23,10 +25,21 @@ public class PartFinder
 	private static final List<Integer> LISTS = List.of(InterfaceID.Chatmenu.OPTIONS, InterfaceID.Menu.LJ_LAYER1,
 		InterfaceID.MenuNew.TEXT, InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.PohJewelleryBox.UNIVERSE,
 		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.FairyringsLog.CONTENTS);
-	/** The same, where the pick is a button and its name at most a label beside it. */
+	/**
+	 * The same, where the pick is a button and its name at most a label beside it. Teleport Maps and Nexus Map put such
+	 * buttons into the windows of the game's lists, and over the viewport for the carpets, whose dialogue stays open
+	 * under it: so these are looked at before the lines.
+	 */
 	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE,
 		InterfaceID.Bookofscrolls.CONTENTS, InterfaceID.Skillmulti.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
-		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE);
+		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE, InterfaceID.Menu.LJ_LAYER2,
+		InterfaceID.MenuNew.INFINITE, InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.Toplevel.MAINMODAL,
+		InterfaceID.ToplevelOsrsStretch.MAINMODAL, InterfaceID.ToplevelPreEoc.MAINMODAL);
+	/**
+	 * What those two put around a place's name: "[G] Annakarl (Demonic Ruins)" and "Respawn Point" on the nexus' map,
+	 * "North Pollnivneach" for the carpet from Shantay Pass.
+	 */
+	private static final Pattern AROUND_THE_PLACE = Pattern.compile("^(\\[.+?]|North) | Point$| \\(.*\\)$");
 	/** The balloon map's buttons all say "Travel". */
 	private static final Map<String, Integer> BALLOON_STOPS = Map.of(
 		"Castle Wars", InterfaceID.ZepBalloonMap.BTN_CAST,
@@ -118,6 +131,7 @@ public class PartFinder
 			.anyMatch(words -> Target.isTheSame(widget.getText(), words));
 	}
 
+	/** The bank shows its own items or the worn ones, and one button goes from the one to the other. */
 	private Stream<Widget> itemsAt(Guide.Where where, List<Integer> items)
 	{
 		boolean isAmongTheWorn = where == Guide.Where.WORN;
@@ -261,9 +275,14 @@ public class PartFinder
 	private Optional<Widget> buttonIn(int component, String words)
 	{
 		return partsOf(component)
-			.filter(part -> Stream.concat(Stream.of(part.getName()), Stream.ofNullable(part.getActions()).flatMap(Stream::of))
+			.filter(part -> Stream.concat(Stream.of(part.getName(), placeNamed(part)), Stream.ofNullable(part.getActions()).flatMap(Stream::of))
 				.anyMatch(text -> Target.isTheSame(text, words)))
 			.findFirst();
+	}
+
+	private static String placeNamed(Widget button)
+	{
+		return AROUND_THE_PLACE.matcher(Text.removeTags(button.getName())).replaceAll("");
 	}
 
 	private Stream<Widget> partsOf(int component)
