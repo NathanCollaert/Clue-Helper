@@ -45,6 +45,12 @@ public class SceneFinder
 		return Arrays.asList(shownNow(object).getActions()).contains(option);
 	}
 
+	/** As a closed trapdoor, which has the option looked for only once it is open. */
+	public boolean isToBeOpenedFirst(TileObject object, List<String> words)
+	{
+		return offers(object, OPEN) && words.stream().noneMatch(word -> offers(object, word));
+	}
+
 	/** The map has every door open; the scene has the step through a shut one blocked. */
 	public Stream<TileObject> shutDoorsOn(List<WorldPoint> way)
 	{

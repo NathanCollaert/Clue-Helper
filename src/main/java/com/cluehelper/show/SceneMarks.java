@@ -11,11 +11,12 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
-/** Outlines what is to be clicked in the game's world, over the way there, and fills its shape where a left click does it. */
+/** Outlines what is to be clicked in the game's world, over the way there: in blue and filled for a left click, in pink for a right click. */
 @Singleton
 public class SceneMarks extends Overlay
 {
 	static final Color OUTLINE = new Color(64, 208, 255);
+	static final Color RIGHT_CLICK = new Color(255, 92, 205);
 	static final Color FILL = new Color(64, 208, 255, 64);
 	private static final int OUTLINE_WIDTH = 2;
 	private static final int OUTLINE_FEATHER = 2;
@@ -93,17 +94,18 @@ public class SceneMarks extends Overlay
 		{
 			fillWhatIsCovered(graphics);
 		}
+		Color color = isLeftClick || found.isReadiedFirst() ? OUTLINE : RIGHT_CLICK;
 		if (found.getNpc() != null)
 		{
-			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
 		}
 		else if (found.getItem() != null)
 		{
-			outlineRenderer.drawOutline((ItemLayer) found.getObject(), found.getItem(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline((ItemLayer) found.getObject(), found.getItem(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
 		}
 		else
 		{
-			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, OUTLINE, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
 		}
 	}
 

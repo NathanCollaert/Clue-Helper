@@ -193,13 +193,16 @@ public class TargetFinder
 	{
 		return sceneFinder.npcOf(target).map(npc -> found(npc, null, null, target, leftClicks.isOnTop(npc, target.wordsOnTheThing())))
 			.or(() -> sceneFinder.objectOf(target).map(object -> found(null, object, null, target, leftClicks.isOnTop(object, target.wordsOnTheThing()))))
-			.or(() -> sceneFinder.itemOf(target).map(lying -> found(null, lying.getPile(), lying.getItem(), target, false)));
+			.or(() -> sceneFinder.itemOf(target).map(lying -> found(null, lying.getPile(), lying.getItem(), target, true)));
 	}
 
 	/** A thing an item is used on is never a left click: the item is clicked first. */
-	private static Found found(NPC npc, TileObject object, TileItem item, Target target, boolean isOnTop)
+	private Found found(NPC npc, TileObject object, TileItem item, Target target, boolean isOnTop)
 	{
-		return new Found(npc, object, item, target, target.wordsOnTheThing(), target.getItems() == null && isOnTop);
+		List<String> words = target.wordsOnTheThing();
+		boolean isUsedWithAnItem = target.getItems() != null;
+		boolean isShut = npc == null && item == null && sceneFinder.isToBeOpenedFirst(object, words);
+		return new Found(npc, object, item, target, words, !isUsedWithAnItem && isOnTop, isUsedWithAnItem || isShut);
 	}
 
 	/** An NPC, an object, or an item on the ground with the pile it lies in as the object. What it is not is null. */
@@ -212,6 +215,8 @@ public class TargetFinder
 		Target target;
 		List<String> words;
 		boolean leftClick;
+		/** Clicked first is the item to use on it, or its "Open". */
+		boolean readiedFirst;
 
 		@Override
 		public int getId()

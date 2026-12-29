@@ -164,7 +164,7 @@ public class MarkTool
 			case THE_LARGEST:
 				return thingsNearby.objectsByDistance()
 					.max(Comparator.comparingInt(object -> areaOf(object.getConvexHull().getBounds())))
-					.map(object -> List.of(new Found(null, object, null, null, List.of(), scene.getMark().isFilled())))
+					.map(object -> List.of(new Found(null, object, null, null, List.of(), scene.getMark().isFilled(), false)))
 					.orElse(List.of());
 			case A_CROWD:
 				return nearest(scene.getMark()).limit(THINGS_IN_A_CROWD).collect(Collectors.toList());
@@ -201,10 +201,10 @@ public class MarkTool
 	{
 		if (mark == MarkCase.GROUND_ITEM)
 		{
-			return thingsNearby.itemsOnTheGroundByDistance().map(lying -> new Found(null, lying.getPile(), lying.getItem(), null, List.of(), false));
+			return thingsNearby.itemsOnTheGroundByDistance().map(lying -> new Found(null, lying.getPile(), lying.getItem(), null, List.of(), true, false));
 		}
-		return mark.isOfAnObject() ? thingsNearby.objectsByDistance().map(object -> new Found(null, object, null, null, List.of(), mark.isFilled()))
-			: thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, null, null, List.of(), mark.isFilled()));
+		return mark.isOfAnObject() ? thingsNearby.objectsByDistance().map(object -> new Found(null, object, null, null, List.of(), mark.isFilled(), false))
+			: thingsNearby.npcsByDistance().map(npc -> new Found(npc, null, null, null, List.of(), mark.isFilled(), false));
 	}
 
 	private void hold(String field, List<?> things)
