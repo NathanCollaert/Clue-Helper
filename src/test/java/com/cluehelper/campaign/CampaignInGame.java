@@ -56,6 +56,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private static final float BETWEEN_THE_GUIDE_AND_THE_BOX = -4.5f;
 	private static final int TICKS_WITHOUT_AN_ANSWER = 5;
 	private static final int TO_COME_SHOWN = 3;
+	private static final Filter EVERY_STEP = new Filter(null, null);
 	private static final String NO_MOCK = "";
 	/** Not in git: a picture can show names and chat. */
 	private static final Path SCREENSHOTS = CampaignFile.PATH.resolveSibling(Path.of("..", "screenshots"));
@@ -107,6 +108,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private CampaignPanel panel;
 	private Map<String, Step> stepByKey;
 	private String commit;
+	private String fingerprint;
 	private long seed;
 	/** Without a tier until one is saved for it. */
 	private final Map<Tier, Kit> kits = new EnumMap<>(Tier.class);
@@ -117,7 +119,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private Asks asks;
 
 	private State state = State.PAUSED;
-	private Filter filter = new Filter(null, null);
+	private Filter filter = EVERY_STEP;
 	private String typed = "";
 	/** To be set before the next of the order. Null for none. */
 	private String picked;
@@ -160,7 +162,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 		targetFinder = mainPlugin.getInstance(TargetFinder.class);
 		boxFaults = mainPlugin.getInstance(BoxFaults.class);
 		panel = new CampaignPanel(this);
-		panel.show(Shown.builder().state(State.PAUSED).now("Not read yet").why("Where this stays, the log says what is wrong with campaign.json.").build());
+		panel.show(Shown.builder().state(State.PAUSED).now("Reading the campaign")
+			.why("Every recording is held against the plugin as it is now. Where this stays, the log says what is wrong.").build());
 		log.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
 		log.start();
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).addAppender(log));
@@ -173,7 +176,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 		keyManager.registerKeyListener(finishKey);
 		keyManager.registerKeyListener(pretendKey);
 		keyManager.registerKeyListener(failedKey);
-		executor.execute(this::load);
+		// The client has one thread for all that is on the executor, and to replay the recordings takes seconds.
+		new Thread(this::load, "Clue Helper campaign").start();
 		return panel;
 	}
 
@@ -210,10 +214,13 @@ public class CampaignInGame implements CampaignPanel.Controls
 		Campaign read = Campaign.read(bakedFile, steps, saved);
 		Asks asksRead = new Asks(bakedFile.load("campaign-asks", Ask.class), saved.getAnswers());
 		String commitNow = commitOfThePlugin();
+		String fingerprintNow = ThePluginAsBuilt.fingerprint();
+		read.putBackWhatChanged(new Replay()::whatChangedSince, fingerprintNow);
 		clientThread.invokeLater(() ->
 		{
 			stepByKey = steps;
 			commit = commitNow;
+			fingerprint = fingerprintNow;
 			seed = saved.getSeed();
 			kits.putAll(saved.getKits());
 			campaign = read;
@@ -547,6 +554,11 @@ public class CampaignInGame implements CampaignPanel.Controls
 			flagAnEndBeforeTheLastAct();
 			mockClue.set(NO_MOCK, stepByKey.keySet());
 		}
+		if (play.before.getVerdict() != Verdict.PASSED && !play.files.isEmpty())
+		{
+			recorder.replace(play.earlierFiles);
+			play.earlierFiles = List.of();
+		}
 		ended = play;
 		play = null;
 		moves.endTheStep();
@@ -598,10 +610,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 		campaign.put(before.toBuilder()
 			.verdict(played.verdict)
 			.forReal(before.isForReal() || played.isForReal)
-			.files(Stream.concat(before.getFiles().stream(), played.files.stream()).collect(Collectors.toList()))
+			.files(Stream.concat(played.earlierFiles.stream(), played.files.stream()).collect(Collectors.toList()))
 			.note(played.note)
 			.flags(played.flags.inWords())
 			.commit(commit)
+			.fingerprint(fingerprint)
+			.changed(null)
 			.build());
 		save();
 	}
@@ -937,6 +951,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.why(telling.getWhy())
 			.step(onTheCard == null ? null : rowOf(onTheCard))
 			.stepEnded(ended != null)
+			.whyAgain(onTheCard == null || onTheCard == ended ? null : whyAgain(onTheCard.before))
 			.toPretend(whatCanBePretended().map(Pretended.Change::getWords).orElse(null))
 			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
 			.measured(onTheCard == null ? List.of() : moves.getPieces())
@@ -948,6 +963,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))
 			.cannotBePlayed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.CANNOT_BE_PLAYED))
 			.putBack(putBack)
+			.putBackOutsideTheFilter(campaign.count(EVERY_STEP, entry -> entry.getVerdict() == Verdict.PUT_BACK) - putBack)
 			.left(stillToPlay.size() - putBack)
 			.found(typed.isBlank() ? null : campaign.find(typed).stream().map(this::rowOf).collect(Collectors.toList()))
 			.toCome(stillToPlay.stream()
@@ -957,6 +973,17 @@ public class CampaignInGame implements CampaignPanel.Controls
 				.collect(Collectors.toList()))
 			.build();
 		SwingUtilities.invokeLater(() -> panel.show(shown));
+	}
+
+	/** Null for a step that was not put back, or not by the campaign. */
+	private static String whyAgain(Entry before)
+	{
+		if (before.getChanged() != null)
+		{
+			return before.getChanged();
+		}
+		boolean hadFailed = before.getVerdict() == Verdict.PUT_BACK && before.getNote() != null;
+		return hadFailed ? "It failed: " + before.getNote() : null;
 	}
 
 	private Row rowOf(Play shown)
@@ -999,6 +1026,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 		private final Entry before;
 		private final Pretended pretended;
 		private final Set<String> files = new LinkedHashSet<>();
+		/** Of the plays before this one, as far as they are kept beside its own. */
+		private List<String> earlierFiles;
 		private final CampaignFlags flags = new CampaignFlags();
 		private Verdict verdict = Verdict.PASSED;
 		private String note;
@@ -1022,6 +1051,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			this.step = step;
 			this.isForReal = isForReal;
 			this.before = before;
+			earlierFiles = before.getFiles();
 			pretended = new Pretended(step);
 		}
 	}

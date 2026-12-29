@@ -32,6 +32,8 @@ final class Recording
 	static final Path FOLDER = Path.of("..", "Clue-Helper-Recordings", "sessions");
 	/** What is no whole play, beside the recordings and out of the repository. */
 	static final Path BROKEN_OFF = FOLDER.resolveSibling("broken-off");
+	/** What a newer play took the place of, out of the repository too. */
+	static final Path REPLACED = FOLDER.resolveSibling("replaced");
 	static final String FILE_ENDING = ".jsonl";
 	/** Of the file beside a recording that says how long each piece of its way took. */
 	static final String MOVES_ENDING = ".moves.jsonl";
@@ -180,6 +182,10 @@ final class Recording
 		}
 		JsonObject written = GSON.toJsonTree(shown).getAsJsonObject();
 		written.addProperty(WALK, MarksInJson.walkInWords(shown.getWalk()));
+		if (shown.getCrossing() != null)
+		{
+			written.add("crossing", GSON.toJsonTree(shown.getCrossing().getRow().getTarget()));
+		}
 		return written;
 	}
 

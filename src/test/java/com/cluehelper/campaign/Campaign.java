@@ -3,7 +3,7 @@ package com.cluehelper.campaign;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.*;
 import java.util.*;
-import java.util.function.Predicate;
+import java.util.function.*;
 import java.util.stream.*;
 import lombok.*;
 import net.runelite.api.coords.WorldPoint;
@@ -35,6 +35,10 @@ final class Campaign
 		List<String> flags = List.of();
 		/** The plugin's commit it was last played at. */
 		String commit;
+		/** Of the plugin then: two builds of code that is not committed have one commit. */
+		String fingerprint;
+		/** What the box held when it was played and holds now, where its recording is why it was put back. */
+		String changed;
 	}
 
 	/** Null for every tier, or for every type. */
@@ -112,6 +116,32 @@ final class Campaign
 	void put(Entry changed)
 	{
 		entries.replaceAll(entry -> entry.getKey().equals(changed.getKey()) ? changed : entry);
+	}
+
+	/**
+	 * Puts back a step that passed once the plugin holds something else in its recording, until it holds the same again,
+	 * and one that failed once the plugin is another.
+	 *
+	 * @param changeIn    what the plugin now does otherwise than in a recording
+	 * @param fingerprint of the plugin now
+	 */
+	void putBackWhatChanged(Function<String, Optional<String>> changeIn, String fingerprint)
+	{
+		entries.replaceAll(entry -> canBePlayed(entry) ? asItStandsWith(entry, changeIn, fingerprint) : entry);
+	}
+
+	private static Entry asItStandsWith(Entry entry, Function<String, Optional<String>> changeIn, String fingerprint)
+	{
+		if (entry.getVerdict() == Verdict.FAILED && !fingerprint.equals(entry.getFingerprint()))
+		{
+			return entry.toBuilder().verdict(Verdict.PUT_BACK).build();
+		}
+		if (entry.getVerdict() != Verdict.PASSED && entry.getChanged() == null)
+		{
+			return entry;
+		}
+		String changed = entry.getFiles().stream().map(changeIn).flatMap(Optional::stream).findFirst().orElse(null);
+		return entry.toBuilder().verdict(changed == null ? Verdict.PASSED : Verdict.PUT_BACK).changed(changed).build();
 	}
 
 	Step stepOf(String key)

@@ -52,6 +52,34 @@ public class CampaignTest
 	}
 
 	@Test
+	public void aStepThePluginChangedForComesFirstUntilItIsChangedBack()
+	{
+		Campaign campaign = campaignOf(List.of());
+		List<String> keys = campaign.stillToPlay(EVERY_STEP).stream().map(Entry::getKey).collect(Collectors.toList());
+		campaign.put(playedAs(Verdict.PASSED, keys.get(0), "same.jsonl"));
+		campaign.put(playedAs(Verdict.PASSED, keys.get(1), "changed.jsonl"));
+		campaign.put(playedAs(Verdict.FAILED, keys.get(2), "same.jsonl"));
+		Function<String, Optional<String>> changed = recording -> Optional.of("another line").filter(words -> recording.equals("changed.jsonl"));
+
+		campaign.putBackWhatChanged(changed, "the build it was played with");
+		assertEquals("one that failed waits for another build", List.of(keys.get(1)), putBackIn(campaign));
+
+		campaign.putBackWhatChanged(recording -> Optional.empty(), "another build");
+		assertEquals(List.of(keys.get(2)), putBackIn(campaign));
+		assertEquals(Verdict.PASSED, campaign.entryOf(keys.get(1)).getVerdict());
+	}
+
+	private static Entry playedAs(Verdict verdict, String key, String file)
+	{
+		return Entry.builder().key(key).verdict(verdict).files(List.of(file)).fingerprint("the build it was played with").build();
+	}
+
+	private static List<String> putBackIn(Campaign campaign)
+	{
+		return campaign.stillToPlay(EVERY_STEP).stream().takeWhile(entry -> entry.getVerdict() == Verdict.PUT_BACK).map(Entry::getKey).collect(Collectors.toList());
+	}
+
+	@Test
 	public void theKitOfEachTierIsReadBack() throws IOException
 	{
 		Map<Tier, Kit> kits = Map.of(Tier.EASY, KIT, Tier.MASTER, new Kit(Map.of(), Map.of(ItemID.SKILLCAPE_CRAFTING, 1), Transport.Spellbook.LUNAR));

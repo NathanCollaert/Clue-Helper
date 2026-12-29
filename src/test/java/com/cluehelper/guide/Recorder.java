@@ -127,15 +127,21 @@ public class Recorder
 			lastWritten = "broke off " + file.inWords();
 			file = null;
 		}
-		List<String> toMove = List.copyOf(names);
-		executor.execute(() -> toMove.forEach(name ->
-		{
-			moveOut(name);
-			Stream.of(Recording.MOVES_ENDING, Recording.JUDGE_ENDING)
-				.map(ending -> beside(name, ending))
-				.filter(file -> Files.exists(Recording.FOLDER.resolve(file)))
-				.forEach(Recorder::moveOut);
-		}));
+		moveOut(names, Recording.BROKEN_OFF);
+	}
+
+	/** Moves files that a newer play took the place of out of the recordings. */
+	public void replace(Collection<String> names)
+	{
+		moveOut(names, Recording.REPLACED);
+	}
+
+	private void moveOut(Collection<String> names, Path folder)
+	{
+		List<String> toMove = names.stream()
+			.flatMap(name -> Stream.of(name, beside(name, Recording.MOVES_ENDING), beside(name, Recording.JUDGE_ENDING)))
+			.collect(Collectors.toList());
+		executor.execute(() -> toMove.stream().filter(name -> Files.exists(Recording.FOLDER.resolve(name))).forEach(name -> moveOut(name, folder)));
 	}
 
 	/** Writes how long each piece of a recording's way took beside it, a line a piece. */
@@ -172,12 +178,12 @@ public class Recorder
 	}
 
 	/** The name is free again then, so an earlier one of it may be there already. */
-	private static void moveOut(String name)
+	private static void moveOut(String name, Path folder)
 	{
 		try
 		{
-			Files.createDirectories(Recording.BROKEN_OFF);
-			Files.move(Recording.FOLDER.resolve(name), Recording.BROKEN_OFF.resolve(System.currentTimeMillis() + "-" + name));
+			Files.createDirectories(folder);
+			Files.move(Recording.FOLDER.resolve(name), folder.resolve(System.currentTimeMillis() + "-" + name));
 		}
 		catch (IOException e)
 		{

@@ -95,6 +95,8 @@ class CampaignPanel extends PluginPanel
 		/** The step in hand or, until the next one begins, the one that ended. Null for none. */
 		Row step;
 		boolean stepEnded;
+		/** What to look at in a step in hand that was put back. Null for nothing, and once it ended. */
+		String whyAgain;
 		/** The words of the button that has the step go on. Null for nothing to pretend. */
 		String toPretend;
 		@Builder.Default
@@ -104,6 +106,7 @@ class CampaignPanel extends PluginPanel
 		int failed;
 		int cannotBePlayed;
 		int putBack;
+		int putBackOutsideTheFilter;
 		int left;
 		/** Null while nothing is typed. */
 		List<Row> found;
@@ -132,6 +135,7 @@ class CampaignPanel extends PluginPanel
 	private final WrappedText stepWords = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
 	private final JLabel stepAbout = small("");
 	private final WrappedText flags = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.PROGRESS_INPROGRESS_COLOR);
+	private final WrappedText whyAgain = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.BRAND_ORANGE);
 	private final JButton pretend = new JButton();
 	private final JButton finish = new JButton("Finish");
 	private final JTextArea note = noteField(NOTE_LINES);
@@ -149,6 +153,7 @@ class CampaignPanel extends PluginPanel
 	private final JLabel playedLine = small("");
 	private final JLabel notPlayedLine = small("");
 	private final JLabel leftLine = small("");
+	private final WrappedText elsewhereLine = smallText("");
 	private final Column toCome = new Column(0);
 	private final WrappedText marks = smallText("");
 
@@ -173,7 +178,7 @@ class CampaignPanel extends PluginPanel
 		parts.put(ways);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
 		parts.put(filters());
-		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine));
+		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine, elsewhereLine));
 		parts.put(inAColumn(small("To come"), toCome));
 		parts.put(inAColumn(small("The marks on what is near you"), button("Time every mark", controls::timeEveryMark),
 			button("Capture every mark", controls::captureEveryMark), marks));
@@ -220,6 +225,8 @@ class CampaignPanel extends PluginPanel
 		stepHeading.setText(shown.isStepEnded() ? "Just ended" : "Step in hand");
 		stepWords.setText(step.getWords());
 		stepAbout.setText(step.getAbout());
+		whyAgain.setText("To play again.\n" + shown.getWhyAgain());
+		whyAgain.setVisible(shown.getWhyAgain() != null);
 		flags.setText(String.join("\n", shown.getFlags()));
 		flags.setVisible(!shown.getFlags().isEmpty());
 		pretend.setText(shown.getToPretend());
@@ -254,6 +261,8 @@ class CampaignPanel extends PluginPanel
 		playedLine.setText(shown.getPlayed() + " of " + all + " passed, " + shown.getPlayedForReal() + " for real");
 		notPlayedLine.setText(shown.getFailed() + " failed, " + shown.getCannotBePlayed() + " cannot be played");
 		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left");
+		elsewhereLine.setText(shown.getPutBackOutsideTheFilter() + " more to play again in another tier or type");
+		elsewhereLine.setVisible(shown.getPutBackOutsideTheFilter() > 0);
 	}
 
 	private static JButton button(String words, Runnable act)
@@ -310,7 +319,7 @@ class CampaignPanel extends PluginPanel
 		verdict.setOpaque(false);
 		verdict.add(failed, BorderLayout.WEST);
 		verdict.add(cannotBePlayed, BorderLayout.CENTER);
-		Stream.of(stepHeading, stepWords, stepAbout, flags, pretend, finish, small("What is wrong, or what is missing"), note, verdict)
+		Stream.of(stepHeading, stepWords, stepAbout, whyAgain, flags, pretend, finish, small("What is wrong, or what is missing"), note, verdict)
 			.forEach(stepCard::put);
 	}
 

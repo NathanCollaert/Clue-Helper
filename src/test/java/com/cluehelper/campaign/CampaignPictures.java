@@ -59,6 +59,7 @@ public class CampaignPictures
 			draw("8-special-world", specialWorld());
 			draw("23-kit-to-save", easy(State.RUNNING).now("Save your medium kit")
 				.why("Put on and carry what every medium step is to start with. Then pause, and press the button.").build());
+			draw("25-to-play-again", running().whyAgain("Was: Perform Spin\nNow: Walk to the emote spot").putBack(1).putBackOutsideTheFilter(2).build());
 			draw("24-to-pretend", running().toPretend("Pretend it is done").build());
 			draw("11-kit-to-put-right", kitToPutRight());
 			draw("9-longest-clue-with-flags", running().step(PANIC_BY_THE_EGG)
