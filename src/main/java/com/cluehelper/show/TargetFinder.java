@@ -97,7 +97,7 @@ public class TargetFinder
 			return;
 		}
 		Guide.Entry now = leftToClick(shown);
-		found = Stream.of(now == null ? null : now.getSubStep().getTarget(), shown.getCrossing())
+		found = Stream.of(now == null ? null : now.getSubStep().getTarget(), shown.getCrossing() == null ? null : shown.getCrossing().getRow().getTarget())
 			.filter(Objects::nonNull)
 			.map(this::find)
 			.flatMap(Optional::stream)

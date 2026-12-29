@@ -19,7 +19,7 @@ public final class GuideInWords
 		{
 			return "nothing";
 		}
-		String crossing = shown.getCrossing() == null ? "" : " | on the way: " + shown.getCrossing().getOption();
+		String crossing = shown.getCrossing() == null ? "" : " | on the way: " + shown.getCrossing().getRow().getTarget().getOption();
 		if (shown.saysNothing())
 		{
 			return "nothing" + crossing;

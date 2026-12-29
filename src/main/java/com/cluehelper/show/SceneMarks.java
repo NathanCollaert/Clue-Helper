@@ -87,7 +87,7 @@ public class SceneMarks extends Overlay
 		}
 		if (isLedTo)
 		{
-			wayMarks.drawUpTo(graphics, found.getObject(), this::isCovered);
+			wayMarks.drawUpTo(graphics, found, this::isCovered);
 		}
 		if (isLeftClick)
 		{

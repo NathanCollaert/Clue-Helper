@@ -87,6 +87,8 @@ public class WayMarks
 	List<WorldPoint> way = List.of();
 	/** What is to be clicked now. Null for nothing. */
 	Target target;
+	/** The next one on the way. Null for none. */
+	Course.Crossing crossing;
 	/** Who the way leads to while they are in the scene. Null for nobody. */
 	NPC person;
 
@@ -128,6 +130,7 @@ public class WayMarks
 	private void hold(Guide.Shown shown)
 	{
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
+		crossing = shown == null ? null : shown.getCrossing();
 		Area area = target == null ? null : target.getArea();
 		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(target, walkOf(shown));
 		targetFinder.findTheDoorsOn(wayThere);
@@ -259,28 +262,38 @@ public class WayMarks
 		drawLine(graphics, wayNow(), onTheMinimap);
 		targetFinder.getFound().stream()
 			.filter(this::isLedTo)
-			.forEach(found -> drawLine(graphics, List.of(endOfTheWay(), found.getObject().getLocalLocation()), onTheMinimap));
+			.forEach(found -> drawLine(graphics, List.of(endOfTheWayTo(found), found.getObject().getLocalLocation()), onTheMinimap));
 	}
 
-	/** Not to a door on the way, which is found as well. */
 	boolean isLedTo(Found found)
 	{
-		LocalPoint end = endOfTheWay();
-		return end != null && found.getNpc() == null && found.getTarget() == target
+		LocalPoint end = endOfTheWayTo(found);
+		return end != null && found.getNpc() == null
 			&& end.distanceTo(found.getObject().getLocalLocation()) <= TILES_TO_AN_OBJECT * Perspective.LOCAL_TILE_SIZE;
 	}
 
-	/** Null for no way, and where it ends out of the scene. */
-	private LocalPoint endOfTheWay()
+	/** Null for no way, for one that ends out of the scene, and for a door on the way, which the line goes through. */
+	private LocalPoint endOfTheWayTo(Found found)
 	{
-		return way.isEmpty() ? null : inTheScene(way.get(way.size() - 1));
+		if (crossing != null && found.getTarget() == crossing.getRow().getTarget())
+		{
+			return isTheLineCutAt(crossing.getTakenAt()) ? inTheScene(crossing.getTakenAt()) : null;
+		}
+		return way.isEmpty() || found.getTarget() != target ? null : inTheScene(way.get(way.size() - 1));
+	}
+
+	/** As at a ladder, which leads to another floor. */
+	private boolean isTheLineCutAt(WorldPoint tile)
+	{
+		int next = way.indexOf(tile) + 1;
+		return next > 0 && next < way.size() && inTheScene(way.get(next)) == null;
 	}
 
 	/** The last piece of the way, over ground nobody walks on: towards the middle of the object as drawn, until it meets what the object covers. */
-	void drawUpTo(Graphics2D graphics, TileObject object, Predicate<Point> isCovered)
+	void drawUpTo(Graphics2D graphics, Found found, Predicate<Point> isCovered)
 	{
-		Point end = onTheGround(endOfTheWay());
-		Shape shape = object.getClickbox();
+		Point end = onTheGround(endOfTheWayTo(found));
+		Shape shape = found.getObject().getClickbox();
 		if (end != null && shape != null)
 		{
 			graphics.setColor(SceneMarks.OUTLINE);

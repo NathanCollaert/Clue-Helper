@@ -320,12 +320,12 @@ public class GuideTest
 			List.of(new Course.Crossing(door("front door"), outside), new Course.Crossing(door("inner door"), hall)));
 		Routes.Answer route = route(null, throughTwoDoors);
 
-		assertEquals("front door", crossingShownAt(outside, route).getOption());
-		assertEquals("inner door", crossingShownAt(hall, route).getOption());
+		assertEquals("front door", crossingShownAt(outside, route).getRow().getTarget().getOption());
+		assertEquals("inner door", crossingShownAt(hall, route).getRow().getTarget().getOption());
 		assertNull(crossingShownAt(room, route));
 		assertEquals("on a walk with nothing for the box to say", "front door",
-			guide.shownFor(null, closed(outside, BOTH), route).getCrossing().getOption());
-		assertEquals("a tile the route does not have", "front door", crossingShownAt(outside.dx(-1), route).getOption());
+			guide.shownFor(null, closed(outside, BOTH), route).getCrossing().getRow().getTarget().getOption());
+		assertEquals("a tile the route does not have", "front door", crossingShownAt(outside.dx(-1), route).getRow().getTarget().getOption());
 	}
 
 	@Test
@@ -416,7 +416,7 @@ public class GuideTest
 		return new Course.Stretch(List.of(tiles), tiles.length, null, List.of());
 	}
 
-	private Target crossingShownAt(WorldPoint tile, Routes.Answer answer)
+	private Course.Crossing crossingShownAt(WorldPoint tile, Routes.Answer answer)
 	{
 		return guide.shownFor(DIG, closed(tile, BOTH), answer).getCrossing();
 	}

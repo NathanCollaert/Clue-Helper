@@ -309,15 +309,14 @@ public class Guide
 		return tiles.subList(Math.max(0, tiles.indexOf(tile)), tiles.size());
 	}
 
-	/** What to click at the first crossing still to come. Null for none. */
-	private static Target crossingOn(List<WorldPoint> walk, Ahead ahead)
+	/** The first crossing still to come. Null for none. */
+	private static Course.Crossing crossingOn(List<WorldPoint> walk, Ahead ahead)
 	{
 		return ahead.getToTheNextPlace().stream()
 			.limit(1)
 			.flatMap(underWay -> underWay.getCrossings().stream())
 			.filter(crossing -> walk.contains(crossing.getTakenAt()))
 			.findFirst()
-			.map(crossing -> crossing.getRow().getTarget())
 			.orElse(null);
 	}
 
@@ -553,8 +552,8 @@ public class Guide
 		Condition missing;
 		/** The next sub-step still to do. Null for none. */
 		SubStep after;
-		/** What to click at the door, stairs or other crossing next on the walk. Null for none. */
-		Target crossing;
+		/** The door, stairs or other crossing next on the walk. Null for none. */
+		Course.Crossing crossing;
 		/** The next teleport or ride still to take. Null for none. */
 		Transport move;
 		/** The tiles from the player's to the next move, the bank or the place. Empty where there is nowhere to walk. */
