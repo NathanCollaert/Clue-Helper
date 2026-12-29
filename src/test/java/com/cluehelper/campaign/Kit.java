@@ -24,13 +24,15 @@ class Kit
 		Comparison now = new Comparison(player, itemOf);
 		boolean isOpen = player.isBankOpen();
 		Target toOpen = isOpen ? null : bank;
+		Entry takeOff = entry(guide, Guide.Line.TAKE_OFF, null, Where.WORN, now.toTakeOff());
+		Entry deposit = entry(guide, Guide.Line.DEPOSIT, toOpen, isOpen ? Where.INVENTORY : null, now.toDeposit());
 		// While the bank is open a click in the inventory is marked as a deposit.
 		Entry putOn = entry(guide, Guide.Line.PUT_ON, null, isOpen ? null : Where.INVENTORY, now.toPutOn());
 		Entry withdraw = entry(guide, Guide.Line.WITHDRAW, toOpen, isOpen ? Where.BANK : null, now.toWithdraw());
 		boolean isRoomNeededFirst = player.getFreeInventorySlots() == 0;
 		return Stream.of(
-				entry(guide, Guide.Line.DEPOSIT, toOpen, isOpen ? Where.INVENTORY : null, now.toDeposit()),
-				entry(guide, Guide.Line.TAKE_OFF, null, Where.WORN, now.toTakeOff()),
+				isRoomNeededFirst ? deposit : takeOff,
+				isRoomNeededFirst ? takeOff : deposit,
 				isRoomNeededFirst ? putOn : withdraw,
 				isRoomNeededFirst ? withdraw : putOn)
 			.filter(change -> !change.getPictures().isEmpty())

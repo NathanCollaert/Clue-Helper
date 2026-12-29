@@ -76,10 +76,11 @@ public class LeftClicks
 			return isOnTopOfACarriedItem("item" + item, client.getItemDefinition(part.getItemId()), words);
 		}
 		boolean isWorn = WidgetUtil.componentToInterface(part.getId()) == InterfaceID.WORNITEMS;
-		String[] options = (isWorn ? client.getWidget(part.getId()) : part).getActions();
+		boolean isInASlot = part.getItemId() > 0 && part.getActions() == null;
+		String[] options = (isInASlot ? client.getWidget(part.getId()) : part).getActions();
 		List<String> numberedFromOne = new ArrayList<>(List.of(""));
 		numberedFromOne.addAll(options == null ? List.of() : Arrays.asList(options));
-		return isOnTop(isWorn ? "wornitem" + item : "ui_" + part.getId() + item, words, numberedFromOne,
+		return isOnTop(isWorn ? "wornitem" + item : "ui_" + part.getId() + (isInASlot ? "" : item), words, numberedFromOne,
 			first(numberedFromOne.subList(0, Math.min(numberedFromOne.size(), 1 + OPTIONS_A_LEFT_CLICK_CAN_DO))));
 	}
 

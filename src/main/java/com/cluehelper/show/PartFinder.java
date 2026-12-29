@@ -120,20 +120,18 @@ public class PartFinder
 
 	private Stream<Widget> itemsAt(Guide.Where where, List<Integer> items)
 	{
-		if (where == Guide.Where.BANK)
+		boolean isAmongTheWorn = where == Guide.Where.WORN;
+		boolean areTheWornShown = shown(InterfaceID.Bankmain.WORNITEMS_CONTAINER).isPresent();
+		if (!areTheWornShown && shown(InterfaceID.Bankmain.ITEMS).isEmpty())
 		{
-			return itemsIn(InterfaceID.Bankmain.ITEMS, items);
+			return isAmongTheWorn ? worn(items) : carried(items);
 		}
-		if (shown(InterfaceID.Bankmain.ITEMS).isEmpty())
+		if (isAmongTheWorn != areTheWornShown)
 		{
-			return where == Guide.Where.WORN ? worn(items) : carried(items);
+			return shown(InterfaceID.Bankmain.WORNITEMS_BUTTON).stream();
 		}
-		if (where == Guide.Where.INVENTORY)
-		{
-			return itemsIn(InterfaceID.Bankside.ITEMS, items);
-		}
-		return shown(InterfaceID.Bankmain.WORNITEMS_CONTAINER).isPresent() ? itemsIn(InterfaceID.Bankmain.WORNITEMS_CONTAINER, items)
-			: shown(InterfaceID.Bankmain.WORNITEMS_BUTTON).stream();
+		return itemsIn(isAmongTheWorn ? InterfaceID.Bankmain.WORNITEMS_CONTAINER
+			: where == Guide.Where.BANK ? InterfaceID.Bankmain.ITEMS : InterfaceID.Bankside.ITEMS, items);
 	}
 
 	private Stream<Widget> nextClickOf(Target target)
@@ -237,8 +235,8 @@ public class PartFinder
 	{
 		return shown(InterfaceID.Fairyrings.CONFIRM).filter(confirm -> codeDialled().equals(choice))
 			.or(() -> Optional.ofNullable(BALLOON_STOPS.get(choice)).flatMap(this::shown))
-			.or(() -> LISTS.stream().map(list -> lineIn(list, choice)).flatMap(Optional::stream).findFirst())
-			.or(() -> MAPS.stream().map(map -> buttonIn(map, choice)).flatMap(Optional::stream).findFirst());
+			.or(() -> MAPS.stream().map(map -> buttonIn(map, choice)).flatMap(Optional::stream).findFirst())
+			.or(() -> LISTS.stream().map(list -> lineIn(list, choice)).flatMap(Optional::stream).findFirst());
 	}
 
 	/** The letters of each dial, in the order of the varbit that holds how far it is turned. */
