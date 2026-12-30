@@ -18,6 +18,8 @@ public class SceneMarks extends Overlay
 {
 	static final Color OUTLINE = new Color(64, 208, 255);
 	static final Color RIGHT_CLICK = new Color(255, 92, 205);
+	/** On the light paper of the chat box, where the other blue is hard to read. */
+	static final Color ANSWER = Color.BLUE;
 	static final Color FILL = new Color(64, 208, 255, 64);
 	private static final int OUTLINE_WIDTH = 2;
 	private static final int OUTLINE_FEATHER = 2;
@@ -69,8 +71,9 @@ public class SceneMarks extends Overlay
 
 	private void mark(Graphics2D graphics, Found found)
 	{
+		NPC npc = found.getNpc();
 		// One that left since the tick has no definition any more, and asking it for its model throws.
-		if (found.getNpc() != null && found.getNpc().getComposition() == null)
+		if (npc != null && npc.getComposition() == null)
 		{
 			return;
 		}
@@ -79,13 +82,13 @@ public class SceneMarks extends Overlay
 		if (isLedTo || isLeftClick)
 		{
 			covered.clear();
-			if (found.getNpc() == null)
+			if (npc == null)
 			{
 				cover(found.getObject());
 			}
 			else
 			{
-				cover(found.getNpc());
+				cover(npc);
 			}
 		}
 		Color color = isLeftClick || found.isReadiedFirst() ? OUTLINE : RIGHT_CLICK;
@@ -97,9 +100,9 @@ public class SceneMarks extends Overlay
 		{
 			fillWhatIsCovered(graphics);
 		}
-		if (found.getNpc() != null)
+		if (npc != null)
 		{
-			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
+			outlineRenderer.drawOutline(npc, OUTLINE_WIDTH, color, OUTLINE_FEATHER);
 		}
 		else if (found.getItem() != null)
 		{
@@ -156,9 +159,10 @@ public class SceneMarks extends Overlay
 		{
 			return;
 		}
-		int[] screenX = new int[model.getVerticesCount()];
-		int[] screenY = new int[model.getVerticesCount()];
-		Perspective.modelToCanvas(client, world, model.getVerticesCount(), x, y, ground - renderable.getAnimationHeightOffset(),
+		int corners = model.getVerticesCount();
+		int[] screenX = new int[corners];
+		int[] screenY = new int[corners];
+		Perspective.modelToCanvas(client, world, corners, x, y, ground - renderable.getAnimationHeightOffset(),
 			orientation, model.getVerticesX(), model.getVerticesZ(), model.getVerticesY(), screenX, screenY);
 		byte[] transparencies = model.getFaceTransparencies();
 		for (int face = 0; face < model.getFaceCount(); face++)

@@ -100,7 +100,7 @@ public class TargetFinder
 			return;
 		}
 		Guide.Entry now = leftToClick(shown);
-		found = Stream.of(now == null ? null : now.getSubStep().getTarget(), shown.getCrossing() == null ? null : shown.getCrossing().getRow().getTarget())
+		found = Stream.of(now == null ? null : now.getTarget(), shown.getCrossing() == null ? null : shown.getCrossing().getRow().getTarget())
 			.filter(Objects::nonNull)
 			.map(this::find)
 			.flatMap(Optional::stream)
@@ -126,13 +126,13 @@ public class TargetFinder
 
 	private Guide.Entry leftToClick(Guide.Shown shown)
 	{
-		return moveClicks.isUnderWay(shown.getMove()) ? null : shown.getNow();
+		return shown == null || !config.highlight() || moveClicks.isUnderWay(shown.getMove()) ? null : shown.getNow();
 	}
 
 	private void findParts(Guide.Entry now)
 	{
 		mayAnotherBeOpen = false;
-		Target target = now == null ? null : now.getSubStep().getTarget();
+		Target target = now == null ? null : now.getTarget();
 		isAPickAwaited = target != null && (target.getChoice() != null || target.getMinigame() != null);
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
@@ -158,8 +158,7 @@ public class TargetFinder
 	{
 		if (mayAnotherBeOpen || isAPickAwaited)
 		{
-			Guide.Shown shown = guide.getShown();
-			findParts(shown == null || !config.highlight() ? null : leftToClick(shown));
+			findParts(leftToClick(guide.getShown()));
 		}
 	}
 
@@ -175,8 +174,7 @@ public class TargetFinder
 	private void forget()
 	{
 		found = List.of();
-		parts = List.of();
-		isAPickAwaited = false;
+		findParts(null);
 	}
 
 	/** What was found belongs to the scene that goes. */

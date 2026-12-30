@@ -334,7 +334,7 @@ public class Guide
 			.orElse(null);
 	}
 
-	/** The moves with what to put on before each. A walk has a line only where it leads to where a teleport works. */
+	/** The moves with what to put on before each. A walk has a line only where a teleport waits for it. */
 	private List<Entry> moves(List<Course.Stretch> stretches, Route route, PlayerState player, Set<Integer> wornByThen)
 	{
 		List<Entry> entries = new ArrayList<>();
@@ -350,6 +350,10 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
 			{
+				if (isClickedOnWhatIsCarriedAtASpot(move))
+				{
+					entries.add(walkToTheSpotOf(move));
+				}
 				move.acts(hotkeys.keyOf(move, keyOf(move, player))).forEach(act -> entries.addAll(entriesOf(act, route, player)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
@@ -397,6 +401,19 @@ public class Guide
 		Condition isShallowEnough = Condition.builder().place(new Condition.Place(null, level, false)).build();
 		String line = lineOf(level == 0 ? Line.WALK_OUT_OF_THE_WILDERNESS : Line.WALK_TO_WILDERNESS_LEVEL, level);
 		return entryOf(new SubStep(line, null, isShallowEnough, null));
+	}
+
+	private static boolean isClickedOnWhatIsCarriedAtASpot(Transport move)
+	{
+		Target target = move.getTarget();
+		return move.getStart() != null && target != null && target.getItems() != null
+			&& target.getObjects() == null && target.getNpcs() == null;
+	}
+
+	private Entry walkToTheSpotOf(Transport move)
+	{
+		Condition isThere = Condition.builder().place(new Condition.Place(move.getStart(), null, false)).build();
+		return entryOf(new SubStep(lineOf(Line.WALK_TO_TELEPORT_SPOT), Target.builder().area(move.getStart()).build(), isThere, null));
 	}
 
 	/** What to take off, to deposit and to withdraw, in that order: a deposit frees the slots a withdrawal needs. */
@@ -506,7 +523,8 @@ public class Guide
 	/** What the guide says of its own accord, each with its words in the baked file. */
 	public enum Line
 	{
-		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WILDERNESS_LEVEL, DATA_NOT_LOADED,
+		PUT_ON, TAKE_OFF, DEPOSIT, WITHDRAW, WALK_TO_WILDERNESS_LEVEL, WALK_OUT_OF_THE_WILDERNESS, WALK_TO_TELEPORT_SPOT,
+		WILDERNESS_LEVEL, DATA_NOT_LOADED,
 		/** For what the player lacks that is no item, level or quest, and that no source has words for. */
 		NOT_NAMED
 	}
@@ -578,6 +596,11 @@ public class Guide
 		List<Picture> pictures;
 		/** Where the pictures' items are clicked. Null where there are none, and while something else is clicked first. */
 		Where where;
+
+		public Target getTarget()
+		{
+			return subStep.getTarget();
+		}
 
 		public List<Integer> itemsToClick()
 		{

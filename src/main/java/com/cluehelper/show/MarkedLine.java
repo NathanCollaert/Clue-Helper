@@ -19,7 +19,6 @@ class MarkedLine implements LayoutableRenderableEntity
 {
 	private static final String BETWEEN_WORDS = " (?![^{]*})";
 	private static final Color NAME = new Color(190, 190, 190);
-	private static final Color KEY = new Color(64, 208, 255);
 	private static final Color LEVEL = new Color(215, 125, 35);
 
 	final List<List<Piece>> words = new ArrayList<>();
@@ -33,7 +32,7 @@ class MarkedLine implements LayoutableRenderableEntity
 	/** No line breaks within a key, nor before a piece that follows another without a space, as the colon after a name. */
 	MarkedLine(String marked, Color unmarked)
 	{
-		Map<String, Color> colorAfter = Map.of("[", NAME, "{", KEY, "<", LEVEL, "]", unmarked, "}", unmarked, ">", unmarked);
+		Map<String, Color> colorAfter = Map.of("[", NAME, "{", SceneMarks.OUTLINE, "<", LEVEL, "]", unmarked, "}", unmarked, ">", unmarked);
 		Color color = unmarked;
 		for (String word : marked.split(BETWEEN_WORDS))
 		{

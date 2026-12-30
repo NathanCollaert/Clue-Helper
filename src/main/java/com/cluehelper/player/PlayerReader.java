@@ -1,5 +1,7 @@
 package com.cluehelper.player;
 
+import com.cluehelper.data.BakedFile;
+import com.cluehelper.model.Area;
 import com.cluehelper.step.StepWatcher;
 import java.util.*;
 import java.util.stream.*;
@@ -63,6 +65,14 @@ public class PlayerReader
 	Set<Integer> finishedQuests = Set.of();
 	Set<String> openInterfaces = new HashSet<>();
 	WorldPoint tileLastOutside;
+	/** Rooms of instances that every player gets the same copy of, so the tile a room was copied from tells where the player is. */
+	List<Area> roomsTheSameForAll = List.of();
+
+	@Inject
+	void init(BakedFile bakedFile)
+	{
+		roomsTheSameForAll = bakedFile.load("instance-rooms", Area.class);
+	}
 
 	public void start()
 	{
@@ -168,7 +178,7 @@ public class PlayerReader
 		Optional<WorldPoint> inAHouse = inAnInstance ? startInAHouse(tile) : Optional.empty();
 		return PlayerState.builder()
 			.tile(inAHouse.orElse(tile))
-			.inInstance(inAnInstance && inAHouse.isEmpty())
+			.inInstance(inAnInstance && inAHouse.isEmpty() && roomsTheSameForAll.stream().noneMatch(room -> room.contains(tile)))
 			.aboardBoat(!player.getWorldView().isTopLevel())
 			.carried(withRunesOfACarriedPouch(amountsOf(carried), pouchRunes))
 			.worn(amountsOf(worn))

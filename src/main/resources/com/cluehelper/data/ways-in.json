@@ -1,5 +1,5 @@
 [
-{"start":{"rectangles":[{"west":3304,"south":3124,"east":3304,"north":3124,"plane":0}]},"landing":{"rectangles":[{"west":3013,"south":3180,"east":3013,"north":3180,"plane":0}]},"walkInsideTheHouse":0,"ticksBefore":0,"ticks":0,"fee":0},
+{"start":{"rectangles":[{"west":3304,"south":3124,"east":3304,"north":3124,"plane":0},{"west":3295,"south":3122,"east":3297,"north":3126,"plane":0}]},"landing":{"rectangles":[{"west":3013,"south":3180,"east":3013,"north":3180,"plane":0}]},"walkInsideTheHouse":0,"ticksBefore":0,"ticks":0,"fee":0},
 {"start":{"rectangles":[{"west":2629,"south":3693,"east":2629,"north":3693,"plane":0}]},"landing":{"rectangles":[{"west":2581,"south":3847,"east":2581,"north":3847,"plane":0}]},"walkInsideTheHouse":0,"ticksBefore":0,"ticks":960,"fee":0},
 {"start":{"rectangles":[{"west":2915,"south":3225,"east":2915,"north":3225,"plane":0}]},"landing":{"rectangles":[{"west":2772,"south":3234,"east":2772,"north":3234,"plane":0}]},"walkInsideTheHouse":0,"ticksBefore":0,"ticks":40,"fee":0},
 {"start":{"rectangles":[{"west":3055,"south":3245,"east":3055,"north":3245,"plane":0}]},"landing":{"rectangles":[{"west":1824,"south":3691,"east":1824,"north":3691,"plane":0}]},"walkInsideTheHouse":0,"ticksBefore":0,"ticks":0,"fee":0},

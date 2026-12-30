@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import javax.inject.*;
 import net.runelite.api.*;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.*;
 import net.runelite.client.ui.FontManager;
@@ -29,6 +30,8 @@ public class InterfaceMarks extends Overlay
 	private static final int LINE_WIDTH = 2;
 	static final Stroke LINE = new BasicStroke(LINE_WIDTH);
 	private static final int CORNER = 8;
+	/** An emote's picture reaches this far past where it is clicked. With as much off the left it is in the middle. */
+	private static final int OFF_THE_LEFT = 6;
 	/** Not that of the key in front: "&lt;col=735a28&gt;4&lt;/col&gt;: Feldip Hills". */
 	private static final Pattern COLOR_OF_THE_WORDS = Pattern.compile("<col=[^>]*>(?!\\w:?</col>)");
 	private static final int NO_SHADOW = -1;
@@ -125,15 +128,21 @@ public class InterfaceMarks extends Overlay
 		inside.dispose();
 	}
 
-	/** Draws the same text over it as the game does, and so leaves the game's own as it is. */
+	/**
+	 * Draws the same text over it as the game does, and so leaves the game's own as it is. An answer in the chat box gets
+	 * its key in front, left of where its words stand.
+	 */
 	private void color(Widget line, Rectangle inView)
 	{
 		Rectangle bounds = line.getBounds();
+		boolean isAnswer = line.getId() == InterfaceID.Chatmenu.OPTIONS;
+		String key = isAnswer ? "[" + line.getIndex() + "] " : "";
+		int keyWidth = line.getFont().getTextWidth(key);
 		Rasterizer game = client.getRasterizer();
 		game.setDrawRegion(inView.x, inView.y, inView.x + inView.width, inView.y + inView.height);
-		line.getFont().drawWidgetText(COLOR_OF_THE_WORDS.matcher(line.getText()).replaceAll(""),
-			bounds.x, bounds.y, bounds.width, bounds.height,
-			SceneMarks.OUTLINE.getRGB() & 0xFFFFFF, line.getTextShadowed() ? 0 : NO_SHADOW, OPAQUE,
+		line.getFont().drawWidgetText(key + COLOR_OF_THE_WORDS.matcher(line.getText()).replaceAll(""),
+			bounds.x - keyWidth, bounds.y, bounds.width + keyWidth, bounds.height,
+			(isAnswer ? SceneMarks.ANSWER : SceneMarks.OUTLINE).getRGB() & 0xFFFFFF, line.getTextShadowed() ? 0 : NO_SHADOW, OPAQUE,
 			line.getXTextAlignment(), line.getYTextAlignment(), line.getLineHeight(), false);
 		game.setDrawRegion(0, 0, game.getWidth(), game.getHeight());
 	}
@@ -175,6 +184,11 @@ public class InterfaceMarks extends Overlay
 	private static Rectangle inView(Widget widget)
 	{
 		Rectangle inView = widget.getBounds();
+		if (widget.getParentId() == InterfaceID.Emote.CONTENTS)
+		{
+			inView.x += OFF_THE_LEFT;
+			inView.width -= OFF_THE_LEFT;
+		}
 		for (Widget around = widget.getParent(); around != null; around = around.getParent())
 		{
 			inView = inView.intersection(around.getBounds());

@@ -129,7 +129,7 @@ public class WayMarks
 	/** @param shown null for nothing */
 	private void hold(Guide.Shown shown)
 	{
-		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
+		target = shown == null || shown.getNow() == null ? null : shown.getNow().getTarget();
 		crossing = shown == null ? null : shown.getCrossing();
 		Area area = target == null ? null : target.getArea();
 		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(walkOf(shown));
@@ -138,14 +138,14 @@ public class WayMarks
 		dash(area != null && config.path() && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
 		boolean isDoneOnATile = area != null && target.getNpcs() == null && target.getObjects() == null;
 		actTile = isDoneOnATile && config.highlight() ? tileToActOn(area, shown.getWalk()) : null;
-		picture = actTile == null ? null : pictureOfTheActIn(area);
+		picture = actTile == null ? null : pictureOfTheActIn(area, shown.getMove());
 		clueScrollsBox.hideMarks(shown == null || !config.highlight() ? Set.of() : marksOfTheSame());
 	}
 
 	/** The map has no instance, such as the player's house, so there the walk to an object is found in the scene. */
 	private List<WorldPoint> walkOf(Guide.Shown shown)
 	{
-		boolean isOffTheMap = shown.getWalk().isEmpty() && target != null && client.getTopLevelWorldView().isInstance();
+		boolean isOffTheMap = target != null && client.getTopLevelWorldView().isInstance();
 		return isOffTheMap ? sceneFinder.objectOf(target).map(sceneFinder::walkTo).orElse(List.of()) : shown.getWalk();
 	}
 
@@ -190,9 +190,13 @@ public class WayMarks
 		return marks;
 	}
 
-	/** Of the step's own acts, since a walk or gear to put on can come before the one that has a picture. */
-	private BufferedImage pictureOfTheActIn(Area area)
+	/** Of a move from this spot, else of the step's own acts, since a walk or gear to put on can come before the one that has a picture. */
+	private BufferedImage pictureOfTheActIn(Area area, Transport move)
 	{
+		if (move != null && move.getTarget() != null && area.equals(move.getStart()))
+		{
+			return pictureOf(move.getTarget());
+		}
 		return clueInHand.steps().stream()
 			.flatMap(step -> Stream.ofNullable(step.getProgram()).flatMap(List::stream))
 			.map(SubStep::getTarget)

@@ -37,8 +37,7 @@ public class PartFinder
 		InterfaceID.Bookofscrolls.CONTENTS, InterfaceID.Skillmulti.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
 		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE, InterfaceID.QuetzalMenu.ICONS,
 		InterfaceID.QuetzalwhistleMenu.ICONS, InterfaceID.Menu.LJ_LAYER2, InterfaceID.MenuNew.INFINITE,
-		InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.Toplevel.MAINMODAL, InterfaceID.ToplevelOsrsStretch.MAINMODAL,
-		InterfaceID.ToplevelPreEoc.MAINMODAL);
+		InterfaceID.TelenexusTeleport.UNIVERSE, Toplevel.MAINMODAL, ToplevelOsrsStretch.MAINMODAL, ToplevelPreEoc.MAINMODAL);
 	/**
 	 * What those two put around a place's name: "[G] Annakarl (Demonic Ruins)" and "Respawn Point" on the nexus' map,
 	 * "North Pollnivneach" for the carpet from Shantay Pass.
@@ -68,7 +67,7 @@ public class PartFinder
 	/** Empty for what is clicked in the world, and for what does not show now. */
 	public List<Part> find(Guide.Entry entry)
 	{
-		Target target = entry.getSubStep().getTarget();
+		Target target = entry.getTarget();
 		Stream<Widget> widgets = entry.getWhere() != null ? itemsAt(entry.getWhere(), entry.itemsToClick())
 			: target == null ? Stream.empty() : nextClickOf(target);
 		return widgets.map(widget -> partOf(widget, entry)).collect(Collectors.toList());
@@ -77,14 +76,14 @@ public class PartFinder
 	private Part partOf(Widget widget, Guide.Entry entry)
 	{
 		List<String> words = wordsOn(widget, entry);
-		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getSubStep().getTarget()),
+		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getTarget()),
 			words, leftClicks.isOnTop(widget, words));
 	}
 
 	/** None for a tab, a button and a line in a list: any click on them does it. */
 	private List<String> wordsOn(Widget widget, Guide.Entry entry)
 	{
-		Target target = entry.getSubStep().getTarget();
+		Target target = entry.getTarget();
 		if (entry.getWhere() == null)
 		{
 			boolean isTheThing = widget.getItemId() > 0 || target.getSpell() != null && Target.isTheSame(widget.getName(), target.getSpell());
@@ -133,8 +132,7 @@ public class PartFinder
 
 	private static boolean isALine(Widget widget, Target target)
 	{
-		return target != null && Stream.concat(target.picks(), Stream.ofNullable(target.getTrack()))
-			.anyMatch(words -> Target.isTheLine(widget.getText(), words));
+		return target != null && target.picks().anyMatch(words -> Target.isTheLine(widget.getText(), words));
 	}
 
 	/** The bank shows its own items or the worn ones, and one button goes from the one to the other. */
@@ -322,7 +320,7 @@ public class PartFinder
 		int item;
 		/** Of a bank item, "0/3". Else null. */
 		String count;
-		/** A line of text to pick in a list. */
+		/** A line of text to pick in a list. Not a track, which is boxed. */
 		boolean line;
 		List<String> words;
 		boolean leftClick;
