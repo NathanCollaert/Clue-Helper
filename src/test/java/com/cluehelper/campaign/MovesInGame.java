@@ -44,6 +44,7 @@ class MovesInGame
 	private EventBus eventBus;
 
 	private Guide guide;
+	private MoveClicks moveClicks;
 	private Routes routes;
 	private TargetFinder targetFinder;
 	private Recorder recorder;
@@ -65,6 +66,7 @@ class MovesInGame
 	void start(Injector mainPlugin)
 	{
 		guide = mainPlugin.getInstance(Guide.class);
+		moveClicks = mainPlugin.getInstance(MoveClicks.class);
 		routes = mainPlugin.getInstance(Routes.class);
 		targetFinder = mainPlugin.getInstance(TargetFinder.class);
 		recorder = mainPlugin.getInstance(Recorder.class);
@@ -254,7 +256,7 @@ class MovesInGame
 	}
 
 	/** As the plugin itself tells it when it holds the route. */
-	private static boolean isOn(Target target, MenuOptionClicked click)
+	private boolean isOn(Target target, MenuOptionClicked click)
 	{
 		if (target == null)
 		{
@@ -264,7 +266,7 @@ class MovesInGame
 		{
 			Method isOnTheThing = MoveClicks.class.getDeclaredMethod("isOnTheThing", Target.class, MenuEntry.class);
 			isOnTheThing.setAccessible(true);
-			return (boolean) isOnTheThing.invoke(null, target, click.getMenuEntry());
+			return (boolean) isOnTheThing.invoke(moveClicks, target, click.getMenuEntry());
 		}
 		catch (ReflectiveOperationException e)
 		{
