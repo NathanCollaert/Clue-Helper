@@ -57,6 +57,8 @@ public class Target
 	 * write differently.
 	 */
 	String choice;
+	/** The number to type where the game asks one. Null for every other act. */
+	Integer answer;
 
 	public Stream<String> picks()
 	{

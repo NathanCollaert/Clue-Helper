@@ -59,6 +59,9 @@ public class ClueHelperPlugin extends Plugin
 	WithdrawTab withdrawTab;
 
 	@Inject
+	NumberPrompt numberPrompt;
+
+	@Inject
 	WayMarks wayMarks;
 
 	@Inject
@@ -93,6 +96,7 @@ public class ClueHelperPlugin extends Plugin
 		moveClicks.start();
 		box.start();
 		withdrawTab.start();
+		numberPrompt.start();
 		targetFinder.start();
 		wayMarks.start();
 		leftClicks.start();
@@ -109,6 +113,7 @@ public class ClueHelperPlugin extends Plugin
 		menuMarks.stop();
 		wayMarks.stop();
 		targetFinder.stop();
+		numberPrompt.stop();
 		withdrawTab.stop();
 		box.stop();
 		moveClicks.stop();

@@ -1,8 +1,11 @@
 package com.cluehelper.show;
 
+import com.cluehelper.guide.Guide;
+import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.show.PartFinder.Part;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -30,6 +33,8 @@ public class InterfaceMarks extends Overlay
 	private static final int LINE_WIDTH = 2;
 	static final Stroke LINE = new BasicStroke(LINE_WIDTH);
 	private static final int CORNER = 8;
+	private static final Color TOO_FEW = new Color(255, 144, 64);
+	private static final Color ENOUGH = new Color(60, 224, 60);
 	/** An emote's picture reaches this far past where it is clicked. With as much off the left it is in the middle. */
 	private static final int OFF_THE_LEFT = 6;
 	/** Not that of the key in front: "&lt;col=735a28&gt;4&lt;/col&gt;: Feldip Hills". */
@@ -44,6 +49,9 @@ public class InterfaceMarks extends Overlay
 
 	@Inject
 	Client client;
+
+	@Inject
+	ClueHelperConfig config;
 
 	@Inject
 	ItemManager itemManager;
@@ -92,7 +100,7 @@ public class InterfaceMarks extends Overlay
 		}
 		if (part.getItem() > 0)
 		{
-			outline(graphics, part, inView);
+			item(graphics, part, inView);
 		}
 		else if (part.isLine())
 		{
@@ -104,12 +112,32 @@ public class InterfaceMarks extends Overlay
 		}
 	}
 
-	private void outline(Graphics2D graphics, Part part, Rectangle inView)
+	/** One taken already has its count alone. */
+	private void item(Graphics2D graphics, Part part, Rectangle inView)
+	{
+		Guide.Picture picture = part.getPicture();
+		Graphics2D inside = (Graphics2D) graphics.create();
+		inside.clip(inView);
+		if (picture == null || !picture.isTaken())
+		{
+			outline(inside, part);
+		}
+		if (picture != null && picture.getCount() != null)
+		{
+			count(inside, picture, part.getWidget().getBounds());
+		}
+		if (targetFinder.getHotkey() != null)
+		{
+			Rectangle bounds = part.getWidget().getBounds();
+			KeyCap.draw(inside, targetFinder.getHotkey(), bounds.x, bounds.y + bounds.height - KeyCap.HEIGHT);
+		}
+		inside.dispose();
+	}
+
+	private void outline(Graphics2D inside, Part part)
 	{
 		Widget item = part.getWidget();
 		Rectangle bounds = item.getBounds();
-		Graphics2D inside = (Graphics2D) graphics.create();
-		inside.clip(inView);
 		boolean isLeftClick = menuMarks.isLeftClick(part);
 		if (isLeftClick)
 		{
@@ -118,14 +146,14 @@ public class InterfaceMarks extends Overlay
 		}
 		inside.drawImage(itemManager.getItemOutline(part.getItem(), item.getItemQuantity(), isLeftClick ? SceneMarks.OUTLINE : SceneMarks.RIGHT_CLICK),
 			bounds.x, bounds.y, null);
-		if (part.getCount() != null)
-		{
-			inside.setFont(FontManager.getRunescapeSmallFont());
-			int width = inside.getFontMetrics().stringWidth(part.getCount());
-			ItemPictures.drawShadowed(inside, part.getCount(), bounds.x + bounds.width - width - 1, bounds.y + bounds.height - 1,
-				SceneMarks.OUTLINE);
-		}
-		inside.dispose();
+	}
+
+	private static void count(Graphics2D inside, Guide.Picture picture, Rectangle bounds)
+	{
+		inside.setFont(FontManager.getRunescapeSmallFont());
+		int width = inside.getFontMetrics().stringWidth(picture.getCount());
+		ItemPictures.drawShadowed(inside, picture.getCount(), bounds.x + bounds.width - width - 1, bounds.y + bounds.height - 1,
+			picture.isTaken() ? ENOUGH : TOO_FEW);
 	}
 
 	/**
@@ -136,7 +164,7 @@ public class InterfaceMarks extends Overlay
 	{
 		Rectangle bounds = line.getBounds();
 		boolean isAnswer = line.getId() == InterfaceID.Chatmenu.OPTIONS;
-		String key = isAnswer ? "[" + line.getIndex() + "] " : "";
+		String key = isAnswer && config.hotkeys() ? "[" + line.getIndex() + "] " : "";
 		int keyWidth = line.getFont().getTextWidth(key);
 		Rasterizer game = client.getRasterizer();
 		game.setDrawRegion(inView.x, inView.y, inView.x + inView.width, inView.y + inView.height);

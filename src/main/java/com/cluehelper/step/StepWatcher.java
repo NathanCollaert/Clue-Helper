@@ -26,7 +26,7 @@ public class StepWatcher
 	private static final String LAST_THING_THERE = "last thing there";
 	private static final String BOX_SOLVED = "box solved";
 	/** The chat's input while the game asks a number. */
-	private static final int NUMBER_ASKED = 7;
+	public static final int NUMBER_ASKED = 7;
 	private static final int PUZZLE_PIECES = 24;
 	private static final String URI = "Uri";
 	private static final String SECOND_EMOTE_DONE = "second emote done";

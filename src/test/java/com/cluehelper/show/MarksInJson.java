@@ -114,8 +114,9 @@ public class MarksInJson
 		{
 			written.addProperty("kind", "item");
 			written.addProperty("id", part.getItem());
-			written.addProperty("form", menuMarks.isLeftClick(part) ? "filled" : "outlined");
-			written.addProperty("count", part.getCount());
+			boolean isTaken = part.getPicture() != null && part.getPicture().isTaken();
+			written.addProperty("form", isTaken ? "count" : menuMarks.isLeftClick(part) ? "filled" : "outlined");
+			written.addProperty("count", part.getPicture() == null ? null : part.getPicture().getCount());
 		}
 		else if (part.isLine())
 		{

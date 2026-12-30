@@ -79,7 +79,9 @@ public class SceneMarks extends Overlay
 		}
 		boolean isLedTo = wayMarks.isLedTo(found);
 		boolean isLeftClick = menuMarks.isLeftClick(found);
-		if (isLedTo || isLeftClick)
+		// Not on a door on the way, which has no list, nor under the list once it is open.
+		String hotkey = found.getTarget().getChoice() != null && targetFinder.getParts().isEmpty() ? targetFinder.getHotkey() : null;
+		if (isLedTo || isLeftClick || hotkey != null)
 		{
 			covered.clear();
 			if (npc == null)
@@ -111,6 +113,11 @@ public class SceneMarks extends Overlay
 		else
 		{
 			outlineRenderer.drawOutline(found.getObject(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
+		}
+		if (hotkey != null && !covered.isEmpty())
+		{
+			Point middle = middleOfWhatIsCovered();
+			KeyCap.draw(graphics, hotkey, middle.getX() - KeyCap.widthOf(graphics, hotkey) / 2, middle.getY() - KeyCap.HEIGHT / 2);
 		}
 	}
 

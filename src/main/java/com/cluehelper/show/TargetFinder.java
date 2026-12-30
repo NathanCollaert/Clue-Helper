@@ -68,6 +68,10 @@ public class TargetFinder
 	@Getter
 	List<Part> parts = List.of();
 
+	/** What the next click lets the player press. Null for nothing. */
+	@Getter
+	String hotkey;
+
 	boolean mayAnotherBeOpen;
 
 	/** The next click is a pick by name. Another plugin may draw what has it after the tick: it is looked for each frame. */
@@ -133,6 +137,7 @@ public class TargetFinder
 	{
 		mayAnotherBeOpen = false;
 		Target target = now == null ? null : now.getTarget();
+		hotkey = now == null ? null : now.getSubStep().hotkey();
 		isAPickAwaited = target != null && (target.getChoice() != null || target.getMinigame() != null);
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);

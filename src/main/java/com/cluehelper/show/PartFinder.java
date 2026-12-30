@@ -70,13 +70,13 @@ public class PartFinder
 		Target target = entry.getTarget();
 		Stream<Widget> widgets = entry.getWhere() != null ? itemsAt(entry.getWhere(), entry.itemsToClick())
 			: target == null ? Stream.empty() : nextClickOf(target);
-		return widgets.map(widget -> partOf(widget, entry)).collect(Collectors.toList());
+		return Stream.concat(widgets.map(widget -> partOf(widget, entry)), takenFromTheBank(entry)).collect(Collectors.toList());
 	}
 
 	private Part partOf(Widget widget, Guide.Entry entry)
 	{
 		List<String> words = wordsOn(widget, entry);
-		return new Part(widget, widget.getItemId(), countOn(widget, entry), isALine(widget, entry.getTarget()),
+		return new Part(widget, widget.getItemId(), pictureOf(widget, entry), isALine(widget, entry.getTarget()),
 			words, leftClicks.isOnTop(widget, words));
 	}
 
@@ -121,13 +121,24 @@ public class PartFinder
 		return amounts.stream().map(amount -> verb + amount).collect(Collectors.toList());
 	}
 
-	private static String countOn(Widget widget, Guide.Entry entry)
+	private static Guide.Picture pictureOf(Widget widget, Guide.Entry entry)
 	{
 		return entry.getWhere() != Guide.Where.BANK ? null : entry.getPictures().stream()
 			.filter(picture -> picture.getItem() == widget.getItemId())
 			.findFirst()
-			.map(Guide.Picture::getCount)
 			.orElse(null);
+	}
+
+	/** What has only its count left to show, on the item or on the placeholder of the last one. */
+	private Stream<Part> takenFromTheBank(Guide.Entry entry)
+	{
+		return entry.getWhere() != Guide.Where.BANK ? Stream.empty() : entry.getPictures().stream()
+			.filter(Guide.Picture::isTaken)
+			.flatMap(picture -> partsOf(InterfaceID.Bankmain.ITEMS)
+				.filter(part -> part.getItemId() == picture.getItem()
+					|| part.getItemId() == client.getItemDefinition(picture.getItem()).getPlaceholderId())
+				.limit(1)
+				.map(part -> new Part(part, part.getItemId(), picture, false, List.of(), false)));
 	}
 
 	private static boolean isALine(Widget widget, Target target)
@@ -318,8 +329,8 @@ public class PartFinder
 		Widget widget;
 		/** Below 1 for a part that shows no item. */
 		int item;
-		/** Of a bank item, "0/3". Else null. */
-		String count;
+		/** Of a bank item, with how many are had of how many are wanted. Else null. */
+		Guide.Picture picture;
 		/** A line of text to pick in a list. Not a track, which is boxed. */
 		boolean line;
 		List<String> words;

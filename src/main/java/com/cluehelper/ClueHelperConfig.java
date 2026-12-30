@@ -1,5 +1,6 @@
 package com.cluehelper;
 
+import java.awt.event.KeyEvent;
 import net.runelite.client.config.*;
 
 // The group is never renamed: a rename loses every player's settings.
@@ -135,6 +136,30 @@ public interface ClueHelperConfig extends Config
 	default boolean withdrawTab()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "useHotkeys",
+		name = "Hotkeys",
+		description = "Shows the key to press for a teleport's place and for an answer in the chat box, and lets the Number key work."
+			+ " Off: none of them. A fairy ring's code still shows, and so does the number to enter.",
+		section = GUIDANCE
+	)
+	default boolean hotkeys()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "numberKey",
+		name = "Number key",
+		description = "Fills in the number the game asks: a challenge's answer, or how many to withdraw. You send it with Enter."
+			+ " Not set: only shows the number. Click the button to clear it.",
+		section = GUIDANCE
+	)
+	default Keybind numberKey()
+	{
+		return new Keybind(KeyEvent.VK_E, 0);
 	}
 
 	enum OverlayShown

@@ -1,5 +1,6 @@
 package com.cluehelper.guide;
 
+import com.cluehelper.ClueHelperConfig;
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.*;
 import com.google.common.base.CharMatcher;
@@ -30,6 +31,9 @@ public class TeleportMenuHotkeys
 	@Inject
 	BakedFile bakedFile;
 
+	@Inject
+	ClueHelperConfig config;
+
 	/** By the name of the move whose list has it. Empty until read. */
 	volatile Map<String, String> titleByMove = Map.of();
 
@@ -46,6 +50,11 @@ public class TeleportMenuHotkeys
 	 */
 	String keyOf(Transport move, String gameKey)
 	{
+		if (!config.hotkeys())
+		{
+			// A fairy ring's code is dialled, so it is no hotkey: every key of the game's own is one letter or digit.
+			return gameKey != null && gameKey.length() > 1 ? gameKey : null;
+		}
 		Target target = move.getTarget();
 		if (target == null || !Boolean.parseBoolean(configManager.getConfiguration("runelite", GROUP + "plugin")))
 		{
