@@ -180,7 +180,7 @@ public class Routes
 		}
 		tell();
 		// What a move spends leaves the inventory at its click. Asked then, another route would show until the landing.
-		if (why == null || isTheSameStep && isHeld())
+		if (why == null || isTheSameStep && isHeld() || why == Why.NEW_PLACE && isInsideAShortcut())
 		{
 			return;
 		}
@@ -197,6 +197,12 @@ public class Routes
 	private boolean isHeld()
 	{
 		return client.getTickCount() < heldUntil;
+	}
+
+	/** As in a pipe or on a log. Asked from there only a teleport would lead on. */
+	private boolean isInsideAShortcut()
+	{
+		return isWalkedToFromTheLastAsk() && !walks.canStandOn(standsOn);
 	}
 
 	private boolean isWalkedToFromTheLastAsk()

@@ -211,6 +211,22 @@ public class WhyNoRouteTest
 	}
 
 	@Test
+	public void aRouteIsKeptInsideAShortcutWhereNobodyCanStand()
+	{
+		Routes routes = routesOver(List.of(crossing("Pipe", 101, 102, 1, null)), IN_THE_SECOND_ROOM);
+		player = player(101);
+		Route held = answerAtATick(routes).getRoute();
+
+		player = player.toBuilder().tile(new WorldPoint(101, 103, 0)).build();
+		assertSame(held, answerAtATick(routes).getRoute());
+
+		player = player(102);
+		Route behindIt = answerAtATick(routes).getRoute();
+		assertNotNull(behindIt);
+		assertNotSame(held, behindIt);
+	}
+
+	@Test
 	public void aStepHeldAgainAfterABankWasLeftAtItKeepsItsStopOnTheWayToTheBank()
 	{
 		useTheBank = true;
@@ -376,6 +392,11 @@ public class WhyNoRouteTest
 				return new Flood(FloodWithRowsTest.MAP, rows).to(area);
 			}
 
+			@Override
+			public boolean canStandOn(WorldPoint tile)
+			{
+				return FloodWithRowsTest.MAP.canStandOn(tile.getX(), tile.getY(), tile.getPlane());
+			}
 		};
 	}
 }

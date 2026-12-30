@@ -41,6 +41,12 @@ public class Walks
 		executor.execute(() -> map = readMap());
 	}
 
+	/** Taken to be so until the map is read. */
+	public boolean canStandOn(WorldPoint tile)
+	{
+		return map == null || map.canStandOn(tile.getX(), tile.getY(), tile.getPlane());
+	}
+
 	/**
 	 * What the way to an area costs from every tile that reaches it, on foot and by the rows that are open. The last
 	 * answers are kept, and one is given again where the area and every row's yes or no are the same. Anything else is
