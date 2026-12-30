@@ -163,7 +163,6 @@ public class PartFinder
 			: where == Guide.Where.BANK ? InterfaceID.Bankmain.ITEMS : InterfaceID.Bankside.ITEMS, items);
 	}
 
-	/** The game fades an item for a moment when it is clicked: its act is under way then, and nothing is left to click. */
 	private Stream<Widget> nextClickOf(Target target)
 	{
 		List<Widget> picked = picked(target);
@@ -193,7 +192,7 @@ public class PartFinder
 		{
 			return inTheTab(SideTab.EMOTES, () -> buttonIn(InterfaceID.Emote.CONTENTS, target.getEmote()).stream());
 		}
-		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems()).filter(part -> part.getItemId() < 1 || part.getOpacity() == 0);
+		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems());
 	}
 
 	/** The charter ship opens its map beside its list. Either takes the click, so both are marked. */

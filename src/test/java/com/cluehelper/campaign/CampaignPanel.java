@@ -85,6 +85,20 @@ class CampaignPanel extends PluginPanel
 		String about;
 	}
 
+	/** What is still to play of some steps. None is counted twice. */
+	@Value
+	static class StillToPlay
+	{
+		int putBack;
+		int left;
+		int skipped;
+
+		private String inWords()
+		{
+			return putBack + " to play again, " + left + " left" + (skipped == 0 ? "" : ", " + skipped + " skipped");
+		}
+	}
+
 	@Value
 	@Builder
 	static class Shown
@@ -107,10 +121,13 @@ class CampaignPanel extends PluginPanel
 		int playedForReal;
 		int failed;
 		int cannotBePlayed;
-		int putBack;
 		int putBackOutsideTheFilter;
-		int left;
-		int skipped;
+		@Builder.Default
+		StillToPlay stillToPlay = new StillToPlay(0, 0, 0);
+		/** The step in hand's, else the next one's. Null for none, and where only one tier is played. */
+		Tier tierPlayed;
+		/** Null with the tier. */
+		StillToPlay stillToPlayOfTheTier;
 		/** Null while nothing is typed. */
 		List<Row> found;
 		@Builder.Default
@@ -156,6 +173,7 @@ class CampaignPanel extends PluginPanel
 	private final JLabel playedLine = small("");
 	private final JLabel notPlayedLine = small("");
 	private final JLabel leftLine = small("");
+	private final WrappedText leftOfTheTierLine = smallText("");
 	private final WrappedText elsewhereLine = smallText("");
 	private final Column toCome = new Column(0);
 	private final WrappedText marks = smallText("");
@@ -175,7 +193,7 @@ class CampaignPanel extends PluginPanel
 		Column parts = new Column(EDGE);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
 		parts.put(filters());
-		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine, elsewhereLine));
+		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine, leftOfTheTierLine, elsewhereLine));
 		parts.put(inAColumn(small("To come"), toCome));
 		parts.put(stateButtons());
 		parts.put(inAColumn(now, why, saveKitFor));
@@ -258,12 +276,18 @@ class CampaignPanel extends PluginPanel
 	private void showCounts()
 	{
 		int done = shown.getPlayed() + shown.getFailed() + shown.getCannotBePlayed();
-		int all = done + shown.getPutBack() + shown.getLeft() + shown.getSkipped();
+		StillToPlay stillToPlay = shown.getStillToPlay();
+		int all = done + stillToPlay.getPutBack() + stillToPlay.getLeft() + stillToPlay.getSkipped();
 		progress.setMaximumValue(Math.max(all, 1));
 		progress.setValue(done);
 		playedLine.setText(shown.getPlayed() + " of " + all + " passed, " + shown.getPlayedForReal() + " for real");
 		notPlayedLine.setText(shown.getFailed() + " failed, " + shown.getCannotBePlayed() + " cannot be played");
-		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left" + (shown.getSkipped() == 0 ? "" : ", " + shown.getSkipped() + " skipped"));
+		leftLine.setText(stillToPlay.inWords());
+		leftOfTheTierLine.setVisible(shown.getTierPlayed() != null);
+		if (shown.getTierPlayed() != null)
+		{
+			leftOfTheTierLine.setText(inWords(shown.getTierPlayed()) + ": " + shown.getStillToPlayOfTheTier().inWords());
+		}
 		elsewhereLine.setText(shown.getPutBackOutsideTheFilter() + " more to play again in another tier or type");
 		elsewhereLine.setVisible(shown.getPutBackOutsideTheFilter() > 0);
 	}

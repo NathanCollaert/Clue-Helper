@@ -116,7 +116,7 @@ public class SceneMarks extends Overlay
 		}
 		if (hotkey != null && !covered.isEmpty())
 		{
-			Point middle = middleOfWhatIsCovered();
+			Point middle = averageCoveredPoint();
 			KeyCap.draw(graphics, hotkey, middle.getX() - KeyCap.widthOf(graphics, hotkey) / 2, middle.getY() - KeyCap.HEIGHT / 2);
 		}
 	}
@@ -236,6 +236,14 @@ public class SceneMarks extends Overlay
 		int row = (covered.nextSetBit(0) / width + covered.length() / width) / 2 * width;
 		int middle = covered.nextSetBit((covered.nextSetBit(row) + covered.previousSetBit(row + width - 1)) / 2);
 		return new Point(middle % width, middle / width);
+	}
+
+	/** Holds still while the camera moves, as loose bits of the shape weigh little. Need not be a covered point. */
+	private Point averageCoveredPoint()
+	{
+		int width = client.getCanvasWidth();
+		return new Point((int) covered.stream().map(pixel -> pixel % width).average().orElseThrow(),
+			(int) covered.stream().map(pixel -> pixel / width).average().orElseThrow());
 	}
 
 	private boolean isCovered(Point point)

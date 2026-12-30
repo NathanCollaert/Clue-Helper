@@ -329,6 +329,22 @@ public class GuideTest
 	}
 
 	@Test
+	public void whoIsOnASteppingStoneHasTheWayToItAndItsMarkBehindThem()
+	{
+		WorldPoint north = new WorldPoint(3193, 3347, 0);
+		WorldPoint northBank = north.dy(-1);
+		WorldPoint southBank = new WorldPoint(3193, 3338, 0);
+		WorldPoint south = southBank.dy(-1);
+		Routes.Answer route = route(null, new Course.Stretch(List.of(north, northBank, southBank, south), 10, null,
+			List.of(new Course.Crossing(door("Jump-to"), northBank))));
+
+		assertEquals("Jump-to", crossingShownAt(northBank, route).getRow().getTarget().getOption());
+		Guide.Shown onAStone = guide.shownFor(DIG, closed(new WorldPoint(3193, 3342, 0), BOTH), route);
+		assertNull(onAStone.getCrossing());
+		assertEquals("from its near end, so that the line begins where they land", List.of(northBank, southBank, south), onAStone.getWalk());
+	}
+
+	@Test
 	public void theWalkHeldGoesFromThePlayerToTheNextMoveAndARideIsBehindThemOnceTheyLand()
 	{
 		WorldPoint start = BY_THE_BANK;

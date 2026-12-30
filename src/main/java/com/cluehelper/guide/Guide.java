@@ -64,6 +64,9 @@ public class Guide
 	@Inject
 	TeleportMenuHotkeys hotkeys;
 
+	@Inject
+	Walks walks;
+
 	/** By the name of a reason for no route or of a line of the guide's own. Empty until read. */
 	volatile Map<String, Words> wordsByKey = Map.of();
 
@@ -143,9 +146,10 @@ public class Guide
 		int wildernessLevel = routes.wildernessLevelOf(route);
 		String danger = wildernessLevel == 0 ? null : lineOf(Line.WILDERNESS_LEVEL, wildernessLevel);
 		Ahead ahead = aheadOn(route, player);
-		List<WorldPoint> walk = walkUnderWay(ahead, player.getTile());
+		Course.Crossing passed = crossingUnderWay(ahead, player.getTile());
+		List<WorldPoint> walk = walkUnderWay(ahead, passed == null ? player.getTile() : passed.getTakenAt());
 		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, warningsAt(step, player), null,
-			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead), moveIn(ahead), walk);
+			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead, passed), moveIn(ahead), walk);
 	}
 
 	/** @param step null where no step is known */
@@ -299,6 +303,25 @@ public class Guide
 		return stretches.subList(taken, stretches.size());
 	}
 
+	/** The one that carries the player now, as over stepping stones: they are between its ends, where nobody can stand. Null for none. */
+	private Course.Crossing crossingUnderWay(Ahead ahead, WorldPoint tile)
+	{
+		if (walks.canStandOn(tile))
+		{
+			return null;
+		}
+		return ahead.getToTheNextPlace().stream()
+			.limit(1)
+			.flatMap(underWay -> underWay.getCrossings().stream().filter(crossing ->
+			{
+				WorldPoint landing = underWay.getTiles().get(underWay.getTiles().indexOf(crossing.getTakenAt()) + 1);
+				int length = landing.distanceTo(crossing.getTakenAt());
+				return tile.distanceTo(crossing.getTakenAt()) < length && tile.distanceTo(landing) < length;
+			}))
+			.findFirst()
+			.orElse(null);
+	}
+
 	/**
 	 * The tiles from the player's on. Empty where a move comes first. The route is found again from every tile, so a tile
 	 * it does not have is one just before its first.
@@ -313,13 +336,17 @@ public class Guide
 		return tiles.subList(Math.max(0, tiles.indexOf(tile)), tiles.size());
 	}
 
-	/** The first crossing still to come. Null for none. */
-	private static Course.Crossing crossingOn(List<WorldPoint> walk, Ahead ahead)
+	/**
+	 * The first crossing still to come. Null for none.
+	 *
+	 * @param passed the one under way, null for none
+	 */
+	private static Course.Crossing crossingOn(List<WorldPoint> walk, Ahead ahead, Course.Crossing passed)
 	{
 		return ahead.getToTheNextPlace().stream()
 			.limit(1)
 			.flatMap(underWay -> underWay.getCrossings().stream())
-			.filter(crossing -> walk.contains(crossing.getTakenAt()))
+			.filter(crossing -> crossing != passed && walk.contains(crossing.getTakenAt()))
 			.findFirst()
 			.orElse(null);
 	}

@@ -16,6 +16,8 @@ public class WayMarksTest
 	private static final List<WorldPoint> WALK = List.of(at(2953, 3379), at(2952, 3379), at(2951, 3379), at(2950, 3379), at(2949, 3379), at(2948, 3379),
 		at(2947, 3379), at(2946, 3379), at(2945, 3380), at(2944, 3381));
 
+	private static final int NEAR_THE_WAY = 15;
+
 	private static Walks walks;
 
 	@BeforeClass
@@ -36,7 +38,7 @@ public class WayMarksTest
 	{
 		List<WorldPoint> straight = new ArrayList<>(WALK.subList(0, 8));
 		straight.addAll(List.of(at(2945, 3379), at(2945, 3378)));
-		assertEquals(straight, WayMarks.ledTo(at(2945, 3378), WALK, walks));
+		assertEquals(straight, WayMarks.ledTo(at(2945, 3378), WALK, walks, NEAR_THE_WAY));
 	}
 
 	@Test
@@ -52,14 +54,14 @@ public class WayMarksTest
 	@Test
 	public void theWayEndsAtAPersonWhoStandsOnTheWalk()
 	{
-		assertEquals(WALK, WayMarks.ledTo(at(2944, 3381), WALK, walks));
-		assertEquals(WALK.subList(0, 7), WayMarks.ledTo(at(2947, 3379), WALK, walks));
+		assertEquals(WALK, WayMarks.ledTo(at(2944, 3381), WALK, walks, NEAR_THE_WAY));
+		assertEquals(WALK.subList(0, 7), WayMarks.ledTo(at(2947, 3379), WALK, walks, NEAR_THE_WAY));
 	}
 
 	@Test
 	public void onceAtThePlaceTheWayGoesFromThePlayerToThePerson()
 	{
-		assertEquals(List.of(at(2944, 3381), at(2944, 3380), at(2944, 3379), at(2943, 3378)), WayMarks.ledTo(at(2943, 3378), List.of(at(2944, 3381)), walks));
+		assertEquals(List.of(at(2944, 3381), at(2944, 3380), at(2944, 3379), at(2943, 3378)), WayMarks.ledTo(at(2943, 3378), List.of(at(2944, 3381)), walks, NEAR_THE_WAY));
 	}
 
 	@Test
@@ -67,9 +69,9 @@ public class WayMarksTest
 	{
 		WorldPoint behindTheCounterOfTheBank = at(2945, 3366);
 		List<WorldPoint> toTheCounter = List.of(at(2945, 3370), at(2945, 3369), at(2945, 3368));
-		assertEquals(toTheCounter, WayMarks.ledTo(behindTheCounterOfTheBank, toTheCounter, walks));
-		assertEquals(WALK, WayMarks.ledTo(at(2965, 3400), WALK, walks));
-		assertEquals(WALK, WayMarks.ledTo(new WorldPoint(2944, 3381, 1), WALK, walks));
+		assertEquals(toTheCounter, WayMarks.ledTo(behindTheCounterOfTheBank, toTheCounter, walks, NEAR_THE_WAY));
+		assertEquals(WALK, WayMarks.ledTo(at(2965, 3400), WALK, walks, NEAR_THE_WAY));
+		assertEquals(WALK, WayMarks.ledTo(new WorldPoint(2944, 3381, 1), WALK, walks, NEAR_THE_WAY));
 	}
 
 	@Test

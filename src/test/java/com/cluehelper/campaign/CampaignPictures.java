@@ -47,7 +47,7 @@ public class CampaignPictures
 			RuneLiteLAF.setup();
 			draw("1-running", running().build());
 			draw("2-between-two-steps", betweenTwoSteps());
-			draw("26-what-is-wrong", running().skipped(2).build(), panel -> type(panel, JTextComponent.class, 1, "The crate beside it was marked"));
+			draw("26-what-is-wrong", running().stillToPlay(new StillToPlay(12, 802, 12)).tierPlayed(Tier.BEGINNER).stillToPlayOfTheTier(new StillToPlay(12, 129, 12)).build(), panel -> type(panel, JTextComponent.class, 1, "The crate beside it was marked"));
 			draw("3-paused", paused());
 			draw("4-real-clues", realClue());
 			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 0, "dig"));
@@ -60,7 +60,7 @@ public class CampaignPictures
 			draw("8-special-world", specialWorld());
 			draw("23-kit-to-save", easy(State.RUNNING).now("Save your medium kit")
 				.why("Put on and carry what every medium step is to start with. Then pause, and press the button.").build());
-			draw("25-to-play-again", running().whyAgain("Was: Perform Spin\nNow: Walk to the emote spot").putBack(1).putBackOutsideTheFilter(2).build());
+			draw("25-to-play-again", running().whyAgain("Was: Perform Spin\nNow: Walk to the emote spot").putBackOutsideTheFilter(2).build());
 			draw("24-to-pretend", running().toPretend("Pretend it is done").build());
 			draw("11-kit-to-put-right", kitToPutRight());
 			draw("9-longest-clue-with-flags", running().step(PANIC_BY_THE_EGG)
@@ -123,7 +123,8 @@ public class CampaignPictures
 
 	private static Shown.ShownBuilder easy(State state)
 	{
-		return Shown.builder().state(state).tierToCome(Tier.EASY).played(41).playedForReal(2).failed(1).cannotBePlayed(0).putBack(2).left(802).toCome(TO_COME);
+		return Shown.builder().state(state).tierToCome(Tier.EASY).played(41).playedForReal(2).failed(1).cannotBePlayed(0)
+			.stillToPlay(new StillToPlay(2, 802, 0)).tierPlayed(Tier.EASY).stillToPlayOfTheTier(new StillToPlay(1, 64, 0)).toCome(TO_COME);
 	}
 
 	private static Shown betweenTwoSteps()
@@ -156,7 +157,7 @@ public class CampaignPictures
 	private static Shown filtered()
 	{
 		return Shown.builder().state(State.RUNNING).now("Play the step").why("Recording: 12558.jsonl, 4 ticks")
-			.step(new Row("12558", "2699 3251 0", "Hard, coordinate, 12558")).played(3).left(52).toCome(HARD_COORDINATES).build();
+			.step(new Row("12558", "2699 3251 0", "Hard, coordinate, 12558")).played(3).stillToPlay(new StillToPlay(0, 52, 0)).toCome(HARD_COORDINATES).build();
 	}
 
 	private static Shown bankOpen()

@@ -68,11 +68,14 @@ public class TargetFinder
 	@Getter
 	List<Part> parts = List.of();
 
-	/** What the next click lets the player press. Null for nothing. */
+	/** What the next click lets the player press. Null for nothing, as where a left click makes the pick itself. */
 	@Getter
 	String hotkey;
 
 	boolean mayAnotherBeOpen;
+
+	/** The item whose act was clicked since the tick: that is under way. Null for none. */
+	Widget actedOn;
 
 	/** The next click is a pick by name. Another plugin may draw what has it after the tick: it is looked for each frame. */
 	boolean isAPickAwaited;
@@ -97,6 +100,7 @@ public class TargetFinder
 	@Subscribe(priority = AFTER_THE_GUIDE)
 	public void onGameTick(GameTick tick)
 	{
+		actedOn = null;
 		Guide.Shown shown = guide.getShown();
 		if (shown == null || !config.highlight())
 		{
@@ -140,8 +144,20 @@ public class TargetFinder
 		hotkey = now == null ? null : now.getSubStep().hotkey();
 		isAPickAwaited = target != null && (target.getChoice() != null || target.getMinigame() != null);
 		List<Part> before = parts;
-		parts = now == null ? List.of() : partFinder.find(now);
+		parts = now == null ? List.of() : partFinder.find(now).stream().filter(part -> part.getWidget() != actedOn).collect(Collectors.toList());
+		if (hotkey != null && isThePickALeftClick(target))
+		{
+			hotkey = null;
+		}
 		parts.stream().filter(part -> !before.contains(part)).forEach(part -> scrollTo(part.getWidget()));
+	}
+
+	/** As the last place of a jewellery box, or one the player put on top of an item's menu. */
+	private boolean isThePickALeftClick(Target target)
+	{
+		List<String> picks = target.picks().collect(Collectors.toList());
+		return parts.stream().anyMatch(part -> leftClicks.isOnTop(part.getWidget(), picks))
+			|| found.stream().anyMatch(thing -> thing.getNpc() != null ? leftClicks.isOnTop(thing.getNpc(), picks) : leftClicks.isOnTop(thing.getObject(), picks));
 	}
 
 	/** A tab opened by its key as well, which is no click. */
@@ -155,6 +171,13 @@ public class TargetFinder
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
 		mayAnotherBeOpen = true;
+		Guide.Entry now = leftToClick(guide.getShown());
+		if (now != null && now.getWhere() == null)
+		{
+			parts.stream()
+				.filter(part -> part.getItem() > 0 && part.isOn(click.getMenuEntry()) && Target.isAnyOf(click.getMenuEntry(), part.getWords(), client))
+				.forEach(part -> actedOn = part.getWidget());
+		}
 	}
 
 	/** Not at the click itself: the game shows what it opens only after it. */

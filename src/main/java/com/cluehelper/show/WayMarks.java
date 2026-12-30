@@ -14,6 +14,7 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
+import java.awt.Rectangle;
 import java.awt.Stroke;
 import java.awt.image.BufferedImage;
 import java.util.*;
@@ -39,6 +40,8 @@ public class WayMarks
 	private static final float AFTER_THE_TARGETS = -5.25f;
 	/** How far from the way a person still has it lead to them. */
 	private static final int TILES_FROM_THE_WAY = 15;
+	/** As far as it can be round a castle to someone in view. */
+	private static final int TILES_TO_A_WANDERER = 60;
 	private static final int TILES_A_PERSON_IS_BEHIND = 3;
 	/** From the way's end to the middle of the object it leads to. */
 	private static final int TILES_TO_AN_OBJECT = 5;
@@ -92,7 +95,7 @@ public class WayMarks
 	/** Who the way leads to while they are in the scene. Null for nobody. */
 	NPC person;
 
-	/** The area whose edges are held. Null for none. */
+	/** The area a person wanders far in, whose edges are held. Null for none. */
 	Area dashed;
 	/** Each as the two tiles whose southwest corners it runs between. */
 	List<List<WorldPoint>> edges = List.of();
@@ -132,10 +135,10 @@ public class WayMarks
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getTarget();
 		crossing = shown == null ? null : shown.getCrossing();
 		Area area = target == null ? null : target.getArea();
+		dash(area != null && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
 		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(walkOf(shown));
 		targetFinder.findTheDoorsOn(wayThere);
-		way = config.path() ? wayThere : List.of();
-		dash(area != null && config.path() && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
+		way = config.path() && !isBesideThem(wayThere) ? wayThere : List.of();
 		boolean isDoneOnATile = area != null && target.getNpcs() == null && target.getObjects() == null;
 		actTile = isDoneOnATile && config.highlight() ? tileToActOn(area, shown.getWalk()) : null;
 		picture = actTile == null ? null : pictureOfTheActIn(area, shown.getMove());
@@ -149,26 +152,29 @@ public class WayMarks
 		return isOffTheMap ? sceneFinder.objectOf(target).map(sceneFinder::walkTo).orElse(List.of()) : shown.getWalk();
 	}
 
-	/** A person walks about, so the walk to their place is led on to where they stand while they are in the scene. */
+	/**
+	 * A person walks about, so the walk to their place is led on to where they stand while they are in the scene. Inside the
+	 * area they wander far in, that place is no use, so there is only the way to them.
+	 */
 	private List<WorldPoint> wayTo(List<WorldPoint> walk)
 	{
 		WorldPoint player = client.getLocalPlayer().getWorldLocation();
-		List<WorldPoint> way = walk.isEmpty() ? walk : ledFrom(player, walk, walks);
+		List<WorldPoint> way = walk.isEmpty() || dashed != null && dashed.contains(player) ? List.of(player) : ledFrom(player, walk, walks);
 		person = target == null ? null : sceneFinder.npcOf(target).orElse(null);
-		return person == null ? way : ledTo(person.getWorldLocation(), way.isEmpty() ? List.of(player) : way, walks);
+		return person == null ? way : ledTo(person.getWorldLocation(), way, walks, dashed == null ? TILES_FROM_THE_WAY : TILES_TO_A_WANDERER);
 	}
 
 	/** A teleport lands beside the tile its walk begins at, and the walk from where the player stands comes a tick later. */
 	static List<WorldPoint> ledFrom(WorldPoint player, List<WorldPoint> walk, Walks walks)
 	{
-		return player.equals(walk.get(0)) ? walk : Lists.reverse(ledTo(player, Lists.reverse(walk), walks));
+		return player.equals(walk.get(0)) ? walk : Lists.reverse(ledTo(player, Lists.reverse(walk), walks, TILES_FROM_THE_WAY));
 	}
 
 	/** Leaves the walk where the whole way to the person is the shortest. The walk as it is where none of it is near enough on foot. */
-	static List<WorldPoint> ledTo(WorldPoint person, List<WorldPoint> walk, Walks walks)
+	static List<WorldPoint> ledTo(WorldPoint person, List<WorldPoint> walk, Walks walks, int tilesFromIt)
 	{
 		WalkCosts toThem = walks.costsOnceTo(Area.of(person), ON_FOOT);
-		toThem.settleTo(TILES_FROM_THE_WAY);
+		toThem.settleTo(tilesFromIt);
 		return IntStream.range(0, walk.size()).boxed()
 			.filter(place -> toThem.halfTicksFrom(walk.get(place)) != WalkCosts.NOT_REACHED)
 			.min(Comparator.comparingInt(place -> place + toThem.halfTicksFrom(walk.get(place))))
@@ -177,6 +183,13 @@ public class WayMarks
 				.distinct()
 				.collect(Collectors.toList()))
 			.orElse(walk);
+	}
+
+	/** Beside the person, on a tile they are clicked from, and not behind a wall. */
+	private boolean isBesideThem(List<WorldPoint> way)
+	{
+		return person != null && way.size() <= 1 + person.getComposition().getSize()
+			&& person.getWorldArea().isInMeleeDistance(client.getLocalPlayer().getWorldLocation());
 	}
 
 	/** Clue Scroll's marks of what the plugin marks now, and those in the tabs at any time: a tab can be open before its turn. */
@@ -198,13 +211,18 @@ public class WayMarks
 			return pictureOf(move.getTarget());
 		}
 		return clueInHand.steps().stream()
-			.flatMap(step -> Stream.ofNullable(step.getProgram()).flatMap(List::stream))
-			.map(SubStep::getTarget)
-			.filter(target -> target != null && area.equals(target.getArea()))
+			.flatMap(step -> actsIn(area, step))
 			.map(this::pictureOf)
 			.filter(Objects::nonNull)
 			.findFirst()
 			.orElse(null);
+	}
+
+	private static Stream<Target> actsIn(Area area, Step step)
+	{
+		return Stream.ofNullable(step.getProgram()).flatMap(List::stream)
+			.map(SubStep::getTarget)
+			.filter(act -> act != null && area.equals(act.getArea()));
 	}
 
 	private BufferedImage pictureOf(Target target)
@@ -247,13 +265,22 @@ public class WayMarks
 
 	void drawInTheWorld(Graphics2D graphics)
 	{
-		drawTheWay(graphics, this::onTheGround);
-		if (actTile != null)
+		LocalPoint tile = actTile == null ? null : inTheScene(actTile);
+		Polygon outline = tile == null ? null : Perspective.getCanvasTilePoly(client, tile);
+		if (outline == null)
 		{
-			drawTheTile(graphics, inTheScene(actTile));
+			drawTheWay(graphics, this::onTheGround);
 		}
-		graphics.setStroke(DASHES);
-		edges.forEach(edge -> drawLine(graphics, inTheScene(edge), this::onItsCorner));
+		else
+		{
+			drawTheWayUpTo(graphics, outline);
+			drawTheTile(graphics, tile, outline);
+		}
+		if (config.path())
+		{
+			graphics.setStroke(DASHES);
+			edges.forEach(edge -> drawLine(graphics, inTheScene(edge), this::onItsCorner));
+		}
 	}
 
 	void drawOnTheMinimap(Graphics2D graphics)
@@ -263,6 +290,16 @@ public class WayMarks
 		targetFinder.getFound().stream()
 			.filter(this::isLedTo)
 			.forEach(found -> drawLine(graphics, List.of(endOfTheWayTo(found), found.getObject().getLocalLocation()), onTheMinimap));
+	}
+
+	private void drawTheWayUpTo(Graphics2D graphics, Polygon tile)
+	{
+		var besideTheTile = new java.awt.geom.Area(new Rectangle(client.getCanvasWidth(), client.getCanvasHeight()));
+		besideTheTile.subtract(new java.awt.geom.Area(tile));
+		var whole = graphics.getClip();
+		graphics.clip(besideTheTile);
+		drawTheWay(graphics, this::onTheGround);
+		graphics.setClip(whole);
 	}
 
 	/** With a break over each shortcut, and a dot where the player lands behind it. */
@@ -291,14 +328,16 @@ public class WayMarks
 			&& end.distanceTo(found.getObject().getLocalLocation()) <= TILES_TO_AN_OBJECT * Perspective.LOCAL_TILE_SIZE;
 	}
 
-	/** Null for no way, for one that ends out of the scene, and for a door on the way, which the line goes through. */
+	/**
+	 * Null for no way, for one that ends out of the scene or where the player stands, and for a door on the way, which the
+	 * line goes through.
+	 */
 	private LocalPoint endOfTheWayTo(Found found)
 	{
-		if (crossing != null && found.getTarget() == crossing.getRow().getTarget())
-		{
-			return isLandedOn(way.indexOf(crossing.getTakenAt()) + 1) ? inTheScene(crossing.getTakenAt()) : null;
-		}
-		return way.isEmpty() || found.getTarget() != target ? null : inTheScene(Iterables.getLast(way));
+		boolean isCrossed = crossing != null && found.getTarget() == crossing.getRow().getTarget();
+		WorldPoint end = isCrossed ? crossing.getTakenAt() : Iterables.getLast(way, null);
+		boolean isLedTo = isCrossed ? isLandedOn(way.indexOf(end) + 1) : end != null && found.getTarget() == target;
+		return !isLedTo || end.equals(client.getLocalPlayer().getWorldLocation()) ? null : inTheScene(end);
 	}
 
 	/**
@@ -361,13 +400,8 @@ public class WayMarks
 		}
 	}
 
-	private void drawTheTile(Graphics2D graphics, LocalPoint tile)
+	private void drawTheTile(Graphics2D graphics, LocalPoint tile, Polygon outline)
 	{
-		Polygon outline = tile == null ? null : Perspective.getCanvasTilePoly(client, tile);
-		if (outline == null)
-		{
-			return;
-		}
 		graphics.draw(outline);
 		Point at = picture == null ? null : Perspective.getCanvasImageLocation(client, tile, picture, 0);
 		if (at != null)

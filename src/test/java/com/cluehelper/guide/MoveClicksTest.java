@@ -18,7 +18,9 @@ import java.util.Optional;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.AnimationChanged;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
@@ -34,6 +36,7 @@ public class MoveClicksTest
 	private static final int NECKLACE = ItemID.NECKLACE_OF_MINIGAMES_8;
 	private static final Transport TELEPORT = new Transport("Games necklace", "Burthorpe", "1", null, Area.of(LANDING), null, null, null, 0, 1, 3,
 		null, null, 0, null, Target.builder().items(List.of(NECKLACE)).option("Rub").choice("Burthorpe").build());
+	private static final Player PLAYER = answering(Player.class, Map.of("getAnimation", 714));
 
 	private final List<Transport> refused = new ArrayList<>();
 	private final MoveClicks moveClicks = started();
@@ -115,6 +118,26 @@ public class MoveClicksTest
 		assertTrue(moveClicks.isUnderWay(TELEPORT));
 	}
 
+	@Test
+	public void aPickMadeWithAKeyIsSeenByTheAnimationUnlessSomethingElseWasClickedFirst()
+	{
+		click("Rub", NECKLACE);
+		click("Walk here", -1);
+		animate();
+		assertFalse("the list was left", moveClicks.isUnderWay(TELEPORT));
+
+		click("Rub", NECKLACE);
+		animate();
+		assertTrue(moveClicks.isUnderWay(TELEPORT));
+	}
+
+	private void animate()
+	{
+		AnimationChanged change = new AnimationChanged();
+		change.setActor(PLAYER);
+		moveClicks.onAnimationChanged(change);
+	}
+
 	private void pickInTheList()
 	{
 		click("Rub", NECKLACE);
@@ -181,7 +204,8 @@ public class MoveClicksTest
 
 	private Client client()
 	{
-		return (Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class}, (proxy, asked, arguments) -> tick);
+		return (Client) Proxy.newProxyInstance(Client.class.getClassLoader(), new Class<?>[]{Client.class},
+			(proxy, asked, arguments) -> asked.getName().equals("getLocalPlayer") ? PLAYER : tick);
 	}
 
 	/** Answers null to what it is not told to answer. */

@@ -19,9 +19,6 @@ public final class Flood
 	// In the order of the bits of CollisionMap.stepsFrom: north first, then clockwise.
 	static final int[] STEP_X = {0, 1, 1, 1, 0, -1, -1, -1};
 	static final int[] STEP_Y = {1, 1, 0, -1, -1, -1, 0, 1};
-	private static final int[] SIDES = {CollisionMap.NORTH, CollisionMap.EAST, CollisionMap.SOUTH, CollisionMap.WEST};
-	private static final int[] SIDE_X = {0, 1, 0, -1};
-	private static final int[] SIDE_Y = {1, 0, -1, 0};
 	private static final int BITS_OF_X_OR_Y = 14;
 	private static final int HIGHEST_X_OR_Y = (1 << BITS_OF_X_OR_Y) - 1;
 	private static final int NO_TILE = -1;
@@ -129,8 +126,7 @@ public final class Flood
 		int plane = tile >> 2 * BITS_OF_X_OR_Y;
 		// A step can be taken back the way it came, so the steps from a tile are also the steps to it.
 		int steps = map.stepsFrom(x, y, plane);
-		// A wall on an edge that is open is a door. A wall's bit is the bit of the step over its edge.
-		int doorways = steps & map.walls(x, y, plane);
+		int doorways = map.doorways(steps, x, y, plane);
 		for (int step = 0; step < STEP_X.length; step++)
 		{
 			if ((steps & 1 << step) != 0)
@@ -172,10 +168,10 @@ public final class Flood
 		Set<WorldPoint> beside = new LinkedHashSet<>();
 		for (WorldPoint tile : tiles)
 		{
-			for (int side = 0; side < SIDES.length; side++)
+			for (int straight = 0; straight < STEP_X.length; straight += 2)
 			{
-				WorldPoint neighbour = tile.dx(SIDE_X[side]).dy(SIDE_Y[side]);
-				boolean wallBetween = (map.walls(tile.getX(), tile.getY(), tile.getPlane()) & SIDES[side]) != 0;
+				WorldPoint neighbour = tile.dx(STEP_X[straight]).dy(STEP_Y[straight]);
+				boolean wallBetween = (map.walls(tile.getX(), tile.getY(), tile.getPlane()) & 1 << straight) != 0;
 				if (!wallBetween && map.canStandOn(neighbour.getX(), neighbour.getY(), neighbour.getPlane()))
 				{
 					beside.add(neighbour);

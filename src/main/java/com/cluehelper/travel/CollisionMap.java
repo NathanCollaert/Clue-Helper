@@ -84,6 +84,14 @@ public final class CollisionMap
 		return edges(own, flags(x, y - 1, plane), flags(x - 1, y, plane), NORTH_WALL, EAST_WALL);
 	}
 
+	/** Which of these steps go through a doorway. A diagonal one past a door does too, since it crosses the wall the door is in. */
+	int doorways(int steps, int x, int y, int plane)
+	{
+		// A wall on an edge that is open is a door. A wall's bit is the bit of the step over its edge.
+		int straight = steps & walls(x, y, plane);
+		return steps & (straight | straight << 1 | straight >> 1 | straight << 7);
+	}
+
 	private int openEdges(int x, int y, int plane)
 	{
 		int own = flags(x, y, plane);

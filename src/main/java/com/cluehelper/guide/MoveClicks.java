@@ -49,6 +49,8 @@ public class MoveClicks
 	String message;
 	/** A teleport that went nowhere counts as refused only where nothing was clicked after it. */
 	boolean isFollowedByAClick;
+	/** A teleport whose thing was clicked and whose pick is still to come. Null for none. */
+	Transport awaitingPick;
 
 	public void start()
 	{
@@ -59,12 +61,14 @@ public class MoveClicks
 	{
 		eventBus.unregister(this);
 		clicked = null;
+		awaitingPick = null;
 	}
 
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
 		isFollowedByAClick = true;
+		awaitingPick = null;
 		Transport move = guide.getShown() == null ? null : guide.getShown().getMove();
 		if (move == null || move.getTarget() == null)
 		{
@@ -77,14 +81,38 @@ public class MoveClicks
 		{
 			routes.hold(move, move.getTicksBefore() + move.getTicks() + TICKS_TO_SPARE);
 		}
-		if (isLast && move.getStart() == null)
+		if (move.getStart() == null)
 		{
-			clicked = move;
-			clickedAt = client.getTickCount();
-			clickedFrom = tile();
-			message = null;
-			isFollowedByAClick = false;
+			if (isLast)
+			{
+				carryOut(move);
+			}
+			else if (isOnTheThing)
+			{
+				awaitingPick = move;
+			}
 		}
+	}
+
+	/** A pick made with a key is no click, so the teleport that then plays says that it was made. */
+	@Subscribe
+	public void onAnimationChanged(AnimationChanged event)
+	{
+		if (awaitingPick != null && event.getActor() == client.getLocalPlayer() && event.getActor().getAnimation() != -1)
+		{
+			routes.hold(awaitingPick, awaitingPick.getTicks() + TICKS_TO_SPARE);
+			carryOut(awaitingPick);
+		}
+	}
+
+	private void carryOut(Transport move)
+	{
+		clicked = move;
+		clickedAt = client.getTickCount();
+		clickedFrom = tile();
+		message = null;
+		isFollowedByAClick = false;
+		awaitingPick = null;
 	}
 
 	/** Whether the teleport's last click was made and it has neither taken the player nor run out of its time. */

@@ -45,6 +45,26 @@ public class CourseTest
 	}
 
 	@Test
+	public void aDoubleDoorIsWalkedStraightThroughSinceADiagonalStepPastItsLeavesOpensItToo()
+	{
+		CollisionMap map = HandDrawnMap.at(100, 100, 0,
+			"+-+-+-+",
+			"|. . .|",
+			"+ + + +",
+			"|. . .|",
+			"+ + + +",
+			"|. . .|",
+			"+D+D+-+",
+			"|. .|.|",
+			"+-+-+-+");
+		WalkCosts costs = settled(new Flood(map, FloodTest.NO_ROWS).to(oneTile(101, 102)));
+
+		assertEquals("the doorway and a step", 3 + 1, costs.halfTicksFrom(new WorldPoint(101, 100, 0)));
+		assertEquals(List.of(new WorldPoint(101, 100, 0), new WorldPoint(101, 101, 0), new WorldPoint(101, 102, 0)),
+			costs.courseFrom(new WorldPoint(101, 100, 0)).orElseThrow().getStretches().get(0).getTiles());
+	}
+
+	@Test
 	public void thereIsNoCourseFromWhereTheFloodDidNotReachAndOneFromBesideATileThatCannotBeStoodOn()
 	{
 		WalkCosts costs = settled(new Flood(FloodTest.MAP, FloodTest.NO_ROWS).to(oneTile(100, 100)));

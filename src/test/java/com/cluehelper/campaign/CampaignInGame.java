@@ -901,8 +901,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private void show()
 	{
 		List<Entry> stillToPlay = campaign.stillToPlay(filter);
-		Predicate<Entry> isToPlayAgain = entry -> entry.getVerdict() == Verdict.PUT_BACK && !campaign.isSkipped(entry);
-		int putBack = campaign.count(filter, isToPlayAgain);
+		StillToPlay counted = countStillToPlay(filter);
+		Optional<Tier> tierPlayed = filter.getTier() != null ? Optional.empty()
+			: Optional.ofNullable(play).map(inHand -> campaign.tierOf(inHand.step.getKey())).or(this::tierToCome);
 		Telling telling = telling();
 		Shown shown = Shown.builder()
 			.state(state)
@@ -921,10 +922,10 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.playedForReal(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED && entry.isForReal()))
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))
 			.cannotBePlayed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.CANNOT_BE_PLAYED))
-			.putBack(putBack)
-			.putBackOutsideTheFilter(campaign.count(EVERY_STEP, isToPlayAgain) - putBack)
-			.left(stillToPlay.size() - putBack)
-			.skipped(campaign.count(filter, campaign::isSkipped))
+			.putBackOutsideTheFilter(countStillToPlay(EVERY_STEP).getPutBack() - counted.getPutBack())
+			.stillToPlay(counted)
+			.tierPlayed(tierPlayed.orElse(null))
+			.stillToPlayOfTheTier(tierPlayed.map(tier -> countStillToPlay(new Filter(tier, filter.getType()))).orElse(null))
 			.found(typed.isBlank() ? null : campaign.find(typed).stream().map(this::rowOf).collect(Collectors.toList()))
 			.toCome(stillToPlay.stream()
 				.filter(entry -> play == null || !entry.getKey().equals(play.step.getKey()))
@@ -933,6 +934,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 				.collect(Collectors.toList()))
 			.build();
 		SwingUtilities.invokeLater(() -> panel.show(shown));
+	}
+
+	private StillToPlay countStillToPlay(Filter counted)
+	{
+		int putBack = campaign.count(counted, entry -> entry.getVerdict() == Verdict.PUT_BACK && !campaign.isSkipped(entry));
+		return new StillToPlay(putBack, campaign.stillToPlay(counted).size() - putBack, campaign.count(counted, campaign::isSkipped));
 	}
 
 	/** Null for a step that was not put back, or not by the campaign. */

@@ -215,8 +215,9 @@ public final class WalkCosts
 	private boolean costsOneStepLess(WorldPoint nearer, WorldPoint tile, int step)
 	{
 		int stepBack = 1 << (step + Flood.STEP_X.length / 2) % Flood.STEP_X.length;
-		boolean canBeStepped = (map.stepsFrom(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
-		boolean isADoorway = (map.walls(nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
+		int steps = map.stepsFrom(nearer.getX(), nearer.getY(), nearer.getPlane());
+		boolean canBeStepped = (steps & stepBack) != 0;
+		boolean isADoorway = (map.doorways(steps, nearer.getX(), nearer.getY(), nearer.getPlane()) & stepBack) != 0;
 		int costOfTheStep = isADoorway ? 1 + halfTicksOfADoor : 1;
 		return canBeStepped && from(nearer) != NOT_REACHED && from(nearer) == from(tile) - costOfTheStep;
 	}
