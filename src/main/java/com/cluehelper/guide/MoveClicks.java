@@ -10,6 +10,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.eventbus.*;
 
 /**
@@ -105,7 +106,7 @@ public class MoveClicks
 		boolean isAnObjectOfIt = target.getObjects() != null && target.getObjects().contains(entry.getIdentifier());
 		boolean isAnNpcOfIt = target.getNpcs() != null && entry.getNpc() != null && target.getNpcs().contains(entry.getNpc().getId());
 		boolean isItsSpell = target.getSpell() != null && Target.isTheSame(entry.getTarget(), target.getSpell());
-		boolean isItsButton = target.getMinigame() != null && entry.getParam1() == InterfaceID.Grouping.TELEPORT;
+		boolean isItsButton = target.getMinigame() != null && WidgetUtil.componentToInterface(entry.getParam1()) == InterfaceID.MINIGAMES;
 		return (isAnItemOfIt || isAnObjectOfIt || isAnNpcOfIt || isItsSpell || isItsButton)
 			&& Target.isAnyOf(entry, target.wordsOnTheThing(), client);
 	}

@@ -103,16 +103,17 @@ public class InterfaceMarks extends Overlay
 
 	private void outline(Graphics2D graphics, Part part, Rectangle inView)
 	{
-		Rectangle bounds = part.getWidget().getBounds();
+		Widget item = part.getWidget();
+		Rectangle bounds = item.getBounds();
 		Graphics2D inside = (Graphics2D) graphics.create();
 		inside.clip(inView);
 		boolean isLeftClick = menuMarks.isLeftClick(part);
 		if (isLeftClick)
 		{
-			inside.drawImage(ImageUtil.fillImage(itemManager.getImage(part.getItem(), part.getWidget().getItemQuantity(), false), SceneMarks.FILL),
+			inside.drawImage(ImageUtil.fillImage(itemManager.getImage(part.getItem(), item.getItemQuantity(), false), SceneMarks.FILL),
 				bounds.x, bounds.y, null);
 		}
-		inside.drawImage(itemManager.getItemOutline(part.getItem(), part.getWidget().getItemQuantity(), isLeftClick ? SceneMarks.OUTLINE : SceneMarks.RIGHT_CLICK),
+		inside.drawImage(itemManager.getItemOutline(part.getItem(), item.getItemQuantity(), isLeftClick ? SceneMarks.OUTLINE : SceneMarks.RIGHT_CLICK),
 			bounds.x, bounds.y, null);
 		if (part.getCount() != null)
 		{
@@ -147,7 +148,8 @@ public class InterfaceMarks extends Overlay
 		}
 		graphics.setColor(isLeftClick ? SceneMarks.OUTLINE : SceneMarks.RIGHT_CLICK);
 		graphics.setStroke(LINE);
-		graphics.drawRoundRect(inView.x + LINE_WIDTH / 2, inView.y + LINE_WIDTH / 2, inView.width - LINE_WIDTH, inView.height - LINE_WIDTH, CORNER, CORNER);
+		inView.grow(-LINE_WIDTH / 2, -LINE_WIDTH / 2);
+		graphics.drawRoundRect(inView.x, inView.y, inView.width, inView.height, CORNER, CORNER);
 	}
 
 	/** Empty for what is no tab, and while the game has not loaded the picture. */

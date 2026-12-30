@@ -11,6 +11,9 @@ import javax.inject.*;
 import lombok.*;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InterfaceID.Toplevel;
+import net.runelite.api.gameval.InterfaceID.ToplevelOsrsStretch;
+import net.runelite.api.gameval.InterfaceID.ToplevelPreEoc;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.gameval.VarbitID;
@@ -24,13 +27,13 @@ public class PartFinder
 	/** What holds the lines to pick, in each interface a click can open. */
 	private static final List<Integer> LISTS = List.of(InterfaceID.Chatmenu.OPTIONS, InterfaceID.Menu.LJ_LAYER1,
 		InterfaceID.MenuNew.TEXT, InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.PohJewelleryBox.UNIVERSE,
-		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.FairyringsLog.CONTENTS);
+		InterfaceID.CharteringMenuSide.LIST_CONTENT);
 	/**
 	 * The same, where the pick is a button and its name at most a label beside it. Teleport Maps and Nexus Map put such
 	 * buttons into the windows of the game's lists, and over the viewport for the carpets, whose dialogue stays open
 	 * under it: so these are looked at before the lines.
 	 */
-	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE,
+	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE, InterfaceID.FairyringsLog.CONTENTS,
 		InterfaceID.Bookofscrolls.CONTENTS, InterfaceID.Skillmulti.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
 		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE, InterfaceID.QuetzalMenu.ICONS,
 		InterfaceID.QuetzalwhistleMenu.ICONS, InterfaceID.Menu.LJ_LAYER2, InterfaceID.MenuNew.INFINITE,
@@ -42,6 +45,7 @@ public class PartFinder
 	 */
 	private static final Pattern AROUND_THE_PLACE = Pattern.compile("^(\\[.+?]|North) | Point$| \\(.*\\)$");
 	private static final int OPACITY_OF_A_PLACEHOLDER = 120;
+	private static final String MINIGAME_SPELL = "Minigame Teleport";
 	/** The balloon map's buttons all say "Travel". */
 	private static final Map<String, Integer> BALLOON_STOPS = Map.of(
 		"Castle Wars", InterfaceID.ZepBalloonMap.BTN_CAST,
@@ -129,7 +133,7 @@ public class PartFinder
 
 	private static boolean isALine(Widget widget, Target target)
 	{
-		return target != null && Stream.concat(target.picks(), Stream.of(target.getMinigame(), target.getTrack()).filter(Objects::nonNull))
+		return target != null && Stream.concat(target.picks(), Stream.ofNullable(target.getTrack()))
 			.anyMatch(words -> Target.isTheLine(widget.getText(), words));
 	}
 
@@ -153,10 +157,10 @@ public class PartFinder
 	/** The game fades an item for a moment when it is clicked: its act is under way then, and nothing is left to click. */
 	private Stream<Widget> nextClickOf(Target target)
 	{
-		Optional<Widget> line = target.picks().map(this::line).flatMap(Optional::stream).findFirst();
-		if (line.isPresent())
+		List<Widget> picked = picked(target);
+		if (!picked.isEmpty())
 		{
-			return line.stream();
+			return picked.stream();
 		}
 		if (target.getSpell() != null)
 		{
@@ -169,7 +173,8 @@ public class PartFinder
 		}
 		if (target.getMinigame() != null)
 		{
-			return inTheTab(SideTab.CHANNELS, () -> grouping(target.getMinigame()).stream());
+			return shown(InterfaceID.Minigames.UNIVERSE).isPresent() ? minigameButton(target.getMinigame()).stream()
+				: inTheTab(SideTab.MAGIC, () -> buttonIn(InterfaceID.MagicSpellbook.SPELLLAYER, MINIGAME_SPELL).stream());
 		}
 		if (target.getTrack() != null)
 		{
@@ -180,6 +185,14 @@ public class PartFinder
 			return inTheTab(SideTab.EMOTES, () -> buttonIn(InterfaceID.Emote.CONTENTS, target.getEmote()).stream());
 		}
 		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems()).filter(part -> part.getItemId() < 1 || part.getOpacity() == 0);
+	}
+
+	/** The charter ship opens its map beside its list. Either takes the click, so both are marked. */
+	private List<Widget> picked(Target target)
+	{
+		return Stream.of(target.picks().map(pick -> buttonIn(InterfaceID.SailingMenu.CONTENT, pick)), target.picks().map(this::line))
+			.flatMap(found -> found.flatMap(Optional::stream).limit(1))
+			.collect(Collectors.toList());
 	}
 
 	/** Any one of the items: where one is carried and one worn, the one in the tab that is open. */
@@ -233,18 +246,12 @@ public class PartFinder
 		return buttonIn(InterfaceID.Prayerbook.CONTAINER, name).or(() -> shown(InterfaceID.Prayerbook.FILTERBUTTON));
 	}
 
-	private Optional<Widget> grouping(String minigame)
+	/** A button of the window has no name of its own: the first line of a text on it names the minigame. */
+	private Optional<Widget> minigameButton(String minigame)
 	{
-		if (shown(InterfaceID.Grouping.UNIVERSE).isEmpty())
-		{
-			return shown(InterfaceID.SideChannels.TAB_3);
-		}
-		if (shown(InterfaceID.Grouping.CURRENTGAME).filter(picked -> Target.isTheSame(picked.getText(), minigame)).isPresent())
-		{
-			return shown(InterfaceID.Grouping.TELEPORT);
-		}
-		return shown(InterfaceID.Grouping.DROPDOWN_CONTENTS).isPresent() ? lineIn(InterfaceID.Grouping.DROPDOWN_CONTENTS, minigame)
-			: shown(InterfaceID.Grouping.DROPDOWN_TOP);
+		return partsOf(InterfaceID.Minigames.MINIGAMES)
+			.filter(button -> Stream.of(button.getDynamicChildren()).anyMatch(text -> Target.isTheSame(text.getText().split("<br>")[0], minigame)))
+			.findFirst();
 	}
 
 	/** What is left to pick once a click opened its list, map or dials. Empty while none is open that has it. */
@@ -338,13 +345,12 @@ public class PartFinder
 	@RequiredArgsConstructor
 	private enum SideTab
 	{
-		INVENTORY(3, List.of(InterfaceID.Toplevel.STONE3, InterfaceID.ToplevelOsrsStretch.STONE3, InterfaceID.ToplevelPreEoc.STONE3)),
-		WORN(4, List.of(InterfaceID.Toplevel.STONE4, InterfaceID.ToplevelOsrsStretch.STONE4, InterfaceID.ToplevelPreEoc.STONE4)),
-		PRAYER(5, List.of(InterfaceID.Toplevel.STONE5, InterfaceID.ToplevelOsrsStretch.STONE5, InterfaceID.ToplevelPreEoc.STONE5)),
-		MAGIC(6, List.of(InterfaceID.Toplevel.STONE6, InterfaceID.ToplevelOsrsStretch.STONE6, InterfaceID.ToplevelPreEoc.STONE6)),
-		CHANNELS(7, List.of(InterfaceID.Toplevel.STONE7, InterfaceID.ToplevelOsrsStretch.STONE7, InterfaceID.ToplevelPreEoc.STONE7)),
-		EMOTES(12, List.of(InterfaceID.Toplevel.STONE12, InterfaceID.ToplevelOsrsStretch.STONE12, InterfaceID.ToplevelPreEoc.STONE12)),
-		MUSIC(13, List.of(InterfaceID.Toplevel.STONE13, InterfaceID.ToplevelOsrsStretch.STONE13, InterfaceID.ToplevelPreEoc.STONE13));
+		INVENTORY(3, List.of(Toplevel.STONE3, ToplevelOsrsStretch.STONE3, ToplevelPreEoc.STONE3)),
+		WORN(4, List.of(Toplevel.STONE4, ToplevelOsrsStretch.STONE4, ToplevelPreEoc.STONE4)),
+		PRAYER(5, List.of(Toplevel.STONE5, ToplevelOsrsStretch.STONE5, ToplevelPreEoc.STONE5)),
+		MAGIC(6, List.of(Toplevel.STONE6, ToplevelOsrsStretch.STONE6, ToplevelPreEoc.STONE6)),
+		EMOTES(12, List.of(Toplevel.STONE12, ToplevelOsrsStretch.STONE12, ToplevelPreEoc.STONE12)),
+		MUSIC(13, List.of(Toplevel.STONE13, ToplevelOsrsStretch.STONE13, ToplevelPreEoc.STONE13));
 
 		final int number;
 		final List<Integer> buttons;

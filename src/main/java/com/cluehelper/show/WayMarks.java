@@ -182,13 +182,12 @@ public class WayMarks
 	/** Clue Scroll's marks of what the plugin marks now, and those in the tabs at any time: a tab can be open before its turn. */
 	private Set<String> marksOfTheSame()
 	{
-		boolean isInTheWorld = actTile != null || target != null && (target.getNpcs() != null || target.getObjects() != null);
-		boolean hasAStep = !clueInHand.steps().isEmpty();
-		return Stream.of(isInTheWorld ? ClueScrollsBox.IN_THE_WORLD : null,
-				hasAStep ? ClueScrollsBox.IN_THE_MUSIC_TAB : null,
-				hasAStep ? ClueScrollsBox.IN_THE_EMOTES_TAB : null)
-			.filter(Objects::nonNull)
-			.collect(Collectors.toSet());
+		Set<String> marks = new HashSet<>(clueInHand.steps().isEmpty() ? List.of() : ClueScrollsBox.IN_THE_TABS);
+		if (actTile != null || target != null && (target.getNpcs() != null || target.getObjects() != null))
+		{
+			marks.add(ClueScrollsBox.IN_THE_WORLD);
+		}
+		return marks;
 	}
 
 	/** Of the step's own acts, since a walk or gear to put on can come before the one that has a picture. */

@@ -248,7 +248,7 @@ class MoveTimer
 			Made lastTry = tries.isEmpty() ? clicks.get(0) : tries.get(tries.size() - 1);
 			int tryBefore = tries.size() < 2 ? -1 : clicks.indexOf(tries.get(tries.size() - 2));
 			Optional<Made> pickAfter = clicks.stream().skip(clicks.indexOf(lastTry)).filter(made -> made.isOn(On.PICK)).reduce((before, after) -> after);
-			// The Grouping list is picked from first, and its button is the thing.
+			// A minigame teleport's spell is picked first, and the window's button is the thing.
 			Optional<Made> pickBefore = clicks.subList(tryBefore + 1, clicks.indexOf(lastTry)).stream().filter(made -> made.isOn(On.PICK)).findFirst();
 			int failedFrom = tries.size() < 2 ? -1 : beginOf(row, tries.get(0).getTick(), landing);
 			boolean isOpenedFirst = lastTry.isOn(On.THING) && pickAfter.isPresent() || pickBefore.isPresent();

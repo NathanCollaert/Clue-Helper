@@ -36,7 +36,7 @@ public class TargetFinder
 		InterfaceID.TelenexusTeleport.SCROLLING1, InterfaceID.TelenexusTeleport.SCROLLBAR1,
 		InterfaceID.Menu.LJ_LAYER1, InterfaceID.Menu.LJ_SCROLL_BAR,
 		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.CharteringMenuSide.LIST_SCROLLER,
-		InterfaceID.Grouping.DROPDOWN_CONTENTS, InterfaceID.Grouping.DROPDOWN_SCROLLBAR);
+		InterfaceID.Minigames.MINIGAMES, InterfaceID.Minigames.SCROLLBAR);
 
 	@Inject
 	EventBus eventBus;
@@ -132,7 +132,8 @@ public class TargetFinder
 	private void findParts(Guide.Entry now)
 	{
 		mayAnotherBeOpen = false;
-		isAPickAwaited = now != null && now.getSubStep().getTarget() != null && now.getSubStep().getTarget().getChoice() != null;
+		Target target = now == null ? null : now.getSubStep().getTarget();
+		isAPickAwaited = target != null && (target.getChoice() != null || target.getMinigame() != null);
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
 		parts.stream().filter(part -> !before.contains(part)).forEach(part -> scrollTo(part.getWidget()));

@@ -17,8 +17,7 @@ class ClueScrollsBox
 {
 	static final String IN_THE_WORLD = ClueScrollWorldOverlay.class.getSimpleName();
 	/** RuneLite keeps the classes of these two to itself. */
-	static final String IN_THE_MUSIC_TAB = "ClueScrollMusicOverlay";
-	static final String IN_THE_EMOTES_TAB = "ClueScrollEmoteOverlay";
+	static final List<String> IN_THE_TABS = List.of("ClueScrollMusicOverlay", "ClueScrollEmoteOverlay");
 
 	@Inject
 	OverlayManager overlayManager;

@@ -315,7 +315,7 @@ public class UsableTransportsTest
 
 	/**
 	 * The judge's names are v1's: "Amulet of glory: Edgeville" for v2's "Amulet of glory" to "Edgeville", and
-	 * "Castle Wars Minigame Teleport" for "Grouping" to "Castle Wars". A teleport is the same when it lands there
+	 * "Castle Wars Minigame Teleport" for "Minigame Teleport" to "Castle Wars". A teleport is the same when it lands there
 	 * and the judge's name is v2's name, starts with it before a colon, or is v2's destination as a minigame's.
 	 */
 	private static boolean isTheSame(Transport ofV2, TheJudge.Teleport ofTheJudge)
