@@ -5,12 +5,15 @@ import static org.junit.Assert.*;
 import com.cluehelper.show.PartFinder.Part;
 import com.google.inject.*;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.Client;
+import net.runelite.api.ItemComposition;
 import net.runelite.api.Menu;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.PostMenuSort;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.config.ConfigManager;
@@ -23,12 +26,16 @@ public class MenuMarksTest
 	private static final Part ITEM = new Part(answering(Widget.class, Map.of("getId", SLOT, "getIndex", 0)), 13069, null, false,
 		List.of("Varrock", "Teleport"), false);
 
+	private static final int ITEM_OP = 3;
+
 	private final MenuEntry[] menu = {line("Drop"), null};
+	private final List<String> colored = new ArrayList<>();
 	private final Injector injector = Guice.createInjector(binder ->
 	{
 		binder.bind(ConfigManager.class).toInstance(HeldSettings.empty());
 		binder.bind(Client.class).toInstance(answering(Client.class, Map.of("isMenuOpen", false, "isWidgetSelected", false, "isKeyPressed", false,
-			"getMenu", answering(Menu.class, Map.of("getMenuEntries", menu)))));
+			"getMenu", answering(Menu.class, Map.of("getMenuEntries", menu)),
+			"getItemDefinition", answering(ItemComposition.class, Map.of("getInventoryActions", new String[]{null, "Wear", "Teleport", null, "Drop"})))));
 		binder.bind(TargetFinder.class).toProvider(() -> new TargetFinder()
 		{
 			@Override
@@ -47,6 +54,19 @@ public class MenuMarksTest
 		assertTrue("the option is the place", isLeftClickWithOnTop(line("Varrock")));
 		assertTrue("a list is all there is", isLeftClickWithOnTop(line("Teleport")));
 		assertFalse("the option does something else", isLeftClickWithOnTop(line("Wear")));
+	}
+
+	@Test
+	public void anOptionAnotherPluginRenamedIsStillTheOneToPick()
+	{
+		MenuEntry renamed = itemOption("Go", line("Ardougne"), line("Varrock"));
+		assertFalse("the place is in the menu beside", isLeftClickWithOnTop(renamed));
+		assertTrue("a list is all there is", isLeftClickWithOnTop(itemOption("Go")));
+
+		MenuOpened opened = new MenuOpened();
+		opened.setMenuEntries(new MenuEntry[]{line("Drop"), renamed});
+		menuMarks.onMenuOpened(opened);
+		assertEquals(List.of("Go", "Varrock"), colored);
 	}
 
 	@Test
@@ -74,14 +94,31 @@ public class MenuMarksTest
 		return menuMarks.isLeftClick(ITEM);
 	}
 
-	private static MenuEntry line(String option, MenuEntry... beside)
+	private MenuEntry itemOption(String shown, MenuEntry... beside)
 	{
-		Map<String, Object> answers = new HashMap<>(Map.of("getOption", option, "getParam0", 0, "getParam1", SLOT));
+		return line(shown, ITEM_OP, beside);
+	}
+
+	private MenuEntry line(String option, MenuEntry... beside)
+	{
+		return line(option, -1, beside);
+	}
+
+	private MenuEntry line(String option, int itemOp, MenuEntry... beside)
+	{
+		Map<String, Object> answers = new HashMap<>(Map.of("getOption", option, "getParam0", 0, "getParam1", SLOT, "getItemId", 13069, "getItemOp", itemOp));
 		if (beside.length > 0)
 		{
 			answers.put("getSubMenu", answering(Menu.class, Map.of("getMenuEntries", beside)));
 		}
-		return answering(MenuEntry.class, answers);
+		return (MenuEntry) Proxy.newProxyInstance(MenuEntry.class.getClassLoader(), new Class<?>[]{MenuEntry.class}, (proxy, asked, arguments) ->
+		{
+			if (asked.getName().equals("setOption"))
+			{
+				colored.add(option);
+			}
+			return answers.get(asked.getName());
+		});
 	}
 
 	/** Answers null to what it is not told to answer. */

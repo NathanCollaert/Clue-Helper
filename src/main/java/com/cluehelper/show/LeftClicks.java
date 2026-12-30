@@ -53,13 +53,17 @@ public class LeftClicks
 	{
 		NPCComposition shown = npc.getTransformedComposition();
 		List<String> options = Arrays.asList(shown.getActions());
-		return isOnTop("npc_" + shown.getId(), words, options, npc == client.getHintArrowNpc() ? first(options) : switched(shown.getName(), options));
+		return isOnTop("npc_" + shown.getId(), words, options, npc == client.getHintArrowNpc() ? first(options.stream()) : switched(shown.getName(), options));
 	}
 
+	/** Not every object of a kind has the kind's menu: the first option of a nexus is the place chosen for it, and is left out where none is. */
 	boolean isOnTop(TileObject object, List<String> words)
 	{
 		ObjectComposition shown = sceneFinder.shownNow(object);
-		List<String> options = Arrays.asList(shown.getActions());
+		String[] usual = shown.getActions();
+		List<String> options = IntStream.range(0, usual.length)
+			.mapToObj(i -> object.isOpShown(i) ? Optional.ofNullable(object.getOpOverride(i)).orElse(usual[i]) : null)
+			.collect(Collectors.toList());
 		return isOnTop("object_" + shown.getId(), words, options, switched(shown.getName(), options));
 	}
 
@@ -81,7 +85,7 @@ public class LeftClicks
 		List<String> numberedFromOne = new ArrayList<>(List.of(""));
 		numberedFromOne.addAll(options == null ? List.of() : Arrays.asList(options));
 		return isOnTop(isWorn ? "wornitem" + item : "ui_" + part.getId() + (isInASlot ? "" : item), words, numberedFromOne,
-			first(numberedFromOne.subList(0, Math.min(numberedFromOne.size(), 1 + OPTIONS_A_LEFT_CLICK_CAN_DO))));
+			first(numberedFromOne.stream().limit(1 + OPTIONS_A_LEFT_CLICK_CAN_DO)));
 	}
 
 	/** Not an option with the place to pick in the menu that opens beside it. The place itself may have been put on top. */
@@ -115,15 +119,15 @@ public class LeftClicks
 		return Boolean.parseBoolean(configManager.getConfiguration("runelite", SWAPPER + "plugin")) ? configManager.getConfiguration(SWAPPER, key) : null;
 	}
 
-	private static String first(List<String> options)
+	private static String first(Stream<String> options)
 	{
-		return options.stream().filter(option -> option != null && !option.isEmpty()).findFirst().orElse(null);
+		return options.filter(option -> option != null && !option.isEmpty()).findFirst().orElse(null);
 	}
 
 	/** The option the switches put on top, or the first where none does. */
 	private String switched(String name, List<String> options)
 	{
-		String first = first(options);
+		String first = first(options.stream());
 		return swaps.stream()
 			.filter(swap -> Target.isTheSame(first, swap.getOption()) && (swap.getName() == null || Target.isTheSame(name, swap.getName())))
 			.filter(swap -> swap.getValue().equals(setting(swap.getSetting())))

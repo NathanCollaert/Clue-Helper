@@ -8,12 +8,12 @@ import com.cluehelper.route.Routes;
 import com.cluehelper.show.TargetFinder.Found;
 import com.cluehelper.step.SceneFinder;
 import com.cluehelper.travel.*;
-import com.google.common.collect.Lists;
+import com.google.common.collect.*;
 import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
-import java.awt.Rectangle;
-import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.image.BufferedImage;
 import java.util.*;
@@ -42,10 +42,10 @@ public class WayMarks
 	private static final int TILES_A_PERSON_IS_BEHIND = 3;
 	/** From the way's end to the middle of the object it leads to. */
 	private static final int TILES_TO_AN_OBJECT = 5;
-	private static final int STEPS_UP_TO_AN_OBJECT = 200;
 	/** In a larger area a person can be too far off to be in the scene. */
 	private static final int TILES_A_PERSON_IS_SEEN_OVER = 500;
 	private static final OpenRows ON_FOOT = OpenRows.of(List.of(), List.of(), row -> false, row -> 0);
+	private static final Stroke DOT = new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 	private static final Stroke DASHES = new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[]{6, 6}, 0);
 
 	@Inject
@@ -132,14 +132,14 @@ public class WayMarks
 		target = shown == null || shown.getNow() == null ? null : shown.getNow().getSubStep().getTarget();
 		crossing = shown == null ? null : shown.getCrossing();
 		Area area = target == null ? null : target.getArea();
-		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(target, walkOf(shown));
+		List<WorldPoint> wayThere = shown == null ? List.of() : wayTo(walkOf(shown));
 		targetFinder.findTheDoorsOn(wayThere);
 		way = config.path() ? wayThere : List.of();
 		dash(area != null && config.path() && target.getNpcs() != null && area.size() > TILES_A_PERSON_IS_SEEN_OVER ? area : null);
 		boolean isDoneOnATile = area != null && target.getNpcs() == null && target.getObjects() == null;
 		actTile = isDoneOnATile && config.highlight() ? tileToActOn(area, shown.getWalk()) : null;
 		picture = actTile == null ? null : pictureOfTheActIn(area);
-		clueScrollsBox.hideMarks(target == null || !config.highlight() ? Set.of() : marksOfTheSame(target));
+		clueScrollsBox.hideMarks(shown == null || !config.highlight() ? Set.of() : marksOfTheSame());
 	}
 
 	/** The map has no instance, such as the player's house, so there the walk to an object is found in the scene. */
@@ -150,7 +150,7 @@ public class WayMarks
 	}
 
 	/** A person walks about, so the walk to their place is led on to where they stand while they are in the scene. */
-	private List<WorldPoint> wayTo(Target target, List<WorldPoint> walk)
+	private List<WorldPoint> wayTo(List<WorldPoint> walk)
 	{
 		WorldPoint player = client.getLocalPlayer().getWorldLocation();
 		List<WorldPoint> way = walk.isEmpty() ? walk : ledFrom(player, walk, walks);
@@ -172,20 +172,21 @@ public class WayMarks
 		return IntStream.range(0, walk.size()).boxed()
 			.filter(place -> toThem.halfTicksFrom(walk.get(place)) != WalkCosts.NOT_REACHED)
 			.min(Comparator.comparingInt(place -> place + toThem.halfTicksFrom(walk.get(place))))
-			.map(place -> Stream.concat(walk.subList(0, place + 1).stream(),
+			.map(place -> Stream.concat(walk.stream().limit(place + 1),
 					toThem.courseFrom(walk.get(place)).stream().flatMap(course -> course.getStretches().stream()).flatMap(stretch -> stretch.getTiles().stream()))
 				.distinct()
 				.collect(Collectors.toList()))
 			.orElse(walk);
 	}
 
-	/** Clue Scroll's marks of what the plugin marks now. */
-	private Set<String> marksOfTheSame(Target target)
+	/** Clue Scroll's marks of what the plugin marks now, and those in the tabs at any time: a tab can be open before its turn. */
+	private Set<String> marksOfTheSame()
 	{
-		boolean isInTheWorld = actTile != null || target.getNpcs() != null || target.getObjects() != null;
+		boolean isInTheWorld = actTile != null || target != null && (target.getNpcs() != null || target.getObjects() != null);
+		boolean hasAStep = !clueInHand.steps().isEmpty();
 		return Stream.of(isInTheWorld ? ClueScrollsBox.IN_THE_WORLD : null,
-				target.getTrack() != null ? ClueScrollsBox.IN_THE_MUSIC_TAB : null,
-				target.getEmote() != null ? ClueScrollsBox.IN_THE_EMOTES_TAB : null)
+				hasAStep ? ClueScrollsBox.IN_THE_MUSIC_TAB : null,
+				hasAStep ? ClueScrollsBox.IN_THE_EMOTES_TAB : null)
 			.filter(Objects::nonNull)
 			.collect(Collectors.toSet());
 	}
@@ -214,7 +215,7 @@ public class WayMarks
 	/** Where the walk ends, and once the player is there the tile they stand on. Null while the walk ends elsewhere. */
 	private WorldPoint tileToActOn(Area area, List<WorldPoint> walk)
 	{
-		WorldPoint reached = walk.isEmpty() ? client.getLocalPlayer().getWorldLocation() : walk.get(walk.size() - 1);
+		WorldPoint reached = Iterables.getLast(walk, client.getLocalPlayer().getWorldLocation());
 		return area.contains(reached) ? reached : null;
 	}
 
@@ -243,9 +244,7 @@ public class WayMarks
 
 	void drawInTheWorld(Graphics2D graphics)
 	{
-		graphics.setColor(SceneMarks.OUTLINE);
-		graphics.setStroke(InterfaceMarks.LINE);
-		drawLine(graphics, wayNow(), this::onTheGround);
+		drawTheWay(graphics, this::onTheGround);
 		if (actTile != null)
 		{
 			drawTheTile(graphics, inTheScene(actTile));
@@ -256,13 +255,30 @@ public class WayMarks
 
 	void drawOnTheMinimap(Graphics2D graphics)
 	{
-		graphics.setColor(SceneMarks.OUTLINE);
-		graphics.setStroke(InterfaceMarks.LINE);
 		Function<LocalPoint, Point> onTheMinimap = tile -> Perspective.localToMinimap(client, tile);
-		drawLine(graphics, wayNow(), onTheMinimap);
+		drawTheWay(graphics, onTheMinimap);
 		targetFinder.getFound().stream()
 			.filter(this::isLedTo)
 			.forEach(found -> drawLine(graphics, List.of(endOfTheWayTo(found), found.getObject().getLocalLocation()), onTheMinimap));
+	}
+
+	/** With a break over each shortcut, and a dot where the player lands behind it. */
+	private void drawTheWay(Graphics2D graphics, Function<LocalPoint, Point> onTheScreen)
+	{
+		graphics.setColor(SceneMarks.OUTLINE);
+		graphics.setStroke(DOT);
+		IntStream.range(0, way.size())
+			.filter(this::isLandedOn)
+			.mapToObj(way::get)
+			.forEach(tile -> drawLine(graphics, inTheScene(List.of(tile, tile)), onTheScreen));
+		graphics.setStroke(InterfaceMarks.LINE);
+		drawLine(graphics, wayNow(), onTheScreen);
+	}
+
+	/** As behind a pipe or a ladder, which lead to a tile that is not the next one. */
+	private boolean isLandedOn(int place)
+	{
+		return place > 0 && place < way.size() && way.get(place - 1).distanceTo(way.get(place)) > 1;
 	}
 
 	boolean isLedTo(Found found)
@@ -277,51 +293,40 @@ public class WayMarks
 	{
 		if (crossing != null && found.getTarget() == crossing.getRow().getTarget())
 		{
-			return isTheLineCutAt(crossing.getTakenAt()) ? inTheScene(crossing.getTakenAt()) : null;
+			return isLandedOn(way.indexOf(crossing.getTakenAt()) + 1) ? inTheScene(crossing.getTakenAt()) : null;
 		}
-		return way.isEmpty() || found.getTarget() != target ? null : inTheScene(way.get(way.size() - 1));
+		return way.isEmpty() || found.getTarget() != target ? null : inTheScene(Iterables.getLast(way));
 	}
 
-	/** As at a ladder, which leads to another floor. */
-	private boolean isTheLineCutAt(WorldPoint tile)
-	{
-		int next = way.indexOf(tile) + 1;
-		return next > 0 && next < way.size() && inTheScene(way.get(next)) == null;
-	}
-
-	/** The last piece of the way, over ground nobody walks on: towards the middle of the object as drawn, until it meets what the object covers. */
-	void drawUpTo(Graphics2D graphics, Found found, Predicate<Point> isCovered)
+	/**
+	 * The last piece of the way, over ground nobody walks on, to where the object as drawn begins. It fades into the colour
+	 * of the object's outline.
+	 */
+	void drawUpTo(Graphics2D graphics, Found found, Color color, UnaryOperator<Point> edgeFrom)
 	{
 		Point end = onTheGround(endOfTheWayTo(found));
-		Shape shape = found.getObject().getClickbox();
-		if (end != null && shape != null)
+		if (end != null)
 		{
-			graphics.setColor(SceneMarks.OUTLINE);
 			graphics.setStroke(InterfaceMarks.LINE);
-			pointsBetween(end, shape.getBounds())
-				.filter(isCovered)
-				.findFirst()
-				.ifPresent(edge -> graphics.drawLine(end.getX(), end.getY(), edge.getX(), edge.getY()));
+			Point edge = edgeFrom.apply(end);
+			graphics.setPaint(new GradientPaint(end.getX(), end.getY(), SceneMarks.OUTLINE, edge.getX(), edge.getY(), color));
+			graphics.drawLine(end.getX(), end.getY(), edge.getX(), edge.getY());
 		}
-	}
-
-	private static Stream<Point> pointsBetween(Point from, Rectangle box)
-	{
-		double toTheRight = (box.getCenterX() - from.getX()) / STEPS_UP_TO_AN_OBJECT;
-		double down = (box.getCenterY() - from.getY()) / STEPS_UP_TO_AN_OBJECT;
-		return IntStream.rangeClosed(0, STEPS_UP_TO_AN_OBJECT)
-			.mapToObj(step -> new Point((int) (from.getX() + toTheRight * step), (int) (from.getY() + down * step)));
 	}
 
 	/** Up to the person as they are drawn: they glide to the tile the way was worked out to, and it ends before a tile they are not at yet. */
 	private List<LocalPoint> wayNow()
 	{
-		List<LocalPoint> tiles = inTheScene(way);
-		if (tiles.isEmpty() || person == null || !way.get(way.size() - 1).equals(person.getWorldLocation()))
+		List<LocalPoint> tiles = new ArrayList<>(inTheScene(way));
+		for (int place = way.size() - 1; place > 0; place--)
 		{
-			return tiles;
+			if (isLandedOn(place))
+			{
+				tiles.add(place, null);
+			}
 		}
-		return cutShortAt(person.getLocalLocation(), tiles);
+		return person == null || !person.getWorldLocation().equals(Iterables.getLast(way, null)) ? tiles
+			: cutShortAt(person.getLocalLocation(), tiles);
 	}
 
 	/** Of the last tiles alone: one further back can lie as near on the other side of a wall. */
@@ -375,7 +380,7 @@ public class WayMarks
 
 	private Point onItsCorner(LocalPoint tile)
 	{
-		return onTheGround(tile.dx(-Perspective.LOCAL_HALF_TILE_SIZE).dy(-Perspective.LOCAL_HALF_TILE_SIZE));
+		return onTheGround(tile.plus(-Perspective.LOCAL_HALF_TILE_SIZE, -Perspective.LOCAL_HALF_TILE_SIZE));
 	}
 
 	/** Null on another floor and out of the scene. */

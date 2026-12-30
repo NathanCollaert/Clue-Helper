@@ -51,8 +51,7 @@ public class MenuMarks
 	@Subscribe
 	public void onProfileChanged(ProfileChanged change)
 	{
-		String kept = configManager.getConfiguration(CONFIG_GROUP, CONFIG_KEY);
-		seenOtherwise = new HashSet<>(Text.fromCSV(Objects.requireNonNullElse(kept, "")));
+		seenOtherwise = new HashSet<>(Text.fromCSV(Objects.requireNonNullElse(configManager.getConfiguration(CONFIG_GROUP, CONFIG_KEY), "")));
 	}
 
 	/** As reckoned until the thing was hovered. */
@@ -79,9 +78,8 @@ public class MenuMarks
 			.filter(thing -> fromTheTop.stream().anyMatch(thing::isOn))
 			.forEach(thing -> learn(thing, fromTheTop.stream()
 				.filter(entry -> thing.isOn(entry) || entry.getType() == MenuAction.WALK)
-				.findFirst()
-				.filter(top -> Target.isAnyOf(top.getOption(), thing.getWords()) && linesToPickBeside(top, thing).findAny().isEmpty())
-				.isPresent()));
+				.limit(1)
+				.anyMatch(top -> Target.isAnyOf(top, thing.getWords(), client) && linesToPickBeside(top, thing).findAny().isEmpty())));
 	}
 
 	private void learn(Clickable thing, boolean isLeftClick)
@@ -106,16 +104,13 @@ public class MenuMarks
 	}
 
 	/** One line, and in the menu that opens beside it the place to pick. */
-	private static void colorTheLineOf(Clickable thing, MenuEntry[] entries)
+	private void colorTheLineOf(Clickable thing, MenuEntry[] entries)
 	{
 		thing.getWords().stream()
-			.flatMap(words -> Stream.of(entries).filter(entry -> thing.isOn(entry) && Target.isTheSame(entry.getOption(), words)))
-			.findFirst()
-			.ifPresent(line ->
-			{
-				color(line);
-				linesToPickBeside(line, thing).forEach(MenuMarks::color);
-			});
+			.flatMap(word -> Stream.of(entries).filter(entry -> thing.isOn(entry) && Target.isAnyOf(entry, List.of(word), client)))
+			.limit(1)
+			.flatMap(line -> Stream.concat(Stream.of(line), linesToPickBeside(line, thing)))
+			.forEach(line -> line.setOption(ColorUtil.prependColorTag(line.getOption(), SceneMarks.OUTLINE)));
 	}
 
 	/** Of the menu that opens beside a line. A click on the line itself opens a list, which takes longer. */
@@ -123,11 +118,6 @@ public class MenuMarks
 	{
 		return line.getSubMenu() == null ? Stream.empty() : Stream.of(line.getSubMenu().getMenuEntries())
 			.filter(beside -> Target.isAnyOf(beside.getOption(), thing.getWords()));
-	}
-
-	private static void color(MenuEntry line)
-	{
-		line.setOption(ColorUtil.prependColorTag(line.getOption(), SceneMarks.OUTLINE));
 	}
 
 	/** Other plugins compare the option clicked with the game's own words. */

@@ -9,7 +9,7 @@ import java.awt.Rectangle;
 import java.util.*;
 import lombok.*;
 import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.overlay.components.*;
+import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 
 /**
  * A wrapped line whose words differ in colour: a name in square brackets, a key in curly ones, a level in angled
@@ -70,17 +70,12 @@ class MarkedLine implements LayoutableRenderableEntity
 			}
 			for (Piece piece : word)
 			{
-				TextComponent text = new TextComponent();
-				text.setText(piece.getText());
-				text.setColor(piece.getColor());
-				text.setPosition(new Point(preferredLocation.x + x, preferredLocation.y + baseline));
-				text.render(graphics);
+				ItemPictures.drawShadowed(graphics, piece.getText(), preferredLocation.x + x, preferredLocation.y + baseline, piece.getColor());
 				x += metrics.stringWidth(piece.getText());
 			}
 			x += metrics.stringWidth(" ");
 		}
-		bounds.setLocation(preferredLocation);
-		bounds.setSize(preferredSize.width, baseline);
+		bounds.setBounds(preferredLocation.x, preferredLocation.y, preferredSize.width, baseline);
 		return bounds.getSize();
 	}
 

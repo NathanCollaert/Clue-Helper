@@ -5,11 +5,13 @@ import com.cluehelper.data.BakedFile;
 import com.cluehelper.player.ClueInHand;
 import com.cluehelper.player.PlayerReader;
 import com.cluehelper.route.DeathCosts;
+import com.cluehelper.show.HeldSettings;
 import com.google.inject.Guice;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.ScheduledExecutorService;
 import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.plugins.cluescrolls.ClueScrollService;
 import net.runelite.http.api.RuneLiteAPI;
 
@@ -31,6 +33,7 @@ final class GuideOutsideTheGame
 			binder.bind(ClientThread.class).toProvider(ClientThread::new);
 			binder.bind(ClueHelperConfig.class).toProvider(OnlyDefaults::new);
 			binder.bind(BakedFile.class).toProvider(() -> new BakedFile(RuneLiteAPI.GSON));
+			binder.bind(ConfigManager.class).toProvider(HeldSettings::empty);
 			binder.bind(PlayerReader.class).toProvider(PlayerReader::new);
 			binder.bind(ClueInHand.class).toProvider(ClueInHand::new);
 			binder.bind(DeathCosts.class).toProvider(DeathCosts::new);

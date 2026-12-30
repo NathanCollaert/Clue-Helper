@@ -168,7 +168,7 @@ public class WhyNoRouteTest
 		Transport door = crossing("Door", 101, 102, 1, null);
 		Routes routes = routesOver(List.of(door), IN_THE_SECOND_ROOM);
 		Route held = answerAtATick(routes).getRoute();
-		routes.hold(5);
+		routes.hold(door, 5);
 
 		player = player(101);
 		tick = 4;
@@ -177,15 +177,37 @@ public class WhyNoRouteTest
 		Route fromTheNextTile = answerAtATick(routes).getRoute();
 		assertNotSame("its time is over", held, fromTheNextTile);
 
-		routes.hold(5);
+		routes.hold(door, 5);
 		player = player(200);
 		assertNotSame("the player landed", fromTheNextTile, answerAtATick(routes).getRoute());
 
 		player = player(101);
 		assertNotNull(answerAtATick(routes).getRoute());
-		routes.hold(5);
+		routes.hold(door, 5);
 		routes.refuse(door);
 		assertNull("a refused row ends the hold and is in no later question", answerAtATick(routes).getRoute());
+	}
+
+	@Test
+	public void aTeleportIsDoneOnceItCarriedThePlayerOffHoweverFarFromItsRowsTileOrNearToWhereItWasClicked()
+	{
+		Transport teleport = new Transport("Teleport", null, null, null, FloodWithRowsTest.tile(100), null, null, null, 0, 0, 1, null, null, 0, null, null);
+		teleports = List.of(teleport);
+		Transport fromFarOff = crossing("Far off", 106, 100, 3, null);
+		Transport fromNearby = crossing("Nearby", 103, 100, 3, null);
+		Routes routes = routesOver(List.of(fromFarOff, fromNearby), new WorldPoint(100, 100, 0));
+
+		player = player(200);
+		assertEquals(List.of(teleport), answerAtATick(routes).getRoute().rows());
+		routes.hold(teleport, 5);
+		player = player(106);
+		assertEquals(List.of(fromFarOff), answerAtATick(routes).getRoute().rows());
+
+		player = player(108);
+		assertEquals(List.of(teleport), answerAtATick(routes).getRoute().rows());
+		routes.hold(teleport, 5);
+		player = player(103);
+		assertEquals(List.of(fromNearby), answerAtATick(routes).getRoute().rows());
 	}
 
 	@Test
@@ -353,6 +375,7 @@ public class WhyNoRouteTest
 				floodsThatAreNotKept++;
 				return new Flood(FloodWithRowsTest.MAP, rows).to(area);
 			}
+
 		};
 	}
 }

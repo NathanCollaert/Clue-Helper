@@ -7,6 +7,7 @@ import com.google.inject.Guice;
 import java.lang.reflect.Proxy;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.stream.Stream;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.ItemID;
@@ -86,6 +87,17 @@ public class LeftClicksTest
 		assertEquals("Invoke", onTopOf(worn, "Remove", "Invoke", "Divine"));
 	}
 
+	@Test
+	public void theFirstOptionOfANexusIsThePlaceChosenForItAndIsNotThereWhereNoneIs()
+	{
+		assertEquals("Teleport Menu", onTopOfANexusFor(null));
+		assertEquals("Falador", onTopOfANexusFor("Falador"));
+
+		turnTheSwapperOn();
+		settings.setConfiguration(SWAPPER, "swapPortalNexus", true);
+		assertEquals("a switch puts the list on top", "Teleport Menu", onTopOfANexusFor("Falador"));
+	}
+
 	private void turnTheSwapperOn()
 	{
 		settings.setConfiguration("runelite", SWAPPER + "plugin", true);
@@ -94,6 +106,25 @@ public class LeftClicksTest
 	private String onTopOfBrian()
 	{
 		return leftClicks.isOnTop(BRIAN, List.of("Trade")) ? "Trade" : leftClicks.isOnTop(BRIAN, List.of("Talk-to")) ? "Talk-to" : "neither";
+	}
+
+	private String onTopOfANexusFor(String chosen)
+	{
+		client.put("getObjectDefinition", answering(ObjectComposition.class, Map.of("getId", 33410, "getName", "Portal Nexus",
+			"getActions", new String[]{"Teleport", "Teleport Menu", "Configuration", null, "Remove"})));
+		TileObject nexus = (TileObject) Proxy.newProxyInstance(TileObject.class.getClassLoader(), new Class<?>[]{TileObject.class}, (proxy, asked, arguments) ->
+		{
+			switch (asked.getName())
+			{
+				case "getId":
+					return 33410;
+				case "isOpShown":
+					return chosen != null || !arguments[0].equals(0);
+				default:
+					return arguments[0].equals(0) ? chosen : null;
+			}
+		});
+		return Stream.of("Teleport", "Falador", "Teleport Menu").filter(option -> leftClicks.isOnTop(nexus, List.of(option))).findFirst().orElse("none");
 	}
 
 	private String onTopOf(Widget part, String... options)

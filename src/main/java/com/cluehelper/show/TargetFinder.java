@@ -28,15 +28,15 @@ import net.runelite.client.eventbus.*;
 public class TargetFinder
 {
 	private static final float AFTER_THE_GUIDE = -5;
-	/** By the list whose lines it moves. */
+	/** By what it moves, which the lines of the list lie in. */
 	private static final Map<Integer, Integer> SCROLLBARS = Map.of(
 		InterfaceID.FairyringsLog.CONTENTS, InterfaceID.FairyringsLog.SCROLLBAR,
-		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLBAR,
-		InterfaceID.Emote.CONTENTS, InterfaceID.Emote.SCROLLBAR);
-	/** What moves, for a list that lies in it. */
-	private static final Map<Integer, Integer> SCROLLED = Map.of(
-		InterfaceID.Music.JUKEBOX, InterfaceID.Music.SCROLLABLE,
-		InterfaceID.Emote.CONTENTS, InterfaceID.Emote.SCROLLABLE);
+		InterfaceID.Music.SCROLLABLE, InterfaceID.Music.SCROLLBAR,
+		InterfaceID.Emote.SCROLLABLE, InterfaceID.Emote.SCROLLBAR,
+		InterfaceID.TelenexusTeleport.SCROLLING1, InterfaceID.TelenexusTeleport.SCROLLBAR1,
+		InterfaceID.Menu.LJ_LAYER1, InterfaceID.Menu.LJ_SCROLL_BAR,
+		InterfaceID.CharteringMenuSide.LIST_CONTENT, InterfaceID.CharteringMenuSide.LIST_SCROLLER,
+		InterfaceID.Grouping.DROPDOWN_CONTENTS, InterfaceID.Grouping.DROPDOWN_SCROLLBAR);
 
 	@Inject
 	EventBus eventBus;
@@ -135,9 +135,7 @@ public class TargetFinder
 		isAPickAwaited = now != null && now.getSubStep().getTarget() != null && now.getSubStep().getTarget().getChoice() != null;
 		List<Part> before = parts;
 		parts = now == null ? List.of() : partFinder.find(now);
-		parts.stream()
-			.filter(part -> SCROLLBARS.containsKey(part.getWidget().getParentId()) && !before.contains(part))
-			.forEach(line -> scrollTo(line.getWidget()));
+		parts.stream().filter(part -> !before.contains(part)).forEach(part -> scrollTo(part.getWidget()));
 	}
 
 	/** A tab opened by its key as well, which is no click. */
@@ -164,11 +162,13 @@ public class TargetFinder
 		}
 	}
 
-	/** Only when the line comes to be marked, so that the player can scroll on. */
+	/** To the middle, as near as the list goes. Only when the line comes to be marked, so that the player can scroll on. */
 	private void scrollTo(Widget line)
 	{
-		int list = line.getParentId();
-		client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list), SCROLLED.getOrDefault(list, list), line.getRelativeY());
+		Stream.iterate(line, Objects::nonNull, Widget::getParent)
+			.filter(list -> SCROLLBARS.containsKey(list.getId()) && list.getScrollHeight() > list.getHeight())
+			.forEach(list -> client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list.getId()), list.getId(),
+				line.getRelativeY() - (list.getHeight() - line.getHeight()) / 2));
 	}
 
 	private void forget()

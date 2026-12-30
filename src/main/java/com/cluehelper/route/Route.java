@@ -17,6 +17,7 @@ public class Route
 {
 	private static final int HALF_TICKS_TO_PUT_ON = 2;
 
+	@With
 	List<Stretch> stretches;
 
 	/** For each crossing and move that asks it: the carried items to put on before it. */
@@ -59,6 +60,14 @@ public class Route
 			taken--;
 		}
 		return stretches.subList(taken, stretches.size());
+	}
+
+	/** This route with a move landed where it took the player, which can be far from the tile its row says. */
+	Route landedAt(WorldPoint tile, Transport move)
+	{
+		return withStretches(stretches.stream()
+			.map(stretch -> stretch.getMove() == move ? stretch.withTiles(List.of(stretch.getTiles().get(0), tile)) : stretch)
+			.collect(Collectors.toList()));
 	}
 
 	/** Putting on what rows ask is counted as a tick, which nobody timed in the game. What is worn for one row stays on for the next. */

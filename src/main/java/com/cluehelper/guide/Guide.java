@@ -61,6 +61,9 @@ public class Guide
 	@Inject
 	Evaluator evaluator;
 
+	@Inject
+	TeleportMenuHotkeys hotkeys;
+
 	/** By the name of a reason for no route or of a line of the guide's own. Empty until read. */
 	volatile Map<String, Words> wordsByKey = Map.of();
 
@@ -88,6 +91,7 @@ public class Guide
 				.collect(Collectors.toMap(NeedInWords::getNeed, Function.identity()));
 			wordsByKey = bakedFile.load(WORDS_FILE, Words.class).stream()
 				.collect(Collectors.toMap(Words::getKey, Function.identity()));
+			hotkeys.load();
 		});
 		eventBus.register(this);
 	}
@@ -346,7 +350,7 @@ public class Guide
 			entries.addAll(listed(Line.PUT_ON, null, Where.INVENTORY, toPutOn));
 			if (move != null)
 			{
-				move.acts(keyOf(move, player)).forEach(act -> entries.addAll(entriesOf(act, route, player)));
+				move.acts(hotkeys.keyOf(move, keyOf(move, player))).forEach(act -> entries.addAll(entriesOf(act, route, player)));
 			}
 			else if (i + 1 < stretches.size() && stretches.get(i + 1).isTeleport())
 			{

@@ -5,6 +5,8 @@ import java.util.regex.Pattern;
 import java.util.stream.*;
 import lombok.Builder;
 import lombok.Value;
+import net.runelite.api.Client;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.util.Text;
 
@@ -67,6 +69,13 @@ public class Target
 		return Stream.concat(picks(), Stream.of(wornOption, option).filter(Objects::nonNull)).collect(Collectors.toList());
 	}
 
+	/** By what the line says or by the game's own word for it: another plugin may have renamed the option of a carried item. */
+	public static boolean isAnyOf(MenuEntry line, List<String> words, Client client)
+	{
+		return isAnyOf(line.getOption(), words) || line.getItemOp() > 0 && line.getItemId() > 0
+			&& isAnyOf(client.getItemDefinition(line.getItemId()).getInventoryActions()[line.getItemOp() - 1], words);
+	}
+
 	public static boolean isAnyOf(String text, List<String> words)
 	{
 		return words.stream().anyMatch(one -> isTheSame(text, one));
@@ -75,6 +84,12 @@ public class Target
 	public static boolean isTheSame(String text, String words)
 	{
 		return text != null && wordsOf(text).equals(wordsOf(words));
+	}
+
+	/** Whether a list's line says the words, also behind a key longer than the game's, as "F2: Varrock" or, in the nexus, "Ctrl+F :  Falador". */
+	public static boolean isTheLine(String text, String words)
+	{
+		return isTheSame(text, words) || text != null && Text.standardize(text).replace(":  ", ": ").endsWith(": " + wordsOf(words));
 	}
 
 	/** Without colours and capitals, and of "1: Varrock" and "Stay a bit." without the key and the dot. */

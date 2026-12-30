@@ -7,13 +7,13 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 
 /** RuneLite's own settings, held in memory: its `ConfigManager` with no profile behind it and nothing written to disk. */
-final class HeldSettings
+public final class HeldSettings
 {
 	private HeldSettings()
 	{
 	}
 
-	static ConfigManager empty()
+	public static ConfigManager empty()
 	{
 		try
 		{

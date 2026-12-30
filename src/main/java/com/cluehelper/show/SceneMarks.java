@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.util.BitSet;
+import java.util.stream.IntStream;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
@@ -20,6 +21,7 @@ public class SceneMarks extends Overlay
 	static final Color FILL = new Color(64, 208, 255, 64);
 	private static final int OUTLINE_WIDTH = 2;
 	private static final int OUTLINE_FEATHER = 2;
+	private static final int STEPS_TO_THE_EDGE = 200;
 	private static final int BEHIND_THE_CAMERA = Integer.MIN_VALUE;
 	/** The outline leaves out faces the game hardly draws; so does the fill, or it would reach past the outline. */
 	private static final int NOT_SEEN_THROUGH = 254;
@@ -86,15 +88,15 @@ public class SceneMarks extends Overlay
 				cover(found.getNpc());
 			}
 		}
-		if (isLedTo)
+		Color color = isLeftClick || found.isReadiedFirst() ? OUTLINE : RIGHT_CLICK;
+		if (isLedTo && !covered.isEmpty())
 		{
-			wayMarks.drawUpTo(graphics, found, this::isCovered);
+			wayMarks.drawUpTo(graphics, found, color, this::edgeFrom);
 		}
 		if (isLeftClick)
 		{
 			fillWhatIsCovered(graphics);
 		}
-		Color color = isLeftClick || found.isReadiedFirst() ? OUTLINE : RIGHT_CLICK;
 		if (found.getNpc() != null)
 		{
 			outlineRenderer.drawOutline(found.getNpc(), OUTLINE_WIDTH, color, OUTLINE_FEATHER);
@@ -202,6 +204,27 @@ public class SceneMarks extends Overlay
 				covered.set(row * width + left, row * width + right + 1);
 			}
 		}
+	}
+
+	/** The first point covered on the line to the middle. */
+	private Point edgeFrom(Point from)
+	{
+		Point middle = middleOfWhatIsCovered();
+		return IntStream.range(0, STEPS_TO_THE_EDGE)
+			.mapToObj(step -> new Point(from.getX() + (middle.getX() - from.getX()) * step / STEPS_TO_THE_EDGE,
+				from.getY() + (middle.getY() - from.getY()) * step / STEPS_TO_THE_EDGE))
+			.filter(this::isCovered)
+			.findFirst()
+			.orElse(middle);
+	}
+
+	/** Always a covered point. The middle of the click box need not be one: it reaches around faces the game hardly draws. */
+	private Point middleOfWhatIsCovered()
+	{
+		int width = client.getCanvasWidth();
+		int row = (covered.nextSetBit(0) / width + covered.length() / width) / 2 * width;
+		int middle = covered.nextSetBit((covered.nextSetBit(row) + covered.previousSetBit(row + width - 1)) / 2);
+		return new Point(middle % width, middle / width);
 	}
 
 	private boolean isCovered(Point point)

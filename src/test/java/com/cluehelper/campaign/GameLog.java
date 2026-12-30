@@ -27,6 +27,9 @@ class GameLog
 	private static final Path FILE = Path.of("build", "dev-game-log.txt");
 	private static final float AFTER_THE_BOX = -6;
 	private static final List<String> LINES_OF_THE_ROUTE = List.of("Route asked for: ", "Refused by the game: ");
+	/** The scripts that build the game's two windows of lines, as Better Teleport Menu has them. */
+	private static final int LIST_SETUP = 219;
+	private static final int NEW_LIST_SETUP = 9142;
 
 	@Inject
 	private Client client;
@@ -105,6 +108,20 @@ class GameLog
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
 		write("CLICK", click.getMenuOption() + "\t" + click.getMenuTarget());
+	}
+
+	/** A list's title is what a hotkey for its lines is saved under: the tools' table of them is filled from here. */
+	@Subscribe
+	public void onScriptPreFired(ScriptPreFired script)
+	{
+		if (script.getScriptId() == LIST_SETUP)
+		{
+			write("LIST", String.valueOf(client.getObjectStack()[client.getObjectStackSize() - 1]));
+		}
+		else if (script.getScriptId() == NEW_LIST_SETUP)
+		{
+			write("LIST", String.valueOf(script.getScriptEvent().getArguments()[1]));
+		}
 	}
 
 	@Subscribe(priority = AFTER_THE_BOX)

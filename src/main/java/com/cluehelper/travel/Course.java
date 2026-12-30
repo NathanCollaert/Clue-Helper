@@ -2,7 +2,7 @@ package com.cluehelper.travel;
 
 import com.cluehelper.model.Transport;
 import java.util.List;
-import lombok.Value;
+import lombok.*;
 import net.runelite.api.coords.WorldPoint;
 
 /** The cheapest way from a tile to a flood's area, as its tiles in order, cut into walks and moves. */
@@ -24,6 +24,7 @@ public class Course
 		private static final int LANDED_WITHIN = 5;
 
 		/** Every tile stood on, the first and the last too. For a move the tile it is taken at and the one it lands on. */
+		@With
 		List<WorldPoint> tiles;
 		int halfTicks;
 		/** Null on a walk. */

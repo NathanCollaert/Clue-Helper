@@ -111,7 +111,7 @@ public class MoveClicksTest
 		click("Rub", NECKLACE);
 		Widget line = answering(Widget.class, Map.of("getText", "<col=735a28>1</col>: Burthorpe"));
 		moveClicks.onMenuOptionClicked(new MenuOptionClicked(answering(MenuEntry.class,
-			Map.of("getOption", "Continue", "getItemId", -1, "getIdentifier", 0, "getParam1", 0, "getWidget", line))));
+			Map.of("getOption", "Continue", "getItemId", -1, "getItemOp", -1, "getIdentifier", 0, "getParam1", 0, "getWidget", line))));
 		assertTrue(moveClicks.isUnderWay(TELEPORT));
 	}
 
@@ -124,7 +124,7 @@ public class MoveClicksTest
 	private void click(String option, int item)
 	{
 		moveClicks.onMenuOptionClicked(new MenuOptionClicked(answering(MenuEntry.class,
-			Map.of("getOption", option, "getItemId", item, "getIdentifier", 0, "getParam1", 0))));
+			Map.of("getOption", option, "getItemId", item, "getItemOp", -1, "getIdentifier", 0, "getParam1", 0))));
 	}
 
 	private void say(ChatMessageType type)
@@ -165,7 +165,7 @@ public class MoveClicksTest
 			binder.bind(Routes.class).toProvider(() -> new Routes()
 			{
 				@Override
-				public void hold(int ticks)
+				public void hold(Transport move, int ticks)
 				{
 					heldFor = ticks;
 				}

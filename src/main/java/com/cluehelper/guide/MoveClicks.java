@@ -74,7 +74,7 @@ public class MoveClicks
 		boolean isLast = target.getChoice() == null ? isOnTheThing : target.picks().anyMatch(pick -> isClicked(pick, click));
 		if (isOnTheThing || isLast)
 		{
-			routes.hold(move.getTicksBefore() + move.getTicks() + TICKS_TO_SPARE);
+			routes.hold(move, move.getTicksBefore() + move.getTicks() + TICKS_TO_SPARE);
 		}
 		if (isLast && move.getStart() == null)
 		{
@@ -96,10 +96,10 @@ public class MoveClicks
 	private static boolean isClicked(String pick, MenuOptionClicked click)
 	{
 		Widget hit = click.getWidget();
-		return Target.isTheSame(click.getMenuOption(), pick) || hit != null && Target.isTheSame(hit.getText(), pick);
+		return Target.isTheSame(click.getMenuOption(), pick) || hit != null && Target.isTheLine(hit.getText(), pick);
 	}
 
-	private static boolean isOnTheThing(Target target, MenuEntry entry)
+	private boolean isOnTheThing(Target target, MenuEntry entry)
 	{
 		boolean isAnItemOfIt = target.getItems() != null && (entry.getItemId() < 1 || target.getItems().contains(entry.getItemId()));
 		boolean isAnObjectOfIt = target.getObjects() != null && target.getObjects().contains(entry.getIdentifier());
@@ -107,7 +107,7 @@ public class MoveClicks
 		boolean isItsSpell = target.getSpell() != null && Target.isTheSame(entry.getTarget(), target.getSpell());
 		boolean isItsButton = target.getMinigame() != null && entry.getParam1() == InterfaceID.Grouping.TELEPORT;
 		return (isAnItemOfIt || isAnObjectOfIt || isAnNpcOfIt || isItsSpell || isItsButton)
-			&& Target.isAnyOf(entry.getOption(), target.wordsOnTheThing());
+			&& Target.isAnyOf(entry, target.wordsOnTheThing(), client);
 	}
 
 	/** The game gives refusals as this type; what it says of a click it cannot reach, or of a charge used, has another. */

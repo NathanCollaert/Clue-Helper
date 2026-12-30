@@ -32,14 +32,16 @@ public class PartFinder
 	 */
 	private static final List<Integer> MAPS = List.of(InterfaceID.Glidermap.UNIVERSE, InterfaceID.FossilMushtrees.UNIVERSE,
 		InterfaceID.Bookofscrolls.CONTENTS, InterfaceID.Skillmulti.UNIVERSE, InterfaceID.Smithing.UNIVERSE,
-		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE, InterfaceID.Menu.LJ_LAYER2,
-		InterfaceID.MenuNew.INFINITE, InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.Toplevel.MAINMODAL,
-		InterfaceID.ToplevelOsrsStretch.MAINMODAL, InterfaceID.ToplevelPreEoc.MAINMODAL);
+		InterfaceID.CraftingGold.UNIVERSE, InterfaceID.TeletabsCraftIf.UNIVERSE, InterfaceID.QuetzalMenu.ICONS,
+		InterfaceID.QuetzalwhistleMenu.ICONS, InterfaceID.Menu.LJ_LAYER2, InterfaceID.MenuNew.INFINITE,
+		InterfaceID.TelenexusTeleport.UNIVERSE, InterfaceID.Toplevel.MAINMODAL, InterfaceID.ToplevelOsrsStretch.MAINMODAL,
+		InterfaceID.ToplevelPreEoc.MAINMODAL);
 	/**
 	 * What those two put around a place's name: "[G] Annakarl (Demonic Ruins)" and "Respawn Point" on the nexus' map,
 	 * "North Pollnivneach" for the carpet from Shantay Pass.
 	 */
 	private static final Pattern AROUND_THE_PLACE = Pattern.compile("^(\\[.+?]|North) | Point$| \\(.*\\)$");
+	private static final int OPACITY_OF_A_PLACEHOLDER = 120;
 	/** The balloon map's buttons all say "Travel". */
 	private static final Map<String, Integer> BALLOON_STOPS = Map.of(
 		"Castle Wars", InterfaceID.ZepBalloonMap.BTN_CAST,
@@ -128,7 +130,7 @@ public class PartFinder
 	private static boolean isALine(Widget widget, Target target)
 	{
 		return target != null && Stream.concat(target.picks(), Stream.of(target.getMinigame(), target.getTrack()).filter(Objects::nonNull))
-			.anyMatch(words -> Target.isTheSame(widget.getText(), words));
+			.anyMatch(words -> Target.isTheLine(widget.getText(), words));
 	}
 
 	/** The bank shows its own items or the worn ones, and one button goes from the one to the other. */
@@ -148,6 +150,7 @@ public class PartFinder
 			: where == Guide.Where.BANK ? InterfaceID.Bankmain.ITEMS : InterfaceID.Bankside.ITEMS, items);
 	}
 
+	/** The game fades an item for a moment when it is clicked: its act is under way then, and nothing is left to click. */
 	private Stream<Widget> nextClickOf(Target target)
 	{
 		Optional<Widget> line = target.picks().map(this::line).flatMap(Optional::stream).findFirst();
@@ -176,7 +179,7 @@ public class PartFinder
 		{
 			return inTheTab(SideTab.EMOTES, () -> buttonIn(InterfaceID.Emote.CONTENTS, target.getEmote()).stream());
 		}
-		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems());
+		return target.getItems() == null ? Stream.empty() : carriedOrWorn(target.getItems()).filter(part -> part.getItemId() < 1 || part.getOpacity() == 0);
 	}
 
 	/** Any one of the items: where one is carried and one worn, the one in the tab that is open. */
@@ -260,16 +263,16 @@ public class PartFinder
 			"ILKJ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_2)), "PSRQ".charAt(client.getVarbitValue(VarbitID.FAIRYRING_3)));
 	}
 
-	/** One of each item that is there. A placeholder counts as none: the game's has no amount, that of a layout is only faded. */
+	/** One of each item that is there. A placeholder counts as none: the game's has no amount, that of a layout is told by how faded it is. */
 	private Stream<Widget> itemsIn(int component, List<Integer> items)
 	{
-		List<Widget> held = partsOf(component).filter(part -> part.getItemQuantity() > 0 && part.getOpacity() == 0).collect(Collectors.toList());
+		List<Widget> held = partsOf(component).filter(part -> part.getItemQuantity() > 0 && part.getOpacity() != OPACITY_OF_A_PLACEHOLDER).collect(Collectors.toList());
 		return items.stream().flatMap(item -> held.stream().filter(part -> part.getItemId() == item).limit(1));
 	}
 
 	private Optional<Widget> lineIn(int list, String words)
 	{
-		return partsOf(list).filter(part -> Target.isTheSame(part.getText(), words)).findFirst();
+		return partsOf(list).filter(part -> Target.isTheLine(part.getText(), words)).findFirst();
 	}
 
 	private Optional<Widget> buttonIn(int component, String words)

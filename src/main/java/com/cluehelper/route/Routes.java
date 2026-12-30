@@ -34,6 +34,7 @@ public class Routes
 	private static final int INVENTORY_SLOTS = 28;
 	/** A player further than this from where the last search was asked did not walk there. */
 	private static final int WALKED_AT_MOST = 10;
+	private static final int RUN_IN_A_TICK = 2;
 	private static final float AFTER_THE_PLAYER_AND_THE_CLUE_ARE_READ = -3;
 	// Learned at every visit to the own house: never learned, the house was never seen inside.
 	private static final String HOUSE_SEEN = "house exit portal";
@@ -89,6 +90,10 @@ public class Routes
 
 	/** The tick until which the player carries out a move of the held route. */
 	int heldUntil;
+	Transport heldFor;
+
+	/** The player's tile as last read. Null before the first. */
+	WorldPoint standsOn;
 
 	/** The route is for a scroll that was not read yet: held for when it is, and not told. */
 	boolean isAhead;
@@ -143,6 +148,7 @@ public class Routes
 	public void onGameTick(GameTick tick)
 	{
 		Optional<PlayerState> player = playerReader.state();
+		player.map(PlayerState::getTile).ifPresent(this::takeNoteOfALanding);
 		Optional<Step> stepInHand = clueInHand.steps().stream().findFirst();
 		boolean isStillToDo = stepInHand.isPresent() && player.isPresent() && !placesStillToDo(stepInHand.get(), player.get()).isEmpty();
 		Optional<Step> stepNotReadYet = isStillToDo ? Optional.empty() : clueInHand.stepNotReadYet();
@@ -174,12 +180,12 @@ public class Routes
 		}
 		tell();
 		// What a move spends leaves the inventory at its click. Asked then, another route would show until the landing.
-		if (why == null || isTheSameStep && isHeldAt(now.getTile()))
+		if (why == null || isTheSameStep && isHeld())
 		{
 			return;
 		}
 		log.debug("Route asked for: {}", why);
-		isAnswerAwaited |= !isTheSameStep || !isWalkedToFromTheLastAsk(now.getTile());
+		isAnswerAwaited |= !isTheSameStep || !isWalkedToFromTheLastAsk();
 		asked = now;
 		heldUntil = 0;
 		if (!searching)
@@ -188,20 +194,32 @@ public class Routes
 		}
 	}
 
-	/** Let go once the move took the player away. */
-	private boolean isHeldAt(WorldPoint tile)
+	private boolean isHeld()
 	{
-		return client.getTickCount() < heldUntil && isWalkedToFromTheLastAsk(tile);
+		return client.getTickCount() < heldUntil;
 	}
 
-	private boolean isWalkedToFromTheLastAsk(WorldPoint tile)
+	private boolean isWalkedToFromTheLastAsk()
 	{
-		return tile.distanceTo(asked.getTile()) <= WALKED_AT_MOST;
+		return standsOn.distanceTo(asked.getTile()) <= WALKED_AT_MOST;
+	}
+
+	/** The move is done once the player is carried off, however far from its row's tile or near to where it was clicked. */
+	private void takeNoteOfALanding(WorldPoint tile)
+	{
+		Route held = found.getRoute();
+		if (held != null && isHeld() && tile.distanceTo(standsOn) > RUN_IN_A_TICK)
+		{
+			found = new Answer(held.landedAt(tile, heldFor), null);
+			heldUntil = 0;
+		}
+		standsOn = tile;
 	}
 
 	/** Keeps the route as it is while the player carries out its next move, at most for so many ticks. */
-	public void hold(int ticks)
+	public void hold(Transport move, int ticks)
 	{
+		heldFor = move;
 		heldUntil = client.getTickCount() + ticks;
 	}
 
