@@ -12,8 +12,6 @@ class Ways
 	Way theFirstVersions;
 	/** What to know of the first version's way. Null while there is none. */
 	String about;
-	/** Null where the first version could not say which step it is. */
-	List<SignedOff.Line> signedOff;
 
 	@Value
 	static class Way

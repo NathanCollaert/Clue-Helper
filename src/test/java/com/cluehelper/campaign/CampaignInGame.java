@@ -15,14 +15,13 @@ import com.cluehelper.show.*;
 import com.cluehelper.show.MenuMarks.Clickable;
 import com.google.inject.Injector;
 import java.awt.Image;
-import java.awt.event.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.Function;
+import java.util.function.*;
 import java.util.stream.*;
 import javax.imageio.ImageIO;
 import javax.inject.*;
@@ -34,9 +33,8 @@ import net.runelite.api.events.*;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.config.*;
+import net.runelite.client.config.RuneScapeProfileType;
 import net.runelite.client.eventbus.*;
-import net.runelite.client.input.KeyManager;
 import net.runelite.client.ui.*;
 import net.runelite.client.util.*;
 import org.slf4j.LoggerFactory;
@@ -76,9 +74,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private EventBus eventBus;
 
 	@Inject
-	private KeyManager keyManager;
-
-	@Inject
 	private DrawManager drawManager;
 
 	@Inject
@@ -104,7 +99,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private TargetFinder targetFinder;
 	private BoxFaults boxFaults;
 
-	private Runnable openPanel;
 	private CampaignPanel panel;
 	private Map<String, Step> stepByKey;
 	private String commit;
@@ -125,17 +119,12 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private String picked;
 	/** Null while no step is in hand. */
 	private Play play;
-	/** The last one, for as long as a note belongs to it. Null once the next one is clicked on. */
+	/** The last one, for what is left to do or to answer of it. Null once the next one is clicked on. */
 	private Play ended;
-	/** The step whose picture was taken for the note that is being written. Null for none. */
-	private Play pictured;
 	/** At the end of the next tick, the last of a step that may just have ended. */
 	private boolean isRecorderToStop;
 
 	private final Queue<String> flagsFromTheLog = new ConcurrentLinkedQueue<>();
-	private final HotkeyListener finishKey = hotkey(KeyEvent.VK_F, this::finish);
-	private final HotkeyListener pretendKey = hotkey(KeyEvent.VK_D, this::pretend);
-	private final HotkeyListener failedKey = hotkey(KeyEvent.VK_X, this::askForANote);
 	private final AppenderBase<ILoggingEvent> log = new AppenderBase<>()
 	{
 		@Override
@@ -149,11 +138,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 	 * For the Swing thread.
 	 *
 	 * @param mainPlugin whose recorder, route and guide are followed
-	 * @param openPanel  shows this panel in the sidebar
 	 */
-	public PluginPanel start(Injector mainPlugin, Runnable openPanel)
+	public PluginPanel start(Injector mainPlugin)
 	{
-		this.openPanel = openPanel;
 		recorder = mainPlugin.getInstance(Recorder.class);
 		clueInHand = mainPlugin.getInstance(ClueInHand.class);
 		playerReader = mainPlugin.getInstance(PlayerReader.class);
@@ -173,9 +160,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 		eventBus.register(this);
 		pretending = eventBus.register(GameTick.class, tick -> addWhatIsPretended(), BETWEEN_THE_PLAYER_AND_THE_ROUTE);
 		kitInTheBox = eventBus.register(GameTick.class, tick -> showTheKitInTheBox(), BETWEEN_THE_GUIDE_AND_THE_BOX);
-		keyManager.registerKeyListener(finishKey);
-		keyManager.registerKeyListener(pretendKey);
-		keyManager.registerKeyListener(failedKey);
 		// The client has one thread for all that is on the executor, and to replay the recordings takes seconds.
 		new Thread(this::load, "Clue Helper campaign").start();
 		return panel;
@@ -187,24 +171,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 		moves.stop();
 		eventBus.unregister(pretending);
 		eventBus.unregister(kitInTheBox);
-		keyManager.unregisterKeyListener(finishKey);
-		keyManager.unregisterKeyListener(pretendKey);
-		keyManager.unregisterKeyListener(failedKey);
 		LOGGERS.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).detachAppender(log));
 		clientThread.invokeLater(markTool::stop);
 		change(State.PAUSED);
-	}
-
-	private static HotkeyListener hotkey(int key, Runnable act)
-	{
-		return new HotkeyListener(() -> new Keybind(key, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK))
-		{
-			@Override
-			public void hotkeyPressed()
-			{
-				act.run();
-			}
-		};
 	}
 
 	private void load()
@@ -412,7 +381,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		}
 		else if (isUnanswered && change.isEmpty() && !isAKill(now) || play.pretended.isOnlyTheTalkToUriLeft(now))
 		{
-			endByItself();
+			end();
 		}
 	}
 
@@ -505,7 +474,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		SubStep now = lineForNow();
 		if (isAnActOfTheStep(now) && isAKill(now) && now.getTarget().getNpcs().contains(((NPC) death.getActor()).getId()))
 		{
-			whatCanBePretended().ifPresentOrElse(play.pretended::make, this::endByItself);
+			whatCanBePretended().ifPresentOrElse(play.pretended::make, this::end);
 		}
 	}
 
@@ -538,12 +507,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			play.wasLoggedOut = true;
 		}
-	}
-
-	private void endByItself()
-	{
-		play.howItEnded = ", ended by itself";
-		end();
 	}
 
 	/** As a casket would: the clue is gone at the next tick, which the recorder still writes. */
@@ -674,6 +637,26 @@ public class CampaignInGame implements CampaignPanel.Controls
 		});
 	}
 
+	/** One that was judged keeps its verdict. */
+	@Override
+	public void skip()
+	{
+		onTheClientThread(() ->
+		{
+			if (play == null || play.isForReal)
+			{
+				return;
+			}
+			String key = play.step.getKey();
+			breakOff();
+			if (key.equals(picked))
+			{
+				picked = null;
+				campaign.skip(key);
+			}
+		});
+	}
+
 	@Override
 	public void pretend()
 	{
@@ -692,25 +675,13 @@ public class CampaignInGame implements CampaignPanel.Controls
 		onTheClientThread(markTool::captureEveryMark);
 	}
 
-	/** The picture is of the game as it was when the key was pressed, not once the note is written. */
-	private void askForANote()
-	{
-		onTheClientThread(this::takeAPicture);
-		SwingUtilities.invokeLater(() ->
-		{
-			openPanel.run();
-			panel.writeANote();
-		});
-	}
-
 	private void takeAPicture()
 	{
-		pictured = ended != null ? ended : play;
-		if (pictured == null)
+		if (play == null)
 		{
 			return;
 		}
-		String recording = pictured.files.stream().findFirst().orElse("not-recorded").replace(".jsonl", "");
+		String recording = play.files.stream().findFirst().orElse("not-recorded").replace(".jsonl", "");
 		Path file = SCREENSHOTS.resolve(System.currentTimeMillis() + "-" + recording + ".png");
 		drawManager.requestNextFrameListener(frame -> executor.execute(() -> write(frame, file)));
 	}
@@ -731,14 +702,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 	@Override
 	public void failed(String note)
 	{
-		onTheClientThread(() ->
-		{
-			if (pictured == null || pictured != (ended != null ? ended : play))
-			{
-				takeAPicture();
-			}
-			pictured = null;
-		});
+		onTheClientThread(this::takeAPicture);
 		judge(Verdict.FAILED, note);
 		SwingUtilities.invokeLater(client.getCanvas()::requestFocusInWindow);
 	}
@@ -753,18 +717,13 @@ public class CampaignInGame implements CampaignPanel.Controls
 	{
 		onTheClientThread(() ->
 		{
-			Play judged = ended != null ? ended : play;
-			if (judged == null)
+			if (play == null)
 			{
 				return;
 			}
-			judged.verdict = verdict;
-			judged.note = note;
-			if (judged == ended)
-			{
-				keep(ended);
-			}
-			else if (verdict == Verdict.CANNOT_BE_PLAYED && !play.isForReal)
+			play.verdict = verdict;
+			play.note = note;
+			if (verdict == Verdict.CANNOT_BE_PLAYED && !play.isForReal)
 			{
 				end();
 			}
@@ -821,6 +780,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 			{
 				breakOff();
 			}
+			campaign.takeUpAgain(key);
 			picked = key;
 		});
 	}
@@ -927,7 +887,7 @@ public class CampaignInGame implements CampaignPanel.Controls
 		{
 			return new Telling("Read a clue", "Whatever clue you read is recorded.");
 		}
-		return next().isEmpty() ? new Telling("No step is left", "Every step of this tier and type was played.")
+		return next().isEmpty() ? new Telling("No step is left", "Every step of this tier and type was played or skipped.")
 			: whatKeepsFromSetting(player.get()).orElse(new Telling("Wait a tick", "The next step is being set."));
 	}
 
@@ -941,21 +901,20 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private void show()
 	{
 		List<Entry> stillToPlay = campaign.stillToPlay(filter);
-		int putBack = campaign.count(filter, entry -> entry.getVerdict() == Verdict.PUT_BACK);
+		Predicate<Entry> isToPlayAgain = entry -> entry.getVerdict() == Verdict.PUT_BACK && !campaign.isSkipped(entry);
+		int putBack = campaign.count(filter, isToPlayAgain);
 		Telling telling = telling();
-		Play onTheCard = ended != null ? ended : play;
 		Shown shown = Shown.builder()
 			.state(state)
 			.now(telling.getNow())
 			.tierToCome(tierToCome().orElse(null))
 			.why(telling.getWhy())
-			.step(onTheCard == null ? null : rowOf(onTheCard))
-			.stepEnded(ended != null)
-			.whyAgain(onTheCard == null || onTheCard == ended ? null : whyAgain(onTheCard.before))
+			.step(play == null ? null : rowOf(play))
+			.whyAgain(play == null ? null : whyAgain(play.before))
 			.toPretend(whatCanBePretended().map(Pretended.Change::getWords).orElse(null))
-			.flags(onTheCard == null ? List.of() : onTheCard.flags.inWords())
-			.measured(onTheCard == null ? List.of() : moves.getPieces())
-			.ways(onTheCard == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
+			.flags(play == null ? List.of() : play.flags.inWords())
+			.measured(play == null ? List.of() : moves.getPieces())
+			.ways(play == null ? null : firstVersionsWay.besideThePlugins().orElse(null))
 			.ask(askShown().orElse(null))
 			.marksInWords(markTool.inWords())
 			.played(campaign.count(filter, entry -> entry.getVerdict() == Verdict.PASSED))
@@ -963,8 +922,9 @@ public class CampaignInGame implements CampaignPanel.Controls
 			.failed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.FAILED))
 			.cannotBePlayed(campaign.count(filter, entry -> entry.getVerdict() == Verdict.CANNOT_BE_PLAYED))
 			.putBack(putBack)
-			.putBackOutsideTheFilter(campaign.count(EVERY_STEP, entry -> entry.getVerdict() == Verdict.PUT_BACK) - putBack)
+			.putBackOutsideTheFilter(campaign.count(EVERY_STEP, isToPlayAgain) - putBack)
 			.left(stillToPlay.size() - putBack)
+			.skipped(campaign.count(filter, campaign::isSkipped))
 			.found(typed.isBlank() ? null : campaign.find(typed).stream().map(this::rowOf).collect(Collectors.toList()))
 			.toCome(stillToPlay.stream()
 				.filter(entry -> play == null || !entry.getKey().equals(play.step.getKey()))
@@ -989,8 +949,8 @@ public class CampaignInGame implements CampaignPanel.Controls
 	private Row rowOf(Play shown)
 	{
 		String key = shown.step.getKey();
-		boolean isJudged = shown == ended || shown.verdict != Verdict.PASSED;
-		return new Row(key, campaign.wordsOf(key), whatItIs(key) + (isJudged ? ": " + inWords(shown.verdict) + shown.howItEnded : ""));
+		boolean isJudged = shown.verdict != Verdict.PASSED;
+		return new Row(key, campaign.wordsOf(key), whatItIs(key) + (isJudged ? ": " + inWords(shown.verdict) : ""));
 	}
 
 	private Row rowOf(Entry entry)
@@ -1031,7 +991,6 @@ public class CampaignInGame implements CampaignPanel.Controls
 		private final CampaignFlags flags = new CampaignFlags();
 		private Verdict verdict = Verdict.PASSED;
 		private String note;
-		private String howItEnded = "";
 		private boolean wasLoggedOut;
 		private final Set<Actor> hitByThePlayer = new HashSet<>();
 

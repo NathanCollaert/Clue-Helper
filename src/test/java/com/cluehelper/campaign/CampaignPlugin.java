@@ -69,7 +69,7 @@ public class CampaignPlugin extends Plugin
 			.tooltip("Clue Helper campaign")
 			.icon(icon())
 			.priority(LAST_IN_SIDEBAR)
-			.panel(campaign.start(mainPlugin, () -> clientToolbar.openPanel(button)))
+			.panel(campaign.start(mainPlugin))
 			.build();
 		clientToolbar.addNavigation(button);
 	}

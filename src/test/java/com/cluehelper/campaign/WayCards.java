@@ -10,19 +10,18 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.*;
 
-/** How the plugin goes to the step, how its first version would, and what that one was signed off to show there. For the Swing thread. */
+/** How the plugin goes to the step, and how its first version would. For the Swing thread. */
 class WayCards extends Column
 {
 	private static final int NUMBER_WIDTH = 32;
 
 	private final Column thePlugins = CampaignPanel.card();
 	private final Column theFirstVersions = CampaignPanel.card();
-	private final Column signedOff = CampaignPanel.card();
 
 	WayCards()
 	{
 		super(CampaignPanel.EDGE);
-		List.of(thePlugins, theFirstVersions, signedOff).forEach(this::put);
+		List.of(thePlugins, theFirstVersions).forEach(this::put);
 	}
 
 	/** @param ways null for nothing to show yet */
@@ -39,7 +38,6 @@ class WayCards extends Column
 		{
 			theFirstVersions.put(CampaignPanel.smallText(ways.getAbout()));
 		}
-		showSignedOff(ways.getSignedOff());
 	}
 
 	private static void showWay(Column card, String heading, Way way)
@@ -82,32 +80,5 @@ class WayCards extends Column
 		right.anchor = GridBagConstraints.NORTHEAST;
 		row.add(number, right);
 		return row;
-	}
-
-	private void showSignedOff(List<SignedOff.Line> lines)
-	{
-		signedOff.removeAll();
-		signedOff.setVisible(lines != null);
-		if (lines == null)
-		{
-			return;
-		}
-		signedOff.put(CampaignPanel.small("First version, as signed off then"));
-		if (lines.isEmpty())
-		{
-			signedOff.put(CampaignPanel.smallText("No lines: the first version had no route then either."));
-		}
-		for (SignedOff.Line line : lines)
-		{
-			WrappedText words = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
-			words.setText(line.getWords());
-			WrappedText target = CampaignPanel.smallText(line.getTarget());
-			target.setForeground(ColorScheme.LIGHT_GRAY_COLOR.darker());
-			target.setVisible(!line.getTarget().isEmpty());
-			Column both = new Column(0);
-			both.put(words);
-			both.put(target);
-			signedOff.put(both);
-		}
 	}
 }

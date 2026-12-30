@@ -191,7 +191,6 @@ class FirstVersionsWay
 			.theFirstVersions(step.isAnswered() ? wayOf(step.getAnswer().join().getAnswer().getRoute(), whyNone(step.getAnswer().join().getAnswer()), this::nameOfItem)
 				: Way.none(step.getAnswer().isDone() ? "Could not be asked: the log says why." : "Being asked..."))
 			.about(step.isAnswered() ? about(step.getStandingOn(), step.getAnswer().join()) : null)
-			.signedOff(step.getSignedOff())
 			.build());
 	}
 

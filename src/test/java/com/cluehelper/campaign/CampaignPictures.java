@@ -46,14 +46,15 @@ public class CampaignPictures
 		{
 			RuneLiteLAF.setup();
 			draw("1-running", running().build());
-			draw("2-just-ended", justEnded(), panel -> type(panel, JTextComponent.class, 0, "The crate beside it was marked"));
+			draw("2-between-two-steps", betweenTwoSteps());
+			draw("26-what-is-wrong", running().skipped(2).build(), panel -> type(panel, JTextComponent.class, 1, "The crate beside it was marked"));
 			draw("3-paused", paused());
 			draw("4-real-clues", realClue());
-			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 2, "dig"));
+			draw("5-one-clue", found(), panel -> type(panel, JTextComponent.class, 0, "dig"));
 			draw("6-both-filters", filtered(), panel ->
 			{
-				all(panel, JComboBox.class).get(1).setSelectedItem(Tier.HARD);
-				all(panel, JComboBox.class).get(2).setSelectedItem(Step.Kind.COORDINATE);
+				all(panel, JComboBox.class).get(0).setSelectedItem(Tier.HARD);
+				all(panel, JComboBox.class).get(1).setSelectedItem(Step.Kind.COORDINATE);
 			});
 			draw("7-bank-open", bankOpen());
 			draw("8-special-world", specialWorld());
@@ -67,23 +68,21 @@ public class CampaignPictures
 			draw("12-clicked-through", running().measured(List.of(OPENED, BRACELET)).build());
 			draw("13-not-clicked-through", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough())).build());
 			draw("14-not-measured", running().measured(List.of(OPENED, BRACELET, WALK, notClickedThrough(), LADDER)).build());
-			draw("15-step-ended", wholeStep());
 			draw("16-both-ways", running().ways(bothWays()).build());
-			draw("17-both-ways-being-asked", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins()).theFirstVersions(Way.none("Being asked...")).signedOff(LINES).build()).build());
+			draw("17-both-ways-being-asked", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins()).theFirstVersions(Way.none("Being asked...")).build()).build());
 			draw("18-neither-has-a-way", running().ways(Ways.builder().thePlugins(Way.none("No route: step cannot be done."))
-				.theFirstVersions(Way.none("No route. Not done yet: Crab dance emote: chart the crab monument on Wintumber Island")).signedOff(List.of()).build()).build());
+				.theFirstVersions(Way.none("No route. Not done yet: Crab dance emote: chart the crab monument on Wintumber Island")).build()).build());
 			draw("19-the-first-version-failed", running().ways(Ways.builder().thePlugins(bothWays().getThePlugins())
 				.theFirstVersions(Way.none("Could not be asked: the log says why.")).build()).build());
 			draw("20-look-for", running().ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build());
 			draw("21-look-for-still-to-answer", easy(State.RUNNING).now("Answer \"Look for\"").why("The next step is set once it is answered.")
-				.step(new Row("2677", "Search the chest in the Duke of Lumbridge's bedroom.", "Easy, cryptic: passed, ended by itself")).stepEnded(true)
 				.ask(ask("P13-4.4", "Climb the staircase and stop at the top.", "The blue line runs on from you to the bedroom.", null)).build(),
-				panel -> type(panel, JTextComponent.class, 1, "The line stopped at the top of the stairs"));
+				panel -> type(panel, JTextComponent.class, 2, "The line stopped at the top of the stairs"));
 			draw("22-look-for-while-paused", easy(State.PAUSED).now("Paused").why("Saved kits:\nBeginner: 11 worn, 9 carried\nEasy: 10 worn, 14 carried")
 				.ask(ask("P13-5.0a", "Stand at the Grand Exchange with a marked person and object in view. Click \"Time every mark\".",
 					"The mean of a frame is 0.5 ms or less, the slowest 1 ms or less.", "The frame rate not capped, the GPU plugin on."))
 				.marksInWords("Timed 12: a mean of 0.612 ms at the most, and 1.204 ms the slowest frame").build());
-			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 2, "xyz"));
+			draw("10-nothing-found-none-left", noneLeft(), panel -> type(panel, JTextComponent.class, 0, "xyz"));
 		});
 	}
 
@@ -106,13 +105,6 @@ public class CampaignPictures
 			.stalls(Map.of(Measured.Stall.ANIMATION, List.of(1))).build();
 	}
 
-	private static final List<SignedOff.Line> LINES = List.of(
-		new SignedOff.Line("WALK", "Search the STASH unit: take the items", "to 3491,3489,0, goal 3491,3489,0 r3"),
-		new SignedOff.Line("ACT", "Search the STASH unit: take the items", ""),
-		new SignedOff.Line("WALK_TO_CLUE", "Walk to the clue", "goal 3492,3488,0 r0"),
-		new SignedOff.Line("ACT", "Perform Dance, then Bow", "tab EMOTES"),
-		new SignedOff.Line("ACT", "Talk to Uri", "npcs 1774, 1775, 1776, 6584, 7311, 7313, 8638, option Talk-to"));
-
 	private static Ways bothWays()
 	{
 		return Ways.builder()
@@ -121,23 +113,7 @@ public class CampaignPictures
 			.theFirstVersions(new Way(List.of(new Leg("Walk", 8), new Leg("Bank stop", 20), new Leg("Teleport to House", 10), new Leg("Fairy ring BKR: Morytania: Mort Myre", 26), new Leg("Walk", 175)), 239,
 				"Takes Green robe top, Mithril platelegs, Iron 2h sword"))
 			.about("Asked from 3221 3218 0, 4 tiles from you: it can start only there. Its ticks are its own, typed in from play: compare the ways, not the ticks.")
-			.signedOff(LINES).build();
-	}
-
-	private static Shown wholeStep()
-	{
-		return easy(State.RUNNING).now("Go to the Crafting Guild").why("The next step is set there, with the bank closed.")
-			.step(new Row("3506", "Search for a crate in a building in Hemenster.", "Easy, cryptic: passed, ended by itself")).stepEnded(true)
-			.measured(List.of(
-				Measured.builder().kind(Measured.Kind.WALK).halfTicks(6).pricedAt(6).build(),
-				Measured.builder().kind(Measured.Kind.BANK_STOP).halfTicks(18).pricedAt(8).build(),
-				Measured.builder().kind(Measured.Kind.PUT_ON).what("Combat bracelet(4)").halfTicks(2).pricedAt(2).build(),
-				OPENED, BRACELET, WALK, notClickedThrough(),
-				Measured.builder().kind(Measured.Kind.WALK).halfTicks(15).pricedAt(14).stalls(Map.of(Measured.Stall.STANDING_STILL, List.of(4, 5))).build(),
-				LADDER,
-				Measured.builder().kind(Measured.Kind.DOORWAY).halfTicks(3).pricedAt(3).build(),
-				Measured.builder().kind(Measured.Kind.WALK).halfTicks(5).pricedAt(5).build(),
-				Measured.builder().kind(Measured.Kind.WHOLE_ROUTE).halfTicks(104).pricedAt(86).build())).build();
+			.build();
 	}
 
 	private static Shown.ShownBuilder running()
@@ -150,10 +126,9 @@ public class CampaignPictures
 		return Shown.builder().state(state).tierToCome(Tier.EASY).played(41).playedForReal(2).failed(1).cannotBePlayed(0).putBack(2).left(802).toCome(TO_COME);
 	}
 
-	private static Shown justEnded()
+	private static Shown betweenTwoSteps()
 	{
-		return easy(State.RUNNING).now("Go to the Crafting Guild").why("The next step is set there, with the bank closed.")
-			.step(new Row("3506", "Search for a crate in a building in Hemenster.", "Easy, cryptic: passed, ended by itself")).stepEnded(true).build();
+		return easy(State.RUNNING).now("Go to the Crafting Guild").why("The next step is set there, with the bank closed.").build();
 	}
 
 	private static Shown paused()

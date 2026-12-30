@@ -69,6 +69,17 @@ public class CampaignTest
 		assertEquals(Verdict.PASSED, campaign.entryOf(keys.get(1)).getVerdict());
 	}
 
+	@Test
+	public void aSkippedStepIsLeftOutUntilTheCampaignIsReadAgain()
+	{
+		Campaign campaign = campaignOf(List.of());
+		List<Entry> before = campaign.stillToPlay(EVERY_STEP);
+		campaign.skip(before.get(0).getKey());
+
+		assertEquals(before.subList(1, before.size()), campaign.stillToPlay(EVERY_STEP));
+		assertEquals(before, campaignOf(campaign.entries()).stillToPlay(EVERY_STEP));
+	}
+
 	private static Entry playedAs(Verdict verdict, String key, String file)
 	{
 		return Entry.builder().key(key).verdict(verdict).files(List.of(file)).fingerprint("the build it was played with").build();

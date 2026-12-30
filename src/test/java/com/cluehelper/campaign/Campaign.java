@@ -61,6 +61,8 @@ final class Campaign
 	private final Map<String, String> wordsByKey;
 	/** In the order of play. One whose step is gone from the data keeps its place. */
 	private final List<Entry> entries;
+	/** By key. Not saved, so that they come again once the client is started again. */
+	private final Set<String> skipped = new HashSet<>();
 
 	/**
 	 * A step the entries do not have joins the end of its tier, and nothing else moves.
@@ -160,10 +162,27 @@ final class Campaign
 		return wordsByKey.getOrDefault(key, tileInWords(stepByKey.get(key)));
 	}
 
+	void skip(String key)
+	{
+		skipped.add(key);
+	}
+
+	void takeUpAgain(String key)
+	{
+		skipped.remove(key);
+	}
+
+	/** And still to play. */
+	boolean isSkipped(Entry entry)
+	{
+		return skipped.contains(entry.getKey()) && (entry.getVerdict() == null || entry.getVerdict() == Verdict.PUT_BACK);
+	}
+
+	/** Without those that are skipped. */
 	List<Entry> stillToPlay(Filter filter)
 	{
 		return Stream.<Predicate<Entry>>of(entry -> entry.getVerdict() == Verdict.PUT_BACK, entry -> entry.getVerdict() == null)
-			.flatMap(isDue -> passing(filter).filter(isDue))
+			.flatMap(isDue -> passing(filter).filter(isDue).filter(entry -> !isSkipped(entry)))
 			.collect(Collectors.toList());
 	}
 

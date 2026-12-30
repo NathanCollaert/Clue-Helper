@@ -50,6 +50,9 @@ class CampaignPanel extends PluginPanel
 
 		void finish();
 
+		/** Leaves a mocked step for the next start of the client, with nothing kept of it. */
+		void skip();
+
 		/** Has a mocked step go on as if the game had answered. */
 		void pretend();
 
@@ -92,10 +95,9 @@ class CampaignPanel extends PluginPanel
 		String why;
 		/** Of the step that is set next. Null for none. */
 		Tier tierToCome;
-		/** The step in hand or, until the next one begins, the one that ended. Null for none. */
+		/** The step in hand. Null for none. */
 		Row step;
-		boolean stepEnded;
-		/** What to look at in a step in hand that was put back. Null for nothing, and once it ended. */
+		/** What to look at in a step that was put back. Null for nothing. */
 		String whyAgain;
 		/** The words of the button that has the step go on. Null for nothing to pretend. */
 		String toPretend;
@@ -108,6 +110,7 @@ class CampaignPanel extends PluginPanel
 		int putBack;
 		int putBackOutsideTheFilter;
 		int left;
+		int skipped;
 		/** Null while nothing is typed. */
 		List<Row> found;
 		@Builder.Default
@@ -131,18 +134,18 @@ class CampaignPanel extends PluginPanel
 	private final JComboBox<Object> kitTier = new JComboBox<>(Tier.values());
 	private final JComponent saveKitFor = inAColumn(small("The kit you start a tier's steps with"), kitTier, saveKit);
 	private final Column stepCard = card();
-	private final JLabel stepHeading = small("");
 	private final WrappedText stepWords = new WrappedText(FontManager.getRunescapeFont(), Color.WHITE);
 	private final JLabel stepAbout = small("");
 	private final WrappedText flags = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.PROGRESS_INPROGRESS_COLOR);
 	private final WrappedText whyAgain = new WrappedText(FontManager.getRunescapeSmallFont(), ColorScheme.BRAND_ORANGE);
 	private final JButton pretend = new JButton();
 	private final JButton finish = new JButton("Finish");
+	private final JButton skip = new JButton("Skip for now");
 	private final JTextArea note = noteField(NOTE_LINES);
 	private final JButton failed = new JButton("Failed");
 	private final JButton cannotBePlayed = new JButton("Cannot be played");
 	private final AskCard ask;
-	private final MeasuredCards measured = new MeasuredCards();
+	private final LastMoveCard lastMove = new LastMoveCard();
 	private final WayCards ways = new WayCards();
 	private final IconTextField search = new IconTextField();
 	private final Column found = new Column(0);
@@ -170,16 +173,16 @@ class CampaignPanel extends PluginPanel
 		saveKit.addActionListener(event -> controls.saveKit(picked(kitTier, Tier.class)));
 		fillStepCard();
 		Column parts = new Column(EDGE);
-		parts.put(stateButtons());
-		parts.put(inAColumn(now, why, saveKitFor));
-		parts.put(stepCard);
-		parts.put(ask);
-		parts.put(measured);
-		parts.put(ways);
 		parts.put(inAColumn(small("Play one clue: its words, key, item id or tile"), searchField(), found));
 		parts.put(filters());
 		parts.put(inAColumn(progress, playedLine, notPlayedLine, leftLine, elsewhereLine));
 		parts.put(inAColumn(small("To come"), toCome));
+		parts.put(stateButtons());
+		parts.put(inAColumn(now, why, saveKitFor));
+		parts.put(stepCard);
+		parts.put(ask);
+		parts.put(lastMove);
+		parts.put(ways);
 		parts.put(inAColumn(small("The marks on what is near you"), button("Time every mark", controls::timeEveryMark),
 			button("Capture every mark", controls::captureEveryMark), marks));
 		add(parts, BorderLayout.NORTH);
@@ -203,7 +206,7 @@ class CampaignPanel extends PluginPanel
 		saveKitFor.setVisible(toShow.getState() == State.PAUSED);
 		showStep();
 		ask.show(toShow.getAsk());
-		measured.show(toShow.getMeasured(), toShow.isStepEnded());
+		lastMove.show(toShow.getMeasured());
 		ways.show(toShow.getWays());
 		showRows(found, toShow.getFound(), true);
 		showRows(toCome, toShow.getToCome(), false);
@@ -222,7 +225,6 @@ class CampaignPanel extends PluginPanel
 		{
 			return;
 		}
-		stepHeading.setText(shown.isStepEnded() ? "Just ended" : "Step in hand");
 		stepWords.setText(step.getWords());
 		stepAbout.setText(step.getAbout());
 		whyAgain.setText("To play again.\n" + shown.getWhyAgain());
@@ -231,7 +233,8 @@ class CampaignPanel extends PluginPanel
 		flags.setVisible(!shown.getFlags().isEmpty());
 		pretend.setText(shown.getToPretend());
 		pretend.setVisible(shown.getToPretend() != null);
-		finish.setVisible(!shown.isStepEnded() && shown.getState() == State.RUNNING);
+		finish.setVisible(shown.getState() == State.RUNNING);
+		skip.setVisible(shown.getState() == State.RUNNING);
 	}
 
 	private void showRows(Column list, List<Row> rows, boolean canBePicked)
@@ -255,12 +258,12 @@ class CampaignPanel extends PluginPanel
 	private void showCounts()
 	{
 		int done = shown.getPlayed() + shown.getFailed() + shown.getCannotBePlayed();
-		int all = done + shown.getPutBack() + shown.getLeft();
+		int all = done + shown.getPutBack() + shown.getLeft() + shown.getSkipped();
 		progress.setMaximumValue(Math.max(all, 1));
 		progress.setValue(done);
 		playedLine.setText(shown.getPlayed() + " of " + all + " passed, " + shown.getPlayedForReal() + " for real");
 		notPlayedLine.setText(shown.getFailed() + " failed, " + shown.getCannotBePlayed() + " cannot be played");
-		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left");
+		leftLine.setText(shown.getPutBack() + " to play again, " + shown.getLeft() + " left" + (shown.getSkipped() == 0 ? "" : ", " + shown.getSkipped() + " skipped"));
 		elsewhereLine.setText(shown.getPutBackOutsideTheFilter() + " more to play again in another tier or type");
 		elsewhereLine.setVisible(shown.getPutBackOutsideTheFilter() > 0);
 	}
@@ -294,7 +297,6 @@ class CampaignPanel extends PluginPanel
 	private void fillStepCard()
 	{
 		pretend.addActionListener(event -> controls.pretend());
-		pretend.setToolTipText("Ctrl+Shift+D");
 		finish.addActionListener(event -> controls.finish());
 		finish.setForeground(ColorScheme.BRAND_ORANGE);
 		note.getDocument().addDocumentListener(onChange(this::allowAVerdictOnlyWithANote));
@@ -311,22 +313,16 @@ class CampaignPanel extends PluginPanel
 				}
 			}
 		});
-		finish.setToolTipText("Ctrl+Shift+F");
-		failed.setToolTipText("Ctrl+Shift+X in the game, then the note and Enter");
+		skip.addActionListener(event -> controls.skip());
+		skip.setToolTipText("It comes again once the client is started again");
 		failed.addActionListener(event -> controls.failed(takeTheNote()));
 		cannotBePlayed.addActionListener(event -> controls.cannotBePlayed(takeTheNote()));
 		JPanel verdict = new JPanel(new BorderLayout(GAP, 0));
 		verdict.setOpaque(false);
 		verdict.add(failed, BorderLayout.WEST);
 		verdict.add(cannotBePlayed, BorderLayout.CENTER);
-		Stream.of(stepHeading, stepWords, stepAbout, whyAgain, flags, pretend, finish, small("What is wrong, or what is missing"), note, verdict)
+		Stream.of(small("Step in hand"), stepWords, stepAbout, whyAgain, flags, pretend, finish, skip, small("What is wrong, or what is missing"), note, verdict)
 			.forEach(stepCard::put);
-	}
-
-	/** Enter then marks the step as failed. */
-	void writeANote()
-	{
-		SwingUtilities.invokeLater(note::requestFocusInWindow);
 	}
 
 	private void allowAVerdictOnlyWithANote()
