@@ -154,7 +154,7 @@ public class RoutesAgainstTheJudgeTest
 
 	private static void failOnWhatIsNotRead(List<JudgeComparison.Compared> compared) throws IOException
 	{
-		assertEquals("Cases where v2's route with a stop at a bank is slower than its route without", List.of(), compared.stream()
+		assertEquals("Cases where v2's route with a stop at a bank ranks behind its route without", List.of(), compared.stream()
 			.filter(JudgeComparison.Compared::isSlowerThanWithoutAStop)
 			.collect(Collectors.toList()));
 		List<ReadDifference> read = ReadDifference.all();

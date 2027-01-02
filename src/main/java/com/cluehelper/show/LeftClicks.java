@@ -10,6 +10,7 @@ import javax.inject.*;
 import lombok.Value;
 import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.widgets.*;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemVariationMapping;
@@ -22,6 +23,10 @@ public class LeftClicks
 	/** What the swapper keeps for "Use", and for a person or a thing that is walked past. */
 	private static final int NO_OPTION_OF_ITS_OWN = -1;
 	private static final String USE = "Use";
+	private static final String ATTACK = "Attack";
+	/** Values of the game's setting "NPC Attack options". The others are always a right click, and hidden. */
+	private static final int ATTACK_DEPENDS_ON_LEVELS = 0;
+	private static final int ATTACK_IS_A_LEFT_CLICK = 2;
 	private static final int OPTIONS_ABOVE_USE = 3;
 	/** Of a part of an interface. The others are only in its menu. */
 	private static final int OPTIONS_A_LEFT_CLICK_CAN_DO = 5;
@@ -53,7 +58,20 @@ public class LeftClicks
 	{
 		NPCComposition shown = npc.getTransformedComposition();
 		List<String> options = Arrays.asList(shown.getActions());
-		return isOnTop("npc_" + shown.getId(), words, options, npc == client.getHintArrowNpc() ? first(options.stream()) : switched(shown.getName(), options));
+		List<String> inOrder = new ArrayList<>(options);
+		if (inOrder.remove(ATTACK) && isAttackedByALeftClick(shown))
+		{
+			inOrder.add(0, ATTACK);
+		}
+		return isOnTop("npc_" + shown.getId(), words, options, npc == client.getHintArrowNpc() ? first(inOrder.stream()) : switched(shown.getName(), inOrder));
+	}
+
+	/** The game then puts it above the other options. Else it is below walking there. */
+	private boolean isAttackedByALeftClick(NPCComposition npc)
+	{
+		int setting = client.getVarpValue(VarPlayerID.OPTION_ATTACKPRIORITY_NPC);
+		return setting == ATTACK_IS_A_LEFT_CLICK
+			|| setting == ATTACK_DEPENDS_ON_LEVELS && npc.getCombatLevel() <= client.getLocalPlayer().getCombatLevel();
 	}
 
 	/** Not every object of a kind has the kind's menu: the first option of a nexus is the place chosen for it, and is left out where none is. */
@@ -91,9 +109,11 @@ public class LeftClicks
 	/** Not an option with the place to pick in the menu that opens beside it. The place itself may have been put on top. */
 	private boolean isOnTopOfACarriedItem(String key, ItemComposition item, List<String> words)
 	{
-		boolean isPickedBesideALine = Stream.ofNullable(item.getSubops()).flatMap(Stream::of).filter(Objects::nonNull)
-			.flatMap(Stream::of).anyMatch(line -> Target.isAnyOf(line, words));
-		List<String> options = isPickedBesideALine ? List.of() : Arrays.asList(item.getInventoryActions());
+		String[][] beside = item.getSubops();
+		List<String> options = Arrays.asList(item.getInventoryActions().clone());
+		IntStream.range(0, beside == null ? 0 : beside.length)
+			.filter(i -> beside[i] != null && Stream.of(beside[i]).anyMatch(line -> Target.isAnyOf(line, words)))
+			.forEach(i -> options.set(i, null));
 		List<String> inOrder = new ArrayList<>(options);
 		inOrder.add(Math.min(OPTIONS_ABOVE_USE, options.size()), USE);
 		return isOnTop(key, words, options, switched(item.getName(), inOrder));

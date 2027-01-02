@@ -14,6 +14,7 @@ import java.util.function.Function;
 import java.util.stream.*;
 import javax.inject.*;
 import lombok.*;
+import lombok.experimental.PackagePrivate;
 import net.runelite.api.Client;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.GameTick;
@@ -32,6 +33,8 @@ public class Guide
 	private static final String WORDS_FILE = "box-words";
 	private static final String NEEDS_IN_WORDS_FILE = "needs-in-words";
 	private static final float AFTER_THE_ROUTE_IS_KNOWN = -4;
+	/** Ends further apart than this are a jump, as stairs underground are: nobody is carried over the tiles between. */
+	private static final int LONGEST_RIDE = 64;
 
 	@Inject
 	Client client;
@@ -85,6 +88,10 @@ public class Guide
 	/** Null where nothing is known to show. For the client thread, like every field but the words. */
 	@Getter
 	Shown shown;
+
+	/** The clicked crossing that carries the player at this tick. Null for none. */
+	@PackagePrivate
+	Course.Crossing carriedOver;
 
 	public void start()
 	{
@@ -148,6 +155,11 @@ public class Guide
 		Ahead ahead = aheadOn(route, player);
 		Course.Crossing passed = crossingUnderWay(ahead, player.getTile());
 		List<WorldPoint> walk = walkUnderWay(ahead, passed == null ? player.getTile() : passed.getTakenAt());
+		if (passed != null && passed.equals(carriedOver))
+		{
+			// Where the map lets a player stand, a line from the near end would be led back from them to it.
+			walk = walk.subList(1, walk.size());
+		}
 		return new Shown(stillToDo.isEmpty() ? null : stillToDo.get(0), danger, warningsAt(step, player), null,
 			stillToDo.size() < 2 ? null : stillToDo.get(1).getSubStep(), crossingOn(walk, ahead, passed), moveIn(ahead), walk);
 	}
@@ -303,23 +315,27 @@ public class Guide
 		return stretches.subList(taken, stretches.size());
 	}
 
-	/** The one that carries the player now, as over stepping stones: they are between its ends, where nobody can stand. Null for none. */
+	/**
+	 * The one that carries the player now: the one they clicked, or one whose ends they are between on a tile nobody can
+	 * stand on, as over stepping stones. Null for none.
+	 */
 	private Course.Crossing crossingUnderWay(Ahead ahead, WorldPoint tile)
 	{
-		if (walks.canStandOn(tile))
-		{
-			return null;
-		}
+		boolean isStandable = walks.canStandOn(tile);
 		return ahead.getToTheNextPlace().stream()
 			.limit(1)
-			.flatMap(underWay -> underWay.getCrossings().stream().filter(crossing ->
-			{
-				WorldPoint landing = underWay.getTiles().get(underWay.getTiles().indexOf(crossing.getTakenAt()) + 1);
-				int length = landing.distanceTo(crossing.getTakenAt());
-				return tile.distanceTo(crossing.getTakenAt()) < length && tile.distanceTo(landing) < length;
-			}))
+			.flatMap(underWay -> underWay.getCrossings().stream().filter(crossing -> crossing.equals(carriedOver) || !isStandable
+				&& isBetween(tile, crossing.getTakenAt(), underWay.getTiles().get(underWay.getTiles().indexOf(crossing.getTakenAt()) + 1))))
 			.findFirst()
 			.orElse(null);
+	}
+
+	/** Nearer to each end than the ends are to each other. These may be on two floors, as a zip line's are. */
+	static boolean isBetween(WorldPoint tile, WorldPoint from, WorldPoint landing)
+	{
+		int length = landing.distanceTo2D(from);
+		return length <= LONGEST_RIDE && (tile.getPlane() == from.getPlane() || tile.getPlane() == landing.getPlane())
+			&& tile.distanceTo2D(from) < length && tile.distanceTo2D(landing) < length;
 	}
 
 	/**
@@ -612,6 +628,17 @@ public class Guide
 		public boolean saysNothing()
 		{
 			return now == null && danger == null && notes.isEmpty() && missing == null;
+		}
+
+		/** The act for now, and of two emotes the second as well: one tab shows both. */
+		public Stream<Entry> actsToMark()
+		{
+			return isAnEmote(now.getSubStep()) && isAnEmote(after) ? Stream.of(now, entryOf(after)) : Stream.of(now);
+		}
+
+		private static boolean isAnEmote(SubStep act)
+		{
+			return act != null && act.getTarget() != null && act.getTarget().getEmote() != null;
 		}
 	}
 

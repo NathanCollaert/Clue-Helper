@@ -60,9 +60,25 @@ public class Target
 	/** The number to type where the game asks one. Null for every other act. */
 	Integer answer;
 
+	public boolean isAKill()
+	{
+		return "Attack".equals(option);
+	}
+
 	public Stream<String> picks()
 	{
 		return choice == null ? Stream.empty() : Stream.of(choice.split(" \\| "));
+	}
+
+	/**
+	 * What a line names of it, in the order it names them, each as the mark of its kind: * for an item, @ for
+	 * an NPC, nothing for an object or a spell. What is dug with is never named.
+	 */
+	List<String> kinds()
+	{
+		boolean isAnItemNamed = (items != null || groundItems != null) && !"Dig".equals(option);
+		return Stream.of(spell != null ? "" : null, isAnItemNamed ? "*" : null, npcs != null ? "@" : null, objects != null ? "" : null)
+			.filter(Objects::nonNull).collect(Collectors.toList());
 	}
 
 	/** The options that do the act or lead to it, the nearest to it first: the pick itself may stand in the thing's own menu. */

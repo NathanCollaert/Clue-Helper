@@ -63,6 +63,12 @@ public class SceneFinderTest
 	}
 
 	@Test
+	public void fromItsCornerTheWalkGoesOnToASideOfIt()
+	{
+		assertEquals(List.of(at(21, 12), at(21, 11)), walkFrom(21, 12));
+	}
+
+	@Test
 	public void aDoorOnTheWayIsFoundWhileItIsShut()
 	{
 		WallObject door = standIn(WallObject.class, Map.of("getId", 1535, "hashCode", 1535, "equals", true));

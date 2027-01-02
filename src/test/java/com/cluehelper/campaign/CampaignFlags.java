@@ -11,6 +11,8 @@ import java.util.stream.*;
 final class CampaignFlags
 {
 	private static final int MORE_THAN_A_FEW_TICKS = 5;
+	/** A clicked emote has no mark for the 6 ticks in which it may still count. */
+	private static final int LONGER_THAN_AN_EMOTE = 8;
 	private static final String PLUGIN = "com.cluehelper";
 	private static final String REFUSED = "Refused by the game: ";
 	/** Left out: no chat is kept beside the recordings. */
@@ -82,7 +84,7 @@ final class CampaignFlags
 	void seeWhetherMarked(String line, boolean isInViewAndNotMarked)
 	{
 		ticksNotMarked = isInViewAndNotMarked ? ticksNotMarked + 1 : 0;
-		if (ticksNotMarked == MORE_THAN_A_FEW_TICKS)
+		if (ticksNotMarked == LONGER_THAN_AN_EMOTE)
 		{
 			raise("In view and not marked: " + line);
 		}

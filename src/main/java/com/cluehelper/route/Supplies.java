@@ -233,16 +233,22 @@ public class Supplies
 		return spentBy(row).mapToInt(this::usesLeft).min().orElse(PLENTY);
 	}
 
-	/** What a row adds to the rank of a route that takes it. A row with no fee of its own, such as a fare, adds nothing. */
+	/**
+	 * What a row adds to the rank of a route that takes it: on every setting the price of its charge, over the uses left
+	 * of that charge; and its fee where consumables are saved. A row with no fee of its own, such as a fare, has none.
+	 */
 	public int feeOf(Transport row, SaveConsumables saving)
 	{
+		int forTheCharge = ofTheCharge(row)
+			.map(use -> Objects.requireNonNullElse(row.getCharge().getHalfTicksForTheLast(), 0) / usesLeft(use))
+			.orElse(0);
 		if (saving == SaveConsumables.OFF || row.getFee() == 0)
 		{
-			return 0;
+			return forTheCharge;
 		}
 		int forScarcity = saving == SaveConsumables.FLAT_FEE ? 0
 			: spentBy(row).mapToInt(spent -> HALF_TICKS_FOR_THE_LAST_USE / usesLeft(spent)).sum();
-		return row.getFee() + forScarcity;
+		return forTheCharge + row.getFee() + forScarcity;
 	}
 
 	/** Takes what a row spends from what its payer has left after what the rows before it took, as far as it can be paid. */
@@ -315,12 +321,18 @@ public class Supplies
 	private static Stream<Spent> spentBy(Transport row)
 	{
 		Stream<Spent> items = row.getUsesUp() == null ? Stream.empty() : row.getUsesUp().stream().map(Supplies::spentOf);
+		return Stream.concat(items, ofTheCharge(row).stream());
+	}
+
+	/** The one use a row takes of what counts its charge. Empty for a row with no charge, or one nothing counts. */
+	private static Optional<Spent> ofTheCharge(Transport row)
+	{
 		Transport.Charge charge = row.getCharge();
 		Map<?, Integer> usesOfTheCharge = charge == null ? null
 			: charge.getUsesByItem() != null ? charge.getUsesByItem()
 			: charge.getCountedAs() != null ? Map.of(charge.getCountedAs(), 1)
 			: charge.getCountedBy() != null ? Map.of(charge.getCountedBy(), 1) : null;
-		return usesOfTheCharge == null ? items : Stream.concat(items, Stream.of(new Spent(usesOfTheCharge, 1)));
+		return Optional.ofNullable(usesOfTheCharge).map(uses -> new Spent(uses, 1));
 	}
 
 	private static Spent spentOf(Condition.Has has)

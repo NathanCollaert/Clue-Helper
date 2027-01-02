@@ -33,6 +33,7 @@ public class InterfaceMarks extends Overlay
 	private static final int LINE_WIDTH = 2;
 	static final Stroke LINE = new BasicStroke(LINE_WIDTH);
 	private static final int CORNER = 8;
+	private static final int TAG = 16;
 	private static final Color TOO_FEW = new Color(255, 144, 64);
 	private static final Color ENOUGH = new Color(60, 224, 60);
 	/** An emote's picture reaches this far past where it is clicked. With as much off the left it is in the middle. */
@@ -158,7 +159,7 @@ public class InterfaceMarks extends Overlay
 
 	/**
 	 * Draws the same text over it as the game does, and so leaves the game's own as it is. An answer in the chat box gets
-	 * its key in front, left of where its words stand.
+	 * its key in front, left of where its words stand. Under the mouse it is white, as the game's own is.
 	 */
 	private void color(Widget line, Rectangle inView)
 	{
@@ -166,11 +167,13 @@ public class InterfaceMarks extends Overlay
 		boolean isAnswer = line.getId() == InterfaceID.Chatmenu.OPTIONS;
 		String key = isAnswer && config.hotkeys() ? "[" + line.getIndex() + "] " : "";
 		int keyWidth = line.getFont().getTextWidth(key);
+		Point mouse = client.getMouseCanvasPosition();
+		Color color = inView.contains(mouse.getX(), mouse.getY()) ? Color.WHITE : isAnswer ? SceneMarks.ANSWER : SceneMarks.OUTLINE;
 		Rasterizer game = client.getRasterizer();
 		game.setDrawRegion(inView.x, inView.y, inView.x + inView.width, inView.y + inView.height);
 		line.getFont().drawWidgetText(key + COLOR_OF_THE_WORDS.matcher(line.getText()).replaceAll(""),
 			bounds.x - keyWidth, bounds.y, bounds.width + keyWidth, bounds.height,
-			(isAnswer ? SceneMarks.ANSWER : SceneMarks.OUTLINE).getRGB() & 0xFFFFFF, line.getTextShadowed() ? 0 : NO_SHADOW, OPAQUE,
+			color.getRGB() & 0xFFFFFF, line.getTextShadowed() ? 0 : NO_SHADOW, OPAQUE,
 			line.getXTextAlignment(), line.getYTextAlignment(), line.getLineHeight(), false);
 		game.setDrawRegion(0, 0, game.getWidth(), game.getHeight());
 	}
@@ -187,6 +190,24 @@ public class InterfaceMarks extends Overlay
 		graphics.setStroke(LINE);
 		inView.grow(-LINE_WIDTH / 2, -LINE_WIDTH / 2);
 		graphics.drawRoundRect(inView.x, inView.y, inView.width, inView.height, CORNER, CORNER);
+		if (isAnEmote(part.getWidget()) && targetFinder.getParts().size() > 1)
+		{
+			number(graphics, String.valueOf(targetFinder.getParts().indexOf(part) + 1), inView);
+		}
+	}
+
+	/** On a tag in the box's corner. Not the white cap: that is a key to press. */
+	private static void number(Graphics2D graphics, String number, Rectangle box)
+	{
+		graphics.fillRoundRect(box.x, box.y, TAG, TAG, CORNER, CORNER);
+		graphics.setColor(Color.BLACK);
+		graphics.setFont(FontManager.getRunescapeBoldFont());
+		graphics.drawString(number, box.x + (TAG - graphics.getFontMetrics().stringWidth(number)) / 2, box.y + TAG - LINE_WIDTH);
+	}
+
+	private static boolean isAnEmote(Widget widget)
+	{
+		return widget.getParentId() == InterfaceID.Emote.CONTENTS;
 	}
 
 	/** Empty for what is no tab, and while the game has not loaded the picture. */
@@ -212,7 +233,7 @@ public class InterfaceMarks extends Overlay
 	private static Rectangle inView(Widget widget)
 	{
 		Rectangle inView = widget.getBounds();
-		if (widget.getParentId() == InterfaceID.Emote.CONTENTS)
+		if (isAnEmote(widget))
 		{
 			inView.x += OFF_THE_LEFT;
 			inView.width -= OFF_THE_LEFT;

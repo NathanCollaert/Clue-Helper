@@ -44,7 +44,8 @@ class JudgeComparisonPage
 		StringBuilder page = new StringBuilder("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>").append(title).append("</title><style>").append(STYLE)
 			.append("</style><h1>").append(title).append("</h1><p>").append(howItWasAsked)
 			.append(" Every case is asked twice: without a stop at a bank and with one allowed. The judge's route is counted on v2's times: its teleports as "
-				+ "v2's rows, its stop as v2's stop, v2's own course between. Times are in ticks. A line stands for every case that differs by the same "
+				+ "v2's rows, its stop as v2's stop, v2's own course between. Times are in ticks. A cape's spellbook change counts "
+				+ "at its price on both sides, so a route that keeps one is called quicker where it takes less than that price longer. A line stands for every case that differs by the same "
 				+ "moves, and shows the one with the largest gap.</p>")
 			.append("<h2>Fails (").append(byRead.get(false).size() + slowerWithAStop.size()).append(")</h2>");
 		page.append(groupsOf(byRead.get(false), true));

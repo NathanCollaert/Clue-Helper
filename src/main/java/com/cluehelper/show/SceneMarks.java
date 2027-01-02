@@ -1,18 +1,27 @@
 package com.cluehelper.show;
 
 import com.cluehelper.show.TargetFinder.Found;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.BitSet;
 import java.util.stream.IntStream;
 import javax.inject.*;
 import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.geometry.SimplePolygon;
+import net.runelite.api.model.Jarvis;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 
-/** Outlines what is to be clicked in the game's world, over the way there: in blue and filled for a left click, in pink for a right click. */
+/**
+ * Outlines what is to be clicked in the game's world, over the way there: in blue and filled for a left click, in pink for a
+ * right click. Who is to be killed has the game's combat swords on them.
+ */
 @Singleton
 public class SceneMarks extends Overlay
 {
@@ -38,6 +47,9 @@ public class SceneMarks extends Overlay
 	ModelOutlineRenderer outlineRenderer;
 
 	@Inject
+	SpriteManager spriteManager;
+
+	@Inject
 	TargetFinder targetFinder;
 
 	@Inject
@@ -48,6 +60,12 @@ public class SceneMarks extends Overlay
 
 	/** The pixels of the canvas a shape takes, row after row. Kept between frames to make nothing new at each. */
 	final BitSet covered = new BitSet();
+
+	/**
+	 * The shape of what has no face the game draws, which the outline renderer leaves out: a gap to jump, or the Wilderness
+	 * Ditch, a flat shape with its back to the sky over the ditch the player sees. Null for everything else.
+	 */
+	SimplePolygon neverDrawn;
 
 	public void start()
 	{
@@ -81,17 +99,15 @@ public class SceneMarks extends Overlay
 		boolean isLeftClick = menuMarks.isLeftClick(found);
 		// Not on a door on the way, which has no list, nor under the list once it is open.
 		String hotkey = found.getTarget().getChoice() != null && targetFinder.getParts().isEmpty() ? targetFinder.getHotkey() : null;
-		if (isLedTo || isLeftClick || hotkey != null)
+		covered.clear();
+		neverDrawn = null;
+		if (npc == null)
 		{
-			covered.clear();
-			if (npc == null)
-			{
-				cover(found.getObject());
-			}
-			else
-			{
-				cover(npc);
-			}
+			cover(found.getObject());
+		}
+		else
+		{
+			cover(npc);
 		}
 		Color color = isLeftClick || found.isReadiedFirst() ? OUTLINE : RIGHT_CLICK;
 		if (isLedTo && !covered.isEmpty())
@@ -102,7 +118,13 @@ public class SceneMarks extends Overlay
 		{
 			fillWhatIsCovered(graphics);
 		}
-		if (npc != null)
+		if (neverDrawn != null)
+		{
+			graphics.setColor(color);
+			graphics.setStroke(new BasicStroke(OUTLINE_WIDTH));
+			graphics.draw(neverDrawn);
+		}
+		else if (npc != null)
 		{
 			outlineRenderer.drawOutline(npc, OUTLINE_WIDTH, color, OUTLINE_FEATHER);
 		}
@@ -118,6 +140,21 @@ public class SceneMarks extends Overlay
 		{
 			Point middle = averageCoveredPoint();
 			KeyCap.draw(graphics, hotkey, middle.getX() - KeyCap.widthOf(graphics, hotkey) / 2, middle.getY() - KeyCap.HEIGHT / 2);
+		}
+		if (npc != null && found.getTarget().isAKill() && !covered.isEmpty())
+		{
+			drawSwords(graphics);
+		}
+	}
+
+	private void drawSwords(Graphics2D graphics)
+	{
+		BufferedImage swords = spriteManager.getSprite(SpriteID.SideIcons.COMBAT, 0);
+		// Not there until the game has loaded it.
+		if (swords != null)
+		{
+			Point middle = averageCoveredPoint();
+			graphics.drawImage(swords, middle.getX() - swords.getWidth() / 2, middle.getY() - swords.getHeight() / 2, null);
 		}
 	}
 
@@ -185,6 +222,20 @@ public class SceneMarks extends Overlay
 			{
 				coverFace(new int[]{screenX[a], screenX[b], screenX[c]}, new int[]{screenY[a], screenY[b], screenY[c]});
 			}
+		}
+		if (covered.isEmpty())
+		{
+			neverDrawn = Jarvis.convexHull(screenX, screenY);
+			coverNeverDrawn();
+		}
+	}
+
+	private void coverNeverDrawn()
+	{
+		for (int corner = 2; neverDrawn != null && corner < neverDrawn.size(); corner++)
+		{
+			coverFace(new int[]{neverDrawn.getX(0), neverDrawn.getX(corner - 1), neverDrawn.getX(corner)},
+				new int[]{neverDrawn.getY(0), neverDrawn.getY(corner - 1), neverDrawn.getY(corner)});
 		}
 	}
 

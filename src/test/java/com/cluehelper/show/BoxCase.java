@@ -5,6 +5,7 @@ import com.cluehelper.guide.Guide;
 import com.cluehelper.model.Condition;
 import com.cluehelper.model.Step;
 import com.cluehelper.model.SubStep;
+import com.cluehelper.model.Target;
 import com.cluehelper.model.Transport;
 import com.cluehelper.route.Routes;
 import java.util.ArrayList;
@@ -28,6 +29,11 @@ public class BoxCase
 	private static final String NECKLACE_TO_BURTHORPE = "Games necklace: [Burthorpe] - {1}";
 	private static final String WALK_TO_DIG = "Walk to the dig spot";
 	private static final String DIG = "Dig";
+	private static final List<Integer> ANY = List.of(1);
+	private static final Target ITEM = Target.builder().items(ANY).build();
+	private static final Target NPC = Target.builder().npcs(ANY).build();
+	private static final Target ITEM_ON_NPC = Target.builder().items(ANY).npcs(ANY).build();
+	private static final Target SPELL_ON_ITEM = Target.builder().items(ANY).spell("Lvl-5 Enchant").build();
 
 	String name;
 	/** Null for no box. */
@@ -59,16 +65,16 @@ public class BoxCase
 			picture(ItemID.BOOKOFSCROLLS_CHARGED, null), picture(ItemID._4DOSEPRAYERRESTORE, "3"), picture(ItemID.SHARK, "8"),
 			picture(ItemID.COINS, "250K"));
 		return List.of(
-			line("1 Go: a move", NECKLACE_TO_BURTHORPE, WALK_TO_DIG),
+			line("1 Go: a move", ITEM, NECKLACE_TO_BURTHORPE, WALK_TO_DIG),
 			line("1 Go: the walk to a dig", WALK_TO_DIG, DIG),
 			list("2 Bank: nothing taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.SPADE, "0/1"),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
 			list("2 Bank: one taken", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, new Guide.Picture(ItemID.SPADE, "1/1", 1, 0),
 				picture(ItemID.NECKLACE_OF_MINIGAMES_8, "0/1"), picture(ItemID.NATURERUNE, "0/3")),
 			list("3 Do: with a list", Guide.Line.PUT_ON, "Perform [Clap]", outfit.toArray(new Guide.Picture[0])),
-			line("3 Do: no list", "Talk to [Hans]", null),
+			line("3 Do: no list", NPC, "Talk to [Hans]", null),
 			line("4 Longest: a move", "Ornate jewellery box: [Fountain of Rune] - {J}", WALK_TO_DIG),
-			line("4 Longest: an act", "Use [Greenman's ale(m)] on [Charlie the Tramp]", null),
+			line("4 Longest: an act", ITEM_ON_NPC, "Use [Greenman's ale(m)] on [Charlie the Tramp]", null),
 			list("5 Most items", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, deposits.toArray(new Guide.Picture[0])),
 			line("6 Nothing: the last act", DIG, null),
 			inWords("6 Nothing: loading", Routes.NoRoute.SEARCHING, null),
@@ -86,12 +92,12 @@ public class BoxCase
 	{
 		Condition pastAQuest = Condition.builder().var(new Condition.Var(false, 1, Condition.Var.Test.IS, 1)).build();
 		return List.of(
-			line("11 An item with one place", "Skull sceptre: [Barbarian Village]", WALK_TO_DIG),
-			line("11 A spellbook change", "Max cape: [Ancient spellbook]", "Cast: [Senntisten Teleport]"),
+			line("11 An item with one place", ITEM, "Skull sceptre: [Barbarian Village]", WALK_TO_DIG),
+			line("11 A spellbook change", ITEM, "Max cape: [Ancient spellbook]", "Cast: [Senntisten Teleport]"),
 			line("11 The spell after it", "Cast: [Senntisten Teleport]", WALK_TO_DIG),
 			line("11 A spell to a picked place", "Cast: Varrock Teleport: [Grand Exchange]", WALK_TO_DIG),
-			line("11 A tablet", "Break: [Varrock tablet]", WALK_TO_DIG),
-			line("11 A scroll", "Teleport: [Nardah teleport]", WALK_TO_DIG),
+			line("11 A tablet", ITEM, "Break: [Varrock tablet]", WALK_TO_DIG),
+			line("11 A scroll", ITEM, "Teleport: [Nardah teleport]", WALK_TO_DIG),
 			line("11 A fairy ring", "Fairy ring: [Mudskipper Point] - {A I Q}", WALK_TO_DIG),
 			line("11 A code with no name", "Fairy ring: {D J Q}", WALK_TO_DIG),
 			list("11 Take off", Guide.Line.TAKE_OFF, "Deposit:", picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.TZHAAR_CAPE_FIRE, null)),
@@ -121,16 +127,16 @@ public class BoxCase
 			inWords("13 Lacking, only a boat", Routes.NoRoute.NOTHING_REACHES, fact("sailed to the island")),
 			inWords("13 Lacking, the spade is stored", Routes.NoRoute.STEP_CANNOT_BE_DONE, needsOf("2783")),
 			new BoxCase("14 Nothing to show", null),
-			line("15 A challenge: back to the person", "Talk to [Hans] again", "Type the answer: {28}"),
+			line("15 A challenge: back to the person", NPC, "Talk to [Hans] again", "Type the answer: {28}"),
 			line("15 A challenge: the answer", "Type the answer: {28}", null),
-			line("15 An elite challenge: its scroll", "Read the [scroll]", null),
-			line("15 A puzzle box", "Solve the [Puzzle box]", "Talk to [Hans] again"),
-			line("15 A light box", "Solve the [Light box]", "Talk to [Hans] again"),
+			line("15 An elite challenge: its scroll", ITEM, "Read the [scroll]", null),
+			line("15 A puzzle box", ITEM, "Solve the [Puzzle box]", "Talk to [Hans] again"),
+			line("15 A light box", ITEM, "Solve the [Light box]", "Talk to [Hans] again"),
 			line("15 A track", "Play [Vision]", "Talk to [Cecilia]"),
-			line("16 An enemy", "Kill the [Saradomin wizard]", DIG),
-			line("16 Three enemies, off the spot", "Kill the [Ancient Wizards]", WALK_TO_DIG),
-			line("17 A key: the kill", "Kill a [Guard dog]", "Take the [Key]"),
-			line("17 A key: on the ground", "Take the [Key]", "Open the [Drawers]"),
+			line("16 An enemy", NPC, "Kill the [Saradomin wizard]", DIG),
+			line("16 Three enemies, off the spot", NPC, "Kill the [Ancient Wizards]", WALK_TO_DIG),
+			line("17 A key: the kill", NPC, "Kill a [Guard dog]", "Take the [Key]"),
+			line("17 A key: on the ground", ITEM, "Take the [Key]", "Open the [Drawers]"),
 			line("17 What the key opens", "Open the [Drawers]", "Search the [Drawers]"),
 			line("17 The pyre ship", "Build the [Pyre site]", "Kill the [Ferocious barbarian spirit]"),
 			list("18 Slots to empty", Guide.Line.TAKE_OFF, "Put on:", picture(ItemID.RUNE_PLATEBODY, null), picture(ItemID.RUNE_PLATELEGS, null)),
@@ -140,8 +146,8 @@ public class BoxCase
 				picture(ItemID.DRAGON_BOOTS, null), picture(ItemID.RING_OF_WEALTH, null)),
 			line("18 The walk to an emote", "Walk to the emote spot", "Put on:"),
 			line("18 The first of two emotes", "Perform [Jump for Joy]", "Perform [Blow Kiss]"),
-			line("18 An emote: its last act", "Talk to [Uri]", null),
-			line("18 The bullroarer", "Swing the [Bullroarer]", "Talk to [Uri]"),
+			line("18 An emote: its last act", NPC, "Talk to [Uri]", null),
+			line("18 The bullroarer", ITEM, "Swing the [Bullroarer]", "Talk to [Uri]"),
 			line("19 A filled STASH unit", "Search the [STASH unit]", "Perform [Salute]"),
 			list("19 STASH: worn gear to take off", Guide.Line.TAKE_OFF, "Put in the [STASH unit]:", picture(ItemID.AMULET_OF_POWER, null), picture(ItemID.DIAMOND_RING, null)),
 			new BoxCase("19 STASH items to put back after the casket", new Guide.Shown(new Guide.Entry(subStep("Put in the [STASH unit]:"),
@@ -153,7 +159,7 @@ public class BoxCase
 			inWords("21 Only by the player's own boat", Routes.NoRoute.STEP_CANNOT_BE_DONE, all(level(Skill.SAILING, 81), fact("sailed to the island"))),
 			warned("23 A warning: the crypt", "Search the [Sarcophagus]", "Put on:", "BARROWS_BROTHER"),
 			warned("23 A warning: the tunnels", "Use [Strange old lockpick] on the [Door]", "Perform [Jig]", "BARROWS_PRAYER"),
-			line("24 A task: a spell on an item", "Cast [Lvl-5 Enchant] on the [dragonstone jewellery]", "Talk to [Sherlock]"),
+			line("24 A task: a spell on an item", SPELL_ON_ITEM, "Cast [Lvl-5 Enchant] on the [dragonstone jewellery]", "Talk to [Sherlock]"),
 			warned("24 A task: no patch is free", "Rake the [Allotment]", "Talk to [Sherlock]", "ALLOTMENTS_IN_USE"),
 			warned("24 A task: every rock mined out", "Mine the [Runite rocks]", "Talk to [Sherlock]", "RUNITE_MINED_OUT"),
 			warned("24 A task: a prayer the filters hide", "Activate [Chivalry]", "Talk to [Sherlock]", "PRAYER_HIDDEN"));
@@ -166,12 +172,12 @@ public class BoxCase
 		Guide.Picture[] everything = IntStream.of(carriedAndWorn).mapToObj(item -> picture(item, null)).toArray(Guide.Picture[]::new);
 		everything[everything.length - 1] = picture(ItemID.COINS, "2.1B");
 		return List.of(
-			line("20 The longest line", "Master scroll book: [Revenant cave teleport (level 40 entrance)]", WALK_TO_DIG),
+			line("20 The longest line", ITEM, "Master scroll book: [Revenant cave teleport (level 40 entrance)]", WALK_TO_DIG),
 			line("20 The longest with a key", "Fairy ring: [Myreque hideout under The Hollows] - {D L S}",
 				"Master scroll book: [Revenant cave teleport (level 40 entrance)]"),
 			line("20 The longest spellbook change", "Ancient Pyramid altar (Pray-at): [Standard spellbook]", "Cast: Teleport to Boat: [Void Knights' Outpost]"),
-			line("20 The longest tablet", "Break: Teleport to Boat tablet: [Void Knights' Outpost]", WALK_TO_DIG),
-			line("20 The longest name and answer", "Talk to [Donovan the Family Handyman] again", "Type the answer: {13112221}"),
+			line("20 The longest tablet", ITEM, "Break: Teleport to Boat tablet: [Void Knights' Outpost]", WALK_TO_DIG),
+			line("20 The longest name and answer", NPC, "Talk to [Donovan the Family Handyman] again", "Type the answer: {13112221}"),
 			list("21 Everything to deposit", Guide.Line.DEPOSIT, NECKLACE_TO_BURTHORPE, everything),
 			list("21 Large counts", Guide.Line.WITHDRAW, NECKLACE_TO_BURTHORPE, picture(ItemID.COINS, "0/3.2K"), picture(ItemID.LAWRUNE, "125/1K"),
 				new Guide.Picture(ItemID.COINS, "1.2M/3.2K", 3_200, 0)),
@@ -203,7 +209,13 @@ public class BoxCase
 
 	private static BoxCase line(String name, String line, String after)
 	{
-		return new BoxCase(name, new Guide.Shown(entry(line), null, List.of(), null, after == null ? null : subStep(after), null, null, List.of()));
+		return line(name, null, line, after);
+	}
+
+	/** With what is clicked, whose kind gives its name a colour. */
+	private static BoxCase line(String name, Target clicked, String line, String after)
+	{
+		return new BoxCase(name, new Guide.Shown(new Guide.Entry(new SubStep(line, clicked, null, null), List.of(), null), null, List.of(), null, after == null ? null : subStep(after), null, null, List.of()));
 	}
 
 	/** With a warning at one step under the line, by the key of its words. */

@@ -214,7 +214,7 @@ public class Routes
 	private void takeNoteOfALanding(WorldPoint tile)
 	{
 		Route held = found.getRoute();
-		if (held != null && isHeld() && tile.distanceTo(standsOn) > RUN_IN_A_TICK)
+		if (held != null && heldFor != null && isHeld() && tile.distanceTo(standsOn) > RUN_IN_A_TICK)
 		{
 			found = new Answer(held.landedAt(tile, heldFor), null);
 			heldUntil = 0;
@@ -222,7 +222,11 @@ public class Routes
 		standsOn = tile;
 	}
 
-	/** Keeps the route as it is while the player carries out its next move, at most for so many ticks. */
+	/**
+	 * Keeps the route as it is while the player carries out its next move, at most for so many ticks.
+	 *
+	 * @param move null while a crossing carries the player: then no jump of theirs counts as a landing
+	 */
 	public void hold(Transport move, int ticks)
 	{
 		heldFor = move;

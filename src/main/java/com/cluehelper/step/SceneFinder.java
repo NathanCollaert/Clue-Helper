@@ -18,7 +18,10 @@ public class SceneFinder
 	/** North, east, south and west first, so that a walk turns no more than it has to. */
 	private static final int[][] DIRECTIONS = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
 
-	public static final String OPEN = "Open";
+	private static final String OPEN = "Open";
+	/** What a door, a doorway, a tent's flap or a gap in a fence or a wall is clicked with to get through it. */
+	private static final List<String> THROUGH_A_DOOR = List.of(OPEN, "Walk-through", "Go-through", "Pass-through", "Enter",
+		"Squeeze-through", "Crawl-under");
 
 	@Inject
 	Client client;
@@ -58,8 +61,14 @@ public class SceneFinder
 			.filter(next -> isBlocked(way.get(next - 1), way.get(next)))
 			.boxed()
 			.flatMap(next -> objectsBetween(way.get(next - 1), way.get(next)))
-			.filter(object -> shownNow(object) != null && offers(object, OPEN))
+			.filter(object -> shownNow(object) != null && wayThrough(object).isPresent())
 			.distinct();
+	}
+
+	/** Its option to get through it. Empty for what is no door. */
+	public Optional<String> wayThrough(TileObject door)
+	{
+		return THROUGH_A_DOOR.stream().filter(word -> offers(door, word)).findFirst();
 	}
 
 	/** Not for tiles out of the scene, and not between the two ends of stairs. */
@@ -155,21 +164,28 @@ public class SceneFinder
 			.map(way -> tile.dx(way[0]).dy(way[1]));
 	}
 
-	/** The tiles from the player's to one beside the object, by the scene alone. Empty where no walk leads there. */
+	/** The tiles from the player's to one straight beside the object, by the scene alone. Empty where no walk leads there. */
 	public List<WorldPoint> walkTo(TileObject object)
 	{
-		Map<WorldPoint, Integer> stepsToIt = stepsFrom(tilesUnder(object));
+		List<WorldPoint> under = tilesUnder(object);
 		WorldPoint player = client.getLocalPlayer().getWorldLocation();
+		if (under.contains(player))
+		{
+			return List.of(player);
+		}
+		Map<WorldPoint, Integer> stepsToIt = stepsFrom(under.stream()
+			.flatMap(tile -> oneStepFrom(tile).filter(beside -> beside.getX() == tile.getX() || beside.getY() == tile.getY()))
+			.collect(Collectors.toList()));
 		return stepsToIt.containsKey(player)
 			? Stream.iterate(player, Objects::nonNull, tile -> stepCloser(tile, stepsToIt)).collect(Collectors.toList())
 			: List.of();
 	}
 
-	/** Null for a tile beside what the steps lead to. */
+	/** Null for a tile the steps lead to. */
 	private WorldPoint stepCloser(WorldPoint tile, Map<WorldPoint, Integer> stepsToIt)
 	{
 		int oneLess = stepsToIt.get(tile) - 1;
-		return oneLess <= 0 ? null : oneStepFrom(tile).filter(next -> Objects.equals(stepsToIt.get(next), oneLess)).findFirst().orElse(null);
+		return oneStepFrom(tile).filter(next -> Objects.equals(stepsToIt.get(next), oneLess)).findFirst().orElse(null);
 	}
 
 	private List<WorldPoint> tilesUnder(TileObject object)

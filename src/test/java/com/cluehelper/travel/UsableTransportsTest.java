@@ -188,10 +188,14 @@ public class UsableTransportsTest
 		PlayerState fiveCapeChangesUsed = withAMagicCape.toBuilder()
 			.varbits(id -> id == VarbitID.SB_SWAP_CHECK ? 5 : id == VarbitID.SPELLBOOK ? 1 : 0)
 			.build();
+		Map<Integer, Integer> aetherForCosmic = new HashMap<>(onLunar.getCarried());
+		aetherForCosmic.put(ItemID.AETHERRUNE, aetherForCosmic.remove(ItemID.COSMICRUNE));
 		String swapThenVarrock = "Spellbook Swap: Standard spellbook, then Varrock Teleport";
 		String capeThenVarrock = "Magic cape: Standard spellbook, then Varrock Teleport";
 
 		assertEquals("the Swap's runes and Dream Mentor", true, isUsable(transports, onLunar, SpellbookChanges.ALL, swapThenVarrock));
+		assertEquals("an aether rune is a cosmic rune", true,
+			isUsable(transports, onLunar.toBuilder().carried(aetherForCosmic).build(), SpellbookChanges.ALL, swapThenVarrock));
 		assertEquals("the Swap is allowed alone", true, isUsable(transports, onLunar, SpellbookChanges.SPELLBOOK_SWAP, swapThenVarrock));
 		assertEquals("the setting is off", false, isUsable(transports, onLunar, SpellbookChanges.OFF, swapThenVarrock));
 		assertEquals("without Dream Mentor", false,
@@ -268,6 +272,47 @@ public class UsableTransportsTest
 		assertEquals(byTheAltar.halfTicks() + 2 * (WALK_NEVER_MEASURED - 1), byTheDefault.halfTicks());
 		// Walks keeps a flood for equal rows: other walks must be other rows.
 		assertNotEquals(altarNear, capeNear);
+	}
+
+	@Test
+	public void theOneClickToTheLastPlaceIsTakenThereAndOnlyThere() throws Exception
+	{
+		Transports transports = loadedTransports();
+		CollisionMap map;
+		try (InputStream file = BakedFile.class.getResourceAsStream("collision-map.bin"))
+		{
+			map = CollisionMap.read(file);
+		}
+		PlayerState atTheRingOfZanaris = MadeUpAccount.named("maxed").playerStateAt(new WorldPoint(2412, 4434, 0));
+		PlayerState lastAtMudskipperPoint = withAVarbit(atTheRingOfZanaris, VarbitID.FAIRYRING_LASTLOC_OPVIS, 67);
+		Area mudskipperPoint = landingOf("Fairy ring", "Mudskipper Point");
+		Area southEastOfArdougne = landingOf("Fairy ring", "South-east of Ardougne");
+
+		assertEquals("Last-destination (AIQ)", optionClickedTo(mudskipperPoint, map, transports, lastAtMudskipperPoint));
+		assertEquals("Configure", optionClickedTo(southEastOfArdougne, map, transports, lastAtMudskipperPoint));
+		assertEquals("Configure", optionClickedTo(mudskipperPoint, map, transports, atTheRingOfZanaris));
+	}
+
+	private static Area landingOf(String name, String destination)
+	{
+		return new BakedFile(RuneLiteAPI.GSON).load("transports", Transport.class).stream()
+			.filter(row -> row.getName().equals(name) && destination.equals(row.getDestination()))
+			.findFirst().orElseThrow()
+			.getLanding();
+	}
+
+	private static String optionClickedTo(Area place, CollisionMap map, Transports transports, PlayerState player)
+	{
+		return new Flood(map, openRows(transports, player)).from(player.getTile(), place::contains).orElseThrow().getStretches().stream()
+			.map(Course.Stretch::getMove)
+			.filter(Objects::nonNull)
+			.findFirst().orElseThrow()
+			.getTarget().getOption();
+	}
+
+	private static PlayerState withAVarbit(PlayerState player, int varbit, int value)
+	{
+		return player.toBuilder().varbits(id -> id == varbit ? value : player.varbit(id)).build();
 	}
 
 	/**

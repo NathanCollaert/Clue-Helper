@@ -52,16 +52,18 @@ public class WayMarksTest
 	}
 
 	@Test
-	public void theWayEndsAtAPersonWhoStandsOnTheWalk()
+	public void theWayComesStraightAtAPersonOnTheWalkAndNotSlantwise()
 	{
-		assertEquals(WALK, WayMarks.ledTo(at(2944, 3381), WALK, walks, NEAR_THE_WAY));
+		List<WorldPoint> fromTheSouth = new ArrayList<>(WALK.subList(0, 8));
+		fromTheSouth.addAll(List.of(at(2945, 3379), at(2944, 3380), at(2944, 3381)));
+		assertEquals(fromTheSouth, WayMarks.ledTo(at(2944, 3381), WALK, walks, NEAR_THE_WAY));
 		assertEquals(WALK.subList(0, 7), WayMarks.ledTo(at(2947, 3379), WALK, walks, NEAR_THE_WAY));
 	}
 
 	@Test
 	public void onceAtThePlaceTheWayGoesFromThePlayerToThePerson()
 	{
-		assertEquals(List.of(at(2944, 3381), at(2944, 3380), at(2944, 3379), at(2943, 3378)), WayMarks.ledTo(at(2943, 3378), List.of(at(2944, 3381)), walks, NEAR_THE_WAY));
+		assertEquals(List.of(at(2944, 3381), at(2944, 3380), at(2943, 3379), at(2943, 3378)), WayMarks.ledTo(at(2943, 3378), List.of(at(2944, 3381)), walks, NEAR_THE_WAY));
 	}
 
 	@Test
@@ -78,8 +80,8 @@ public class WayMarksTest
 	public void theWayBeginsAtThePlayerWhoLandedBesideTheWalk()
 	{
 		List<WorldPoint> walk = List.of(at(2964, 3378), at(2963, 3379), at(2962, 3380), at(2961, 3380));
-		assertEquals(List.of(at(2964, 3380), at(2963, 3380), at(2962, 3380), at(2961, 3380)), WayMarks.ledFrom(at(2964, 3380), walk, walks));
-		assertEquals(walk, WayMarks.ledFrom(at(2964, 3378), walk, walks));
+		assertEquals(List.of(at(2964, 3380), at(2963, 3380), at(2962, 3380), at(2961, 3380)), WayMarks.ledFrom(at(2964, 3380), walk, walk.get(3), walks));
+		assertEquals(walk, WayMarks.ledFrom(at(2964, 3378), walk, walk.get(3), walks));
 	}
 
 	private static WorldPoint at(int x, int y)

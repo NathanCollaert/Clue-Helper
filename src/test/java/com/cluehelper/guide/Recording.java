@@ -45,6 +45,7 @@ final class Recording
 	private static final String ANSWER = "answer";
 	private static final String SHOWN = "shown";
 	private static final String MARKED = "marked";
+	private static final String CARRIED = "carried";
 	private static final String WALK = "walk";
 	private static final String VARPS = "varps";
 	private static final String VARBITS = "varbits";
@@ -72,6 +73,8 @@ final class Recording
 		JsonElement shown;
 		/** What was marked then, by MarksInJson. Null for nothing. A replay has no scene to find marks in. */
 		JsonElement marked;
+		/** Where the clicked crossing that carried the player then was taken. Null for none. A replay plays no click. */
+		WorldPoint carried;
 	}
 
 	/** Writes the lines of one file, from its first on. For the client thread, which a player's varbits are asked on. */
@@ -101,6 +104,10 @@ final class Recording
 			if (tick.getMarked() != null)
 			{
 				line.add(MARKED, tick.getMarked());
+			}
+			if (tick.getCarried() != null)
+			{
+				line.add(CARRIED, GSON.toJsonTree(tick.getCarried(), WorldPoint.class));
 			}
 			playerBefore = player;
 			answerBefore = tick.getAnswer();
@@ -143,7 +150,8 @@ final class Recording
 			{
 				answer = GSON.fromJson(read.get(ANSWER), Routes.Answer.class);
 			}
-			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, read.get(SHOWN), read.get(MARKED));
+			return new Tick(GSON.fromJson(read.get(STEP), String.class), playerFrom(player), answer, read.get(SHOWN), read.get(MARKED),
+				GSON.fromJson(read.get(CARRIED), WorldPoint.class));
 		}
 
 		private static PlayerState playerFrom(JsonObject written)

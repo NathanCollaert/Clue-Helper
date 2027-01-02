@@ -39,7 +39,6 @@ final class JudgeComparison
 	static final String THE_SAME_ROUTE = "the same route";
 	/** For a side that makes no move the other does not. */
 	static final String NO_MOVE = "-";
-	private static final ToIntFunction<Transport> NO_FEE = row -> 0;
 	/** The judge's stop is priced as a stop at a bank that is not open yet: the judge never starts at an open bank. */
 	private static final Bank THE_JUDGES_BANK = new Bank("the judge's bank", null, null, false, null);
 	private static final String NO_ROUTE = "no route";
@@ -129,7 +128,7 @@ final class JudgeComparison
 		Routes.Question withTheBank = askedFrom(aCase.start, places, judged);
 		Route ofV2 = routes.searchFor(withoutTheBank, null).getRoute();
 		Route ofV2WithTheBank = routes.searchFor(withTheBank, null).getRoute();
-		boolean slowerWithTheBank = ofV2 != null && (ofV2WithTheBank == null || ofV2WithTheBank.halfTicks() > ofV2.halfTicks());
+		boolean slowerWithTheBank = ofV2 != null && (ofV2WithTheBank == null || rankOf(ofV2WithTheBank, withTheBank) > rankOf(ofV2, withoutTheBank));
 		return List.of(
 			compared(aCase, "", withoutTheBank, start, ofV2, false),
 			compared(withTheBankAllowed, WITH_THE_BANK, withTheBank, start, ofV2WithTheBank, slowerWithTheBank));
@@ -156,8 +155,8 @@ final class JudgeComparison
 	{
 		TheJudge.Route ofTheJudge = aCase.answer.getRoute();
 		boolean passesByAPart = ofTheJudge != null && ofV2 != null && !goesToThePartsBeforeTheLast(ofTheJudge, asked.getPlaces());
-		OptionalInt onV2sTimes = ofTheJudge == null || ofV2 == null || passesByAPart ? OptionalInt.empty() : onV2sTimes(ofTheJudge, asked, start);
-		int slowerBy = onV2sTimes.isEmpty() ? 0 : halfTicksLessWhatTheCourseAsksFromTheBank(ofV2, asked) - onV2sTimes.getAsInt();
+		OptionalInt onV2sTimes = ofTheJudge == null || ofV2 == null || passesByAPart ? OptionalInt.empty() : rankOnV2sTimes(ofTheJudge, asked, start);
+		int slowerBy = onV2sTimes.isEmpty() ? 0 : rankLessWhatTheCourseAsksFromTheBank(ofV2, asked) - onV2sTimes.getAsInt();
 		String verdict = ofTheJudge == null && ofV2 == null ? NEITHER
 			: ofV2 == null ? ONLY_THE_JUDGE
 			: ofTheJudge == null ? aCase.answer.getWhyNoRoute().isEmpty() ? ONLY_V2 : "only v2: the judge says the step cannot be done"
@@ -212,26 +211,41 @@ final class JudgeComparison
 		return move.getName() + (move.getDestination() == null ? "" : BEFORE_THE_DESTINATION + " " + move.getDestination());
 	}
 
-	private static int halfTicksLessWhatTheCourseAsksFromTheBank(Route ofV2, Routes.Question asked)
+	private static int rankLessWhatTheCourseAsksFromTheBank(Route ofV2, Routes.Question asked)
 	{
 		Route.BankStop stop = ofV2.getStop();
 		if (stop == null)
 		{
-			return ofV2.halfTicks();
+			return rankOf(ofV2, asked);
 		}
 		Set<Integer> takenForTheTeleports = ofV2.rowsAfterTheStop().stream()
 			.filter(row -> row.getStart() == null)
 			.flatMap(row -> asked.getAfterTheBank().getToTake().getOrDefault(row, Map.of()).keySet().stream())
 			.collect(Collectors.toSet());
-		return ofV2.halfTicks() - stop.halfTicks() + Route.BankStop.halfTicksToTake(stop.getBank(), takenForTheTeleports);
+		return rankOf(ofV2, asked) - stop.halfTicks() + Route.BankStop.halfTicksToTake(stop.getBank(), takenForTheTeleports);
 	}
 
 	/**
-	 * The judge's route on v2's times: before its stop, after it and past the place of each part, the teleports it takes
+	 * What the route search ranks a route by where nothing is saved: its time, with the price of each cape's spellbook
+	 * change it makes. The judge knows no such price, so a route that keeps a cape's change is slower than the judge's
+	 * and no worse.
+	 */
+	private static int rankOf(Route route, Routes.Question asked)
+	{
+		return RouteSearch.rankOf(route, feeOf(asked), row -> asked.getSupplies().afterTheStop().feeOf(row, asked.getSaving()));
+	}
+
+	private static ToIntFunction<Transport> feeOf(Routes.Question asked)
+	{
+		return row -> asked.getSupplies().feeOf(row, asked.getSaving());
+	}
+
+	/**
+	 * What the judge's route ranks at on v2's times, a cape's spellbook change at its price: before its stop, after it and past the place of each part, the teleports it takes
 	 * at once as v2's rows and v2's own course from where they land; its stop as v2's stop for what those rows ask from
 	 * the bank, which can be other items than the judge takes out. Empty where v2 has no such teleport or no course.
 	 */
-	private OptionalInt onV2sTimes(TheJudge.Route ofTheJudge, Routes.Question asked, RouteSearch.Start start)
+	private OptionalInt rankOnV2sTimes(TheJudge.Route ofTheJudge, Routes.Question asked, RouteSearch.Start start)
 	{
 		// The judge's change by a cape is a leg of its own, made where the player stands: in v2 it is part of the teleport after it.
 		// A walk of no tiles would stand between two teleports the judge takes one after the other.
@@ -261,13 +275,13 @@ final class JudgeComparison
 			OpenRows rows = asked.toThePlace(place, canUse).getRows();
 			WalkCosts costs = isTheStop ? costsToTheJudgesBank(to, rows) : routes.walks.costsTo(asked.getPlaces().get(place), rows).orElseThrow();
 			boolean afterTheStop = canUse != asked.getNow();
-			Optional<RouteSearch.FirstMove> way = wayToBegin(legs.subList(firstLeg, isTheStop ? leg : leg + 1), from, costs,
-				one -> one.getHalfTicks() + (afterTheStop ? halfTicksToTake(toTake, one.teleports()) : 0));
+			Optional<RouteSearch.FirstMove> way = wayToBegin(legs.subList(firstLeg, isTheStop ? leg : leg + 1), from, costs, feeOf(asked),
+				one -> one.rank() + (afterTheStop ? halfTicksToTake(toTake, one.teleports()) : 0));
 			if (way.isEmpty())
 			{
 				return OptionalInt.empty();
 			}
-			halfTicks += way.get().getHalfTicks();
+			halfTicks += way.get().rank();
 			firstLeg = leg + 1;
 			if (afterTheStop)
 			{
@@ -333,11 +347,11 @@ final class JudgeComparison
 	 * the judge begins with a teleport v2 does not have.
 	 */
 	private Optional<RouteSearch.FirstMove> wayToBegin(List<TheJudge.Leg> legs, RouteSearch.Start start, WalkCosts costs,
-		ToIntFunction<RouteSearch.FirstMove> halfTicksOf)
+		ToIntFunction<Transport> feeOf, ToIntFunction<RouteSearch.FirstMove> rankOf)
 	{
 		// The judge's way can rank far behind v2's best.
 		costs.settleTo(WalkCosts.EVERY_COST);
-		List<RouteSearch.FirstMove> waysOfV2 = RouteSearch.firstMoves(start, costs, NO_FEE);
+		List<RouteSearch.FirstMove> waysOfV2 = RouteSearch.firstMoves(start, costs, feeOf);
 		Optional<RouteSearch.FirstMove> onFoot = waysOfV2.stream().filter(way -> way.getTeleport() == null).findFirst();
 		List<TheJudge.Leg> moves = legs.stream().filter(JudgeComparison::isATeleport).collect(Collectors.toList());
 		if (moves.isEmpty())
@@ -350,10 +364,10 @@ final class JudgeComparison
 		if (moves.size() > 1 && legs.indexOf(moves.get(1)) == legs.indexOf(first) + 1)
 		{
 			WorldPoint thenTo = moves.get(1).getTo();
-			Optional<RouteSearch.FirstMove> byBoth = RouteSearch.firstMoves(withOnlyTheTeleportsTo(List.of(first.getTo(), thenTo), start), costs, NO_FEE).stream()
+			Optional<RouteSearch.FirstMove> byBoth = RouteSearch.firstMoves(withOnlyTheTeleportsTo(List.of(first.getTo(), thenTo), start), costs, feeOf).stream()
 				.filter(way -> way.getTeleport() != null && isNear(way.getLanding(), thenTo)
 					&& (way.getTeleportBefore() == null || isNear(way.getTeleportBefore().getTransport().getLanding().aTile(), first.getTo())))
-				.min(Comparator.comparing((RouteSearch.FirstMove way) -> way.getTeleportBefore() == null).thenComparingInt(halfTicksOf));
+				.min(Comparator.comparing((RouteSearch.FirstMove way) -> way.getTeleportBefore() == null).thenComparingInt(rankOf));
 			if (byBoth.isPresent() || takenAtOnce && !isARideOfV2(thenTo))
 			{
 				return byBoth;
@@ -361,7 +375,7 @@ final class JudgeComparison
 		}
 		Optional<RouteSearch.FirstMove> byTheFirst = waysOfV2.stream()
 			.filter(way -> way.getTeleport() != null && way.getTeleportBefore() == null && isNear(way.getLanding(), first.getTo()))
-			.min(Comparator.comparingInt(halfTicksOf));
+			.min(Comparator.comparingInt(rankOf));
 		return byTheFirst.isPresent() || takenAtOnce && !isARideOfV2(first.getTo()) ? byTheFirst : onFoot;
 	}
 
@@ -541,9 +555,12 @@ final class JudgeComparison
 		/** {@link #WITH_THE_BANK}, or empty where no stop was allowed. */
 		String which;
 		String verdict;
-		/** In half ticks, below 0 where v2 is quicker. 0 where one side has no route, and where v2 cannot make the judge's. */
+		/**
+		 * In half ticks, below 0 where v2 is quicker, a cape's spellbook change counted at its price on both sides. 0 where
+		 * one side has no route, and where v2 cannot make the judge's.
+		 */
 		int slowerBy;
-		/** v2's route with a stop at a bank allowed is slower than its own without. */
+		/** v2's route with a stop at a bank allowed ranks behind its own without. */
 		boolean slowerThanWithoutAStop;
 		String onlyTheJudges;
 		String onlyV2s;

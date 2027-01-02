@@ -3,6 +3,8 @@ package com.cluehelper.guide;
 import com.cluehelper.model.*;
 import com.cluehelper.player.*;
 import com.cluehelper.route.Routes;
+import com.cluehelper.travel.Course;
+import java.util.List;
 import javax.inject.*;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.*;
@@ -15,16 +17,19 @@ import net.runelite.client.eventbus.*;
 
 /**
  * Sees the player click the route's next teleport or ride: the route is held while it is carried out, and a teleport
- * the game refused is closed.
+ * the game refused is closed. Sees a crossing of the walk clicked, too, and says while it carries the player.
  */
 @Slf4j
 @Singleton
 public class MoveClicks
 {
-	private static final float BEFORE_THE_ROUTE_IS_ASKED_FOR = -2;
+	/** And after the player is read: at the same priority as that, this class would come first, by its name. */
+	private static final float BEFORE_THE_ROUTE_IS_ASKED_FOR = -2.5f;
 	/** What a move may take longer than its row says. */
 	private static final int TICKS_TO_SPARE = 3;
 	private static final int TICKS_A_REFUSAL_TAKES = 1;
+	/** A crossing that is not over this long after its click is given up, as one that failed. */
+	private static final int LONGEST_CROSSING = 50;
 
 	@Inject
 	EventBus eventBus;
@@ -43,6 +48,8 @@ public class MoveClicks
 
 	/** The teleport whose last click was made, while it is not known whether it took the player. Null for none. */
 	Transport clicked;
+	/** The act that was clicked where it comes before the teleport's own, such as a spellbook change. Null for its own. */
+	SubStep clickedBefore;
 	int clickedAt;
 	WorldPoint clickedFrom;
 	/** What the game said right after. Null for nothing. */
@@ -51,6 +58,11 @@ public class MoveClicks
 	boolean isFollowedByAClick;
 	/** A teleport whose thing was clicked and whose pick is still to come. Null for none. */
 	Transport awaitingPick;
+	/** A crossing of the walk whose thing was clicked. Null for none. */
+	Course.Crossing crossed;
+	int crossedAt;
+	/** Where the player stood at the tick before, while a crossing is clicked. Null where it was not known. */
+	WorldPoint tileBefore;
 
 	public void start()
 	{
@@ -62,6 +74,8 @@ public class MoveClicks
 		eventBus.unregister(this);
 		clicked = null;
 		awaitingPick = null;
+		crossed = null;
+		guide.carriedOver = null;
 	}
 
 	@Subscribe
@@ -69,12 +83,14 @@ public class MoveClicks
 	{
 		isFollowedByAClick = true;
 		awaitingPick = null;
+		noteACrossing(click);
 		Transport move = guide.getShown() == null ? null : guide.getShown().getMove();
 		if (move == null || move.getTarget() == null)
 		{
 			return;
 		}
-		Target target = move.getTarget();
+		SubStep before = actBeforeItsOwn();
+		Target target = before == null ? move.getTarget() : before.getTarget();
 		boolean isOnTheThing = isOnTheThing(target, click.getMenuEntry());
 		boolean isLast = target.getChoice() == null ? isOnTheThing : target.picks().anyMatch(pick -> isClicked(pick, click));
 		if (isOnTheThing || isLast)
@@ -85,13 +101,63 @@ public class MoveClicks
 		{
 			if (isLast)
 			{
-				carryOut(move);
+				carryOut(move, before);
 			}
 			else if (isOnTheThing)
 			{
 				awaitingPick = move;
 			}
 		}
+	}
+
+	/** A click on a tab or the inventory stops nobody on the way to a crossing, and none stops the one that carries. */
+	private void noteACrossing(MenuOptionClicked click)
+	{
+		if (guide.carriedOver != null)
+		{
+			return;
+		}
+		Course.Crossing next = guide.getShown() == null ? null : guide.getShown().getCrossing();
+		Target target = next == null ? null : next.getRow().getTarget();
+		if (target != null && isOnTheThing(target, click.getMenuEntry()))
+		{
+			crossed = next;
+			crossedAt = client.getTickCount();
+			tileBefore = tile();
+		}
+		else if (click.getMenuEntry().getWidget() == null)
+		{
+			crossed = null;
+		}
+	}
+
+	private void followTheCrossing()
+	{
+		if (crossed == null)
+		{
+			return;
+		}
+		WorldPoint tile = tile();
+		boolean isCarried = tile != null && client.getTickCount() - crossedAt <= LONGEST_CROSSING
+			&& (guide.carriedOver != null || isSettingOut(tile))
+			&& Guide.isBetween(tile, crossed.getTakenAt(), crossed.getRow().getLanding().aTile());
+		tileBefore = tile;
+		if (isCarried)
+		{
+			routes.hold(null, 1);
+		}
+		else if (guide.carriedOver != null)
+		{
+			crossed = null;
+		}
+		guide.carriedOver = isCarried ? crossed : null;
+	}
+
+	/** Beside where the crossing is taken a tick ago and further from it now: walking up to it is the other way about. */
+	private boolean isSettingOut(WorldPoint tile)
+	{
+		WorldPoint from = crossed.getTakenAt();
+		return tileBefore != null && tileBefore.distanceTo(from) <= 1 && tile.distanceTo(from) > 1;
 	}
 
 	/** A pick made with a key is no click, so the teleport that then plays says that it was made. */
@@ -101,13 +167,24 @@ public class MoveClicks
 		if (awaitingPick != null && event.getActor() == client.getLocalPlayer() && event.getActor().getAnimation() != -1)
 		{
 			routes.hold(awaitingPick, awaitingPick.getTicks() + TICKS_TO_SPARE);
-			carryOut(awaitingPick);
+			carryOut(awaitingPick, actBeforeItsOwn());
 		}
 	}
 
-	private void carryOut(Transport move)
+	/** The act shown where it is one of the next teleport's that comes before its own. Null for any other. */
+	private SubStep actBeforeItsOwn()
+	{
+		Guide.Shown shown = guide.getShown();
+		Guide.Entry now = shown == null ? null : shown.getNow();
+		List<SubStep> acts = shown == null || shown.getMove() == null ? null : shown.getMove().getProgram();
+		boolean isOne = now != null && now.getTarget() != null && acts != null && acts.subList(0, acts.size() - 1).contains(now.getSubStep());
+		return isOne ? now.getSubStep() : null;
+	}
+
+	private void carryOut(Transport move, SubStep before)
 	{
 		clicked = move;
+		clickedBefore = before;
 		clickedAt = client.getTickCount();
 		clickedFrom = tile();
 		message = null;
@@ -115,10 +192,13 @@ public class MoveClicks
 		awaitingPick = null;
 	}
 
-	/** Whether the teleport's last click was made and it has neither taken the player nor run out of its time. */
+	/**
+	 * Whether the teleport's last click was made and it has neither taken the player nor run out of its time. After the
+	 * last click of an act before its own, only while that act is still the one shown: the teleport's own is to click then.
+	 */
 	public boolean isUnderWay(Transport move)
 	{
-		return clicked != null && clicked.equals(move);
+		return clicked != null && clicked.equals(move) && (clickedBefore == null || clickedBefore.equals(actBeforeItsOwn()));
 	}
 
 	/** The click on a line of a list may say the line, or nothing but "Continue" with the line's words on what it hits. */
@@ -153,6 +233,7 @@ public class MoveClicks
 	@Subscribe(priority = BEFORE_THE_ROUTE_IS_ASKED_FOR)
 	public void onGameTick(GameTick tick)
 	{
+		followTheCrossing();
 		if (clicked == null)
 		{
 			return;
@@ -161,9 +242,10 @@ public class MoveClicks
 		{
 			clicked = null;
 		}
-		else if (client.getTickCount() - clickedAt > clicked.getTicks() + TICKS_TO_SPARE)
+		else if (client.getTickCount() - clickedAt > (clickedBefore == null ? clicked.getTicks() : clicked.getTicksBefore()) + TICKS_TO_SPARE)
 		{
-			if (message != null && !isFollowedByAClick)
+			// An act before the teleport's own leaves the player where they stand, and a spellbook change says something as it works.
+			if (clickedBefore == null && message != null && !isFollowedByAClick)
 			{
 				log.debug("Refused by the game: {} {}, which said \"{}\"", clicked.getName(), clicked.getDestination(), message);
 				routes.refuse(clicked);

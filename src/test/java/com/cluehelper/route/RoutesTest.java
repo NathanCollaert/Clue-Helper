@@ -335,7 +335,7 @@ public class RoutesTest
 	@Test
 	public void aChargeCarriedPaysBeforeTheStopAndABankedOneAfterItSoAGloryIsUsedTwice()
 	{
-		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null);
+		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null, null);
 		Transport toTheBanksRoom = teleport("Glory to the bank's room", 104, ofAGlory);
 		Transport toTheGatesRoom = teleport("Glory to the gate's room", 103, ofAGlory);
 		Transport gate = crossing("Gate", 102, 108, 1, null);
@@ -468,7 +468,7 @@ public class RoutesTest
 	{
 		Area firstPlace = FloodWithRowsTest.tile(104);
 		List<Transport> longWays = List.of(crossing("Long way to the first place", 101, 104, 50, null), crossing("Long way on", 104, 108, 50, null));
-		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null);
+		Transport.Charge ofAGlory = new Transport.Charge(Map.of(ItemID.AMULET_OF_GLORY_1, 1), null, null, null);
 		List<Transport> glories = List.of(teleport("Glory to the first place", 104, ofAGlory), teleport("Glory to the last", 108, ofAGlory));
 		List<Transport> withACooldown = List.of(withACooldown(teleport("Minigame at the first place", 104, null)),
 			withACooldown(teleport("Minigame at the last", 108, null)));

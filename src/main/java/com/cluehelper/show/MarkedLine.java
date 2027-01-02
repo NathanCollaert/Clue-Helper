@@ -12,13 +12,15 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 
 /**
- * A wrapped line whose words differ in colour: a name in square brackets, a key in curly ones, a level in angled
- * ones. RuneLite's own line measures a word with its colour tags, so it wraps a tagged word too early.
+ * A wrapped line whose words differ in colour: a name in square brackets, an item's with a * and an NPC's with an @
+ * at its start, a key in curly ones, a level in angled ones. RuneLite's own line measures a word with its colour
+ * tags, so it wraps a tagged word too early.
  */
 class MarkedLine implements LayoutableRenderableEntity
 {
 	private static final String BETWEEN_WORDS = " (?![^{]*})";
 	private static final Color NAME = new Color(190, 190, 190);
+	private static final Color ITEM = new Color(255, 144, 64);
 	private static final Color LEVEL = new Color(215, 125, 35);
 
 	final List<List<Piece>> words = new ArrayList<>();
@@ -32,12 +34,12 @@ class MarkedLine implements LayoutableRenderableEntity
 	/** No line breaks within a key, nor before a piece that follows another without a space, as the colon after a name. */
 	MarkedLine(String marked, Color unmarked)
 	{
-		Map<String, Color> colorAfter = Map.of("[", NAME, "{", SceneMarks.OUTLINE, "<", LEVEL, "]", unmarked, "}", unmarked, ">", unmarked);
+		Map<String, Color> colorAfter = Map.of("[", NAME, "*", ITEM, "@", Color.YELLOW, "{", SceneMarks.OUTLINE, "<", LEVEL, "]", unmarked, "}", unmarked, ">", unmarked);
 		Color color = unmarked;
 		for (String word : marked.split(BETWEEN_WORDS))
 		{
 			List<Piece> pieces = new ArrayList<>();
-			for (String piece : word.split("(?<=[\\[\\]{}<>])|(?=[\\[\\]{}<>])"))
+			for (String piece : word.split("(?<=[\\[\\]{}<>*@])|(?=[\\[\\]{}<>*@])"))
 			{
 				if (colorAfter.containsKey(piece))
 				{

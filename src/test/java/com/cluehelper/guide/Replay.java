@@ -2,6 +2,7 @@ package com.cluehelper.guide;
 
 import com.cluehelper.data.BakedFile;
 import com.cluehelper.model.Step;
+import com.cluehelper.travel.Course;
 import com.google.gson.*;
 import java.io.*;
 import java.nio.file.Files;
@@ -101,6 +102,7 @@ public final class Replay
 		{
 			number++;
 			Recording.Tick tick = reader.next(line);
+			guide.carriedOver = carriedOver(tick);
 			JsonElement holds = Recording.shownInJson(guide.shownFor(stepOf(tick), tick.getPlayer(), tick.getAnswer()));
 			if (!String.valueOf(holds).equals(String.valueOf(tick.getShown())))
 			{
@@ -108,6 +110,16 @@ public final class Replay
 			}
 		}
 		return Optional.empty();
+	}
+
+	/** The crossing of the route that was taken where the recording says. Null for none. */
+	private static Course.Crossing carriedOver(Recording.Tick tick)
+	{
+		return tick.getCarried() == null ? null : tick.getAnswer().getRoute().getStretches().stream()
+			.flatMap(stretch -> stretch.getCrossings().stream())
+			.filter(crossing -> crossing.getTakenAt().equals(tick.getCarried()))
+			.findFirst()
+			.orElse(null);
 	}
 
 	private static List<String> linesOf(String recording)

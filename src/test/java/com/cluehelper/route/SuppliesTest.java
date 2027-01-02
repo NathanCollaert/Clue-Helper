@@ -26,12 +26,13 @@ import org.junit.Test;
 public class SuppliesTest
 {
 	private static final int FEE_OF_JEWELLERY = 3;
+	private static final int PRICE_OF_THE_LAST_CAPE_CHANGE = 250;
 	private static final SubStep A_CHANGE = new SubStep("A change", null, null, null);
 	private static final Transport.Charge OF_A_GLORY = new Transport.Charge(
-		Map.of(ItemID.AMULET_OF_GLORY_1, 1, ItemID.AMULET_OF_GLORY_4, 4), null, null);
+		Map.of(ItemID.AMULET_OF_GLORY_1, 1, ItemID.AMULET_OF_GLORY_4, 4), null, null, null);
 	private static final Transport GLORY_TO_EDGEVILLE = teleport("Amulet of glory: Edgeville", null, OF_A_GLORY);
 	private static final Transport GLORY_TO_DRAYNOR = teleport("Amulet of glory: Draynor", null, OF_A_GLORY);
-	private static final Transport CHRONICLE = teleport("Chronicle", null, new Transport.Charge(null, "chronicle charges", null));
+	private static final Transport CHRONICLE = teleport("Chronicle", null, new Transport.Charge(null, "chronicle charges", null, null));
 	private static final Transport A_SPELL = teleport("A spell", List.of(
 		new Condition.Has(List.of(ItemID.LAWRUNE), null, 1, false, false),
 		new Condition.Has(List.of(ItemID.AIRRUNE, ItemID.DUSTRUNE), "air rune", 3, false, false)), null);
@@ -127,14 +128,16 @@ public class SuppliesTest
 			.before(spell);
 		Condition.Var fewerThanFiveChanges = new Condition.Var(false, VarbitID.SB_SWAP_CHECK, Condition.Var.Test.BELOW, 5);
 		Transport capeThenSpell = new SpellbookChange("Cape", A_CHANGE, Transport.Spellbook.STANDARD, null, Condition.builder().var(fewerThanFiveChanges).build(),
-			0, 3, null, new Transport.Charge(null, null, fewerThanFiveChanges), 0, false).before(spell);
-		Supplies withFourChangesUsed = new Supplies(MadeUpAccount.all().get(0).playerState().toBuilder()
+			0, 3, null, new Transport.Charge(null, null, fewerThanFiveChanges, PRICE_OF_THE_LAST_CAPE_CHANGE), 0, false).before(spell);
+		PlayerState offTheClientThread = MadeUpAccount.all().get(0).playerState().toBuilder()
 			.carried(Map.of(ItemID.LAWRUNE, 2))
 			.varbits(id ->
 			{
 				throw new AssertionError("a search pays off the client thread, where a varbit cannot be read");
 			})
-			.build(), null, Map.of(), Map.of(fewerThanFiveChanges, 4));
+			.build();
+		Supplies withFourChangesUsed = new Supplies(offTheClientThread, null, Map.of(), Map.of(fewerThanFiveChanges, 4));
+		Supplies withNoChangeUsed = new Supplies(offTheClientThread, null, Map.of(), Map.of(fewerThanFiveChanges, 0));
 
 		assertEquals("each part holds with one law rune, the two do not", Optional.of(new Supplies.Unpaid(swapThenSpell, false)),
 			carrying(Map.of(ItemID.LAWRUNE, 1)).firstUnpaid(routeOf(swapThenSpell)));
@@ -144,6 +147,13 @@ public class SuppliesTest
 				.toWithdraw(stoppingAfter(0, swapThenSpell), afterTheBank(Map.of())));
 		assertEquals("five changes a day less the four the varbit counts", 1, withFourChangesUsed.usesLeft(capeThenSpell));
 		assertEquals(Optional.of(new Supplies.Unpaid(capeThenSpell, false)), withFourChangesUsed.firstUnpaid(routeOf(capeThenSpell, capeThenSpell)));
+		assertEquals("a cape's change has its price with nothing saved", PRICE_OF_THE_LAST_CAPE_CHANGE / 5,
+			withNoChangeUsed.feeOf(capeThenSpell, SaveConsumables.OFF));
+		assertEquals("the last of the five costs the whole price", PRICE_OF_THE_LAST_CAPE_CHANGE,
+			withFourChangesUsed.feeOf(capeThenSpell, SaveConsumables.OFF));
+		assertEquals("the spell's fee comes on top", PRICE_OF_THE_LAST_CAPE_CHANGE / 5 + FEE_OF_JEWELLERY,
+			withNoChangeUsed.feeOf(capeThenSpell, SaveConsumables.FLAT_FEE));
+		assertEquals("the Swap has no price", 0, withNoChangeUsed.feeOf(swapThenSpell, SaveConsumables.OFF));
 	}
 
 	private static Supplies withStorages(Map<Integer, Integer> carried, Map<Integer, Integer> banked, Map<Integer, Integer> inTheGroupStorage)

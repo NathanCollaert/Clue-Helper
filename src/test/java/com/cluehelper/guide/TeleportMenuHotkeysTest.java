@@ -71,7 +71,7 @@ public class TeleportMenuHotkeysTest
 	private String shown(String name, String destination)
 	{
 		Transport move = moves.stream()
-			.filter(row -> row.getName().equals(name) && destination.equals(row.getDestination()))
+			.filter(row -> row.getName().equals(name) && destination.equals(row.getDestination()) && row.getTarget().getChoice() != null)
 			.findFirst()
 			.orElseThrow(() -> new AssertionError("no move " + name + " to " + destination));
 		return hotkeys.keyOf(move, "game");

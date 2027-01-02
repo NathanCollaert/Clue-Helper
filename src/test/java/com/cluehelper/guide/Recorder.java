@@ -232,7 +232,8 @@ public class Recorder
 	{
 		String key = step == null ? null : step.getKey();
 		Recording.Tick tick = new Recording.Tick(key, withOnlyTheItemsNamed(player, itemsNamedBy(step, answer.getRoute())), answer,
-			Recording.shownInJson(guide.getShown()), marks.now());
+			Recording.shownInJson(guide.getShown()), marks.now(),
+			guide.carriedOver == null ? null : guide.carriedOver.getTakenAt());
 		if (file != null)
 		{
 			write(tick);

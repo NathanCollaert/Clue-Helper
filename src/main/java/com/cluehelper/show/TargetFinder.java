@@ -19,6 +19,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.*;
+import net.runelite.client.util.Text;
 
 /**
  * Finds in the scene and the interfaces what the guide has the player click. Once a tick, and in the interfaces also
@@ -28,6 +29,8 @@ import net.runelite.client.eventbus.*;
 public class TargetFinder
 {
 	private static final float AFTER_THE_GUIDE = -5;
+	/** From the click on an emote until it counts for the step. */
+	private static final int TICKS_AN_EMOTE_TAKES = 6;
 	/** By what it moves, which the lines of the list lie in. */
 	private static final Map<Integer, Integer> SCROLLBARS = Map.of(
 		InterfaceID.FairyringsLog.CONTENTS, InterfaceID.FairyringsLog.SCROLLBAR,
@@ -76,6 +79,9 @@ public class TargetFinder
 
 	/** The item whose act was clicked since the tick: that is under way. Null for none. */
 	Widget actedOn;
+
+	/** The tick of the last click on each emote, by its name. */
+	final Map<String, Integer> emotesClicked = new HashMap<>();
 
 	/** The next click is a pick by name. Another plugin may draw what has it after the tick: it is looked for each frame. */
 	boolean isAPickAwaited;
@@ -129,7 +135,8 @@ public class TargetFinder
 
 	private Found foundDoor(TileObject door)
 	{
-		return found(null, door, null, Target.builder().option(SceneFinder.OPEN).build(), leftClicks.isOnTop(door, List.of(SceneFinder.OPEN)));
+		String option = sceneFinder.wayThrough(door).orElseThrow();
+		return found(null, door, null, Target.builder().option(option).build(), leftClicks.isOnTop(door, List.of(option)));
 	}
 
 	private Guide.Entry leftToClick(Guide.Shown shown)
@@ -144,12 +151,24 @@ public class TargetFinder
 		hotkey = now == null ? null : now.getSubStep().hotkey();
 		isAPickAwaited = target != null && (target.getChoice() != null || target.getMinigame() != null);
 		List<Part> before = parts;
-		parts = now == null ? List.of() : partFinder.find(now).stream().filter(part -> part.getWidget() != actedOn).collect(Collectors.toList());
+		parts = now == null ? List.of() : guide.getShown().actsToMark()
+			.filter(act -> !isAnEmoteUnderWay(act.getTarget()))
+			.flatMap(act -> partFinder.find(act).stream())
+			.distinct()
+			.filter(part -> part.getWidget() != actedOn)
+			.collect(Collectors.toList());
 		if (hotkey != null && isThePickALeftClick(target))
 		{
 			hotkey = null;
 		}
 		parts.stream().filter(part -> !before.contains(part)).forEach(part -> scrollTo(part.getWidget()));
+	}
+
+	/** Clicked, and it may still count. One that did not is to be done again. */
+	private boolean isAnEmoteUnderWay(Target target)
+	{
+		Integer clickedAt = target == null ? null : emotesClicked.get(target.getEmote());
+		return clickedAt != null && client.getTickCount() - clickedAt <= TICKS_AN_EMOTE_TAKES;
 	}
 
 	/** As the last place of a jewellery box, or one the player put on top of an item's menu. */
@@ -171,6 +190,10 @@ public class TargetFinder
 	public void onMenuOptionClicked(MenuOptionClicked click)
 	{
 		mayAnotherBeOpen = true;
+		if (click.getParam1() == InterfaceID.Emote.CONTENTS)
+		{
+			emotesClicked.put(Text.removeTags(click.getMenuTarget()), client.getTickCount());
+		}
 		Guide.Entry now = leftToClick(guide.getShown());
 		if (now != null && now.getWhere() == null)
 		{
@@ -190,13 +213,20 @@ public class TargetFinder
 		}
 	}
 
-	/** To the middle, as near as the list goes. Only when the line comes to be marked, so that the player can scroll on. */
+	/**
+	 * To the middle, as near as the list goes, and to between two of its lines where both are marked. Only when the line
+	 * comes to be marked, so that the player can scroll on.
+	 */
 	private void scrollTo(Widget line)
 	{
+		int top = (int) parts.stream().map(Part::getWidget)
+			.filter(marked -> marked.getParentId() == line.getParentId())
+			.mapToInt(Widget::getRelativeY)
+			.average().orElseThrow();
 		Stream.iterate(line, Objects::nonNull, Widget::getParent)
 			.filter(list -> SCROLLBARS.containsKey(list.getId()) && list.getScrollHeight() > list.getHeight())
 			.forEach(list -> client.runScript(ScriptID.UPDATE_SCROLLBAR, SCROLLBARS.get(list.getId()), list.getId(),
-				line.getRelativeY() - (list.getHeight() - line.getHeight()) / 2));
+				top - (list.getHeight() - line.getHeight()) / 2));
 	}
 
 	private void forget()

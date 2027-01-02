@@ -141,7 +141,7 @@ public class Box extends OverlayPanel
 		Guide.Entry now = shown.getNow();
 		if (now != null && (shown.getMissing() == null || !missing.getItems().isEmpty()))
 		{
-			add(new MarkedLine(now.getSubStep().getLine(), Color.WHITE));
+			add(new MarkedLine(now.getSubStep().lineWithKinds(), Color.WHITE));
 			if (!now.getPictures().isEmpty())
 			{
 				addPictures(Set.of(List.of(now.getPictures())));

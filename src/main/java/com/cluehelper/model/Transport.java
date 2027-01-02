@@ -76,6 +76,11 @@ public class Transport
 		String countedAs;
 		/** The var that counts the uses taken, with the number it stays below: "varbit 4816 < 5" leaves five less the var. Null where no var counts them. */
 		Condition.Var countedBy;
+		/**
+		 * What the last use left adds to the rank of a route, in half ticks, whatever "Save consumables" says: a use adds
+		 * this over the uses left. Null for none.
+		 */
+		Integer halfTicksForTheLast;
 	}
 
 	public enum Spellbook
